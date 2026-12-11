@@ -32,7 +32,7 @@ export interface PhoneHud {
   at: Record<string, TextSpot>;
   portrait: { x: number; y: number; size: number };
   hpBar: { x: number; y: number; w: number };
-  /** Command buttons and the Avoid toggle, in HUD coordinates. */
+  /** The main row (COMMANDS), the More sheet (MORE) and, on a desktop, the zoom buttons, in HUD coordinates. */
   buttons: Box[];
   /** Zoom buttons, drawn over the bottom-right corner of the map view, in map-view coordinates. */
   overlay: Box[];
@@ -44,12 +44,36 @@ export interface PhoneHud {
   buttonMin: number;
 }
 
-/** The command buttons, in grid order. BattleScene binds each name to its action. */
+/**
+ * The buttons always on screen. A turn needs only these: tap the map to move (one square is a 5-foot step)
+ * or tap a foe to attack (the hero walks up first when it must), then Confirm or tap again.
+ * BattleScene binds each name to its action.
+ */
 export const COMMANDS: Array<[string, string]> = [
-  ['move', 'Move'], ['step', '5-ft step'], ['withdraw', 'Withdraw'], ['weapon', 'Weapon'],
-  ['full', 'Full attack'], ['spell', 'Spell'], ['flask', 'Fire flask'], ['rise', 'Stand up'],
-  ['undo', 'Undo'], ['confirm', 'Confirm'], ['end', 'End turn'], ['auto', 'Auto turn'],
+  ['more', 'More'], ['undo', 'Undo'], ['confirm', 'Confirm'], ['end', 'End turn'],
 ];
+
+/** The rare actions, behind More: a sheet of two rows over the forecast, shown only while it is open. */
+export const MORE: Array<[string, string]> = [
+  ['weapon', 'Weapon'], ['full', 'Full attack'], ['withdraw', 'Withdraw'], ['spell', 'Spell'],
+  ['flask', 'Fire flask'], ['rise', 'Stand up'], ['avoid', 'Avoid AoO'], ['auto', 'Auto turn'],
+];
+
+/** Boxes for names laid out in a grid of cols columns from (x0, y0). */
+function grid(names: Array<[string, string]>, x0: number, y0: number, w: number, cols: number, bh: number, gap: number): Box[] {
+  const bw = (w - gap * (cols - 1)) / cols;
+  return names.map(([name, label], i): Box => ({
+    name, label, w: bw, h: bh,
+    x: x0 + bw / 2 + (i % cols) * (bw + gap),
+    y: y0 + bh / 2 + Math.floor(i / cols) * (bh + gap),
+  }));
+}
+
+/** Grid height of n buttons in cols columns. */
+function gridHeight(n: number, cols: number, bh: number, gap: number): number {
+  const rows = Math.ceil(n / cols);
+  return rows * bh + (rows - 1) * gap;
+}
 
 /**
  * Where everything sits in the portrait phone HUD (the HUD panel is under the map and as wide as the game).
@@ -58,12 +82,9 @@ export const COMMANDS: Array<[string, string]> = [
 export function phoneHud(L: Layout, leftHand = false): PhoneHud {
   const g = rightHandPhoneHud(L);
   if (!leftHand) return g;
-  // Left-hand layout (D-227): every button and zoom button mirrored left to right; the banner moves right of Avoid AoO.
-  const avoid = g.buttons.find((b) => b.name === 'avoid')!;
-  const bx = L.hud.w - avoid.x + avoid.w / 2 + 8;
+  // Left-hand layout (D-227): every button and zoom button mirrored left to right, so More sits under the left thumb.
   return {
     ...g,
-    at: { ...g.at, banner: { ...g.at.banner, x: bx, w: L.hud.w - 12 - bx } },
     buttons: g.buttons.map((b) => ({ ...b, x: L.hud.w - b.x })),
     overlay: g.overlay.map((b) => ({ ...b, x: L.map.w - b.x })),
   };
@@ -74,19 +95,13 @@ function rightHandPhoneHud(L: Layout): PhoneHud {
   const mapH = L.map.h;
   const hudH = L.hud.h;
   const pad = 12;
-  const avoidW = 156;
   const p = { x: pad, y: 54, size: 56 };
   const nx = p.x + p.size + 10;
   const cols = 4, gap = 6, bh = 44;
-  const bw = (W - pad * 2 - gap * (cols - 1)) / cols;
   const by0 = 290;
   const buttons: Box[] = [
-    { name: 'avoid', label: 'Avoid AoO: off', x: W - pad - avoidW / 2, y: 4 + bh / 2, w: avoidW, h: bh },
-    ...COMMANDS.map(([name, label], i): Box => ({
-      name, label, w: bw, h: bh,
-      x: pad + bw / 2 + (i % cols) * (bw + gap),
-      y: by0 + bh / 2 + Math.floor(i / cols) * (bh + gap),
-    })),
+    ...grid(COMMANDS, pad, by0, W - pad * 2, cols, bh, gap),
+    ...grid(MORE, pad, by0 - gap - gridHeight(MORE.length, cols, bh, gap), W - pad * 2, cols, bh, gap),
   ];
   const zs = 44, zg = 6, edge = 8;
   const overlay: Box[] = [['zoomOut', '−'], ['zoomIn', '+'], ['zoomFit', 'Fit']].map(([name, label], i) => ({
@@ -94,12 +109,11 @@ function rightHandPhoneHud(L: Layout): PhoneHud {
     x: L.map.w - edge - zs / 2 - (2 - i) * (zs + zg),
     y: mapH - edge - zs / 2,
   }));
-  const rows = Math.ceil(COMMANDS.length / cols);
-  const logY = by0 + rows * (bh + gap) + 2;
+  const logY = by0 + gridHeight(COMMANDS.length, cols, bh, gap) + 8;
   return {
     text: { banner: 17, name: 16, label: 13, hp: 13, budget: 13, status: 13, terrain: 13, fcTitle: 14, fc: 13, warn: 13, log: 13, button: 15 },
     at: {
-      banner: { x: pad, y: 14, w: W - pad * 2 - avoidW - 8 },
+      banner: { x: pad, y: 14, w: W - pad * 2 },
       name: { x: nx, y: 52, w: W - nx - pad },
       label: { x: nx, y: 73, w: W - nx - pad },
       hp: { x: nx, y: 91, w: W - nx - pad },
@@ -142,7 +156,7 @@ export function deskHud(L: Layout): PhoneHud {
   const text = { banner: 20, name: 18, label: 14, hp: 15, budget: 14, status: 14, terrain: 14, fcTitle: 17, fc: 15, warn: 15, log: 14, button: 16 };
   const portrait = { x: pad, y: 46, size: 72 };
   const nx = portrait.x + portrait.size + 12;
-  // Controls row under the unit block: Avoid AoO on the left, zoom out / in / fit on the right of the column.
+  // Controls row under the unit block: zoom out / in / fit on the right of the column.
   const ctlTop = 192, ctlH = 40;
   const zoom: Array<[string, string, number]> = [['zoomFit', 'Fit', 56], ['zoomIn', '+', 48], ['zoomOut', '−', 48]];
   let zr = colW - pad;
@@ -151,29 +165,22 @@ export function deskHud(L: Layout): PhoneHud {
     zr -= w + 6;
     return b;
   }).reverse();
-  const avoidW = 176;
-  const avoid: Box = { name: 'avoid', label: 'Avoid AoO: off', x: pad + avoidW / 2, y: ctlTop + ctlH / 2, w: avoidW, h: ctlH };
   // Forecast: under the controls (side panel) or in the right-hand column (bottom panel).
   const fx = side ? pad : colW + 8;
   const fw = side ? cw : W - fx - pad;
   const fTitleY = side ? ctlTop + ctlH + 12 : 12;
   const fcY = fTitleY + 24;
-  // Command grid and log.
-  const cols = side ? 3 : 6, gap = 8, bh = 44;
-  const rows = Math.ceil(COMMANDS.length / cols);
-  const gridH = rows * bh + (rows - 1) * gap;
+  // Command row and log. The More sheet sits right above the command row, over the forecast, while it is open.
+  const cols = side ? 2 : 4, gap = 8, bh = 44;
+  const gridH = gridHeight(COMMANDS.length, cols, bh, gap);
   const logLineH = 18;
   const fcMin = 5 * 20; // five forecast lines
   const logLines = side
     ? Math.max(2, Math.min(5, Math.floor((H - 8 - 6 - gridH - fcY - fcMin) / logLineH)))
     : Math.max(2, Math.floor((H - 4 - (ctlTop + ctlH + 12 + gridH + 6)) / logLineH));
   const btnTop = side ? H - 8 - logLines * logLineH - 6 - gridH : ctlTop + ctlH + 12;
-  const bw = (W - pad * 2 - gap * (cols - 1)) / cols;
-  const commands = COMMANDS.map(([name, label], i): Box => ({
-    name, label, w: bw, h: bh,
-    x: pad + bw / 2 + (i % cols) * (bw + gap),
-    y: btnTop + bh / 2 + Math.floor(i / cols) * (bh + gap),
-  }));
+  const commands = grid(COMMANDS, pad, btnTop, W - pad * 2, cols, bh, gap);
+  const sheet = grid(MORE, pad, btnTop - gap - gridHeight(MORE.length, cols, bh, gap), W - pad * 2, cols, bh, gap);
   return {
     text,
     at: {
@@ -190,7 +197,7 @@ export function deskHud(L: Layout): PhoneHud {
     },
     portrait,
     hpBar: { x: nx, y: 113, w: Math.min(220, colW - nx - pad) },
-    buttons: [avoid, ...zoomBoxes, ...commands],
+    buttons: [...zoomBoxes, ...commands, ...sheet],
     overlay: [],
     logY: btnTop + gridH + 6,
     logLines,

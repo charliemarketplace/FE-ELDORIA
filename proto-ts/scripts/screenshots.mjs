@@ -61,7 +61,9 @@ for (const v of views) {
     await tap(await button('confirm'));
     await idle();
   }
+  if (plan.weapon) await tap(await button('more'));
   for (let w = 0; w < plan.weapon; w++) await tap(await button('weapon'));
+  if (plan.weapon) await tap(await button('more'));
   const foe = await page.evaluate((id) => window.__proto.battle.unit(id).pos, plan.foe);
   await tap(await tileAt(foe));
   await page.waitForTimeout(200);

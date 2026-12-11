@@ -283,12 +283,12 @@ async function run(sz) {
     const tl = sc.toClient(L.map.x, L.map.y), br = sc.toClient(L.map.x + L.map.w, L.map.y + L.map.h);
     const o = sc.overRect ? [sc.toClient(sc.overRect.x, sc.overRect.y), sc.toClient(sc.overRect.x + sc.overRect.w, sc.overRect.y + sc.overRect.h)] : null;
     const onScreen = (q) => { const c = p.tileToClient(q.x, q.y); const ok = c.x > tl.x + 20 && c.x < br.x - 20 && c.y > tl.y + 20 && c.y < br.y - 20 && !(o && c.x > o[0].x - 10 && c.x < o[1].x + 10 && c.y > o[0].y - 10 && c.y < o[1].y + 10); return ok ? c : null; };
-    const a = sc.selectedAttack(u);
-    const foes = b.foesOf(u).filter((f) => !f.down).map((f) => ({ id: f.id, pos: { ...f.pos }, hit: b.canAttack(u, f, a) && b.canStandard(u), at: onScreen(f.pos) }));
+    // A foe the hero can attack with one tap: in reach now, or one move away (the tap walks up first, then attacks).
+    const foes = b.foesOf(u).filter((f) => !f.down).map((f) => { const pl = sc.planFor(u, f.pos); return { id: f.id, pos: { ...f.pos }, hit: pl?.kind === 'attack', walk: pl?.kind === 'attack' && !!pl.approach, at: onScreen(f.pos) }; });
     const moves = [...sc.moves.entries()].filter(([, r]) => r.cost > 0).map(([key, r]) => { const [x, y] = key.split(',').map(Number); return { x, y, cost: r.cost, provokes: r.provokers.length, at: onScreen({ x, y }) }; }).filter((m) => m.at);
     return { hero: u.short, pos: { ...u.pos }, foes, moves, canMove: b.canMove(u) };
   }));
-  /** One hero turn by taps: attack a foe in reach, or move toward the nearest foe and then attack; Confirm on the HUD; End turn. */
+  /** One hero turn by taps: tap a foe in reach or one move away (walk up and attack), or move toward the nearest foe and then attack; Confirm on the HUD; End turn. */
   const tapTurn = async () => {
     let v = await look();
     if (!v) return 'no hero';
@@ -298,7 +298,7 @@ async function run(sz) {
       const f = v.foes.find((x) => x.hit && x.at);
       if (!f) return false;
       await tapAndConfirm(f.at);
-      did.push(`attack ${f.id}`);
+      did.push(`${f.walk ? 'walk up and attack' : 'attack'} ${f.id}`);
       return true;
     };
     if (!(await tryHit()) && v.canMove && v.moves.length) {
@@ -324,6 +324,7 @@ async function run(sz) {
       else {
         const token = () => ev(() => { const b = window.__proto.battle; return `${b.round}:${b.current().id}:${b.log.length}`; });
         const before = await token();
+        if (!(await ev(() => window.__proto.sheetOpen()))) await hudButton('more');
         await hudButton('auto'); counts.auto++;
         const moved = await page.waitForFunction((b) => { const e = window.__eldoria, x = window.__proto?.battle; return e.mode !== 'battle' || !x || `${x.round}:${x.current().id}:${x.log.length}` !== b; }, before, { timeout: 3000 }).then(() => true, () => false);
         if (!moved) counts.missed = (counts.missed ?? 0) + 1;

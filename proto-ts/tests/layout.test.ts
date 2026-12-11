@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { layoutFor, MAP_H, MAP_W, PHONE_MIN_ZOOM, squareOnScreen, TILE } from '../src/game/layout';
-import { COMMANDS, deskHud, DESK_MIN_BUTTON, DESK_MIN_TEXT } from '../src/game/battleUx';
+import { COMMANDS, deskHud, DESK_MIN_BUTTON, DESK_MIN_TEXT, MORE } from '../src/game/battleUx';
 
 const COMMAND_NAMES = COMMANDS.map(([n]) => n);
+const SHEET = new Set(MORE.map(([n]) => n));
 
 const fits = (r: { x: number; y: number; w: number; h: number }, w: number, h: number) => r.x >= 0 && r.y >= 0 && r.x + r.w <= w && r.y + r.h <= h;
 
@@ -59,7 +60,7 @@ describe('desktop HUD size', () => {
     for (const k of ['banner', 'name', 'fcTitle']) expect(g.text[k], k).toBeGreaterThan(Math.max(g.text.label, g.text.fc, g.text.log));
     for (const b of g.buttons) expect(b.h * s, b.name).toBeGreaterThanOrEqual(DESK_MIN_BUTTON);
     expect(g.overlay).toEqual([]);
-    expect(g.buttons.map((b) => b.name).sort()).toEqual(['avoid', 'zoomFit', 'zoomIn', 'zoomOut', ...COMMAND_NAMES].sort());
+    expect(g.buttons.map((b) => b.name).sort()).toEqual(['zoomFit', 'zoomIn', 'zoomOut', ...COMMAND_NAMES, ...SHEET].sort());
   });
 
   it.each(desks)('given a %ix%i window, then nothing in the HUD overlaps or runs out of the panel', (w, h) => {
@@ -76,7 +77,8 @@ describe('desktop HUD size', () => {
       expect(b.y - b.h / 2, b.name).toBeGreaterThanOrEqual(0);
       expect(b.y + b.h / 2, b.name).toBeLessThanOrEqual(H);
       for (const c of g.buttons) {
-        if (b === c) continue;
+        // The More sheet opens over the forecast and the zoom row, so it only has to keep clear of the command row and itself.
+        if (b === c || (SHEET.has(b.name) !== SHEET.has(c.name) && (SHEET.has(b.name) ? !COMMAND_NAMES.includes(c.name) : !COMMAND_NAMES.includes(b.name)))) continue;
         const sep = Math.abs(b.x - c.x) >= (b.w + c.w) / 2 || Math.abs(b.y - c.y) >= (b.h + c.h) / 2;
         expect(sep, `${b.name} / ${c.name}`).toBe(true);
       }
@@ -88,7 +90,7 @@ describe('desktop HUD size', () => {
       expect(a.x, k).toBeGreaterThanOrEqual(0);
       expect(a.x + a.w, k).toBeLessThanOrEqual(W);
       const box = { x0: a.x, x1: a.x + a.w, y0: a.y, y1: a.y + lineH(g.text[k]) };
-      for (const b of g.buttons) {
+      for (const b of g.buttons.filter((x) => !SHEET.has(x.name))) {
         const sep = box.x1 <= b.x - b.w / 2 || box.x0 >= b.x + b.w / 2 || box.y1 <= b.y - b.h / 2 || box.y0 >= b.y + b.h / 2;
         expect(sep, `${k} / ${b.name}`).toBe(true);
       }
@@ -137,10 +139,11 @@ describe('desktop HUD size', () => {
   });
 });
 
+// Portrait HUDs got shorter when the command grid became one row (More holds the rest), so the map got taller.
 describe('phone layouts stay as they were', () => {
   it.each([
-    [390, 844, { kind: 'portrait', w: 390, h: 844, map: { x: 0, y: 0, w: 390, h: 368 }, hud: { x: 0, y: 368, w: 390, h: 476 }, phone: true }],
-    [360, 640, { kind: 'portrait', w: 360, h: 640, map: { x: 0, y: 0, w: 360, h: 180 }, hud: { x: 0, y: 180, w: 360, h: 460 }, phone: true }],
+    [390, 844, { kind: 'portrait', w: 390, h: 844, map: { x: 0, y: 0, w: 390, h: 464 }, hud: { x: 0, y: 464, w: 390, h: 380 }, phone: true }],
+    [360, 640, { kind: 'portrait', w: 360, h: 640, map: { x: 0, y: 0, w: 360, h: 260 }, hud: { x: 0, y: 260, w: 360, h: 380 }, phone: true }],
     [844, 390, { kind: 'landscape', w: 866, h: 400, map: { x: 0, y: 0, w: 506, h: 400 }, hud: { x: 506, y: 0, w: 360, h: 400 }, phone: true }],
     [667, 375, { kind: 'landscape', w: 711, h: 400, map: { x: 0, y: 0, w: 351, h: 400 }, hud: { x: 351, y: 0, w: 360, h: 400 }, phone: true }],
   ] as const)('given a %ix%i phone, then its layout is unchanged', (w, h, want) => {

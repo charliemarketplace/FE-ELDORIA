@@ -298,7 +298,7 @@ export interface FeatDef {
 
 /** The feats a hero can pick here. Names match the battle's feat checks exactly. */
 export const FEATS: FeatDef[] = [
-  { name: 'Power Attack', text: 'Trade up to your base attack bonus off melee attack rolls for the same on damage (twice with a two-handed weapon). In battle, pick it with the Weapon button.', combat: true, req: { ability: 'str', min: 13 }, inBattle: true },
+  { name: 'Power Attack', text: 'Trade up to your base attack bonus off melee attack rolls for the same on damage (twice with a two-handed weapon). In battle, pick it with the Weapon button under More.', combat: true, req: { ability: 'str', min: 13 }, inBattle: true },
   { name: 'Cleave', text: 'When you drop a foe in melee, make one free attack on another foe next to you.', combat: true, req: { feat: 'Power Attack' }, inBattle: true },
   { name: 'Dodge', text: '+1 AC.', combat: true, req: { ability: 'dex', min: 13 }, inBattle: true },
   { name: 'Improved Initiative', text: '+4 initiative.', combat: true, inBattle: true },

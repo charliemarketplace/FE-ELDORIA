@@ -1,0 +1,164 @@
+/**
+ * What a tap on the battle map means, and the commands it turns into. No Phaser here, so the tests can
+ * check it: BattleScene asks planTap on every tap and runs planCommands on Confirm.
+ *
+ * - A foe the chosen weapon reaches: attack it where you stand.
+ * - A foe a move away: walk next to it and attack with the chosen melee weapon, in one plan. The planner takes the
+ *   5-foot step when one square is enough (it never provokes and keeps the full attack), else the move that
+ *   provokes the fewest foes.
+ * - Else another of the hero's weapons: one that reaches from here (a bow), then one that reaches after a walk.
+ * - A square one step away: a 5-foot step (SRD: moving only 5 ft. in a round is the 5-foot step). It never provokes.
+ * - Any other square in reach: a move, or a double move.
+ */
+import type { Battle, Command } from '../rules/battle';
+import { adjacent, key, Pos, Reach, samePos } from '../rules/grid';
+import type { SpellId, Unit } from '../rules/units';
+
+export type TapMode = 'move' | 'withdraw' | 'spell' | 'throw';
+
+/** The walk before an attack on a foe out of reach. */
+export interface Approach {
+  kind: 'move' | 'step';
+  to: Pos;
+  path: Pos[];
+  provokers: string[];
+  feet: number;
+}
+
+export type Plan =
+  | { kind: 'move'; to: Pos; path: Pos[]; provokers: string[]; mid?: Pos; feet: number }
+  | { kind: 'step' | 'withdraw'; to: Pos; path: Pos[]; provokers: string[]; feet: number }
+  | { kind: 'attack'; target: string; weapon: number; approach?: Approach }
+  | { kind: 'cast'; spell: SpellId; at: Pos; area: Pos[] }
+  | { kind: 'throw'; at: Pos }
+  | { kind: 'door' | 'smash'; at: Pos }
+  | { kind: 'standUp' | 'breakFree' };
+
+export interface TapOptions {
+  mode: TapMode;
+  /** Index of the weapon the hero has chosen (u.attacks). */
+  weapon: number;
+  avoid: boolean;
+  spell?: SpellId;
+  /** The scene keeps these per turn; left out, they are worked out here. */
+  moves?: Map<string, Reach>;
+  doubles?: Map<string, { mid: Pos; first: Reach; second: Reach }>;
+  steps?: Pos[];
+  withdraws?: Map<string, Reach>;
+}
+
+const movesOf = (b: Battle, u: Unit, o: TapOptions) => o.moves ?? b.moveOptions(u, o.avoid);
+const stepsOf = (b: Battle, u: Unit, o: TapOptions) => o.steps ?? b.stepOptions(u);
+
+/** What a tap on square t would do, or null when it does nothing. */
+export function planTap(b: Battle, u: Unit, t: Pos, o: TapOptions): Plan | null {
+  if (o.mode === 'spell') {
+    const area = o.spell ? b.spellArea(u, o.spell, t) : null;
+    return o.spell && area && b.canStandard(u) ? { kind: 'cast', spell: o.spell, at: t, area } : null;
+  }
+  if (o.mode === 'throw') return b.canThrow(u, t) && b.canStandard(u) ? { kind: 'throw', at: t } : null;
+  const there = b.unitAt(t);
+  if (there && there.side !== u.side) return there.down ? null : attackPlan(b, u, there, o);
+  if (o.mode === 'withdraw') {
+    const r = (o.withdraws ?? b.withdrawOptions(u, o.avoid)).get(key(t));
+    return r && r.cost > 0 ? { kind: 'withdraw', to: t, path: r.path, provokers: r.provokers, feet: r.cost * 5 } : null;
+  }
+  const ter = b.map.terrain(t);
+  if (ter.door === 'closed' && b.doorAt(u, t) && (b.budget.move || b.budget.standard) && !b.budget.fullRound) return { kind: 'door', at: t };
+  if (!ter.passable && b.smashable(u, t) && b.canStandard(u)) return { kind: 'smash', at: t };
+  if (stepsOf(b, u, o).some((q) => samePos(q, t))) return { kind: 'step', to: t, path: [u.pos, t], provokers: [], feet: 5 };
+  const r = movesOf(b, u, o).get(key(t));
+  if (r && r.cost > 0) return { kind: 'move', to: t, path: r.path, provokers: r.provokers, feet: r.cost * 5 };
+  const d = (o.doubles ?? b.doubleMoveOptions(u, o.avoid)).get(key(t));
+  if (d) {
+    const path = [...d.first.path, ...d.second.path.slice(1)];
+    return { kind: 'move', to: t, path, provokers: [...new Set([...d.first.provokers, ...d.second.provokers])], mid: d.mid, feet: (d.first.cost + d.second.cost) * 5 };
+  }
+  return null;
+}
+
+/**
+ * Attack a foe. The chosen weapon where the hero stands; else the chosen melee weapon after a 5-foot step or one
+ * move; else another weapon that reaches from here; else another melee weapon after a walk.
+ */
+export function attackPlan(b: Battle, u: Unit, foe: Unit, o: TapOptions): Plan | null {
+  if (!b.canStandard(u)) return null;
+  const at = (i: number): Plan | null => (b.canAttack(u, foe, u.attacks[i]) ? { kind: 'attack', target: foe.id, weapon: i } : null);
+  const walk = (i: number): Plan | null => {
+    const w = u.attacks[i].mode === 'melee' ? bestApproach(b, u, foe, i, o) : null;
+    return w ? { kind: 'attack', target: foe.id, weapon: i, approach: w } : null;
+  };
+  const others = u.attacks.map((_, i) => i).filter((i) => i !== o.weapon);
+  return at(o.weapon) ?? walk(o.weapon) ?? others.map(at).find(Boolean) ?? others.map(walk).find(Boolean) ?? null;
+}
+
+/** The walk next to a foe that provokes the fewest attacks of opportunity: a 5-foot step first, then the shortest move. */
+function bestApproach(b: Battle, u: Unit, foe: Unit, weapon: number, o: TapOptions): Approach | null {
+  const a = u.attacks[weapon];
+  const walks: Approach[] = [];
+  for (const p of stepsOf(b, u, o)) {
+    if (b.canAttack(u, foe, a, p)) walks.push({ kind: 'step', to: p, path: [u.pos, p], provokers: [], feet: 5 });
+  }
+  // A move that leaves the standard action for the attack: only while the move action is unused.
+  if (b.budget.move && b.canMove(u)) {
+    for (const r of movesOf(b, u, o).values()) {
+      const p = r.path[r.path.length - 1];
+      if (r.cost > 0 && adjacent(p, foe.pos) && b.canAttack(u, foe, a, p)) walks.push({ kind: 'move', to: p, path: r.path, provokers: r.provokers, feet: r.cost * 5 });
+    }
+  }
+  const score = (w: Approach) => w.provokers.length * 1000 + (w.kind === 'step' ? 0 : 100) + w.feet / 5;
+  walks.sort((x, y) => score(x) - score(y) || x.to.y - y.to.y || x.to.x - y.to.x);
+  return walks[0] ?? null;
+}
+
+/** Why a tap on this foe plans nothing: one sentence for the forecast panel. */
+export function noAttackReason(b: Battle, u: Unit, foe: Unit, o: TapOptions): string {
+  if (!b.canStandard(u)) return 'No attack left this turn.';
+  const a = u.attacks[o.weapon];
+  if (!u.attacks.some((x) => x.mode === 'melee')) return `${foe.short} is out of range of the ${a.name}.`;
+  return b.canMove(u) || b.canStep(u)
+    ? `${foe.short} is too far to reach and attack this turn.`
+    : `${foe.short} is out of reach, and you cannot move again this turn.`;
+}
+
+/** Why a one-square move is not a 5-foot step (so it may provoke), or '' when it is or would not provoke. */
+export function noStepReason(b: Battle, u: Unit, to: Pos): string {
+  if (b.budget.moved) return 'Not a 5-foot step: you already moved this turn.';
+  if (b.budget.stepped) return 'Not a 5-foot step: you already took one this turn.';
+  if (b.hampered(u.pos) || b.hampered(to)) return 'Not a 5-foot step: difficult terrain.';
+  return '';
+}
+
+/** Will an attack plan be a full attack? Only when the hero asked for one, has not moved and it gives more attacks. */
+export function plansFullAttack(b: Battle, u: Unit, pl: Extract<Plan, { kind: 'attack' }>, wantFull: boolean): boolean {
+  return wantFull && pl.approach?.kind !== 'move' && b.canFullAttack(u) && b.fullAttackHelps(u, u.attacks[pl.weapon]);
+}
+
+/** The commands a confirmed plan runs, in order. */
+export function planCommands(b: Battle, u: Unit, pl: Plan, o: { avoid: boolean; full: boolean; power?: number }): Command[] {
+  switch (pl.kind) {
+    case 'move':
+      return pl.mid ? [{ t: 'move', to: pl.mid, avoid: o.avoid }, { t: 'move', to: pl.to, avoid: o.avoid }] : [{ t: 'move', to: pl.to, avoid: o.avoid }];
+    case 'step':
+      return [{ t: 'step', to: pl.to }];
+    case 'withdraw':
+      return [{ t: 'withdraw', to: pl.to, avoid: o.avoid }];
+    case 'attack': {
+      const walk: Command[] = !pl.approach ? [] : pl.approach.kind === 'step' ? [{ t: 'step', to: pl.approach.to }] : [{ t: 'move', to: pl.approach.to, avoid: o.avoid }];
+      const power = o.power ?? 0;
+      return [...walk, { t: 'attack', target: pl.target, weapon: pl.weapon, full: plansFullAttack(b, u, pl, o.full), ...(power > 0 ? { power } : {}) }];
+    }
+    case 'cast':
+      return [{ t: 'cast', spell: pl.spell, at: pl.at, ...(o.avoid && b.provokersHere(u).length ? { defensive: true } : {}) }];
+    case 'throw':
+      return [{ t: 'throw', at: pl.at }];
+    case 'door':
+      return [{ t: 'door', at: pl.at }];
+    case 'smash':
+      return [{ t: 'smash', at: pl.at, weapon: u.attacks.findIndex((a) => a.mode === 'melee') }];
+    case 'standUp':
+      return [{ t: 'standUp' }];
+    case 'breakFree':
+      return [{ t: 'breakFree' }];
+  }
+}
