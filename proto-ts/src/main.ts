@@ -502,7 +502,7 @@ function boot(): void {
     ui.classList.add('in-battle');
     const defs = partyUnitDefs(s.state.party);
     const looks = Object.fromEntries(s.state.party.members.map((m, i) => [defs[i]?.id ?? m.id, m.look]));
-    game.scene.add('battle', BattleScene, true, { battle, layout, hooks, avoidAoO: s.state.settings.avoidAoO, sideName, looks });
+    game.scene.add('battle', BattleScene, true, { battle, layout, hooks, avoidAoO: s.state.settings.avoidAoO, leftHand: s.state.settings.leftHand, sideName, looks });
     tut('battle:started');
   };
 

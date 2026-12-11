@@ -99,7 +99,7 @@ export function openSettings(host: Host, session: Session | null, opts: Settings
       help ? h('p.set-help', {}, help) : null,
     );
 
-  const toggle = (key: 'confirmMoves' | 'avoidAoO' | 'highContrast' | 'reducedMotion' | 'tips', label: string, help: string): HTMLElement =>
+  const toggle = (key: 'confirmMoves' | 'avoidAoO' | 'highContrast' | 'reducedMotion' | 'tips' | 'leftHand', label: string, help: string): HTMLElement =>
     h(
       'div.set-row.set-toggle',
       { 'data-testid': `set-${key}` },
@@ -146,6 +146,7 @@ export function openSettings(host: Host, session: Session | null, opts: Settings
       segmented('textScale', 'Text size', TEXT_SIZES.map((v) => ({ value: v, label: `${Math.round(v * 100)}%` }))),
       toggle('highContrast', 'High contrast', 'Black panels, white edges and brighter text.'),
       toggle('reducedMotion', 'Reduced motion', 'Stops drifting, sliding and shaking effects.'),
+      toggle('leftHand', 'Left-hand layout', 'On a phone held upright, battle buttons and the zoom buttons swap sides for the left thumb. Starts with the next battle.'),
     );
   };
   render();

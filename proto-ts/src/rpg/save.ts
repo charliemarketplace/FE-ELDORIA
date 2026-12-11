@@ -409,6 +409,7 @@ export function normalizeSettings(raw: unknown): Settings {
   pick('difficulty', oneOf('story', 'normal', 'hard'));
   pick('tips', bool);
   pick('battleSpeed', oneOf('normal', 'fast', 'instant'));
+  pick('leftHand', bool);
   return out;
 }
 

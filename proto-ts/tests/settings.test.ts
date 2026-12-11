@@ -64,3 +64,12 @@ describe('battle speed (D-225)', () => {
     expect(animMs(0, 'fast')).toBe(0);
   });
 });
+
+describe('left-hand layout setting (D-227)', () => {
+  it('is off by default and survives a save', () => {
+    expect(DEFAULT_SETTINGS.leftHand).toBe(false);
+    expect(normalizeSettings({}).leftHand).toBe(false);
+    expect(normalizeSettings({ leftHand: 'yes' }).leftHand).toBe(false);
+    expect(normalizeSettings({ leftHand: true }).leftHand).toBe(true);
+  });
+});

@@ -73,6 +73,8 @@ export interface BattleInit {
   fight?: FightId;
   hooks?: BattleHooks;
   avoidAoO?: boolean;
+  /** Left-hand phone layout (Settings): buttons and zoom mirrored. Default off. */
+  leftHand?: boolean;
   sideName?: string;
   /** Optional: each hero's token look by unit id (Character.look), drawn when the hero has no art. */
   looks?: Record<string, { color: string; shape: string }>;
@@ -110,6 +112,7 @@ export class BattleScene extends Phaser.Scene {
   private note = '';
   /** The foe whose danger area is shaded (tapped while out of reach), or null. */
   private dangerOf: string | null = null;
+  private leftHand = false;
   private portrait!: Phaser.GameObjects.Image;
   private portraitFrame!: Phaser.GameObjects.Graphics;
   private drag: { x: number; y: number; sx: number; sy: number; moved: boolean } | null = null;
@@ -133,7 +136,7 @@ export class BattleScene extends Phaser.Scene {
     this.looks = data.looks ?? {};
     // Portrait phones and desktops get a planned HUD (battleUx: real css px); landscape phones keep the compact HUD below.
     const kind = data.layout.kind;
-    this.G = kind === 'portrait' ? phoneHud(data.layout) : kind === 'desktop' ? deskHud(data.layout) : null;
+    this.G = kind === 'portrait' ? phoneHud(data.layout, data.leftHand ?? false) : kind === 'desktop' ? deskHud(data.layout) : null;
     this.overRect = null;
     this.floaters = new Set();
     this.battle = data.battle;
@@ -141,6 +144,7 @@ export class BattleScene extends Phaser.Scene {
     this.L = data.layout;
     this.hooks = data.hooks ?? {};
     this.avoid = data.avoidAoO ?? false;
+    this.leftHand = data.leftHand ?? false;
     this.sideName = data.sideName ?? 'The Haterades';
     this.ended = false;
     // The scene restarts when the window changes shape (a phone turns): start from clean state.
@@ -158,7 +162,7 @@ export class BattleScene extends Phaser.Scene {
 
   /** What to restart this scene with for a new layout: the same battle, fight, hooks, looks and Avoid AoO setting. */
   restartData(layout: Layout): BattleInit {
-    return { battle: this.battle, layout, fight: this.fight, hooks: this.hooks, avoidAoO: this.avoid, sideName: this.sideName, looks: this.looks };
+    return { battle: this.battle, layout, fight: this.fight, hooks: this.hooks, avoidAoO: this.avoid, leftHand: this.leftHand, sideName: this.sideName, looks: this.looks };
   }
 
   /** Tell the RPG layer about a moment in the fight (tutorial hints, tips, unlocks). */

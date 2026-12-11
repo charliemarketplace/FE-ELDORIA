@@ -55,7 +55,21 @@ export const COMMANDS: Array<[string, string]> = [
  * Where everything sits in the portrait phone HUD (the HUD panel is under the map and as wide as the game).
  * Every tap target is at least 44 px; every text at least 13 px.
  */
-export function phoneHud(L: Layout): PhoneHud {
+export function phoneHud(L: Layout, leftHand = false): PhoneHud {
+  const g = rightHandPhoneHud(L);
+  if (!leftHand) return g;
+  // Left-hand layout (D-227): every button and zoom button mirrored left to right; the banner moves right of Avoid AoO.
+  const avoid = g.buttons.find((b) => b.name === 'avoid')!;
+  const bx = L.hud.w - avoid.x + avoid.w / 2 + 8;
+  return {
+    ...g,
+    at: { ...g.at, banner: { ...g.at.banner, x: bx, w: L.hud.w - 12 - bx } },
+    buttons: g.buttons.map((b) => ({ ...b, x: L.hud.w - b.x })),
+    overlay: g.overlay.map((b) => ({ ...b, x: L.map.w - b.x })),
+  };
+}
+
+function rightHandPhoneHud(L: Layout): PhoneHud {
   const W = L.hud.w;
   const mapH = L.map.h;
   const hudH = L.hud.h;

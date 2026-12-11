@@ -80,6 +80,8 @@ export interface Settings {
   tips: boolean;
   /** How fast battle animations play: foe moves, hits and pauses between turns. */
   battleSpeed: BattleSpeed;
+  /** Phone battles held upright: buttons and zoom mirrored for the left thumb. */
+  leftHand: boolean;
 }
 
 export type BattleSpeed = 'normal' | 'fast' | 'instant';
@@ -102,6 +104,7 @@ export const DEFAULT_SETTINGS: Settings = {
   difficulty: 'normal',
   tips: true,
   battleSpeed: 'normal',
+  leftHand: false,
 };
 
 export type Facing = 'up' | 'down' | 'left' | 'right';

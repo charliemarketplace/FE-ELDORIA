@@ -167,6 +167,21 @@ for (const sz of [{ name: 'phone', w: 390, h: 844, mobile: true, path: 'lure' },
     if (!roost.includes('Egg taken')) throw new Error('roost card: ' + roost);
     await closeWindows();
   });
+  if (sz.path === 'lure') {
+    await step('Left-hand layout: battle buttons and zoom swap sides', async () => {
+      await ev('window.__eldoria.menu()'); await tap('menu-settings'); await see('set-leftHand');
+      await tap('set-leftHand-switch'); await page.waitForTimeout(200);
+      if ((await ev('window.__eldoria.session.state.settings.leftHand')) !== true) throw new Error('leftHand not set');
+      await closeWindows();
+      await ev('window.__eldoria.battle("gravewatch_ford")'); await page.waitForTimeout(1500);
+      if ((await ev('window.__eldoria.mode')) !== 'battle') throw new Error('mode ' + (await ev('window.__eldoria.mode')));
+      await page.waitForFunction(() => window.__proto && window.__proto.isIdle(), null, { timeout: 8000 });
+      const at = await ev(`(() => ({ kind: window.__proto.layout(), zoom: window.__proto.buttonToClient('zoomFit'), avoid: window.__proto.buttonToClient('avoid') }))()`);
+      steps.push(`     ${at.kind}: zoom Fit at x ${Math.round(at.zoom.x)}, Avoid AoO at x ${Math.round(at.avoid.x)}`);
+      if (at.kind === 'portrait' && !(at.zoom.x < sz.w / 2 && at.avoid.x < sz.w / 2)) throw new Error('buttons not on the left');
+      await shot('10-left-hand');
+    });
+  }
   await ctx.close();
   report.push(`== ${sz.name} ${sz.w}x${sz.h} (${sz.path})`, ...steps, ...(errs.length ? errs.map((e) => `ERR  ${e}`) : ['no page errors']));
 }
