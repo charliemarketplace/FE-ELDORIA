@@ -83,6 +83,18 @@ export const CONTROL_ENTRIES: CodexEntry[] = [
     see: ['action.turn'],
   }),
   control({
+    id: 'control.battle-speed',
+    title: 'Battle speed',
+    summary: 'Makes foe turns and hits play faster. Change it in Settings.',
+    body: [
+      'Normal (the default) plays every step, swing and pause at the usual pace.',
+      'Fast plays them about three times faster. Instant plays foe turns almost at once.',
+      'Damage numbers stay on screen long enough to read, and the battle log still lists every roll. Change it in Settings, even in the middle of a fight.',
+    ],
+    keywords: ['battle speed', 'animation speed', 'faster', 'speed up', 'skip animations'],
+    see: ['control.auto-turn', 'control.ui-mode'],
+  }),
+  control({
     id: 'control.ui-mode',
     title: 'Simple and informative mode',
     summary: 'Simple mode shows less on screen. Informative mode shows every number and bonus.',
