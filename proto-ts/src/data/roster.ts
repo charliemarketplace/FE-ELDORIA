@@ -10,11 +10,11 @@ const byName = (name: string): ExportedNpc => {
 
 /** Five of the eight level-3 Haterades. The sorcerers and the bard need spells, which the prototype lacks. */
 export const HATERADES: UnitDef[] = [
-  fromExport(byName('Brannoc Hale')),
-  fromExport(byName('Gorza Redtusk')),
-  fromExport(byName('Pell Underbough')),
-  fromExport(byName('Wren Calloway'), { prefersRanged: true }),
-  fromExport(byName('Brother Durgan Ashfall')),
+  fromExport(byName('Brannoc Hale'), { art: 'brannoc-hale' }),
+  fromExport(byName('Gorza Redtusk'), { art: 'gorza-redtusk' }),
+  fromExport(byName('Pell Underbough'), { art: 'pell-underbough' }),
+  fromExport(byName('Wren Calloway'), { prefersRanged: true, art: 'wren-calloway' }),
+  fromExport(byName('Brother Durgan Ashfall'), { art: 'durgan-ashfall' }),
 ];
 
 const paralysis = { dc: 12, duration: parseDice('1d4+1'), immuneRace: 'Elf' };
@@ -25,6 +25,7 @@ export const GHOUL: Omit<UnitDef, 'id' | 'name' | 'short'> = {
   type: 'undead',
   race: 'Ghoul',
   label: 'Ghoul, CR 1',
+  art: 'ghoul',
   hp: 13,
   ac: 14,
   dexMod: 2,

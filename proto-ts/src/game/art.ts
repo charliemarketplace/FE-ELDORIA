@@ -94,8 +94,8 @@ export function makeUnitTexture(scene: Phaser.Scene, key: string, side: 'haterad
   if (side === 'haterades') {
     g.fillStyle(0x2b2d42).fillCircle(c, c, r);
     g.lineStyle(4, HATERADE_GREEN).strokeCircle(c, c, r - 1);
-    // the sash
-    g.lineStyle(5, HATERADE_GREEN).lineBetween(c - 12, c - 12, c + 12, c + 12);
+    // the acid-green sash, across one shoulder
+    g.lineStyle(5, HATERADE_GREEN).lineBetween(c - 17, c + 2, c - 3, c + 16);
   } else if (race === 'Ghoul') {
     g.fillStyle(0x8b7fa8).fillCircle(c, c, r);
     g.lineStyle(3, 0x3b2f4f).strokeCircle(c, c, r - 1);

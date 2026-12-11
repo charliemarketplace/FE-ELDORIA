@@ -40,6 +40,8 @@ export class BattleScene extends Phaser.Scene {
   private hpBar!: Phaser.GameObjects.Graphics;
   private buttons: Record<string, Button> = {};
   private hoverText = '';
+  private portrait!: Phaser.GameObjects.Image;
+  private portraitFrame!: Phaser.GameObjects.Graphics;
 
   constructor() {
     super('battle');
@@ -47,6 +49,15 @@ export class BattleScene extends Phaser.Scene {
 
   init(data: { battle: Battle }): void {
     this.battle = data.battle;
+  }
+
+  preload(): void {
+    const slugs = new Set(this.battle.units.map((u) => u.art).filter((a): a is string => !!a));
+    for (const slug of slugs) {
+      this.load.image(`spr-${slug}`, artUrl(`${slug}-sprite.png`));
+      this.load.image(`por-${slug}`, artUrl(`${slug}-portrait.png`));
+    }
+    this.load.on('loaderror', () => {}); // missing art: the code-drawn placeholder stays
   }
 
   create(): void {
@@ -87,16 +98,31 @@ export class BattleScene extends Phaser.Scene {
     const tex = `u-${u.side}-${u.race}`;
     makeUnitTexture(this, tex, u.side, u.race);
     const c = this.add.container(u.pos.x * TILE + TILE / 2, u.pos.y * TILE + TILE / 2);
-    const img = this.add.image(0, 0, tex);
-    const label = this.add.text(0, 1, u.short.slice(0, u.side === 'haterades' ? 3 : 2), {
-      fontFamily: FONT, fontSize: u.side === 'haterades' ? '12px' : '13px', fontStyle: 'bold', color: u.side === 'haterades' ? '#ffffff' : '#1a1020',
-      stroke: u.side === 'haterades' ? '#2b2d42' : '#ffffff', strokeThickness: u.side === 'haterades' ? 3 : 0,
-    }).setOrigin(0.5);
+    const spr = u.art && this.textures.exists(`spr-${u.art}`) ? `spr-${u.art}` : null;
+    let img: Phaser.GameObjects.GameObject;
+    if (spr) {
+      // Standee: a coloured base under the feet, the figure rising above its square.
+      const base = this.add.graphics();
+      base.fillStyle(0x000000, 0.35).fillEllipse(0, TILE / 2 - 9, 40, 12);
+      base.lineStyle(3, u.side === 'haterades' ? HATERADE_GREEN : 0xc0392b, 0.95).strokeEllipse(0, TILE / 2 - 9, 38, 11);
+      const fig = this.add.image(0, TILE / 2 - 8, spr).setOrigin(0.5, 1);
+      const scale = Math.min(60 / fig.height, 54 / fig.width);
+      fig.setScale(scale);
+      c.add(base);
+      img = fig;
+    } else {
+      img = this.add.image(0, 0, tex);
+    }
+    const mine = u.side === 'haterades' && !spr;
+    const label = this.add.text(mine ? 2 : 15, mine ? -2 : 13, u.short.slice(0, mine ? 3 : 2), {
+      fontFamily: FONT, fontSize: mine ? '12px' : '10px', fontStyle: 'bold', color: '#ffffff',
+      stroke: '#2b2d42', strokeThickness: 3, backgroundColor: mine ? undefined : '#2b2d42',
+    }).setOrigin(0.5).setVisible(!spr || u.side !== 'haterades');
     const hp = this.add.graphics();
     const para = this.add.text(0, -2, '', { fontFamily: FONT, fontSize: '11px', fontStyle: 'bold', color: '#fff', backgroundColor: '#6a4cff' })
       .setOrigin(0.5).setVisible(false);
     c.add([img, label, hp, para]);
-    c.setDepth(10);
+    c.setDepth(10 + u.pos.y);
     this.tokens.set(u.id, { c, hp, para });
     this.drawHp(u);
   }
@@ -106,8 +132,9 @@ export class BattleScene extends Phaser.Scene {
     const w = 36;
     const frac = Math.max(0, u.hp) / u.maxHp;
     t.hp.clear();
-    t.hp.fillStyle(0x000000, 0.7).fillRect(-w / 2 - 1, -TILE / 2 + 1, w + 2, 6);
-    t.hp.fillStyle(frac > 0.5 ? 0x63d471 : frac > 0.25 ? 0xf4d35e : 0xe5533d).fillRect(-w / 2, -TILE / 2 + 2, w * frac, 4);
+    const y = u.art ? TILE / 2 - 6 : -TILE / 2 + 1;
+    t.hp.fillStyle(0x000000, 0.75).fillRect(-w / 2 - 1, y, w + 2, 6);
+    t.hp.fillStyle(frac > 0.5 ? 0x63d471 : frac > 0.25 ? 0xf4d35e : 0xe5533d).fillRect(-w / 2, y + 1, w * frac, 4);
     t.para.setText(u.paralyzedRounds > 0 ? ` PARA ${u.paralyzedRounds} ` : '').setVisible(u.paralyzedRounds > 0);
   }
 
@@ -148,10 +175,12 @@ export class BattleScene extends Phaser.Scene {
     };
     t('banner', 16, 12, 20, C.gold, 'bold');
     t('terrain', GAME_W / 2 + 8, 16, 14, C.dim);
-    t('name', 16, 46, 18, C.text, 'bold');
-    t('label', 16, 70, 14, C.dim);
-    t('hp', 16, 92, 15);
-    t('stats', 16, 136, 14, C.dim);
+    this.portrait = this.add.image(16 + 48, y0 + 44 + 48, '__DEFAULT').setDisplaySize(96, 96);
+    this.portraitFrame = this.add.graphics();
+    t('name', 124, 46, 18, C.text, 'bold');
+    t('label', 124, 70, 14, C.dim);
+    t('hp', 124, 92, 15);
+    t('stats', 124, 136, 14, C.dim);
     t('fcTitle', GAME_W / 2 + 8, 46, 16, C.text, 'bold');
     t('fc', GAME_W / 2 + 8, 70, 14, C.text);
     this.hpBar = this.add.graphics();
@@ -194,8 +223,11 @@ export class BattleScene extends Phaser.Scene {
     this.ui.hp.setText(`HP ${Math.max(0, show.hp)}/${show.maxHp}    AC ${show.ac}    Speed ${show.speedFt} ft.`);
     this.hpBar.clear();
     const frac = Math.max(0, show.hp) / show.maxHp;
-    this.hpBar.fillStyle(0x000000).fillRect(16, MAP_H + 114, 220, 10);
-    this.hpBar.fillStyle(frac > 0.5 ? 0x63d471 : frac > 0.25 ? 0xf4d35e : 0xe5533d).fillRect(17, MAP_H + 115, 218 * frac, 8);
+    this.hpBar.fillStyle(0x000000).fillRect(124, MAP_H + 114, 220, 10);
+    this.hpBar.fillStyle(frac > 0.5 ? 0x63d471 : frac > 0.25 ? 0xf4d35e : 0xe5533d).fillRect(125, MAP_H + 115, 218 * frac, 8);
+    const por = show.art && this.textures.exists(`por-${show.art}`) ? `por-${show.art}` : `u-${show.side}-${show.race}`;
+    this.portrait.setTexture(por).setDisplaySize(96, 96);
+    this.portraitFrame.clear().lineStyle(3, show.side === 'haterades' ? HATERADE_GREEN : 0xc0392b).strokeRect(16, MAP_H + 44, 96, 96);
     this.ui.stats.setText(show.attacks.map((a) => `${a.name} ${sgn(a.bonus)}  ${dmgText(a)}  ${a.crit.threat < 20 ? `${a.crit.threat}-20/` : ''}x${a.crit.mult}`).join('\n'));
 
     const mine = !out && !this.busy && u.side === 'haterades' && u.paralyzedRounds === 0;
@@ -384,7 +416,9 @@ export class BattleScene extends Phaser.Scene {
   private async animMove(id: string, path: Pos[]): Promise<void> {
     const t = this.tokens.get(id)!;
     for (const p of path.slice(1)) {
+      t.c.setDepth(10 + Math.max(p.y, Math.round((t.c.y - TILE / 2) / TILE)));
       await this.tween({ targets: t.c, x: p.x * TILE + TILE / 2, y: p.y * TILE + TILE / 2, duration: 90 });
+      t.c.setDepth(10 + p.y);
     }
   }
 
@@ -422,6 +456,9 @@ export class BattleScene extends Phaser.Scene {
     return { x: rect.left + (x / GAME_W) * rect.width, y: rect.top + (y / GAME_H) * rect.height };
   }
 }
+
+/** Art comes from public/art, or from data URIs when the page is one inlined file. */
+const artUrl = (name: string): string => (window as unknown as { __ART?: Record<string, string> }).__ART?.[name] ?? `art/${name}`;
 
 const sgn = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
 const dmgText = (a: Attack) => `${a.dice.count}d${a.dice.sides}${a.dmgMod ? sgn(a.dmgMod) : ''}`;

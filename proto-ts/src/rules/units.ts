@@ -37,6 +37,8 @@ export interface UnitDef {
   attacks: Attack[];
   /** Full-round attack routine when the creature does not move (ghoul: bite and 2 claws). */
   fullAttack?: Attack[];
+  /** Art slug: public/art/<art>-sprite.png and -portrait.png, made by scripts/import_art.py. */
+  art?: string;
   /** AI hint: stand and shoot when it can. */
   prefersRanged?: boolean;
 }
