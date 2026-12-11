@@ -265,14 +265,19 @@ async function run(sz) {
     let last = '', same = 0;
     const t0 = performance.now();
     const tick = () => {
-      const c = window.__proto.tileToClient(0, 0), now = `${c.x.toFixed(1)},${c.y.toFixed(1)}`;
+      // The battle can end while we wait (a duel ends on a yield); then there is no camera to watch.
+      const c = window.__eldoria.mode === 'battle' && window.__proto && window.__proto.scene?.L?.map ? window.__proto.tileToClient(0, 0) : null;
+      if (!c) { res(); return; }
+      const now = `${c.x.toFixed(1)},${c.y.toFixed(1)}`;
       same = now === last ? same + 1 : 0; last = now;
       if (same >= 3 || performance.now() - t0 > 3000) res(); else requestAnimationFrame(tick);
     };
     tick();
   }));
   const look = () => settle().then(() => ev(() => {
-    const p = window.__proto, sc = p.scene, b = p.battle, u = sc.hero();
+    const p = window.__proto;
+    if (window.__eldoria.mode !== 'battle' || !p || !p.scene?.L?.map || p.battle.outcome()) return null;
+    const sc = p.scene, b = p.battle, u = sc.hero();
     if (!u) return null;
     const L = sc.L;
     const tl = sc.toClient(L.map.x, L.map.y), br = sc.toClient(L.map.x + L.map.w, L.map.y + L.map.h);
