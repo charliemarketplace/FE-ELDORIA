@@ -134,7 +134,7 @@ choices:
         text: "Shrug. The description is no use."
         effects:
           - set: { lost_boy: ignored }
-        short_term: "Nothing now. The party hears the story later from a crowd at the guild."
+        short_term: "The party hears the story later from a crowd at the guild."
         long_term: "In The Stolen Fortress the party must search every cell to find her."
       - id: rush
         text: "Promise to go now, before the trials."
@@ -265,7 +265,7 @@ choices:
         effects:
           - set: { warned_haterades: true, haterades_trial: passed }
         short_term: "The Haterades pass floor 5. Gorza spits at the party's feet."
-        long_term: "After the death duel they stay enemies, but Bad Blood starts with them in your debt: they open the rematch with one unit fewer."
+        long_term: "After the death duel they stay enemies, but Bad Blood starts with them in the party's debt: they open the rematch with one unit fewer."
       - id: stay_quiet
         text: "Say nothing."
         effects:
