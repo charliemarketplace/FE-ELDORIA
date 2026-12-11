@@ -14,15 +14,16 @@ import { WorldScene, type WorldHooks } from './game/WorldScene';
 import { DEFAULT_SEED, isFight, newBattle } from './scenario';
 import type { Battle, Outcome } from './rules/battle';
 import { buildStory } from './story/load';
-import { fillDefaults, fire } from './story/engine';
+import { fillDefaults } from './story/engine';
 import { ensureWorldFlags, loadWorld, withWorldFlags } from './world/load';
-import { afterBattle, spawnPos } from './world/field';
+import { spawnPos } from './world/field';
 import { autoBattle } from './rules/ai';
 import { Session, newGameState } from './rpg/session';
 import type { GameState, Party, Settings } from './rpg/types';
 import { localStore, load, loadSettings, newest, save, storeSettings } from './rpg/save';
-import { applyBattleResult, canLevelUp, derive, partyUnitDefs } from './rpg/character';
-import { battleResultLines, FIELD_BATTLES, holdBattle, openFieldBattle, pendingBattle, releaseBattle, storyEventsFor } from './rpg/battles';
+import { derive, partyUnitDefs } from './rpg/character';
+import { FIELD_BATTLES, holdBattle, openFieldBattle, pendingBattle, releaseBattle } from './rpg/battles';
+import { battleAftermath, replaceState } from './rpg/aftermath';
 import { VERAS_STALL } from './rpg/shop';
 import { monsterEntryId, npcEntryId, placeEntryId } from './rpg/codex';
 import type { TutorialEvent } from './rpg/tutorial';
@@ -491,31 +492,12 @@ function boot(): void {
     const s = session;
     if (!s || mode !== 'battle' || currentBattle !== b) return;
     currentBattle = null;
-    const won = outcome === 'haterades';
-    const def = FIELD_BATTLES[battleId];
     lastBattleLog = b.log.map((l) => `Round ${l.round}: ${l.text}`);
-    const lines: string[] = [];
-    s.update((st) => {
-      releaseBattle(st);
-      applyBattleResult(st.party, b.units);
-      if (won) {
-        st.victories[battleId] = (st.victories[battleId] ?? 0) + 1;
-        // XP goes to each hero still standing at the end (decision D-018).
-        for (const m of st.party.members) if (m.hp > 0) m.xp += def.xpEach;
-      }
-      // Downed heroes are stabilized after the fight and wake with 1 hit point (decision D-014).
-      for (const m of st.party.members) m.hp = Math.max(1, m.hp);
-      for (const e of storyEventsFor(battleId, won)) fire(s.story, st.story, e.map, e.on, () => s.d20());
-    });
-    lines.push(...battleResultLines(battleId, b, won));
-    if (won) {
-      tut('battle:won');
-      if (def.gold > 0) s.addGold(def.gold, `${def.title} victory`);
-      afterBattle(s, world, battleId, true);
-      const ready = s.state.party.members.filter((m) => canLevelUp(m)).map((m) => m.name.split(' ')[0]);
-      if (ready.length) lines.push(`Ready to level up: ${ready.join(', ')}. Open the menu, then Party.`);
-    }
-    s.logLine(`${def.title}: ${won ? 'victory' : 'defeat'} in round ${b.round}.`);
+    // XP, gold, victories, 1 HP wake, story events and result lines: src/rpg/aftermath.ts (unit tested).
+    const result = battleAftermath(s.state, s.story, world, battleId, outcome, b);
+    s.update((st) => replaceState(st, result.state));
+    const { won, lines } = result;
+    if (won) tut('battle:won');
     game.scene.remove('battle');
     ui.classList.remove('in-battle');
     setMode('field');
@@ -523,7 +505,7 @@ function boot(): void {
     autosave();
     const { body, close } = openWindow(host, { title: won ? 'Victory' : 'Defeat', id: 'battle-result', modal: true });
     body.append(
-      h('p', { class: won ? 'good' : 'bad' }, def.storyMap === 'market_duel' ? (won ? 'You win the duel.' : 'You lose the duel.') : won ? `${def.title} is clear.` : `The fight at ${def.title} is lost.`),
+      h('p', { class: won ? 'good' : 'bad' }, result.headline),
       ...lines.map((l) => h('p', {}, l)),
       h(
         'div.row',

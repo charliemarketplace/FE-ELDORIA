@@ -14,7 +14,11 @@ import { fire } from '../story/engine';
 export interface FieldBattle {
   id: string;
   title: string;
-  /** XP given to each hero who stands at the end (SRD: CR 1 foes against a level-3 party). */
+  /**
+   * XP given to each hero who stands at the end. Set by hand, not from the SRD encounter table: the SRD gives a
+   * level-3 party about 450 XP each for the ford, so a level would take 7 fights, and the story has 2 so far.
+   * The duel and the ford together give one level at level 3 (3000 XP); see tests/aftermath.test.ts.
+   */
   xpEach: number;
   gold: number;
   /** Story flag set on a win. */
@@ -24,9 +28,9 @@ export interface FieldBattle {
 }
 
 export const FIELD_BATTLES: Record<string, FieldBattle> = {
-  gravewatch_ford: { id: 'gravewatch_ford', title: 'Gravewatch Ford', xpEach: 400, gold: 120, winFlag: 'ford_cleared' },
-  // The story's duel_won trigger pays the wager and sets the axe; xpEach matches its 300 xp (story xp is not given to heroes).
-  market_duel: { id: 'market_duel', title: 'Market Square duel', xpEach: 300, gold: 0, storyMap: 'market_duel' },
+  gravewatch_ford: { id: 'gravewatch_ford', title: 'Gravewatch Ford', xpEach: 1800, gold: 120, winFlag: 'ford_cleared' },
+  // The story's duel_won trigger pays the wager and sets the axe. Its "xp" story flag is not given to heroes; xpEach is.
+  market_duel: { id: 'market_duel', title: 'Market Square duel', xpEach: 1200, gold: 0, storyMap: 'market_duel' },
 };
 
 /** Extra input for a field battle: the story map actions queued by its battle_start event. */
@@ -94,9 +98,10 @@ export function storyEventsFor(battleId: string, when: boolean | 'start'): Array
 /** Lines for the result window, after the outcome line. */
 export function battleResultLines(battleId: string, b: Battle, won: boolean): string[] {
   const def = FIELD_BATTLES[battleId];
-  if (b instanceof DuelBattle) return [...duelResultLines(b, won), ...(won ? [`Each hero gains ${def.xpEach} XP.`] : [])];
+  const xpLine = `Each hero still standing gains ${def.xpEach} XP.`;
+  if (b instanceof DuelBattle) return [...duelResultLines(b, won), ...(won ? [xpLine] : [])];
   return won
-    ? [`Each hero gains ${def.xpEach} XP.`, `The party finds ${def.gold} gp on the riverbank.`]
+    ? [xpLine, `The party finds ${def.gold} gp on the riverbank.`]
     : ['The party pulls back across the river and wakes on the bank, hurt but alive.', 'Rest at a camp before you try again.'];
 }
 

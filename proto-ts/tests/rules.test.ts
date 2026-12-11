@@ -296,11 +296,49 @@ describe('casting in melee', () => {
 });
 
 describe('attack rolls', () => {
-  it('hits on a natural 20 and misses on a natural 1', () => {
-    let b = rigged(OPEN, [{ def: beetle, pos: at(0, 0) }, { def: brannoc, pos: at(1, 0) }], [20, 1]);
-    expect(b.resolve(b.unit('b'), b.unit('brannoc'), b.unit('b').attacks[0]).hit).toBe(true);
-    b = rigged(OPEN, [{ def: brannoc, pos: at(0, 0) }, { def: beetle, pos: at(1, 0) }], [1]);
-    expect(b.resolve(b.unit('brannoc'), b.unit('b'), b.unit('brannoc').attacks[0]).hit).toBe(false);
+  it('given a target whose AC the total cannot reach, when the d20 shows a natural 20, then the attack still hits', () => {
+    const b = rigged(OPEN, [{ def: beetle, pos: at(0, 0) }, { def: brannoc, pos: at(1, 0) }], [20, 1]);
+    b.unit('brannoc').ac = 99;
+    const r = b.resolve(b.unit('b'), b.unit('brannoc'), b.unit('b').attacks[0]);
+    expect(r.natural).toBe(20);
+    expect(r.total).toBeLessThan(r.targetAc);
+    expect(r.hit).toBe(true);
+    expect(r.damage).toBeGreaterThan(0);
+  });
+
+  it('given a target the total would hit, when the d20 shows a natural 1, then the attack misses', () => {
+    const b = rigged(OPEN, [{ def: brannoc, pos: at(0, 0) }, { def: beetle, pos: at(1, 0) }], [1]);
+    b.unit('b').ac = -50;
+    const r = b.resolve(b.unit('brannoc'), b.unit('b'), b.unit('brannoc').attacks[0]);
+    expect(r.natural).toBe(1);
+    expect(r.total).toBeGreaterThanOrEqual(r.targetAc);
+    expect(r.hit).toBe(false);
+    expect(b.unit('b').hp).toBe(b.unit('b').maxHp);
+  });
+
+  it('given a total exactly equal to the AC, then the attack hits; one less misses', () => {
+    for (const [roll, hit] of [[10, true], [9, false]] as const) {
+      const b = rigged(OPEN, [{ def: brannoc, pos: at(0, 0) }, { def: beetle, pos: at(1, 0) }], [roll]);
+      const u = b.unit('brannoc');
+      const t = b.unit('b');
+      const a = u.attacks[0];
+      // Set the beetle's AC so that a roll of 10 exactly meets it.
+      t.ac += 10 + total(stack(b.attackBonuses(u, t, a))) - total(stack(b.acBonuses(t, a, u.pos)));
+      const r = b.resolve(u, t, a);
+      expect(r.total - r.targetAc).toBe(roll - 10);
+      expect(r.hit).toBe(hit);
+    }
+  });
+
+  it('given a hit whose dice and modifier add up to less than 1, then it still deals 1 damage', () => {
+    const b = rigged(OPEN, [{ def: brannoc, pos: at(0, 0) }, { def: beetle, pos: at(1, 0) }], [18]);
+    const t = b.unit('b');
+    t.ac = 0;
+    const weak = { ...b.unit('brannoc').attacks[0], dmgMod: -30 };
+    const r = b.resolve(b.unit('brannoc'), t, weak);
+    expect(r.hit).toBe(true);
+    expect(r.damage).toBe(1);
+    expect(t.hp).toBe(t.maxHp - 1);
   });
 
   it('confirms a longsword critical on 19 and doubles the dice', () => {
@@ -346,6 +384,25 @@ describe('attack rolls', () => {
     expect(b.unit('brannoc').paralyzedRounds).toBeGreaterThanOrEqual(2);
     expect(total(b.acBonuses(b.unit('brannoc'), b.unit('g').attacks[0], at(0, 0)))).toBe(18 - 1 - 5);
     expect(b.attackBonuses(b.unit('g'), b.unit('brannoc'), b.unit('g').attacks[0]).map((m) => m.label)).toContain('Helpless target');
+  });
+
+  it('given a ghoul hit and a failed save roll, then an elf is not paralyzed but a human is', () => {
+    const elf = { ...brannoc, id: 'elfy', name: 'Elfy', short: 'Elfy', race: 'Elf' };
+    const elfB = rigged(OPEN, [{ def: ghoul, pos: at(0, 0) }, { def: elf, pos: at(1, 0) }], [17, 1]);
+    const er = elfB.resolve(elfB.unit('g'), elfB.unit('elfy'), elfB.unit('g').attacks[0]);
+    expect(er.hit).toBe(true);
+    expect(elfB.unit('elfy').down).toBe(false);
+    expect(er.paralysis?.immune).toBe(true);
+    expect(er.paralysis?.paralyzed).toBe(false);
+    expect(elfB.unit('elfy').paralyzedRounds).toBe(0);
+    expect(er.text).toContain('immune to paralysis');
+
+    const humanB = rigged(OPEN, [{ def: ghoul, pos: at(0, 0) }, { def: brannoc, pos: at(1, 0) }], [17, 1]);
+    expect(humanB.unit('brannoc').race).not.toBe('Elf');
+    const hr = humanB.resolve(humanB.unit('g'), humanB.unit('brannoc'), humanB.unit('g').attacks[0]);
+    expect(hr.hit).toBe(true);
+    expect(hr.paralysis?.paralyzed).toBe(true);
+    expect(humanB.unit('brannoc').paralyzedRounds).toBeGreaterThan(0);
   });
 
   it('applies the range penalty and Point Blank Shot', () => {
@@ -475,6 +532,20 @@ describe('spells and alchemist\'s fire', () => {
     const mods = b.acBonuses(b.unit('b'), b.unit('tamsin').attacks[0], at(2, 3));
     expect(mods).toContainEqual(expect.objectContaining({ label: 'Prone', value: -4 }));
     expect(b.acBonuses(b.unit('b'), b.unit('tamsin').attacks[1], at(0, 0))).toContainEqual(expect.objectContaining({ label: 'Prone', value: 4 }));
+  });
+
+  it('given Grease on a beetle, when the save roll plus Reflex exactly equals the DC, then it saves; one less fails', () => {
+    for (const [off, prone] of [[0, false], [-1, true]] as const) {
+      const ref = rigged(OPEN, [{ def: tamsin, pos: at(0, 0) }, { def: beetle, pos: at(3, 3) }]).unit('b').ref;
+      const dc = tamsin.spells![0].dc;
+      const roll = dc - ref + off;
+      expect(roll).toBeGreaterThan(1);
+      expect(roll).toBeLessThan(20);
+      const b = rigged(OPEN, [{ def: tamsin, pos: at(0, 0) }, { def: beetle, pos: at(3, 3) }], [roll]);
+      b.exec({ t: 'cast', spell: 'grease', at: at(2, 2) });
+      expect(b.unit('b').prone).toBe(prone);
+      expect(b.log.some((l) => l.text.includes(`vs DC ${dc}, ${prone ? 'failed' : 'saved'}`))).toBe(true);
+    }
   });
 
   it('given Grease, then it lasts 3 rounds', () => {

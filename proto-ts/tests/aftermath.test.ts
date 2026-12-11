@@ -1,0 +1,257 @@
+/// <reference types="vite/client" />
+import { describe, expect, it } from 'vitest';
+import { battleAftermath, replaceState } from '../src/rpg/aftermath';
+import { FIELD_BATTLES, holdBattle, startFieldBattle } from '../src/rpg/battles';
+import { canLevelUp, partyUnitDefs, premadeParty, startingBag, suggestedParty, xpForLevel } from '../src/rpg/character';
+import { newGameState, Session } from '../src/rpg/session';
+import type { GameState, Party } from '../src/rpg/types';
+import type { Battle } from '../src/rules/battle';
+import { fillDefaults } from '../src/story/engine';
+import { buildStory } from '../src/story/load';
+import { buildWorld, ensureWorldFlags, withWorldFlags } from '../src/world/load';
+
+const storyFiles = import.meta.glob('../story/**/*.yaml', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
+const worldFiles = import.meta.glob('../world/**/*.yaml', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
+const world = buildWorld(worldFiles);
+const story = withWorldFlags(buildStory(storyFiles), world);
+const FORD = FIELD_BATTLES.gravewatch_ford;
+const DUEL = FIELD_BATTLES.market_duel;
+
+const customParty = (): Party => {
+  const members = suggestedParty();
+  return { mode: 'custom', members, bag: startingBag(members) };
+};
+
+/** A game as main.ts begins it, with the battle held in the save as startBattle does. */
+function game(party: Party = customParty(), battleId = 'gravewatch_ford'): GameState {
+  const st = newGameState(story, { seed: 99, party });
+  ensureWorldFlags(st.story, world);
+  fillDefaults(story, st.story);
+  holdBattle(st, battleId);
+  return st;
+}
+
+const gold = (st: GameState): number => Number(st.story.flags.gold);
+const unitIds = (st: GameState): string[] => partyUnitDefs(st.party).map((d) => d.id);
+
+/** End the battle by hand: every foe down (a win) or every hero down (a loss). */
+function finish(b: Battle, won: boolean): void {
+  for (const u of b.units) {
+    if ((u.side === 'monsters') === won) {
+      u.hp = -1;
+      u.down = true;
+    }
+  }
+  expect(b.outcome()).toBe(won ? 'haterades' : 'monsters');
+}
+
+function ford(st: GameState): Battle {
+  return startFieldBattle('gravewatch_ford', st.party, 'normal', 1);
+}
+
+describe('battle aftermath: the ford', () => {
+  it('given a win with one hero down, then XP goes only to heroes standing, and the downed hero wakes at 1 HP', () => {
+    const st = game();
+    const before = st.party.members.map((m) => m.xp);
+    const b = ford(st);
+    const ids = unitIds(st);
+    const down = b.unit(ids[0]);
+    down.hp = -3;
+    down.down = true;
+    const hurt = b.unit(ids[1]);
+    hurt.hp = 4;
+    finish(b, true);
+    const r = battleAftermath(st, story, world, 'gravewatch_ford', b.outcome(), b);
+    const xp = r.state.party.members.map((m) => m.xp);
+    expect(xp[0]).toBe(before[0]);
+    for (let i = 1; i < xp.length; i++) expect(xp[i]).toBe(before[i] + FORD.xpEach);
+    expect(r.state.party.members[0].hp).toBe(1);
+    expect(r.state.party.members[1].hp).toBe(4);
+    expect(r.won).toBe(true);
+    expect(r.state.victories).toEqual({ gravewatch_ford: 1 });
+  });
+
+  it('given a win, then the gold comes once, the ford is cleared, the held battle is released, and the input is not changed', () => {
+    const st = game();
+    const copy = JSON.parse(JSON.stringify(st));
+    const b = ford(st);
+    finish(b, true);
+    const r = battleAftermath(st, story, world, 'gravewatch_ford', 'haterades', b);
+    expect(gold(r.state)).toBe(gold(st) + FORD.gold);
+    expect(r.state.log.filter((l) => l.includes(`+${FORD.gold} gp`))).toHaveLength(1);
+    expect(r.state.story.flags.ford_cleared).toBe(true);
+    expect(r.state.pendingBattle).toBeUndefined();
+    expect('pendingBattle' in r.state).toBe(false);
+    expect(r.state.log.at(-1)).toBe(`Gravewatch Ford: victory in round ${b.round}.`);
+    expect(r.headline).toBe('Gravewatch Ford is clear.');
+    expect(r.lines).toContain(`Each hero still standing gains ${FORD.xpEach} XP.`);
+    expect(r.lines).toContain(`The party finds ${FORD.gold} gp on the riverbank.`);
+    // Pure: the state passed in is untouched.
+    expect(st).toEqual(copy);
+    expect(r.state).not.toBe(st);
+  });
+
+  it('given a second win, then victories count 2 and the gold comes again (one payment per win)', () => {
+    let st = game();
+    let b = ford(st);
+    finish(b, true);
+    st = battleAftermath(st, story, world, 'gravewatch_ford', 'haterades', b).state;
+    const mid = gold(st);
+    b = ford(st);
+    finish(b, true);
+    const r = battleAftermath(st, story, world, 'gravewatch_ford', 'haterades', b);
+    expect(r.state.victories.gravewatch_ford).toBe(2);
+    expect(gold(r.state)).toBe(mid + FORD.gold);
+  });
+
+  it('given a defeat, then no XP, no gold, no victory, every hero wakes at 1 HP and the held battle is released', () => {
+    const st = game();
+    const b = ford(st);
+    finish(b, false);
+    const r = battleAftermath(st, story, world, 'gravewatch_ford', b.outcome(), b);
+    expect(r.won).toBe(false);
+    expect(r.state.party.members.map((m) => m.xp)).toEqual(st.party.members.map((m) => m.xp));
+    expect(r.state.party.members.map((m) => m.hp)).toEqual(st.party.members.map(() => 1));
+    expect(gold(r.state)).toBe(gold(st));
+    expect(r.state.victories).toEqual({});
+    expect(r.state.story.flags.ford_cleared).not.toBe(true);
+    expect(r.state.pendingBattle).toBeUndefined();
+    expect(r.headline).toBe('The fight at Gravewatch Ford is lost.');
+    expect(r.lines[0]).toMatch(/pulls back across the river/);
+    expect(r.lines.some((l) => /XP|level up/.test(l))).toBe(false);
+    expect(r.state.log.at(-1)).toBe(`Gravewatch Ford: defeat in round ${b.round}.`);
+  });
+
+  it('a hero left at camp with 0 HP gets no XP but wakes at 1 HP', () => {
+    const st = game();
+    st.party.members[2].hp = 0;
+    const b = ford(st);
+    expect(b.units.some((u) => u.id === unitIds(st)[2])).toBe(false);
+    finish(b, true);
+    const r = battleAftermath(st, story, world, 'gravewatch_ford', 'haterades', b);
+    expect(r.state.party.members[2].xp).toBe(st.party.members[2].xp);
+    expect(r.state.party.members[2].hp).toBe(1);
+  });
+});
+
+describe('battle aftermath: level-up line', () => {
+  it('given heroes close to the next level, when the win pushes them over, then the result names them', () => {
+    const st = game();
+    st.party.members[0].xp = xpForLevel(4) - 1;
+    st.party.members[1].xp = xpForLevel(4) - 1;
+    const b = ford(st);
+    const down = b.unit(unitIds(st)[1]);
+    down.hp = -1;
+    down.down = true;
+    finish(b, true);
+    const r = battleAftermath(st, story, world, 'gravewatch_ford', 'haterades', b);
+    const first = st.party.members[0].name.split(' ')[0];
+    expect(r.levelUp).toEqual([st.party.members[0].name]);
+    expect(r.lines.at(-1)).toBe(`Ready to level up: ${first}. Open the menu, then Party.`);
+  });
+
+  it('given a defeat, then no level-up line even when a hero already has the XP', () => {
+    const st = game();
+    st.party.members[0].xp = xpForLevel(4);
+    const b = ford(st);
+    finish(b, false);
+    const r = battleAftermath(st, story, world, 'gravewatch_ford', 'monsters', b);
+    expect(r.levelUp).toEqual([]);
+    expect(r.lines.some((l) => l.startsWith('Ready to level up'))).toBe(false);
+  });
+});
+
+describe('battle aftermath: the duel', () => {
+  const duel = (st: GameState): Battle => startFieldBattle('market_duel', st.party, 'normal', 3);
+
+  it('given a duel win with a 100 gp wager, then the story pays the wager once, sets the result, and every standing hero gets the duel XP', () => {
+    const st = game(customParty(), 'market_duel');
+    st.story.flags.duel_wager = 100;
+    const b = duel(st);
+    expect(b.units.filter((u) => u.side === 'haterades')).toHaveLength(1);
+    finish(b, true);
+    const r = battleAftermath(st, story, world, 'market_duel', 'haterades', b);
+    expect(r.state.story.flags.duel_result).toBe('won');
+    expect(r.state.story.flags.theodogre_axe).toBe('held');
+    expect(gold(r.state)).toBe(gold(st) + 100);
+    expect(r.state.party.members.map((m) => m.xp)).toEqual(st.party.members.map((m) => m.xp + DUEL.xpEach));
+    expect(r.state.victories).toEqual({ market_duel: 1 });
+    expect(r.headline).toBe('You win the duel.');
+    expect(r.lines).toContain(`Each hero still standing gains ${DUEL.xpEach} XP.`);
+    expect(r.lines.some((l) => l.includes('yields') || l.includes('falls'))).toBe(true);
+    expect(r.state.pendingBattle).toBeUndefined();
+  });
+
+  it('given a duel loss with a wager, then the story takes the wager and sets the result to lost, with no XP', () => {
+    const st = game(customParty(), 'market_duel');
+    st.story.flags.duel_wager = 100;
+    const b = duel(st);
+    finish(b, false);
+    const r = battleAftermath(st, story, world, 'market_duel', 'monsters', b);
+    expect(r.state.story.flags.duel_result).toBe('lost');
+    expect(gold(r.state)).toBeLessThan(gold(st));
+    expect(r.state.party.members.map((m) => m.xp)).toEqual(st.party.members.map((m) => m.xp));
+    expect(r.headline).toBe('You lose the duel.');
+    expect(r.state.party.members.every((m) => m.hp >= 1)).toBe(true);
+  });
+
+  it('story dice for the result use the run counter, so the same state gives the same result', () => {
+    const st = game(customParty(), 'market_duel');
+    const b = duel(st);
+    finish(b, true);
+    const a = battleAftermath(st, story, world, 'market_duel', 'haterades', b);
+    const c = battleAftermath(st, story, world, 'market_duel', 'haterades', b);
+    expect(c.state).toEqual(a.state);
+    expect(c.lines).toEqual(a.lines);
+  });
+});
+
+describe('XP for a level', () => {
+  for (const [name, party] of [['suggested', customParty], ['premade Haterades', (): Party => ({ mode: 'haterades', members: premadeParty(), bag: {} })]] as const) {
+    it(`given the ${name} party wins the duel and then the ford with everyone standing, then every hero can reach level 4`, () => {
+      let st = game(party(), 'market_duel');
+      expect(st.party.members.every((m) => m.level === 3 && m.xp === xpForLevel(3))).toBe(true);
+      let b = startFieldBattle('market_duel', st.party, 'normal', 5);
+      finish(b, true);
+      st = battleAftermath(st, story, world, 'market_duel', 'haterades', b).state;
+      expect(st.party.members.some((m) => canLevelUp(m))).toBe(false);
+      holdBattle(st, 'gravewatch_ford');
+      b = ford(st);
+      finish(b, true);
+      const r = battleAftermath(st, story, world, 'gravewatch_ford', 'haterades', b);
+      for (const m of r.state.party.members) expect(canLevelUp(m), m.name).toBe(true);
+      expect(r.levelUp).toEqual(r.state.party.members.map((m) => m.name));
+    });
+  }
+
+  it('the duel and the ford together give exactly one level of XP at level 3 (3000 XP)', () => {
+    expect(DUEL.xpEach + FORD.xpEach).toBe(xpForLevel(4) - xpForLevel(3));
+  });
+});
+
+describe('replaceState', () => {
+  it('copies the new state into the live object and drops keys the new state lacks', () => {
+    const live = game();
+    const party = live.party;
+    const next = JSON.parse(JSON.stringify(live)) as GameState;
+    delete next.pendingBattle;
+    next.victories.gravewatch_ford = 1;
+    replaceState(live, next);
+    expect(live).toEqual(next);
+    expect('pendingBattle' in live).toBe(false);
+    expect(live.party).not.toBe(party);
+  });
+
+  it('works through a session update, so listeners hear the change once', () => {
+    const s = new Session(game(), story);
+    let heard = 0;
+    s.on(() => heard++);
+    const b = ford(s.state);
+    finish(b, true);
+    const r = battleAftermath(s.state, story, world, 'gravewatch_ford', 'haterades', b);
+    s.update((st) => replaceState(st, r.state));
+    expect(heard).toBe(1);
+    expect(s.state.victories.gravewatch_ford).toBe(1);
+    expect(s.state.pendingBattle).toBeUndefined();
+  });
+});
