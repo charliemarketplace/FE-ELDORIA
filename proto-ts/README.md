@@ -22,9 +22,10 @@ npm run build      # static site in dist/
 - 5-ft step: one square, never provokes, and still allows a full attack. Withdraw: double move, the start square does not provoke.
 - Tap a red foe for the forecast, then tap again or press Confirm. Full attack is on when it gives more attacks.
 - Spell: Tamsin casts Grease, Ilsabet casts Magic Missile and Web. Fire flask: Pell throws alchemist's fire.
-- Tap a closed door next to you to open it. Tap the palisade next to you to smash it.
+- Tap a closed door next to you to open it: the ferryman's shed west of the river, or the graveyard gate. Tap the palisade next to you to smash it.
 - Undo takes back moves until a die is rolled. Auto turn lets the AI play the current Haterade.
-- Zoom: pinch or drag on a phone, mouse wheel or the + and - buttons on a desktop. On a phone the map zooms to the move range at the start of each turn.
+- Zoom: pinch or drag on a phone, mouse wheel or the + and - buttons on a desktop. On a phone the map zooms to the move range at the start of each turn. A phone held sideways gets the map on the left and the controls on the right.
+- Warnings about attacks of opportunity show right under the action title, and Confirm reads "Confirm: provokes".
 
 ## Rules in the core (src/rules, no rendering)
 
@@ -53,6 +54,7 @@ Stats: `src/data/haterades-l3.json` comes from `roll20/npcs/build.py` in dnd-eld
 
 - `tests/map.test.ts`: every square has a known terrain, every unit starts on its own passable square, the bridge is the only crossing.
 - `tests/rules.test.ts`: dice, movement costs, line of sight, crits, sneak attack, concealment, paralysis, range.
+- `tests/layout.test.ts`: desktop, portrait and landscape layouts; squares at least 44 px on a phone at the start of a turn.
 - `tests/house-rules.test.ts`: one test for each house rule in `src/rules/houseRules.ts`.
 - `tests/golden.test.ts`: seed 20261211 plays a full AI-vs-AI fight and must end in the recorded state hash.
 

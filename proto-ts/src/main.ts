@@ -4,7 +4,7 @@ import { DEFAULT_SEED, newBattle } from './scenario';
 
 const params = new URLSearchParams(location.search);
 const seed = Number(params.get('seed') ?? DEFAULT_SEED);
-const layout = layoutFor(window.innerWidth, window.innerHeight);
+let layout = layoutFor(window.innerWidth, window.innerHeight);
 
 const game = new Phaser.Game({
   type: Phaser.AUTO,
@@ -17,3 +17,17 @@ const game = new Phaser.Game({
   render: { antialias: true },
 });
 game.scene.add('battle', BattleScene, true, { battle: newBattle(seed), layout });
+
+// Turning a phone switches between the portrait and landscape layouts. The battle carries on.
+let pending = 0;
+window.addEventListener('resize', () => {
+  clearTimeout(pending);
+  pending = window.setTimeout(() => {
+    const next = layoutFor(window.innerWidth, window.innerHeight);
+    if (next.kind === layout.kind && next.w === layout.w && next.h === layout.h) return;
+    layout = next;
+    const scene = game.scene.getScene('battle') as BattleScene;
+    game.scale.setGameSize(layout.w, layout.h);
+    scene.scene.restart({ battle: scene.battle, layout });
+  }, 250);
+});

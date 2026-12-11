@@ -14,6 +14,7 @@ const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PAT
 const views = [
   { name: 'desktop', viewport: { width: 1280, height: 900 }, touch: false },
   { name: 'phone', viewport: { width: 390, height: 844 }, touch: true, deviceScaleFactor: 3 },
+  { name: 'landscape', viewport: { width: 844, height: 390 }, touch: true, deviceScaleFactor: 3 },
 ];
 
 for (const v of views) {

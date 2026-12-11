@@ -2,7 +2,8 @@ import Phaser from 'phaser';
 import { TerrainId } from '../rules/terrain';
 
 /** Placeholder art, drawn in code. Original shapes only; no copied game assets. */
-export const TILE = 48;
+export { TILE } from './layout';
+import { TILE } from './layout';
 export const HATERADE_GREEN = 0x9be22d; // the crew's acid-green sashes
 
 /** Small deterministic noise so tiles vary but every load looks the same. */
