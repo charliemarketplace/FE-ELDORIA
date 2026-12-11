@@ -29,4 +29,6 @@ await page.screenshot({ path: `${out}/phone-23-duel-result.png` });
 console.log('outcome', o, 'duel_result', await page.evaluate(() => window.__eldoria.session.state.story.flags.duel_result));
 console.log('result text', await page.locator('[data-testid="battle-result"]').innerText());
 console.log('errors', errs);
+const duelResult = await page.evaluate(() => window.__eldoria.session.state.story.flags.duel_result);
+if (errs.length || !duelResult || duelResult === 'none') process.exitCode = 1;
 await browser.close();
