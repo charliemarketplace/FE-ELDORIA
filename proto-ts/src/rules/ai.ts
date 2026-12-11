@@ -1,5 +1,5 @@
 import { Battle } from './battle';
-import { adjacent, DIRS, key, Pos, Reach, samePos } from './grid';
+import { adjacent, DIRS, distanceSquares, key, Pos, Reach, samePos } from './grid';
 import { Attack, Unit } from './units';
 
 /**
@@ -28,11 +28,26 @@ export function takeAiTurn(b: Battle): void {
       return;
     }
   }
-  if (!castSpell(b, u)) fight(b, u);
+  if (holdsGround(b, u)) {
+    attackInReach(b, u);
+  } else if (!castSpell(b, u) && !throwFire(b, u)) fight(b, u);
   b.exec({ t: 'end' });
 }
 
 const foesOf = (b: Battle, u: Unit): Unit[] => b.foesOf(u);
+
+/** A guard (the mummy) stays put until a foe comes close or something hurts it. */
+const holdsGround = (b: Battle, u: Unit): boolean =>
+  u.guardsWithin !== undefined && u.hp === u.maxHp && !foesOf(b, u).some((f) => distanceSquares(f.pos, u.pos) <= u.guardsWithin!);
+
+/** Attack a foe already in reach, with a full attack when it helps. */
+function attackInReach(b: Battle, u: Unit): void {
+  const melee = u.attacks.findIndex((a) => a.mode === 'melee');
+  if (melee < 0) return;
+  const a = u.attacks[melee];
+  const t = pickTarget(b, u, foesOf(b, u).filter((f) => b.canAttack(u, f, a)), a);
+  if (t) b.exec({ t: 'attack', target: t.id, weapon: melee, full: b.canFullAttack(u) && b.fullAttackHelps(u, a) });
+}
 const engagedAt = (b: Battle, u: Unit, p: Pos): boolean => foesOf(b, u).some((f) => adjacent(f.pos, p));
 
 /** Ilsabet and Tamsin: Web or Grease on a cluster of foes with no allies in it, else Magic Missile. */
@@ -66,6 +81,25 @@ function castSpell(b: Battle, u: Unit): boolean {
     }
   }
   return false;
+}
+
+/**
+ * Alchemist's fire at a foe that fire hurts most (vulnerable to fire) or that shrugs off weapons (damage reduction),
+ * when at most one ally stands next to it to take the splash.
+ */
+function throwFire(b: Battle, u: Unit): boolean {
+  if (!(u.alchemistsFire ?? 0) || !b.canStandard(u)) return false;
+  const pick = () =>
+    foesOf(b, u)
+      .filter((f) => (f.vulnerableToFire || (f.damageReduction ?? 0) > 0) && b.canThrow(u, f.pos))
+      .filter((f) => b.living(u.side).filter((a) => a.id !== u.id && adjacent(a.pos, f.pos)).length <= 1)
+      .sort((x, y) => x.hp - y.hp || x.id.localeCompare(y.id))[0];
+  if (!pick()) return false;
+  stepOutOfReach(b, u);
+  const t = pick();
+  if (!t) return false;
+  b.exec({ t: 'throw', at: t.pos });
+  return true;
 }
 
 /** A 5-foot step to a square no foe threatens, before shooting or casting. */
@@ -104,7 +138,7 @@ function fight(b: Battle, u: Unit): void {
       const p = o.path[o.path.length - 1];
       for (const f of foes) {
         if (!adjacent(p, f.pos)) continue;
-        const score = squareScore(b, u, p, f) - pathPenalty(o);
+        const score = squareScore(b, u, p, f) - pathPenalty(b, u, o);
         if (!best || score > best.score) best = { pos: p, score };
       }
     }
@@ -124,7 +158,7 @@ function fight(b: Battle, u: Unit): void {
       const p = o.path[o.path.length - 1];
       return !engagedAt(b, u, p) && !o.provokers.length && foes.some((f) => ranged.some(({ a }) => b.canAttack(u, f, a, p)));
     });
-    spots.sort((x, y) => pathPenalty(x) - pathPenalty(y) || x.cost - y.cost);
+    spots.sort((x, y) => pathPenalty(b, u, x) - pathPenalty(b, u, y) || x.cost - y.cost);
     if (spots.length) {
       b.exec({ t: 'move', to: spots[0].path[spots[0].path.length - 1], avoid: true });
       if (u.down || u.paralyzedRounds > 0) return;
@@ -197,7 +231,7 @@ function closer(b: Battle, u: Unit): Pos | null {
     const p = o.path[o.path.length - 1];
     if (!(far(p) < now)) continue;
     const sticky = b.field(p).web || b.field(p).grease ? 3 : 0;
-    const score = far(p) + pathPenalty(o) * 0.25 + sticky;
+    const score = far(p) + pathPenalty(b, u, o) * 0.25 + sticky;
     if (!best || score < best.score || (score === best.score && key(p) < key(best.pos))) best = { pos: p, score };
   }
   return best?.pos ?? null;
@@ -210,7 +244,20 @@ function openDoor(b: Battle, u: Unit): void {
   if (door) b.exec({ t: 'door', at: door });
 }
 
-const pathPenalty = (o: Reach): number => o.provokers.length * 8 + o.hazards * 5 + o.cost * 0.1;
+/**
+ * Cost of a route: each attack of opportunity on it counts 8, plus up to 30 more for a foe whose one hit
+ * would take most of the mover's hit points. Then hazards and distance.
+ */
+function pathPenalty(b: Battle, u: Unit, o: Reach): number {
+  let aoo = 0;
+  for (const id of o.provokers) {
+    const f = b.unit(id);
+    const a = f.attacks.find((x) => x.mode === 'melee');
+    const avg = a ? (a.dice.count * (a.dice.sides + 1)) / 2 + a.dmgMod : 0;
+    aoo += 8 + 30 * Math.min(1, avg / Math.max(1, u.hp));
+  }
+  return aoo + o.hazards * 5 + o.cost * 0.1;
+}
 
 function shoot(b: Battle, u: Unit, ranged: Array<{ a: Attack; i: number }>): boolean {
   if (!b.canStandard(u)) return false;
@@ -242,7 +289,8 @@ function pickTarget(b: Battle, u: Unit, foes: Unit[], a: Attack): Unit | undefin
     const fc = b.forecast(u, f, a, false);
     return (fc.hitPct * (fc.min + fc.max)) / 2;
   };
-  return [...foes].sort((x, y) => x.hp - y.hp || value(y) - value(x) || x.id.localeCompare(y.id))[0];
+  const helpless = (f: Unit) => (f.paralyzedRounds > 0 ? 1 : 0);
+  return [...foes].sort((x, y) => helpless(y) - helpless(x) || x.hp - y.hp || value(y) - value(x) || x.id.localeCompare(y.id))[0];
 }
 
 /** Play the fight to the end with both sides on the AI. Returns the outcome. */

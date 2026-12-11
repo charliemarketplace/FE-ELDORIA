@@ -11,7 +11,7 @@ import './ui/characters.css';
 import './ui/dialogue.css';
 import { BattleScene, layoutFor, type BattleHooks } from './game/BattleScene';
 import { WorldScene, type WorldHooks } from './game/WorldScene';
-import { DEFAULT_SEED, newBattle } from './scenario';
+import { DEFAULT_SEED, isFight, newBattle } from './scenario';
 import type { Battle, Outcome } from './rules/battle';
 import { buildStory } from './story/load';
 import { fire, refreshQuests } from './story/engine';
@@ -44,7 +44,7 @@ import { openCutscene } from './ui/cutsceneView';
 
 const params = new URLSearchParams(location.search);
 const seedParam = params.get('seed');
-const layout = layoutFor(window.innerWidth, window.innerHeight);
+let layout = layoutFor(window.innerWidth, window.innerHeight);
 
 const game = new Phaser.Game({
   type: Phaser.AUTO,
@@ -58,10 +58,30 @@ const game = new Phaser.Game({
 });
 
 if (params.get('mode') === 'battle') {
-  game.scene.add('battle', BattleScene, true, { battle: newBattle(Number(seedParam ?? DEFAULT_SEED)), layout });
+  // The plain prototype: ?seed=N, ?fight=ghouls|mummy (default the ghoul fight, as the golden test and scripts expect).
+  const fightParam = params.get('fight');
+  const fight = isFight(fightParam) ? fightParam : 'ghouls';
+  game.scene.add('battle', BattleScene, true, { battle: newBattle(Number(seedParam ?? DEFAULT_SEED), fight), layout, fight });
 } else {
   boot();
 }
+
+// Turning a phone switches between the portrait and landscape layouts, in the plain battle and in the game's battles.
+// The battle scene restarts with the new layout and the same Battle object, fight, hooks, looks and Avoid AoO setting.
+// The field (WorldScene) sizes its own canvas on resize and is left alone here.
+let pendingResize = 0;
+window.addEventListener('resize', () => {
+  clearTimeout(pendingResize);
+  pendingResize = window.setTimeout(() => {
+    const next = layoutFor(window.innerWidth, window.innerHeight);
+    if (next.kind === layout.kind && next.w === layout.w && next.h === layout.h) return;
+    layout = next;
+    const scene = game.scene.getScene('battle') as BattleScene | null;
+    if (!scene || !game.scene.isActive('battle')) return; // the next battle starts with the new layout
+    game.scale.setGameSize(layout.w, layout.h);
+    scene.scene.restart(scene.restartData(layout));
+  }, 250);
+});
 
 type Mode = 'title' | 'field' | 'battle';
 
@@ -449,6 +469,9 @@ function boot(): void {
     else s.unlock(...battle.units.filter((u) => u.side !== 'haterades').map((u) => monsterEntryId(u.race)));
     game.scene.sleep('world');
     if (game.scene.getScene('battle')) game.scene.remove('battle');
+    // The field gives back the canvas size it found, which may be from before the window last changed shape.
+    layout = layoutFor(window.innerWidth, window.innerHeight);
+    if (game.scale.width !== layout.w || game.scale.height !== layout.h) game.scale.setGameSize(layout.w, layout.h);
     const hooks: BattleHooks = {
       event: (name) => tut(name as TutorialEvent),
       end: (outcome, b) => endBattle(battleId, outcome, b),

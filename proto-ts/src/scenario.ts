@@ -1,7 +1,19 @@
 import { Battle } from './rules/battle';
 import { GRAVEWATCH_FORD } from './data/maps';
-import { SCENARIO_UNITS } from './data/roster';
+import { MUMMY_UNITS, SCENARIO_UNITS } from './data/roster';
 
 export const DEFAULT_SEED = 20261211;
 
-export const newBattle = (seed = DEFAULT_SEED): Battle => new Battle(GRAVEWATCH_FORD, SCENARIO_UNITS, seed);
+/** The fights at Gravewatch Ford, in the order they are played. */
+export const FIGHTS = {
+  ghouls: { name: 'Ghouls at the ford', units: SCENARIO_UNITS },
+  mummy: { name: 'The mummy wakes', units: MUMMY_UNITS },
+} as const;
+export type FightId = keyof typeof FIGHTS;
+
+export const isFight = (id: string | null): id is FightId => id !== null && id in FIGHTS;
+
+export const newBattle = (seed = DEFAULT_SEED, fight: FightId = 'ghouls'): Battle => new Battle(GRAVEWATCH_FORD, FIGHTS[fight].units, seed);
+
+/** Which fight the button after a battle starts: the mummy after a won ghoul fight, else the same fight again. */
+export const nextFight = (fight: FightId, outcome: string | null): FightId => (fight === 'ghouls' && outcome === 'haterades' ? 'mummy' : fight);

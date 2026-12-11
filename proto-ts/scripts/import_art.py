@@ -21,6 +21,7 @@ UNITS = {
     'tamsin-reyl': 'npcs/major',
     'ilsabet-marrow': 'npcs/major',
     'ghoul': 'npcs/enemies',
+    'mummy': 'npcs/enemies',
 }
 SPRITE_H = 168  # 3x a 56-px standee on a 48-px tile
 PORTRAIT = 192

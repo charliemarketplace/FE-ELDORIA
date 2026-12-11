@@ -53,6 +53,8 @@ export interface AttackResult {
   hit: boolean;
   /** Set when a hit was lost to concealment. */
   missChance?: { chance: number; roll: number };
+  /** Damage stopped by the target's damage reduction. */
+  reduced?: number;
   critThreat: boolean;
   critConfirmed: boolean;
   damageRolls: number[];
@@ -84,6 +86,8 @@ export type BattleEvent =
 export interface Setup {
   def: UnitDef;
   pos: Pos;
+  /** Hit points at the start, when lower than full (a creature carried over from an earlier fight). */
+  hp?: number;
 }
 
 export interface Forecast {
@@ -150,7 +154,11 @@ export class Battle {
   constructor(map: GridMap, readonly setup: Setup[], readonly seed: number) {
     this.map = map.clone();
     this.rng = new Rng(seed);
-    this.units = setup.map((s) => makeUnit(s.def, s.pos));
+    this.units = setup.map((s) => {
+      const u = makeUnit(s.def, s.pos);
+      if (s.hp !== undefined) u.hp = Math.min(u.maxHp, s.hp);
+      return u;
+    });
     const rolls = rollInitiative(this.units, this.rng);
     this.order = rolls.map((r) => r.id);
     this.say(`Initiative: ${rolls.map((r) => `${this.unit(r.id).short} ${r.total}`).join(', ')}`);
@@ -505,6 +513,7 @@ export class Battle {
           this.budget.standard = false;
         }
         if (a.mode !== 'melee') this.provoke(u, 'shooting in melee');
+        if (u.paralyzedRounds > 0 && !u.down) this.say(`${u.short} is paralyzed and loses the ${c.full ? 'full attack' : 'attack'} with the ${a.name}`);
         if (u.down || u.paralyzedRounds > 0) break;
         for (const step of this.routine(u, a, c.full)) {
           if (target.down) break;
@@ -631,20 +640,24 @@ export class Battle {
     return true;
   }
 
-  private save(u: Unit, kind: 'ref' | 'fort', dc: number, what: string): boolean {
+  private save(u: Unit, kind: 'ref' | 'fort' | 'will', dc: number, what: string): boolean {
     const roll = this.rng.d20();
-    const bonusV = kind === 'ref' ? u.ref : u.fort;
+    const bonusV = u[kind];
     const res = roll + bonusV;
     const ok = roll !== 1 && (roll === 20 || res >= dc);
-    this.say(`${u.short} ${kind === 'ref' ? 'Reflex' : 'Fortitude'} save vs ${what}: ${roll}${sgn(bonusV)} = ${res} vs DC ${dc}, ${ok ? 'saved' : 'failed'}`);
+    const name = { ref: 'Reflex', fort: 'Fortitude', will: 'Will' }[kind];
+    this.say(`${u.short} ${name} save vs ${what}: ${roll}${sgn(bonusV)} = ${res} vs DC ${dc}, ${ok ? 'saved' : 'failed'}`);
     return ok;
   }
 
   private hurt(u: Unit, dice: DiceExpr, cause: string): number {
     const r = rollDice(this.rng, dice);
-    const dmg = Math.max(1, r.total);
+    const base = Math.max(1, r.total);
+    // SRD vulnerability to fire: half again as much (+50%) fire damage.
+    const vulnerable = !!u.vulnerableToFire && cause.startsWith('fire');
+    const dmg = vulnerable ? Math.floor(base * 1.5) : base;
     u.hp -= dmg;
-    this.say(`${u.short} takes ${dmg} ${cause} damage`);
+    this.say(`${u.short} takes ${dmg} ${cause} damage${vulnerable ? ` (${base} +50%, vulnerable to fire)` : ''}`);
     this.emit({ kind: 'damage', unit: u.id, amount: dmg, cause });
     if (u.hp <= 0) this.down(u);
     return dmg;
@@ -751,8 +764,9 @@ export class Battle {
     const pbs = a.mode !== 'melee' && u.feats.includes('Point Blank Shot') && distanceFeet(u.pos, target.pos) <= 30 ? 1 : 0;
     const flat = a.dmgMod + pbs;
     const sneak = this.sneakApplies(u, target, a) ? u.sneakAttack! : null;
-    const min = Math.max(1, a.dice.count + flat + (sneak ? sneak.count : 0));
-    const max = Math.max(1, a.dice.count * a.dice.sides + flat + (sneak ? sneak.count * sneak.sides : 0));
+    const dr = target.damageReduction ?? 0;
+    const min = Math.max(0, Math.max(1, a.dice.count + flat + (sneak ? sneak.count : 0)) - dr);
+    const max = Math.max(0, Math.max(1, a.dice.count * a.dice.sides + flat + (sneak ? sneak.count * sneak.sides : 0)) - dr);
     const critText = target.type === 'undead' ? 'no crits (undead)' : `${a.crit.threat < 20 ? `${a.crit.threat}-20` : '20'}/x${a.crit.mult}`;
     return {
       bonus: bonusV, ac, need, hitPct, odds: `needs ${need}+ (${hitPct}%)`, min, max, mods, acMods, concealment,
@@ -801,8 +815,15 @@ export class Battle {
         dmg += s.total;
       }
       res.damage = Math.max(1, dmg); // SRD: a hit always deals at least 1 damage
+      if (target.damageReduction) {
+        // SRD damage reduction: subtract from each weapon hit; it can bring the damage to 0.
+        res.reduced = Math.min(res.damage, target.damageReduction);
+        res.damage -= res.reduced;
+      }
       target.hp -= res.damage;
-      if (target.hp <= 0) {
+      if (res.damage === 0) {
+        // SRD: an effect that rides on damage does not happen when DR stops all of it.
+      } else if (target.hp <= 0) {
         target.down = true;
         target.stuck = false;
         res.downed = true;
@@ -908,6 +929,7 @@ export class Battle {
     this.budget.standard = false;
     u.alchemistsFire = (u.alchemistsFire ?? 0) - 1;
     this.provoke(u, 'throwing');
+    if (u.paralyzedRounds > 0 && !u.down) this.say(`${u.short} is paralyzed and loses the alchemist's fire throw`);
     if (u.down || u.paralyzedRounds > 0) return;
     const t = this.unitAt(at);
     const att = { ...ALCH_FIRE, bonus: u.attacks.find((a) => a.mode !== 'melee')?.bonus ?? u.attacks[0].bonus }; // ranged attack bonus
@@ -997,7 +1019,26 @@ export class Battle {
       u.prone = true;
       this.emit({ kind: 'status', unit: u.id, text: 'Falls prone' });
     }
+    if (!u.down) this.faceDespair(u);
     if (u.paralyzedRounds > 0) this.say(`${u.short} is paralyzed (${u.paralyzedRounds} round${u.paralyzedRounds > 1 ? 's' : ''} left)`);
+  }
+
+  /**
+   * SRD mummy despair: a creature that sees a foe with despair makes one Will save. On a failure it is
+   * paralyzed with fear for the rolled rounds. Either way it does not face that foe's despair again in this battle.
+   */
+  private faceDespair(u: Unit): void {
+    for (const f of this.foesOf(u)) {
+      if (!f.despair || u.despairFaced.includes(f.id)) continue;
+      if (!lineOfSight(this.map, u.pos, f.pos)) continue;
+      u.despairFaced.push(f.id);
+      if (!this.save(u, 'will', f.despair.dc, `${f.short}'s despair`)) {
+        const rounds = rollDice(this.rng, f.despair.duration).total;
+        u.paralyzedRounds = Math.max(u.paralyzedRounds, rounds);
+        this.say(`${u.short} is paralyzed with fear for ${rounds} round${rounds > 1 ? 's' : ''}`);
+        this.emit({ kind: 'status', unit: u.id, text: 'Paralyzed with fear' });
+      }
+    }
   }
 
   /** Start of a round: spell durations run down and fire spreads (HR-FIRE). */
@@ -1087,6 +1128,7 @@ function describe(u: Unit, t: Unit, r: AttackResult): string {
   if (!r.hit) return `${s}, miss`;
   s += r.critConfirmed ? ', critical hit' : ', hit';
   s += `, ${r.damage} damage`;
+  if (r.reduced) s += ` (${r.reduced} stopped by DR ${t.damageReduction}/-)`;
   if (r.sneak) s += ` (incl. sneak attack ${r.sneak.join('+')})`;
   if (r.downed) s += `. ${t.short} is down`;
   if (r.paralysis?.immune) s += `. ${t.short} is immune to paralysis`;

@@ -844,6 +844,7 @@ export function toUnitDef(c: Character, gear: UnitGear = {}): UnitDef {
     speedFt: s.speed,
     fort: s.saves.fort.total,
     ref: s.saves.ref.total,
+    will: s.saves.will.total,
     feats,
     sneakAttack: s.sneakAttack ? parseDice(s.sneakAttack) : undefined,
     attacks: s.attacks.map((a) => toAttack(a)),

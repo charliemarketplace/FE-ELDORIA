@@ -2,7 +2,8 @@ import Phaser from 'phaser';
 import { TerrainId } from '../rules/terrain';
 
 /** Placeholder art, drawn in code. Original shapes only; no copied game assets. */
-export const TILE = 48;
+export { TILE } from './layout';
+import { TILE } from './layout';
 export const HATERADE_GREEN = 0x9be22d; // the crew's acid-green sashes
 
 /** Small deterministic noise so tiles vary but every load looks the same. */
@@ -147,6 +148,13 @@ export function makeUnitTexture(scene: Phaser.Scene, key: string, side: 'haterad
     g.fillStyle(0xf4e04d).fillCircle(c - 7, c - 5, 3).fillCircle(c + 7, c - 5, 3);
     g.lineStyle(2, 0x3b2f4f).lineBetween(c - 8, c + 8, c + 8, c + 8);
     for (let x = -6; x <= 6; x += 4) g.lineBetween(c + x, c + 6, c + x, c + 10);
+  } else if (race === 'Mummy') {
+    // linen wrappings, with two dark eye slits
+    g.fillStyle(0xd8cfae).fillCircle(c, c, r);
+    g.lineStyle(3, 0x5b5137).strokeCircle(c, c, r - 1);
+    g.lineStyle(2, 0x9c916f);
+    for (const y of [-10, -3, 4, 11]) g.lineBetween(c - 15, c + y - 2, c + 15, c + y + 2);
+    g.fillStyle(0x1b1408).fillRect(c - 10, c - 6, 7, 3).fillRect(c + 3, c - 6, 7, 3);
   } else if (!/beetle/i.test(race)) {
     // A humanoid foe (a duelist, a guard): a dark red disc with a helmet band and a raised blade.
     g.fillStyle(0x7a2430).fillCircle(c, c, r);

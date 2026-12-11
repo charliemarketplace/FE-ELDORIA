@@ -65,6 +65,7 @@ export function theodogre(difficulty: 'story' | 'normal' | 'hard'): UnitDef {
     speedFt: 30,
     fort: 5,
     ref: 2,
+    will: 3, // fighter 3 base +1, Wis 10, Iron Will +2
     feats: ['Power Attack', 'Cleave', 'Improved Initiative', 'Iron Will', 'Great Fortitude'],
     attacks: [{ name: 'Greataxe', bonus, dice: parseDice('1d12'), dmgMod: 4, crit: parseCrit('x3'), mode: 'melee' }],
   };

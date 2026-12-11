@@ -52,8 +52,15 @@ export interface UnitDef {
   speedFt: number;
   fort: number;
   ref: number;
+  will: number;
   feats: string[];
   sneakAttack?: DiceExpr;
+  /** SRD damage reduction x/-: subtracted from each weapon hit. Energy (fire) and force (Magic Missile) ignore it. */
+  damageReduction?: number;
+  /** SRD vulnerability to fire: half again as much fire damage. */
+  vulnerableToFire?: boolean;
+  /** SRD mummy despair: each foe that sees it makes one Will save or is paralyzed with fear. */
+  despair?: { dc: number; duration: DiceExpr };
   attacks: Attack[];
   /** Full-round attack routine when the creature does not move (ghoul: bite and 2 claws). */
   fullAttack?: Attack[];
@@ -66,6 +73,8 @@ export interface UnitDef {
   art?: string;
   /** AI hint: stand and shoot when it can. */
   prefersRanged?: boolean;
+  /** AI hint: hold its ground until a foe comes within this many squares or it is hurt. */
+  guardsWithin?: number;
   /** Full hit points when the creature starts hurt (a hero carrying wounds from an earlier fight). Defaults to hp. */
   maxHp?: number;
 }
@@ -86,6 +95,8 @@ export interface Unit extends UnitDef {
   burning: boolean;
   /** Attacks of opportunity made since its last turn began. */
   aooUsed: number;
+  /** Ids of creatures whose despair it has already faced (SRD: immune for 24 hours after one save). */
+  despairFaced: string[];
 }
 
 export function makeUnit(def: UnitDef, pos: Pos): Unit {
@@ -102,6 +113,7 @@ export function makeUnit(def: UnitDef, pos: Pos): Unit {
     stuck: false,
     burning: false,
     aooUsed: 0,
+    despairFaced: [],
   };
 }
 
@@ -154,6 +166,7 @@ export function fromExport(n: ExportedNpc, extra: Partial<UnitDef> = {}): UnitDe
     speedFt: n.speed,
     fort: n.saves.fort,
     ref: n.saves.ref,
+    will: n.saves.will,
     feats,
     sneakAttack: n.sneakAttack ? parseDice(n.sneakAttack) : undefined,
     attacks: n.attacks.map((a) => ({

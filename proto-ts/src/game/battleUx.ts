@@ -1,39 +1,13 @@
 /**
  * Pure helpers for the battle screen (no Phaser, no DOM), so they can be unit tested:
- * the canvas layout, the phone HUD geometry, camera framing and which squares get an
+ * the portrait phone HUD geometry (the canvas layouts are in layout.ts), camera framing and which squares get an
  * attack-of-opportunity flag. src/game/BattleScene.ts draws with them.
  */
 import type { Pos } from '../rules/grid';
-
-const TILE = 48;
-const MAP_W = 16 * TILE;
-const MAP_H = 12 * TILE;
-
-export interface Layout {
-  w: number;
-  h: number;
-  mapH: number;
-  hudH: number;
-  phone: boolean;
-}
+import type { Layout } from './layout';
 
 /** Smallest HUD text on a phone, in css px. */
 export const PHONE_MIN_TEXT = 13;
-/** Phone HUD height: the full HUD with two log lines, and the shortest that still fits every control. */
-const HUD_FULL = 476;
-const HUD_MIN = 460;
-
-/**
- * Desktop: the whole map over a wide HUD. Phone (portrait): the canvas is as wide as the screen in css px,
- * so one game pixel is one css pixel and text sizes are real sizes; the map gets what the HUD leaves.
- */
-export function layoutFor(winW: number, winH: number): Layout {
-  if (winW / winH >= 0.8) return { w: MAP_W, h: MAP_H + 350, mapH: MAP_H, hudH: 350, phone: false };
-  const w = Math.max(320, Math.min(480, Math.round(winW)));
-  const h = Math.round((w * winH) / winW);
-  const hudH = Math.max(HUD_MIN, Math.min(HUD_FULL, h - 240));
-  return { w, h, mapH: h - hudH, hudH, phone: true };
-}
 
 /** A button, by its center, in HUD coordinates (or map-view coordinates for the overlay). */
 export interface Box {
@@ -73,9 +47,14 @@ export const COMMANDS: Array<[string, string]> = [
   ['undo', 'Undo'], ['confirm', 'Confirm'], ['end', 'End turn'], ['auto', 'Auto turn'],
 ];
 
-/** Where everything sits in the phone HUD. Every tap target is at least 44 px; every text at least 13 px. */
+/**
+ * Where everything sits in the portrait phone HUD (the HUD panel is under the map and as wide as the game).
+ * Every tap target is at least 44 px; every text at least 13 px.
+ */
 export function phoneHud(L: Layout): PhoneHud {
-  const W = L.w;
+  const W = L.hud.w;
+  const mapH = L.map.h;
+  const hudH = L.hud.h;
   const pad = 12;
   const avoidW = 156;
   const p = { x: pad, y: 54, size: 56 };
@@ -94,8 +73,8 @@ export function phoneHud(L: Layout): PhoneHud {
   const zs = 44, zg = 6, edge = 8;
   const overlay: Box[] = [['zoomOut', '−'], ['zoomIn', '+'], ['zoomFit', 'Fit']].map(([name, label], i) => ({
     name, label, w: zs, h: zs,
-    x: W - edge - zs / 2 - (2 - i) * (zs + zg),
-    y: L.mapH - edge - zs / 2,
+    x: L.map.w - edge - zs / 2 - (2 - i) * (zs + zg),
+    y: mapH - edge - zs / 2,
   }));
   const rows = Math.ceil(COMMANDS.length / cols);
   const logY = by0 + rows * (bh + gap) + 2;
@@ -118,7 +97,7 @@ export function phoneHud(L: Layout): PhoneHud {
     buttons,
     overlay,
     logY,
-    logLines: Math.max(1, Math.floor((L.hudH - logY - 2) / 16)),
+    logLines: Math.max(1, Math.floor((hudH - logY - 2) / 16)),
   };
 }
 

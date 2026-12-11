@@ -8,7 +8,7 @@ import { DEFAULT_SEED, newBattle } from '../src/scenario';
  * If a rules change moves this hash on purpose, run `npx vite-node scripts/simulate.ts`,
  * read the new log, and update the values here.
  */
-const GOLDEN = { outcome: 'haterades', rounds: 13, hash: 'f2e34ec3' };
+const GOLDEN = { outcome: 'haterades', rounds: 13, hash: '0b2467b7' };
 
 describe('golden replay', () => {
   it(`seed ${DEFAULT_SEED} ends in the recorded state`, () => {

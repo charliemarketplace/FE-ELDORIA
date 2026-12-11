@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { clampScroll, flagSquares, frameUnits, layoutFor, phoneHud, PHONE_MIN_TEXT } from '../src/game/battleUx';
+import { clampScroll, flagSquares, frameUnits, phoneHud, PHONE_MIN_TEXT } from '../src/game/battleUx';
+import { layoutFor } from '../src/game/layout';
 import type { Pos } from '../src/rules/grid';
 
 const TILE = 48;
@@ -20,8 +21,8 @@ describe('layoutFor', () => {
     expect(L.phone).toBe(true);
     expect(L.w).toBe(390);
     expect(L.h).toBe(844);
-    expect(L.mapH + L.hudH).toBe(L.h);
-    expect(L.mapH).toBeGreaterThan(300);
+    expect(L.map.h + L.hud.h).toBe(L.h);
+    expect(L.map.h).toBeGreaterThan(300);
   });
 
   it('keeps the canvas aspect equal to the window on other phones', () => {
@@ -30,15 +31,16 @@ describe('layoutFor', () => {
       expect(L.phone).toBe(true);
       expect(Math.abs(L.w / L.h - w / h)).toBeLessThan(0.01);
       expect(L.w / w).toBeLessThanOrEqual(1); // never scaled down: text keeps its size or grows
-      expect(L.mapH).toBeGreaterThanOrEqual(200);
+      expect(L.map.h).toBeGreaterThanOrEqual(200);
     }
   });
 
   it('keeps the wide desktop layout', () => {
     const L = layoutFor(1280, 800);
     expect(L.phone).toBe(false);
+    expect(L.kind).toBe('desktop');
     expect(L.w).toBe(16 * TILE);
-    expect(L.mapH).toBe(12 * TILE);
+    expect(L.map.h).toBe(12 * TILE);
   });
 
   it('phone HUD: text at least 13 css px and every button at least 44 css px tall', () => {
@@ -52,18 +54,18 @@ describe('layoutFor', () => {
         expect(b.w * scale, b.name).toBeGreaterThanOrEqual(44);
         expect(b.x - b.w / 2, b.name).toBeGreaterThanOrEqual(0);
         expect(b.x + b.w / 2, b.name).toBeLessThanOrEqual(L.w);
-        expect(b.y + b.h / 2, b.name).toBeLessThanOrEqual(L.hudH);
+        expect(b.y + b.h / 2, b.name).toBeLessThanOrEqual(L.hud.h);
       }
       for (const b of g.overlay) {
         expect(Math.min(b.w, b.h) * scale, b.name).toBeGreaterThanOrEqual(44);
         expect(b.x - b.w / 2, b.name).toBeGreaterThanOrEqual(0);
-        expect(b.y + b.h / 2, b.name).toBeLessThanOrEqual(L.mapH);
+        expect(b.y + b.h / 2, b.name).toBeLessThanOrEqual(L.map.h);
       }
       expect(g.overlay.map((b) => b.name)).toEqual(['zoomOut', 'zoomIn', 'zoomFit']);
       // Text spots stay inside the HUD, and the log starts below the last button row.
       for (const [name, at] of Object.entries(g.at)) expect(at.x + at.w, name).toBeLessThanOrEqual(L.w);
       expect(g.logY).toBeGreaterThan(Math.max(...g.buttons.map((b) => b.y + b.h / 2)));
-      expect(g.logY + g.logLines * 16).toBeLessThanOrEqual(L.hudH);
+      expect(g.logY + g.logLines * 16).toBeLessThanOrEqual(L.hud.h);
       // No two buttons overlap.
       for (const a of g.buttons) {
         for (const b of g.buttons) {
