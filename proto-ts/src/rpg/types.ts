@@ -1,0 +1,154 @@
+/**
+ * Shared RPG-layer contracts. Every module in src/rpg, src/world and src/ui codes against these.
+ * Pure data: no DOM, no Phaser. Change a field here only with a decision-log entry (docs/decisions.md).
+ */
+import type { StoryState } from '../story/types';
+
+export type Ability = 'str' | 'dex' | 'con' | 'int' | 'wis' | 'cha';
+export const ABILITIES: Ability[] = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
+export type Abilities = Record<Ability, number>;
+
+export type RaceId = 'human' | 'dwarf' | 'elf' | 'gnome' | 'halfElf' | 'halfOrc' | 'halfling';
+export type ClassId = 'fighter' | 'barbarian' | 'rogue' | 'ranger' | 'cleric' | 'wizard' | 'sorcerer' | 'bard' | 'paladin';
+
+/** Story party slots (story/README.md "Speakers"): the game fills each from the party. */
+export type PartyRole = 'lead' | 'scout' | 'caster' | 'healer';
+
+export interface Look {
+  /** CSS colour of the token. */
+  color: string;
+  shape: 'circle' | 'diamond' | 'square' | 'hex';
+  /** Art slug for premade heroes (public/art/<art>-portrait.png). Custom heroes use shapes. */
+  art?: string;
+}
+
+export interface Equipment {
+  weapon?: string;
+  ranged?: string;
+  armor?: string;
+  shield?: string;
+}
+
+export interface Character {
+  id: string;
+  name: string;
+  race: RaceId;
+  cls: ClassId;
+  level: number;
+  xp: number;
+  /** Ability scores BEFORE racial modifiers (what point buy spent). */
+  base: Abilities;
+  /** How the scores were made. */
+  method: 'pointBuy' | 'rolled' | 'premade';
+  /** Skill ranks by SRD skill name in camelCase (spot, hide, diplomacy ...). */
+  ranks: Record<string, number>;
+  feats: string[];
+  equipment: Equipment;
+  role?: PartyRole;
+  look: Look;
+  /** Current hit points out of battle. Max comes from derive(). */
+  hp: number;
+  /** Times this hero used the respec shrine. */
+  respecs: number;
+  /** Premade heroes keep their exported stat block id (src/data/roster.ts HATERADES ids). */
+  premadeId?: string;
+}
+
+/** 'custom': the player made the party and the Haterades are rivals. 'haterades': the premade party. Open question, see decisions D-004. */
+export type PartyMode = 'custom' | 'haterades';
+
+export interface Party {
+  mode: PartyMode;
+  members: Character[];
+  /** Item id -> count, for items not worn. Gold lives in story.flags.gold so story effects and shops share one purse. */
+  bag: Record<string, number>;
+}
+
+export interface Settings {
+  uiMode: 'simple' | 'informative';
+  screen: 'dual' | 'single';
+  confirmMoves: boolean;
+  /** Off by default: moves only warn about attacks of opportunity. */
+  avoidAoO: boolean;
+  /** 1 = 100%. */
+  textScale: number;
+  reducedMotion: boolean;
+  highContrast: boolean;
+  difficulty: 'story' | 'normal' | 'hard';
+  tips: boolean;
+}
+
+export const DEFAULT_SETTINGS: Settings = {
+  uiMode: 'informative',
+  screen: 'dual',
+  confirmMoves: true,
+  avoidAoO: false,
+  textScale: 1,
+  reducedMotion: false,
+  highContrast: false,
+  difficulty: 'normal',
+  tips: true,
+};
+
+export type Facing = 'up' | 'down' | 'left' | 'right';
+export interface WorldPos {
+  map: string;
+  x: number;
+  y: number;
+  facing: Facing;
+}
+
+/** What a recurring NPC remembers about the party. */
+export interface NpcMemory {
+  /** Times the party talked with this NPC. */
+  met: number;
+  /** -3 (hostile) .. 3 (devoted). */
+  standing: number;
+  /** World map id of the last meeting. */
+  lastPlace?: string;
+  /** Dialogue node ids already seen (for "said once" lines). */
+  seen: string[];
+}
+
+export interface TutorialState {
+  /** 'off' = player said no at the start; 'active' = running; 'done' = finished or skipped. */
+  status: 'unasked' | 'off' | 'active' | 'done';
+  step: number;
+  /** Tip ids already shown once. */
+  tipsShown: string[];
+}
+
+export interface GameState {
+  /** Save schema version. Bump and add an upgrade step in src/rpg/save.ts when this shape changes. */
+  version: number;
+  /** Master seed for the run; battles and checks derive their seeds from it. */
+  seed: number;
+  /** Counter so each roll outside battle gets its own seed. */
+  rolls: number;
+  party: Party;
+  story: StoryState;
+  world: WorldPos;
+  npcs: Record<string, NpcMemory>;
+  /** Encyclopedia entry ids the player has unlocked. */
+  codex: string[];
+  tutorial: TutorialState;
+  settings: Settings;
+  /** Last 200 lines of out-of-battle log (checks, gold, choices). */
+  log: string[];
+  playSeconds: number;
+  /** Battles won, by map id. */
+  victories: Record<string, number>;
+}
+
+export const SAVE_VERSION = 1;
+
+export interface SaveMeta {
+  slot: string;
+  savedAt: string;
+  version: number;
+  place: string;
+  partyNames: string[];
+  level: number;
+  gold: number;
+  playSeconds: number;
+}
