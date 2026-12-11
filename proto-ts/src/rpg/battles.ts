@@ -2,7 +2,7 @@
  * Field battles: which map, which foes, and where the party stands, for the party the player made.
  * The battle rules and the map come from src/rules and src/data unchanged.
  */
-import { FIRE_BEETLE, GHOUL, monster, SCENARIO_UNITS } from '../data/roster';
+import { FIRE_BEETLE, GHOUL, MUMMY, monster, SCENARIO_UNITS } from '../data/roster';
 import { GRAVEWATCH_FORD } from '../data/maps';
 import { Battle, Setup } from '../rules/battle';
 import { DuelBattle, duelResultLines, duelSetup, startDuel } from './arenas';
@@ -25,12 +25,29 @@ export interface FieldBattle {
   winFlag?: string;
   /** Story map (story/maps) whose battle_start, battle_won and battle_lost triggers belong to this battle. */
   storyMap?: string;
+  /** Where the gold is found, for the result window ("on the riverbank"). */
+  foundWhere?: string;
+  /** Result window lines after a loss. */
+  lostLines?: string[];
 }
+
+const FORD_LOST = ['The party pulls back across the river and wakes on the bank, hurt but alive.', 'Rest at a camp before you try again.'];
 
 export const FIELD_BATTLES: Record<string, FieldBattle> = {
   gravewatch_ford: { id: 'gravewatch_ford', title: 'Gravewatch Ford', xpEach: 1800, gold: 120, winFlag: 'ford_cleared' },
   // The story's duel_won trigger pays the wager and sets the axe. Its "xp" story flag is not given to heroes; xpEach is.
   market_duel: { id: 'market_duel', title: 'Market Square duel', xpEach: 1200, gold: 0, storyMap: 'market_duel' },
+  // The prototype's second fight (src/scenario.ts 'mummy'), reached in the story through the crypt door after the ford.
+  // XP is set by hand like the ford and the duel: a third win takes level-4 heroes most of the way to level 5.
+  gravewatch_crypt: {
+    id: 'gravewatch_crypt',
+    title: 'Gravewatch Crypt',
+    xpEach: 1500,
+    gold: 150,
+    storyMap: 'gravewatch_crypt',
+    foundWhere: 'among the crypt offerings',
+    lostLines: ['The party drags its fallen out of the crypt and wakes on the riverbank, hurt but alive.', 'The crypt door stays open. Rest at a camp before you go back in.'],
+  },
 };
 
 /** Extra input for a field battle: the story map actions queued by its battle_start event. */
@@ -54,6 +71,24 @@ const FORD_FOES = [
 ];
 
 /**
+ * The mummy's hit points for a party. The prototype's 55 HP mummy was balanced for 7 Haterades. A party's fighting
+ * strength grows about with the square of its size (more attacks, and more hit points to share the blows), so on
+ * Normal a smaller party faces 55 x (size / 7)^2: 18 HP for four heroes, 55 for seven. Story mode takes off 40 percent
+ * more; Hard scales only in a straight line (31 HP for four). Armor, damage reduction and despair stay as in the SRD.
+ */
+export function mummyHp(partySize: number, difficulty: Settings['difficulty']): number {
+  const share = Math.min(7, Math.max(1, partySize)) / 7;
+  const hp = difficulty === 'hard' ? MUMMY.hp * share : MUMMY.hp * share * share * (difficulty === 'story' ? 0.6 : 1);
+  return Math.max(12, Math.round(hp));
+}
+
+/** The foes of a field battle on the ford map. The mummy waits in the graveyard, east of the river, as in the prototype's second fight. */
+export function foesFor(battleId: string, partySize: number, difficulty: Settings['difficulty']): typeof FORD_FOES {
+  if (battleId === 'gravewatch_crypt') return [{ def: { ...monster(MUMMY, 'mummy', 'Mummy', 'M'), hp: mummyHp(partySize, difficulty) }, pos: { x: 14, y: 2 } }];
+  return FORD_FOES.slice(0, foeCount(partySize, difficulty));
+}
+
+/**
  * How many foes come, by difficulty and party size. The prototype's 8 foes were balanced for 7 Haterades;
  * smaller parties face fewer (decision D-012). Story mode takes off 40 percent, Hard adds two.
  */
@@ -69,7 +104,7 @@ export function battleSetup(battleId: string, party: Party, difficulty: Settings
   const heroes = partyUnitDefs(party).filter((_, i) => party.members[i].hp > 0);
   if (!heroes.length) throw new Error('every hero is down: rest at a camp first');
   const setup: Setup[] = heroes.slice(0, HERO_SQUARES.length).map((def, i) => ({ def, pos: HERO_SQUARES[i] }));
-  for (const f of FORD_FOES.slice(0, foeCount(party.members.length, difficulty))) setup.push(f);
+  for (const f of foesFor(battleId, party.members.length, difficulty)) setup.push(f);
   return setup;
 }
 
@@ -101,8 +136,8 @@ export function battleResultLines(battleId: string, b: Battle, won: boolean): st
   const xpLine = `Each hero still standing gains ${def.xpEach} XP.`;
   if (b instanceof DuelBattle) return [...duelResultLines(b, won), ...(won ? [xpLine] : [])];
   return won
-    ? [xpLine, `The party finds ${def.gold} gp on the riverbank.`]
-    : ['The party pulls back across the river and wakes on the bank, hurt but alive.', 'Rest at a camp before you try again.'];
+    ? [xpLine, `The party finds ${def.gold} gp ${def.foundWhere ?? 'on the riverbank'}.`]
+    : [...(def.lostLines ?? FORD_LOST)];
 }
 
 // ---- A battle held in the save ----

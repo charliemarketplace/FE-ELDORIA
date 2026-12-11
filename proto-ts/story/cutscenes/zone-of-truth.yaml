@@ -3,7 +3,8 @@ title: "The Zone of Truth"
 source: "Diary 2026-11-01"
 location: shopping_district
 cast: [saldana, theodogre, veras, tamsin, gorza]
-# Speakers that start with party. are slots in the player's own party:
+# Tamsin and Gorza are rivals for a custom party, but heroes of the Haterades party (party_has mode:haterades):
+# their lines below check which. Speakers that start with party. are slots in the player's own party:
 # party.lead (the leader), party.scout, party.caster, party.healer, party.any.
 lines:
   - stage: "The market goes quiet. Saldana walks through the crowd. Purple-clad guards hold a ring of open stone around Veras and Theodogre."
@@ -18,8 +19,23 @@ lines:
   - say: { who: saldana, text: "A devil-pact forge inside my walls. The punishment is death." }
   - say: { who: party.lead, text: "We witnessed. We claim the right to justice." }
   - say: { who: saldana, text: "Then it is an honor duel. Theodogre may find allies, if anyone wants to stand with him." }
+  # A custom party: the Haterades are rivals and join Theodogre's side.
   - stage: "Laughter from the edge of the crowd. The Haterades push to the front."
+    when: { none: [ { party_has: "mode:haterades" } ] }
   - say: { who: tamsin, text: "We will stand with him. It is no fun if the fight is even. You can still back down." }
+    when: { none: [ { party_has: "mode:haterades" } ] }
   - say: { who: gorza, text: "Please do not back down." }
+    when: { none: [ { party_has: "mode:haterades" } ] }
   - say: { who: tamsin, text: "We ask for exemption from death, and we put 100 gold on it." }
+    when: { none: [ { party_has: "mode:haterades" } ] }
+  # The Haterades party: Tamsin and Gorza are the player's own heroes, so they speak from the party's side
+  # and Theodogre stands alone.
+  - stage: "Nobody in the crowd moves. Tamsin grins at the smith from your side of the ring."
+    when: { party_has: "mode:haterades" }
+  - say: { who: tamsin, text: "Nobody wants your side, Theodogre. You will have to swing that axe yourself." }
+    when: { party_has: "mode:haterades" }
+  - say: { who: gorza, text: "Gorza hopes he swings it slow." }
+    when: { party_has: "mode:haterades" }
+  - say: { who: theodogre, text: "Then I fight your champion alone. I ask for exemption from death, and I put 100 gold on it." }
+    when: { party_has: "mode:haterades" }
   - choice: duel_terms

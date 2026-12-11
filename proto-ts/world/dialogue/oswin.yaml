@@ -54,6 +54,9 @@ nodes:
     when: { here: gravewatch_approach }
     lines:
       - "The dead are quiet again. I'll say a prayer for the ones you put to rest."
+      - { text: "But the crypt door across the ford stands open. What walks in there is older than any ghoul.", when: { flag: crypt_cleared, is: false } }
+      - { text: "Its dread freezes the bold. Fire hurts it, and so does a wizard's bolt.", when: { flag: crypt_cleared, is: false } }
+      - { text: "And the crypt is quiet too. My grandfather would not believe it.", when: { flag: crypt_cleared, is: true } }
       - { text: "You listened to an old pilgrim on the road. Few do.", when: { memory: standing, gte: 1 } }
     options:
       - id: blessing

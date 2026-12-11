@@ -1,0 +1,24 @@
+# The crypt across Gravewatch Ford: the prototype's mummy fight in the story (src/rpg/battles.ts gravewatch_crypt).
+# The door stands on the far end of the bridge once the ford is clear (world/maps/gravewatch_approach.yaml).
+id: crypt_door
+npc: crypt_door
+nodes:
+  - id: open
+    root: true
+    when: { flag: crypt_cleared, is: false }
+    lines:
+      - "A stone door stands open in the graveyard. Cold air rolls out of the dark."
+      - "Something old and wrapped in rags walks the crypt below. Its slow steps never stop."
+      - { text: "You left it for later. It is still waiting.", when: { flag: crypt_door, is: later } }
+    choice: crypt_door
+    after:
+      _: { end: true }
+    options:
+      - { text: "Step back.", end: true }
+
+  - id: quiet
+    root: true
+    lines:
+      - "The crypt is quiet now. Whatever walked here rests."
+    options:
+      - { text: "Leave it in peace.", end: true }

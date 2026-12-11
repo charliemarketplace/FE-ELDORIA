@@ -3,6 +3,7 @@
  * A talk starts at the first root node whose `when` holds for the story state and the NPC's memory,
  * applies effects and story choices through callbacks, and records memory (met, lastPlace, seen, standing).
  */
+import { COST_PER_LEVEL } from '../rpg/respec';
 import type { GameState } from '../rpg/types';
 import { offered, optionsFor, test } from '../story/engine';
 import type { Choice, ChoiceOption, Condition, Effect, Story, Value } from '../story/types';
@@ -23,6 +24,20 @@ export interface OptionView {
   text: string;
   /** Set when the option is an option of a story choice (story/choices.yaml). */
   choice?: { id: string; option: string; shortTerm: string; longTerm: string; hint?: string };
+}
+
+/**
+ * Numbers from the game rules that dialogue text may name as {key}, so the words always match the code.
+ * The world checker rejects any other {key} (besides {name} and {lastPlace}).
+ */
+export const TEXT_VARS: Readonly<Record<string, string>> = {
+  respec_gp_per_level: String(COST_PER_LEVEL),
+  respec_gp_level3: String(COST_PER_LEVEL * 3),
+};
+
+/** Fill {name}, {lastPlace} and the TEXT_VARS keys in a line. Unknown keys stay as they are. */
+export function fillText(t: string, name: string, lastPlace: string): string {
+  return t.replace(/\{([a-zA-Z_0-9]+)\}/g, (m, k: string) => (k === 'name' ? name : k === 'lastPlace' ? lastPlace : TEXT_VARS[k] ?? m));
 }
 
 const skillName = (id: string): string => id.split(/[_\s-]+/).filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1)).join(' ');
@@ -199,7 +214,7 @@ export class DialogueRun {
     this.path.push(node.id);
     const name = ctx.world.npcs[ctx.npc]?.name ?? ctx.npc;
     const last = ctx.before.lastPlace ? ctx.world.maps[ctx.before.lastPlace]?.title ?? ctx.before.lastPlace : 'the road';
-    const fill = (t: string) => t.replace(/\{name\}/g, name).replace(/\{lastPlace\}/g, last);
+    const fill = (t: string) => fillText(t, name, last);
     const lines: string[] = [];
     for (const l of node.lines) {
       if (typeof l === 'string') lines.push(fill(l));

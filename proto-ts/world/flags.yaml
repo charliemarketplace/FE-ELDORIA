@@ -3,3 +3,4 @@
 flags:
   ford_cleared:      { type: bool, default: false, about: "The party won the fight at Gravewatch Ford. The road north is open." }
   north_road_chest:  { type: bool, default: false, about: "The party opened the chest by the North Road." }
+  end_shown:         { type: enum, values: [none, ford, crypt], default: none, about: "The last end-of-build screen shown (src/rpg/ending.ts), so it shows once for the ford and once for the crypt." }

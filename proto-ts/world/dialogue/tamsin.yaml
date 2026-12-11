@@ -34,7 +34,11 @@ nodes:
     when: { all: [ { here: north_road }, { memory: lastPlace, is: eldoria_market } ] }
     lines:
       - "Following us from the market? Cute."
-      - { text: "We beat you once. We can do it again.", when: { flag: duel_result, is: won } }
+      # The line follows the honor duel: the Haterades stood with Theodogre, so a lost duel is their win.
+      - { text: "We beat you once. We can do it again.", when: { flag: duel_result, is: lost } }
+      - { text: "You got lucky in the market. Luck runs out at the ford.", when: { flag: duel_result, is: won } }
+      - { text: "Your duel is still waiting in the market. Cold feet?", when: { all: [ { flag: duel_result, is: none }, { flag: theodogre_case, is: witnessed } ] } }
+      - { text: "No duel, no nerve. Go home before the ghouls find you.", when: { all: [ { flag: duel_result, is: none }, { flag: theodogre_case, not: witnessed } ] } }
       - "The ford is ours, if the ghouls leave anything."
     options:
       - { text: "Race you there.", standing: 1, end: true }

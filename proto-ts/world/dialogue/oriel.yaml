@@ -26,7 +26,9 @@ nodes:
 
   - id: cost
     lines:
-      - "One hundred gold for each level the hero has. A hero of level 2 costs two hundred."
+      # {respec_gp_per_level} and {respec_gp_level3} come from src/rpg/respec.ts (COST_PER_LEVEL), so the words match the price.
+      - "The first rebuild of each hero is free. The water likes a new face."
+      - "After that, I ask {respec_gp_per_level} gold for each level the hero has. A hero of level 3 pays {respec_gp_level3} gold."
       - "The level and the XP stay. Only the shape of the training changes."
     options:
       - { text: "Rebuild a hero.", opens: { respec: shrine } }

@@ -104,6 +104,10 @@ export function validate(story: Story, opts: { fieldFlags?: Record<string, FlagD
 
   for (const c of story.choices) {
     checkCond(`choice ${c.id}`, c.when);
+    (c.prompts ?? []).forEach((p, i) => {
+      checkCond(`choice ${c.id} prompt ${i + 1}`, p.when);
+      if (!p.text?.trim()) err(`choice ${c.id} prompt ${i + 1}`, 'needs text');
+    });
     if (!c.options?.length) err(`choice ${c.id}`, 'needs at least one option');
     dup(`choice ${c.id} options`, (c.options ?? []).map((o) => o.id));
     for (const o of c.options ?? []) {
@@ -120,6 +124,7 @@ export function validate(story: Story, opts: { fieldFlags?: Record<string, FlagD
     if (q.on_fail) checkEffects(`quest ${q.id} on_fail`, q.on_fail);
     if (q.main && !q.goals?.length) err(`quest ${q.id}`, 'a main quest needs goals');
     if (q.main && q.unlock_when) err(`quest ${q.id}`, 'a main quest is active from the start, so it takes no unlock_when');
+    if (q.main && q.later) err(`quest ${q.id}`, 'a main quest cannot be later: it is the story of this build');
     dup(`quest ${q.id} goals`, (q.goals ?? []).map((g) => g.id));
     (q.goals ?? []).forEach((g, i) => {
       if (!g.text?.trim()) err(`quest ${q.id} goal ${g.id}`, 'needs text');

@@ -49,3 +49,16 @@ npcs:
     home: eldoria_market
     bio: "Keeper of the Stillwater Font. For gold, Oriel lets a hero wake up rebuilt: same memories, new training."
     codex: person.oriel
+  # Places you talk to: a search spot and a door. They use the same dialogue runner as people.
+  - id: forge_cellar
+    name: "Theodogre's forge"
+    look: { color: "#5a3a22", shape: square }
+    home: eldoria_market
+    bio: "The smith's workshop by the market wall. A cellar hatch sits under the bellows. Shown while the party searches it for Saldana."
+    codex: person.theodogre
+  - id: crypt_door
+    name: "Crypt door"
+    look: { color: "#7d7f8c", shape: square }
+    home: gravewatch_approach
+    bio: "A stone door in the graveyard across Gravewatch Ford. It swung open when the ghouls fell."
+    codex: place.gravewatch-ford

@@ -6,7 +6,8 @@ import { currentGoal } from '../story/engine';
 import type { Quest, QuestStatus, Story, Value } from '../story/types';
 import type { GameState } from './types';
 
-export type ShownStatus = Exclude<QuestStatus, 'hidden'>;
+/** Journal groups: the quest statuses a player sees, plus 'later' for quests whose content is not in this build yet. */
+export type ShownStatus = Exclude<QuestStatus, 'hidden'> | 'later';
 export type QuestGroups = Record<ShownStatus, Quest[]>;
 
 /** The main story quests the player may see (main: true in quests.yaml), shown above the side stories. */
@@ -14,13 +15,22 @@ export function mainQuests(story: Story, state: GameState): Quest[] {
   return story.quests.filter((q) => q.main && (state.story.quests[q.id] ?? 'hidden') !== 'hidden');
 }
 
-/** Side stories the player may see, grouped by status. Key order is the display order: active first. Hidden and main quests never appear. */
+/**
+ * Side stories the player may see, grouped by status. Key order is the display order: active first. Hidden and main
+ * quests never appear. A quest marked `later` (no content in this build) is left out while it is only available, so
+ * nothing is offered that cannot start; once a choice makes it active (or ends it), it goes in the 'later' group.
+ */
 export function questsByStatus(story: Story, state: GameState): QuestGroups {
-  const out: QuestGroups = { active: [], available: [], done: [], failed: [] };
+  const out: QuestGroups = { active: [], available: [], done: [], failed: [], later: [] };
   for (const q of story.quests) {
     if (q.main) continue;
     const st = state.story.quests[q.id] ?? 'hidden';
-    if (st !== 'hidden') out[st].push(q);
+    if (st === 'hidden') continue;
+    if (q.later) {
+      if (st !== 'available') out.later.push(q);
+      continue;
+    }
+    out[st].push(q);
   }
   return out;
 }

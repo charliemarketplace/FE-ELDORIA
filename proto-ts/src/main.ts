@@ -42,6 +42,8 @@ import { openShop } from './ui/shopView';
 import { openRespec } from './ui/respecView';
 import { openDialogue, openNote } from './ui/dialogueView';
 import { openCutscene } from './ui/cutsceneView';
+import { fieldBeat } from './rpg/ending';
+import { openEnd } from './ui/endView';
 
 const params = new URLSearchParams(location.search);
 const seedParam = params.get('seed');
@@ -124,6 +126,7 @@ function boot(): void {
       worldScene.resume();
       // Choices, buys, rebuilds and level-ups happen in windows: save when the last one closes.
       autosave();
+      afterOverlays();
     }
   };
   new MutationObserver(syncPause).observe(ui, { childList: true });
@@ -374,6 +377,14 @@ function boot(): void {
         else resumeSoon();
       },
     });
+  };
+
+  /** The field takes input again: the crypt scene after the ford, then the end of this build (src/rpg/ending.ts). */
+  const afterOverlays = (): void => {
+    const s = session;
+    const beat = s && mode === 'field' ? fieldBeat(s.state) : null;
+    if (beat?.kind === 'cutscene') playCutscene(beat.id);
+    else if (beat?.kind === 'end' && s) openEnd(host, s, { key: beat.key, onTitle: () => (autosave(), showTitle()), onClose: resumeSoon });
   };
 
   const openStall = (): void => {

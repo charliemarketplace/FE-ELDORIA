@@ -1,0 +1,36 @@
+# The forge search for The Forge Below the Forge (story/quests.yaml theodogre_forge).
+# The "NPC" is the forge door itself: it stands on the market map only while the quest is active
+# (world/maps/eldoria_market.yaml). One Search check decides the quest: done (contract found) or failed (sundown).
+id: forge_cellar
+npc: forge_cellar
+nodes:
+  - id: search
+    root: true
+    when: { quest: theodogre_forge, is: active }
+    lines:
+      - "Theodogre's forge. The fire roars, but the smith is out at his stall."
+      - "Under the bellows, a cellar hatch hangs on a heavy chain. Sundown is close: there is time for one careful search."
+    options:
+      - text: "Search the cellar (Search check, DC 12)."
+        effects:
+          - check:
+              skill: search
+              dc: 12
+              on_success: [ { quest: { theodogre_forge: done } } ]
+              on_fail: [ { quest: { theodogre_forge: failed } } ]
+        goto: result
+      - { text: "Leave it for now.", end: true }
+
+  - id: result
+    lines:
+      - { text: "A loose brick hides a key. In the cellar, wrapped in oilcloth, lies a scorched contract signed in red ink: Theodogre's name, and a mark that is not human.", when: { quest: theodogre_forge, is: done } }
+      - { text: "Take it to Saldana in the market.", when: { quest: theodogre_forge, is: done } }
+      - { text: "Soot, scrap and old tongs. Nothing more. The bells ring sundown, and the smith's boots sound in the doorway.", when: { quest: theodogre_forge, is: failed } }
+      - { text: "No proof today. Go back to Saldana and decide what to do.", when: { quest: theodogre_forge, is: failed } }
+    options:
+      - { text: "Go.", end: true }
+
+  - id: closed
+    root: true
+    lines:
+      - "The forge door is shut. Theodogre's hammer rings inside."

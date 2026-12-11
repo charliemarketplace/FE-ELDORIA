@@ -1,0 +1,105 @@
+# Given / when / then tests for the fixes from the PR 38 review. See choice-effects.yaml for the format.
+# then.speakers: { cutscene_id: [who, ...] } lists the speakers of the say lines that play, in order.
+# ford_cleared and end_shown are field flags (world/flags.yaml).
+
+tests:
+
+  - name: "A custom party: Tamsin and Gorza stand with Theodogre in the Zone of Truth"
+    given: { party: ["mode:custom"] }
+    then:
+      speakers: { zone_of_truth: [saldana, theodogre, veras, saldana, party.lead, saldana, tamsin, gorza, tamsin] }
+
+  - name: "The Haterades party: Theodogre stands alone, and Tamsin and Gorza speak from the party's side"
+    given: { party: ["mode:haterades"] }
+    then:
+      speakers: { zone_of_truth: [saldana, theodogre, veras, saldana, party.lead, saldana, tamsin, gorza, theodogre] }
+
+  - name: "The Haterades party refuses the death exemption without becoming its own enemy"
+    given: { party: ["mode:haterades"], flags: { theodogre_case: witnessed } }
+    when:
+      - choose: duel_terms.refuse_exemption_alone
+    then:
+      flags: { duel_lethal: true, haterades_attitude: rival, saldana_favor: -1 }
+      battles: [market_duel]
+
+  - name: "A custom party cannot pick the Haterades-party refusal"
+    given: { party: ["mode:custom"], flags: { theodogre_case: witnessed } }
+    then:
+      options: { duel_terms: [match_wager, raise_wager, refuse_exemption] }
+
+  - name: "Finding the contract at the forge finishes The Forge Below the Forge"
+    when:
+      - choose: market_dispute.investigate
+      - quest: { theodogre_forge: done }
+    then:
+      flags: { theodogre_evidence: true }
+      quests: { theodogre_forge: done }
+      goals: { main_story: show_contract }
+
+  - name: "Sundown at the forge: the main goal sends the party back to Saldana"
+    when:
+      - choose: market_dispute.investigate
+      - quest: { theodogre_forge: failed }
+    then:
+      goals: { main_story: forge_empty }
+      options: { market_dispute: [second_witness, stay_out] }
+
+  - name: "Rushing to the fortress files The Stolen Fortress, which is not in this build"
+    when:
+      - choose: lost_boy.rush
+    then:
+      flags: { lost_boy: rushed, guild_standing: -2, saldana_favor: -1 }
+      quests: { stolen_fortress: active }
+
+  - name: "Taking Saldana's job opens the city gate"
+    given: { flags: { theodogre_case: walked_free } }
+    when:
+      - choose: saldana_job.agree_alone
+    then:
+      flags: { gate_open: true, saldana_job: agreed }
+
+  - name: "Return to Saldana puts the job back on offer"
+    given: { flags: { theodogre_case: walked_free } }
+    when:
+      - choose: saldana_job.refuse
+      - quest: { return_to_saldana: done }
+    then:
+      quests: { return_to_saldana: done }
+      flags: { saldana_job: waiting, gate_open: true }
+      offered: [saldana_job]
+
+  - name: "The crypt door is offered only after the ford is cleared"
+    then:
+      not_offered: [crypt_door]
+
+  - name: "Facing the crypt starts the mummy fight; a win clears it"
+    given: { flags: { ford_cleared: true } }
+    when:
+      - choose: crypt_door.face_it
+      - event: { map: gravewatch_crypt, on: battle_won }
+    then:
+      flags: { crypt_door: entered, crypt_cleared: true }
+      battles: [gravewatch_crypt]
+      not_offered: [crypt_door]
+
+  - name: "Losing in the crypt leaves the door open for another try"
+    given: { flags: { ford_cleared: true } }
+    when:
+      - choose: crypt_door.face_it
+      - event: { map: gravewatch_crypt, on: battle_lost }
+    then:
+      flags: { crypt_door: entered, crypt_cleared: false }
+      options: { crypt_door: [face_it, later] }
+
+  - name: "Leaving the crypt for later keeps it on offer, without asking twice"
+    given: { flags: { ford_cleared: true } }
+    when:
+      - choose: crypt_door.later
+    then:
+      flags: { crypt_door: later }
+      options: { crypt_door: [face_it] }
+
+  - name: "With the crypt cleared and Saldana answered, the main story is done for this build"
+    given: { flags: { theodogre_case: walked_free, ford_cleared: true, crypt_cleared: true, saldana_job: agreed } }
+    then:
+      goals: { main_story: crypt_done }

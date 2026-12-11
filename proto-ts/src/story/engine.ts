@@ -2,6 +2,8 @@ import type {
   Choice,
   ChoiceOption,
   Condition,
+  Cutscene,
+  CutsceneLine,
   Effect,
   MapTrigger,
   Quest,
@@ -96,6 +98,21 @@ export function currentGoal(quest: Quest, state: StoryState): QuestGoal | undefi
 
 export function offered(choice: Choice, state: StoryState): boolean {
   return test(choice.when, state);
+}
+
+/** The prompt for the state: the first of `prompts` whose condition holds, else `prompt`. */
+export function promptFor(choice: Choice, state: StoryState): string {
+  return choice.prompts?.find((p) => test(p.when, state))?.text ?? choice.prompt;
+}
+
+/** The cutscene lines whose `when` holds for this state, in order (conditions read before any `do` line runs). */
+export function sceneLines(scene: Cutscene, state: StoryState): CutsceneLine[] {
+  return scene.lines.filter((l) => test(l.when, state));
+}
+
+/** Who speaks, line by line, in a cutscene for this state (NPC ids and party slots). */
+export function sceneSpeakers(scene: Cutscene, state: StoryState): string[] {
+  return sceneLines(scene, state).flatMap((l) => ('say' in l ? [l.say.who] : []));
 }
 
 export function optionsFor(choice: Choice, state: StoryState): ChoiceOption[] {

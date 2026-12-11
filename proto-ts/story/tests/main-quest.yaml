@@ -27,7 +27,7 @@ tests:
       - choose: market_dispute.investigate
       - quest: { theodogre_forge: failed }
     then:
-      goals: { main_story: search_forge }
+      goals: { main_story: forge_empty }
       options: { market_dispute: [second_witness, stay_out] }
 
   - name: "After the zone of truth, the goal is the honor duel"

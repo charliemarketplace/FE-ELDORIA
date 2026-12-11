@@ -1,6 +1,6 @@
 import type { Session } from '../rpg/session';
 import type { Cutscene, CutsceneLine } from '../story/types';
-import { offered, optionsFor, test } from '../story/engine';
+import { offered, optionsFor, promptFor, test } from '../story/engine';
 import type { World } from '../world/types';
 import { h, type Host } from './dom';
 
@@ -65,7 +65,7 @@ export function openCutscene(host: Host, session: Session, scene: Cutscene, opts
       const choice = session.story.choices.find((c) => c.id === line.choice);
       if (!choice || !offered(choice, session.state.story)) return false;
       name.textContent = scene.title;
-      text.textContent = choice.prompt ?? choice.title ?? 'Choose.';
+      text.textContent = promptFor(choice, session.state.story) || choice.title || 'Choose.';
       const list = optionsFor(choice, session.state.story);
       list.forEach((o, n) =>
         choices.append(
