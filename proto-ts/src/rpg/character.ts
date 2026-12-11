@@ -1,0 +1,877 @@
+/**
+ * Heroes: point buy, rolled scores, the derived 3.5e sheet, level-up, and the hand-off to the battle (UnitDef).
+ * Pure TypeScript: no DOM, no Phaser. Rules are the D&D 3.5e SRD; see src/rpg/srd.ts for the tables.
+ */
+import exported from '../data/haterades-l3.json';
+import casters from '../data/haterades-l3-casters.json';
+import { HATERADES } from '../data/roster';
+import { parseCrit, parseDice } from '../rules/dice';
+import { Rng } from '../rules/rng';
+import type { Attack, AttackMode, ExportedNpc, SpellKnown, UnitDef } from '../rules/units';
+import { armor as armorDef, ITEMS, shield as shieldDef, smallDamage, STARTING_KITS, weapon as weaponDef, type ItemDef, type WeaponDef } from './items';
+import type { Session } from './session';
+import {
+  AUTO_FEATS, babFor, BATTLE_SPELLS, bonusSpells, CLASSES, FEATS, MAX_LEVEL, POINT_BUY_BUDGET, POINT_BUY_COST, RACES, saveFor, SKILLS,
+  SPELL_SLOTS, START_LEVEL, WIZARD_WEAPONS, XP_TABLE, type ClassDef, type FeatDef, type RaceDef, type SaveId, type Size,
+} from './srd';
+import { ABILITIES, type Abilities, type Ability, type Character, type ClassId, type Equipment, type Look, type Party, type PartyRole, type RaceId } from './types';
+
+export const abilityMod = (score: number): number => Math.floor((score - 10) / 2);
+
+// ------------------------------------------------------------------ scores
+
+/** DMG point-buy cost of six base scores; Infinity when a score is outside 8..18. */
+export function pointBuyCost(base: Abilities): number {
+  let total = 0;
+  for (const k of ABILITIES) {
+    const c = POINT_BUY_COST[base[k]];
+    if (c === undefined) return Infinity;
+    total += c;
+  }
+  return total;
+}
+
+export const validPointBuy = (base: Abilities): boolean => pointBuyCost(base) <= POINT_BUY_BUDGET;
+
+/** SRD 4d6, drop the lowest die, six times. Scores come back in roll order; the player assigns them. */
+export function rollAbilities(d6: () => number): number[] {
+  const out: number[] = [];
+  for (let i = 0; i < 6; i++) {
+    const dice = [d6(), d6(), d6(), d6()].sort((x, y) => x - y);
+    out.push(dice[1] + dice[2] + dice[3]);
+  }
+  return out;
+}
+
+/** A d6 from the run's seed. Each roll uses a new roll index, like Session.d20, so saves replay the same dice. */
+export function sessionD6(session: Session): () => number {
+  return () => {
+    const r = new Rng((session.state.seed ^ Math.imul(session.state.rolls + 1, 0x27d4eb2f)) >>> 0);
+    session.state.rolls += 1;
+    return r.die(6);
+  };
+}
+
+/** Scores after racial changes. */
+export function racialScores(c: Pick<Character, 'base' | 'race'>): Abilities {
+  const adj = RACES[c.race].adj;
+  const out = { ...c.base };
+  for (const k of ABILITIES) out[k] += adj[k] ?? 0;
+  return out;
+}
+
+export const xpForLevel = (level: number): number => XP_TABLE[Math.min(Math.max(level, 1), MAX_LEVEL) - 1];
+export const canLevelUp = (c: Character): boolean => c.level < MAX_LEVEL && c.xp >= xpForLevel(c.level + 1);
+
+// ------------------------------------------------------------------ proficiency
+
+export const raceName = (r: RaceId): string => RACES[r].name;
+export const className = (c: ClassId): string => CLASSES[c].name;
+export const labelOf = (c: Pick<Character, 'race' | 'cls' | 'level'>): string => `${raceName(c.race)} ${className(c.cls)} ${c.level}`;
+const plural = (c: ClassId): string => `${className(c)}s`;
+
+/** Why this hero cannot use the item, or null when it can. */
+export function proficiencyProblem(c: Pick<Character, 'cls' | 'race'>, it: ItemDef): string | null {
+  const cls = CLASSES[c.cls];
+  if (it.kind === 'armor') {
+    if (!cls.armor.includes(it.armor)) return `${plural(c.cls)} are not trained in ${it.armor} armor, so they cannot wear ${it.name.toLowerCase()}.`;
+    return null;
+  }
+  if (it.kind === 'shield') {
+    if (!cls.shields) return `${plural(c.cls)} are not trained with shields.`;
+    return null;
+  }
+  if (it.kind === 'weapon') {
+    if (RACES[c.race].weapons?.includes(it.id)) return null;
+    if (c.cls === 'wizard') return WIZARD_WEAPONS.includes(it.id) ? null : `Wizards are not trained with the ${it.name.toLowerCase()}. They use a dagger, club, quarterstaff or crossbow.`;
+    if (cls.extraWeapons.includes(it.id)) return null;
+    if (it.category === 'simple') return null;
+    if (it.category === 'martial' && cls.weaponGroup === 'martial') return null;
+    return `${plural(c.cls)} are not trained with the ${it.name.toLowerCase()}.`;
+  }
+  return null;
+}
+
+// ------------------------------------------------------------------ skills and feats
+
+export const isClassSkill = (cls: ClassId, skill: string): boolean => CLASSES[cls].classSkills.includes(skill);
+
+/** Skill points over all levels: (class + Int) x 4 at 1st level, then class + Int each level (min 1); humans +4, then +1 a level. */
+export function skillPointsTotal(c: Pick<Character, 'cls' | 'race' | 'level' | 'base'>): number {
+  const intMod = abilityMod(racialScores(c).int);
+  const per = Math.max(1, CLASSES[c.cls].skillPoints + intMod);
+  const human = RACES[c.race].human ? 1 : 0;
+  return (per + human) * 4 + (per + human) * (c.level - 1);
+}
+
+/** Points spent: a class-skill rank costs 1, a cross-class rank costs 2 (half ranks allowed). */
+export function skillPointsSpent(c: Pick<Character, 'cls' | 'ranks'>): number {
+  let n = 0;
+  for (const [k, r] of Object.entries(c.ranks)) n += isClassSkill(c.cls, k) ? r : r * 2;
+  return n;
+}
+
+export const maxRanks = (cls: ClassId, level: number, skill: string): number => (isClassSkill(cls, skill) ? level + 3 : (level + 3) / 2);
+
+/** How many feats the hero may pick by its level: general at 1, 3, 6, 9, humans +1, fighter bonus feats, wizard bonus at 5 and 10. */
+export function featPicks(c: Pick<Character, 'cls' | 'race' | 'level'>): { general: number; combat: number } {
+  let general = 1 + Math.floor(c.level / 3) + (RACES[c.race].human ? 1 : 0);
+  let combat = 0;
+  if (c.cls === 'fighter') combat = [1, 2, 4, 6, 8, 10].filter((l) => l <= c.level).length;
+  // SRD wizard bonus feats are metamagic or item creation; none of those exist here yet, so they count as general picks.
+  if (c.cls === 'wizard') general += [5, 10].filter((l) => l <= c.level).length;
+  return { general, combat };
+}
+
+/** Feats granted by the class at this level (Track, Rapid Shot for archery rangers, Scribe Scroll ...). */
+export function autoFeats(cls: ClassId, level: number): string[] {
+  const out: string[] = [];
+  for (const [l, feats] of Object.entries(AUTO_FEATS[cls] ?? {})) if (Number(l) <= level) out.push(...feats);
+  return out;
+}
+
+export const featBase = (name: string): string => name.replace(/\s*\(.*\)$/, '');
+export const featDef = (name: string): FeatDef | undefined => FEATS.find((f) => f.name === featBase(name));
+
+/** Why the hero cannot take this feat, or null. `have` = feats it already has. */
+export function featProblem(c: Pick<Character, 'cls' | 'race' | 'level' | 'base'>, name: string, have: string[]): string | null {
+  const f = featDef(name);
+  if (!f) return `Unknown feat: ${name}.`;
+  if (f.perWeapon) {
+    const m = /\((.+)\)$/.exec(name);
+    if (!m || !Object.values(ITEMS).some((i) => i.kind === 'weapon' && i.name.toLowerCase() === m[1])) return `${f.name} needs a weapon, for example "${f.name} (longsword)".`;
+  } else if (name !== f.name) return `Unknown feat: ${name}.`;
+  if (have.includes(name)) return `Already has ${name}.`;
+  const r = f.req;
+  if (!r) return null;
+  const scores = racialScores(c);
+  if (r.ability && scores[r.ability] < (r.min ?? 0)) return `${f.name} needs ${r.ability.toUpperCase()} ${r.min}.`;
+  if (r.feat && !have.includes(r.feat)) return `${f.name} needs ${r.feat} first.`;
+  if (r.bab && babFor(CLASSES[c.cls].bab, c.level) < r.bab) return `${f.name} needs base attack +${r.bab}.`;
+  if (r.casterOnly && !CLASSES[c.cls].castingAbility) return `${f.name} is for spellcasters.`;
+  return null;
+}
+
+// ------------------------------------------------------------------ the sheet
+
+export interface Part {
+  label: string;
+  value: number;
+}
+export interface Stat {
+  total: number;
+  parts: Part[];
+}
+const stat = (parts: Part[], base = 0): Stat => {
+  const kept = parts.filter((p) => p.value !== 0);
+  return { total: base + kept.reduce((n, p) => n + p.value, 0), parts: base ? [{ label: 'Base', value: base }, ...kept] : kept };
+};
+
+export interface SheetAttack {
+  itemId: string;
+  name: string;
+  bonus: number;
+  parts: Part[];
+  /** Damage dice for the hero's size. */
+  dice: string;
+  dmgMod: number;
+  crit: string;
+  mode: AttackMode;
+  rangeIncrement?: number;
+  /** Attack bonuses in a full attack (iterative attacks at BAB +6). */
+  iterative: number[];
+  crossbow?: boolean;
+}
+
+export interface SheetSkill {
+  id: string;
+  name: string;
+  total: number;
+  ranks: number;
+  classSkill: boolean;
+  parts: Part[];
+}
+
+export interface Sheet {
+  race: RaceDef;
+  cls: ClassDef;
+  size: Size;
+  abilities: Abilities;
+  mods: Abilities;
+  hpMax: number;
+  hpParts: Part[];
+  ac: Stat;
+  touch: Stat;
+  flatFooted: Stat;
+  bab: number;
+  saves: Record<SaveId, Stat>;
+  init: Stat;
+  speed: number;
+  speedNote: string;
+  skills: SheetSkill[];
+  attacks: SheetAttack[];
+  /** Battle spells for one day (cast, not scrolls). */
+  spells: SpellKnown[];
+  sneakAttack?: string;
+  feats: string[];
+  /** Class features up to this level, in plain words. */
+  features: string[];
+  /** Race traits. */
+  traits: string[];
+  /** Anything the player should know (spells not in battle yet, premade stat block ...). */
+  notes: string[];
+  armorCheck: number;
+  /** True when the numbers come from a premade stat block. */
+  premade: boolean;
+}
+
+const AVG = (hd: number): number => Math.ceil((hd + 1) / 2);
+
+function hpFor(c: Character, conMod: number, feats: string[]): { max: number; parts: Part[] } {
+  const hd = CLASSES[c.cls].hitDie;
+  const first = Math.max(1, hd + conMod);
+  const later = Math.max(1, AVG(hd) + conMod) * (c.level - 1);
+  const parts: Part[] = [{ label: `Level 1: d${hd} max ${hd} + Con ${sgn(conMod)}`, value: first }];
+  if (c.level > 1) parts.push({ label: `Levels 2-${c.level}: ${AVG(hd)} + Con ${sgn(conMod)} each`, value: later });
+  if (feats.includes('Toughness')) parts.push({ label: 'Toughness', value: 3 });
+  return { max: parts.reduce((n, p) => n + p.value, 0), parts };
+}
+
+export const sgn = (n: number): string => (n >= 0 ? `+${n}` : `${n}`);
+
+function slowArmor(c: Character): boolean {
+  const a = c.equipment.armor ? armorDef(c.equipment.armor) : undefined;
+  return !!a && a.armor !== 'light';
+}
+
+/** Battle spells per day from the class table, bonus spells and the split between Grease and Magic Missile. */
+export function castSpells(cls: ClassId, level: number, scores: Abilities): SpellKnown[] {
+  const def = CLASSES[cls];
+  const slots = SPELL_SLOTS[cls];
+  const known = BATTLE_SPELLS[cls];
+  if (!slots || !known || !def.castingAbility) return [];
+  const score = scores[def.castingAbility];
+  const mod = abilityMod(score);
+  const per = (sl: 1 | 2): number => {
+    const base = slots[sl][Math.min(level, 10) - 1];
+    if (base === null || score < 10 + sl) return 0;
+    return base + bonusSpells(mod, sl);
+  };
+  const out: SpellKnown[] = [];
+  const first = per(1);
+  if (first > 0) {
+    if (known[1].length === 1) out.push({ id: known[1][0], uses: first, dc: 10 + 1 + mod, level: 1 });
+    else if (first >= 2) {
+      // Wizards and sorcerers: one slot for Grease, the rest for Magic Missile (decision log).
+      out.push({ id: 'magicMissile', uses: first - 1, dc: 0, level: 1 }, { id: 'grease', uses: 1, dc: 10 + 1 + mod, level: 1 });
+    } else out.push({ id: 'magicMissile', uses: first, dc: 0, level: 1 });
+  }
+  const second = per(2);
+  if (second > 0 && known[2].length) out.push({ id: 'web', uses: second, dc: 10 + 2 + mod, level: 2 });
+  return out;
+}
+
+export const sneakDice = (c: Pick<Character, 'cls' | 'level'>): number => (c.cls === 'rogue' ? Math.ceil(c.level / 2) : 0);
+
+function weaponAttacks(c: Character, sheet: { bab: number; mods: Abilities; size: Size; feats: string[] }): SheetAttack[] {
+  const out: SheetAttack[] = [];
+  const { bab, mods, size, feats } = sheet;
+  const small = size === 'Small';
+  const halfling = c.race === 'halfling';
+  const make = (wd: WeaponDef, mode: AttackMode, name: string, range?: number): SheetAttack => {
+    const parts: Part[] = [{ label: 'Base attack', value: bab }];
+    const finesse = mode === 'melee' && wd.finesse && feats.includes('Weapon Finesse') && mods.dex > mods.str;
+    if (mode === 'melee') parts.push(finesse ? { label: 'Dex (Weapon Finesse)', value: mods.dex } : { label: 'Str', value: mods.str });
+    else parts.push({ label: 'Dex', value: mods.dex });
+    if (small) parts.push({ label: 'Small size', value: 1 });
+    if (feats.includes(`Weapon Focus (${wd.name.toLowerCase()})`)) parts.push({ label: 'Weapon Focus', value: 1 });
+    if (halfling && (mode === 'thrown' || wd.id === 'sling')) parts.push({ label: 'Halfling throwing', value: 1 });
+    const bonus = parts.reduce((n, p) => n + p.value, 0);
+    let dmgMod = 0;
+    if (mode === 'melee') dmgMod = wd.hand === 'two' && mods.str > 0 ? Math.floor(mods.str * 1.5) : mods.str;
+    else if (mode === 'thrown') dmgMod = mods.str;
+    else if (wd.strDamage === 'full') dmgMod = mods.str;
+    else if (wd.strDamage === 'penalty') dmgMod = Math.min(0, mods.str);
+    const iterative = mode === 'melee' ? [bonus, ...(bab >= 6 ? [bonus - 5] : []), ...(bab >= 11 ? [bonus - 10] : [])] : [bonus];
+    return {
+      itemId: wd.id, name, bonus, parts: parts.filter((p) => p.value !== 0 || p.label === 'Base attack'), dice: small ? smallDamage(wd.dmg) : wd.dmg, dmgMod,
+      crit: wd.crit, mode, rangeIncrement: range, iterative, crossbow: wd.crossbow,
+    };
+  };
+  const melee = c.equipment.weapon ? weaponDef(c.equipment.weapon) : undefined;
+  if (melee) {
+    out.push(make(melee, 'melee', melee.name));
+    if (melee.range) out.push(make(melee, 'thrown', `${melee.name} (thrown)`, melee.range));
+  } else {
+    const fist: WeaponDef = { kind: 'weapon', id: 'unarmed', name: 'Unarmed strike', category: 'simple', hand: 'light', dmg: '1d3', crit: 'x2', mode: 'melee', price: 0, dmgType: 'bludgeoning', finesse: true, strDamage: 'full', text: '' };
+    out.push(make(fist, 'melee', fist.name));
+  }
+  const ranged = c.equipment.ranged ? weaponDef(c.equipment.ranged) : undefined;
+  if (ranged) out.push(make(ranged, ranged.mode === 'melee' ? 'thrown' : ranged.mode, ranged.name, ranged.range));
+  return out;
+}
+
+/** Every feat the hero has: picked ones plus class feats. */
+export function allFeats(c: Character): string[] {
+  return [...new Set([...c.feats, ...autoFeats(c.cls, c.level)])];
+}
+
+/** The full derived sheet. */
+export function derive(c: Character): Sheet {
+  const race = RACES[c.race];
+  const cls = CLASSES[c.cls];
+  const abilities = racialScores(c);
+  const mods = Object.fromEntries(ABILITIES.map((k) => [k, abilityMod(abilities[k])])) as Abilities;
+  const feats = allFeats(c);
+  const size = race.size;
+  const bab = babFor(cls.bab, c.level);
+
+  const arm = c.equipment.armor ? armorDef(c.equipment.armor) : undefined;
+  const shd = c.equipment.shield ? shieldDef(c.equipment.shield) : undefined;
+  const dexToAc = arm ? Math.min(mods.dex, arm.maxDex) : mods.dex;
+  const sizeAc = size === 'Small' ? 1 : 0;
+  const dodge = feats.includes('Dodge') ? 1 : 0;
+  const uncanny = (c.cls === 'barbarian' && c.level >= 2) || (c.cls === 'rogue' && c.level >= 4);
+  const ac = stat([
+    { label: arm ? arm.name : 'Armor', value: arm?.ac ?? 0 },
+    { label: shd ? shd.name : 'Shield', value: shd?.ac ?? 0 },
+    { label: arm && arm.maxDex < mods.dex ? `Dex (capped by ${arm.name.toLowerCase()})` : 'Dex', value: dexToAc },
+    { label: 'Small size', value: sizeAc },
+    { label: 'Dodge', value: dodge },
+  ], 10);
+  const touch = stat([{ label: 'Dex', value: dexToAc }, { label: 'Small size', value: sizeAc }, { label: 'Dodge', value: dodge }], 10);
+  const flatFooted = stat([
+    { label: arm ? arm.name : 'Armor', value: arm?.ac ?? 0 },
+    { label: shd ? shd.name : 'Shield', value: shd?.ac ?? 0 },
+    { label: uncanny ? 'Dex (uncanny dodge)' : 'Dex penalty', value: uncanny ? dexToAc : Math.min(0, dexToAc) },
+    { label: 'Small size', value: sizeAc },
+  ], 10);
+
+  const saveParts = (id: SaveId, ability: Ability, feat: string): Stat => stat([
+    { label: cls.goodSaves.includes(id) ? 'Class (good)' : 'Class', value: saveFor(cls.goodSaves.includes(id), c.level) },
+    { label: ability[0].toUpperCase() + ability.slice(1), value: mods[ability] },
+    { label: 'Halfling luck', value: race.saveBonus ?? 0 },
+    { label: feat, value: feats.includes(feat) ? 2 : 0 },
+    { label: 'Divine grace (Cha)', value: c.cls === 'paladin' && c.level >= 2 ? Math.max(0, mods.cha) : 0 },
+  ]);
+  const saves = { fort: saveParts('fort', 'con', 'Great Fortitude'), ref: saveParts('ref', 'dex', 'Lightning Reflexes'), will: saveParts('will', 'wis', 'Iron Will') };
+  const init = stat([{ label: 'Dex', value: mods.dex }, { label: 'Improved Initiative', value: feats.includes('Improved Initiative') ? 4 : 0 }]);
+
+  let speed = race.speed;
+  const notes: string[] = [];
+  let speedNote = `${race.name} ${race.speed} ft.`;
+  if (slowArmor(c) && !race.armorDoesNotSlow) {
+    speed = race.speed === 30 ? 20 : 15;
+    speedNote += `, ${arm!.armor} armor slows to ${speed} ft.`;
+  }
+  if (c.cls === 'barbarian' && arm?.armor !== 'heavy') {
+    speed += 10;
+    speedNote += ', fast movement +10 ft.';
+  }
+
+  const armorCheck = (arm?.checkPenalty ?? 0) + (shd?.checkPenalty ?? 0);
+  const skills: SheetSkill[] = Object.entries(SKILLS).map(([id, sd]) => {
+    const ranks = c.ranks[id] ?? 0;
+    const parts: Part[] = [
+      { label: 'Ranks', value: Math.floor(ranks) },
+      { label: sd.ability.toUpperCase(), value: mods[sd.ability] },
+      { label: race.name, value: race.skillBonus[id] ?? 0 },
+      { label: 'Alertness', value: feats.includes('Alertness') && (id === 'listen' || id === 'spot') ? 2 : 0 },
+      { label: 'Armor check', value: sd.armorPenalty ? armorCheck * (id === 'swim' ? 2 : 1) : 0 },
+    ].filter((p) => p.value !== 0);
+    return { id, name: sd.name, ranks, classSkill: isClassSkill(c.cls, id), total: parts.reduce((n, p) => n + p.value, 0), parts };
+  });
+
+  const hp = hpFor(c, mods.con, feats);
+  const features: string[] = [];
+  for (let l = 1; l <= c.level; l++) features.push(...(cls.features[l] ?? []));
+  const spells = castSpells(c.cls, c.level, abilities);
+  if (c.cls === 'cleric') notes.push('Cleric spells are not in battles yet. Turn undead is not in battles yet either.');
+  if (c.cls === 'paladin' && c.level >= 4) notes.push('Paladin spells are not in battles yet.');
+  if (c.cls === 'ranger' && c.level >= 4) notes.push('Ranger spells are not in battles yet.');
+  if (c.cls === 'bard' && !spells.length) notes.push(c.level < 2 ? 'Bards get their first battle spell (Grease) at 2nd level.' : 'Needs Cha 11 to cast Grease.');
+
+  const sheet: Sheet = {
+    race, cls, size, abilities, mods, hpMax: hp.max, hpParts: hp.parts, ac, touch, flatFooted, bab, saves, init, speed, speedNote, skills,
+    attacks: weaponAttacks(c, { bab, mods, size, feats }), spells, sneakAttack: sneakDice(c) ? `${sneakDice(c)}d6` : undefined, feats, features,
+    traits: race.traits, notes, armorCheck, premade: false,
+  };
+  return premadeOverride(c, sheet);
+}
+
+// ------------------------------------------------------------------ premade heroes
+
+const EXPORTED = [...exported.units, ...casters.units] as ExportedNpc[];
+const firstId = (name: string): string => name.split(' ')[0].toLowerCase();
+const exportFor = (premadeId: string): ExportedNpc | undefined => EXPORTED.find((n) => firstId(n.name) === premadeId);
+export const premadeDef = (premadeId: string): UnitDef | undefined => HATERADES.find((h) => h.id === premadeId);
+
+/** Premade heroes keep their exported stat block: the sheet shows those numbers so it matches the battle. */
+function premadeOverride(c: Character, sheet: Sheet): Sheet {
+  if (!c.premadeId) return sheet;
+  const def = premadeDef(c.premadeId);
+  const n = exportFor(c.premadeId);
+  if (!def || !n) return sheet;
+  const block = (v: number): Stat => ({ total: v, parts: [{ label: 'Stat block', value: v }] });
+  return {
+    ...sheet,
+    premade: true,
+    hpMax: n.hp,
+    hpParts: [{ label: 'Stat block', value: n.hp }],
+    ac: block(n.ac),
+    touch: block(n.touch),
+    flatFooted: block(n.flatFooted),
+    init: block(n.init),
+    speed: n.speed,
+    speedNote: 'Stat block',
+    saves: { fort: block(n.saves.fort), ref: block(n.saves.ref), will: block(n.saves.will) },
+    attacks: def.attacks.map((a, i) => ({
+      itemId: `premade-${i}`, name: a.name, bonus: a.bonus, parts: [{ label: 'Stat block', value: a.bonus }],
+      dice: `${a.dice.count}d${a.dice.sides}`, dmgMod: a.dmgMod, crit: a.crit.threat < 20 ? `${a.crit.threat}-20/x${a.crit.mult}` : `x${a.crit.mult}`,
+      mode: a.mode, rangeIncrement: a.rangeIncrement, iterative: [a.bonus], crossbow: a.crossbow,
+    })),
+    spells: (def.spells ?? []).filter((s) => !s.scroll).map((s) => ({ ...s })),
+    sneakAttack: def.sneakAttack ? `${def.sneakAttack.count}d${def.sneakAttack.sides}` : undefined,
+    feats: [...def.feats],
+    notes: [...sheet.notes, 'A premade hero: the numbers come from the campaign stat block. Respec at the shrine to rebuild with these rules.'],
+  };
+}
+
+const RACE_BY_NAME: Record<string, RaceId> = Object.fromEntries(Object.values(RACES).map((r) => [r.name, r.id]));
+
+const PREMADE_LOOK: Record<string, { color: string; role?: PartyRole; equipment: Equipment; shape: Look['shape'] }> = {
+  brannoc: { color: '#4f86c6', role: 'lead', shape: 'square', equipment: { weapon: 'longsword', ranged: 'javelin', armor: 'chainmail', shield: 'heavySteelShield' } },
+  gorza: { color: '#c0503c', shape: 'square', equipment: { weapon: 'greataxe', ranged: 'javelin', armor: 'chainmail' } },
+  pell: { color: '#6bbf59', role: 'scout', shape: 'diamond', equipment: { weapon: 'shortSword', ranged: 'sling', armor: 'leather' } },
+  wren: { color: '#3f9a6b', shape: 'diamond', equipment: { weapon: 'shortSword', ranged: 'longbow', armor: 'studdedLeather' } },
+  brother: { color: '#e0b84a', role: 'healer', shape: 'hex', equipment: { weapon: 'heavyMace', ranged: 'lightCrossbow', armor: 'scaleMail', shield: 'heavySteelShield' } },
+  tamsin: { color: '#c46fc4', shape: 'circle', equipment: { weapon: 'rapier', ranged: 'dagger', armor: 'studdedLeather' } },
+  ilsabet: { color: '#8a6fe0', role: 'caster', shape: 'circle', equipment: { weapon: 'dagger', ranged: 'lightCrossbow' } },
+};
+
+/** The seven level-3 Haterades as Character records (method 'premade', premadeId = their HATERADES id). */
+export function premadeParty(): Character[] {
+  return HATERADES.map((def) => {
+    const n = exportFor(def.id)!;
+    const race = RACE_BY_NAME[n.race];
+    const cls = n.cls.toLowerCase() as ClassId;
+    const adj = RACES[race].adj;
+    const base = Object.fromEntries(ABILITIES.map((k) => [k, n.abilities[k] - (adj[k] ?? 0)])) as Abilities;
+    const look = PREMADE_LOOK[def.id];
+    return {
+      id: def.id, name: n.name, race, cls, level: n.level, xp: xpForLevel(n.level), base, method: 'premade', ranks: {}, feats: [...n.feats],
+      equipment: { ...look.equipment }, role: look.role, look: { color: look.color, shape: look.shape, art: def.art }, hp: def.hp, respecs: 0,
+      premadeId: def.id,
+    } satisfies Character;
+  });
+}
+
+// ------------------------------------------------------------------ new heroes
+
+const SKILL_PRIORITY: Record<ClassId, string[]> = {
+  barbarian: ['listen', 'climb', 'jump', 'survival', 'intimidate', 'swim'],
+  bard: ['perform', 'diplomacy', 'concentration', 'tumble', 'bluff', 'spellcraft', 'listen', 'knowledgeLocal', 'gatherInformation', 'senseMotive'],
+  cleric: ['concentration', 'heal', 'knowledgeReligion', 'spellcraft', 'diplomacy'],
+  fighter: ['climb', 'jump', 'intimidate', 'swim', 'ride', 'handleAnimal'],
+  paladin: ['diplomacy', 'heal', 'senseMotive', 'ride', 'concentration'],
+  ranger: ['spot', 'listen', 'survival', 'hide', 'moveSilently', 'search', 'heal', 'climb', 'knowledgeNature'],
+  rogue: ['hide', 'moveSilently', 'spot', 'listen', 'search', 'disableDevice', 'openLock', 'tumble', 'bluff', 'diplomacy', 'sleightOfHand', 'useMagicDevice', 'escapeArtist'],
+  sorcerer: ['concentration', 'spellcraft', 'knowledgeArcana', 'bluff'],
+  wizard: ['concentration', 'spellcraft', 'knowledgeArcana', 'knowledgeDungeoneering', 'knowledgeReligion', 'decipherScript'],
+};
+
+/** Class skills to max, in a sensible order, until the points run out. */
+export function autoRanks(c: Pick<Character, 'cls' | 'race' | 'level' | 'base'>): Record<string, number> {
+  let left = skillPointsTotal(c);
+  const out: Record<string, number> = {};
+  for (const sk of SKILL_PRIORITY[c.cls]) {
+    if (left <= 0) break;
+    const n = Math.min(c.level + 3, left);
+    out[sk] = n;
+    left -= n;
+  }
+  return out;
+}
+
+const FEAT_PRIORITY: Record<ClassId, string[]> = {
+  fighter: ['Weapon Focus (*)', 'Power Attack', 'Improved Initiative', 'Cleave', 'Toughness', 'Dodge', 'Combat Reflexes', 'Point Blank Shot', 'Precise Shot', 'Great Fortitude'],
+  barbarian: ['Power Attack', 'Improved Initiative', 'Cleave', 'Toughness', 'Dodge', 'Weapon Focus (*)', 'Great Fortitude', 'Iron Will'],
+  paladin: ['Power Attack', 'Weapon Focus (*)', 'Cleave', 'Toughness', 'Improved Initiative', 'Iron Will'],
+  ranger: ['Point Blank Shot', 'Precise Shot', 'Weapon Focus (+)', 'Improved Initiative', 'Dodge', 'Toughness', 'Lightning Reflexes'],
+  rogue: ['Weapon Finesse', 'Improved Initiative', 'Point Blank Shot', 'Dodge', 'Toughness', 'Lightning Reflexes', 'Iron Will'],
+  bard: ['Weapon Finesse', 'Improved Initiative', 'Dodge', 'Toughness', 'Combat Casting', 'Lightning Reflexes'],
+  cleric: ['Improved Initiative', 'Toughness', 'Power Attack', 'Combat Casting', 'Great Fortitude', 'Iron Will'],
+  sorcerer: ['Improved Initiative', 'Toughness', 'Dodge', 'Combat Casting', 'Lightning Reflexes', 'Great Fortitude'],
+  wizard: ['Improved Initiative', 'Toughness', 'Dodge', 'Combat Casting', 'Lightning Reflexes', 'Great Fortitude'],
+};
+
+/** Fill feat picks from the class's list, skipping ones whose prerequisites fail. `start` = feats already chosen. */
+export function autoFeatPicks(c: Pick<Character, 'cls' | 'race' | 'level' | 'base' | 'equipment'>, start: string[] = [], count?: number): string[] {
+  const picks = featPicks(c);
+  let generalLeft = (count ?? picks.general + picks.combat) - start.length;
+  const have = [...start, ...autoFeats(c.cls, c.level)];
+  const out = [...start];
+  let nonCombatLeft = picks.general - start.filter((f) => !featDef(f)?.combat).length;
+  const melee = c.equipment.weapon ? ITEMS[c.equipment.weapon]?.name.toLowerCase() : undefined;
+  const ranged = c.equipment.ranged ? ITEMS[c.equipment.ranged]?.name.toLowerCase() : undefined;
+  for (const raw of FEAT_PRIORITY[c.cls]) {
+    if (generalLeft <= 0) break;
+    const w = raw.includes('(*)') ? melee : raw.includes('(+)') ? ranged : undefined;
+    if (raw.includes('(') && !w) continue;
+    const name = w ? raw.replace(/\(.\)/, `(${w})`) : raw;
+    if (featProblem(c, name, have)) continue;
+    const combat = !!featDef(name)?.combat;
+    if (!combat && nonCombatLeft <= 0) continue;
+    if (!combat) nonCombatLeft--;
+    out.push(name);
+    have.push(name);
+    generalLeft--;
+  }
+  return out;
+}
+
+const ROLE_LOOK: Record<PartyRole, Look> = {
+  lead: { color: '#4f86c6', shape: 'square' },
+  scout: { color: '#6bbf59', shape: 'diamond' },
+  caster: { color: '#8a6fe0', shape: 'circle' },
+  healer: { color: '#e0b84a', shape: 'hex' },
+};
+const CLASS_ROLE: Record<ClassId, PartyRole> = {
+  fighter: 'lead', barbarian: 'lead', paladin: 'lead', ranger: 'scout', rogue: 'scout', bard: 'caster', sorcerer: 'caster', wizard: 'caster', cleric: 'healer',
+};
+export const defaultRole = (cls: ClassId): PartyRole => CLASS_ROLE[cls];
+export const defaultLook = (role: PartyRole): Look => ({ ...ROLE_LOOK[role] });
+
+export const slug = (name: string): string => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'hero';
+
+export interface NewCharOpts {
+  id?: string;
+  name: string;
+  race: RaceId;
+  cls: ClassId;
+  level?: number;
+  base: Abilities;
+  method: Character['method'];
+  ranks?: Record<string, number>;
+  feats?: string[];
+  equipment?: Equipment;
+  look?: Look;
+  role?: PartyRole;
+  xp?: number;
+}
+
+/** A new hero at full HP. Missing skills, feats and gear are filled with sensible defaults. Default level is 3 (START_LEVEL). */
+export function newCharacter(o: NewCharOpts): Character {
+  const level = o.level ?? START_LEVEL;
+  const equipment = o.equipment ? { ...o.equipment } : { ...STARTING_KITS[o.cls].equipment };
+  const role = o.role ?? defaultRole(o.cls);
+  const shell = { cls: o.cls, race: o.race, level, base: { ...o.base }, equipment };
+  const c: Character = {
+    id: o.id ?? slug(o.name),
+    name: o.name,
+    race: o.race,
+    cls: o.cls,
+    level,
+    xp: o.xp ?? xpForLevel(level),
+    base: { ...o.base },
+    method: o.method,
+    ranks: o.ranks ? { ...o.ranks } : autoRanks(shell),
+    feats: o.feats ? [...o.feats] : autoFeatPicks(shell),
+    equipment,
+    role,
+    look: o.look ? { ...o.look } : defaultLook(role),
+    hp: 0,
+    respecs: 0,
+  };
+  c.hp = derive(c).hpMax;
+  return c;
+}
+
+/** Problems with a build, in plain words. Empty when it is legal. */
+export function validBuild(c: Character): string[] {
+  const out: string[] = [];
+  if (c.method === 'pointBuy' && c.level < 4) {
+    const cost = pointBuyCost(c.base);
+    if (!Number.isFinite(cost)) out.push('Point buy scores must be 8 to 18.');
+    else if (cost > POINT_BUY_BUDGET) out.push(`The scores cost ${cost} points; the budget is ${POINT_BUY_BUDGET}.`);
+  }
+  if (c.method === 'rolled' && ABILITIES.some((k) => c.base[k] < 3 || c.base[k] > 18 + Math.floor(c.level / 4))) out.push('Rolled scores must be 3 to 18.');
+  for (const [sk, r] of Object.entries(c.ranks)) {
+    if (!SKILLS[sk]) out.push(`Unknown skill: ${sk}.`);
+    else if (r > maxRanks(c.cls, c.level, sk)) out.push(`${SKILLS[sk].name} can have at most ${maxRanks(c.cls, c.level, sk)} ranks.`);
+  }
+  const spent = skillPointsSpent(c);
+  const total = skillPointsTotal(c);
+  if (spent > total) out.push(`Skills use ${spent} points; the hero has ${total}.`);
+  const picks = featPicks(c);
+  if (c.feats.length > picks.general + picks.combat) out.push(`Too many feats: ${c.feats.length} of ${picks.general + picks.combat}.`);
+  const nonCombat = c.feats.filter((f) => !featDef(f)?.combat).length;
+  if (nonCombat > picks.general) out.push(`Fighter bonus feats must be combat feats.`);
+  const have: string[] = autoFeats(c.cls, c.level);
+  for (const f of c.feats) {
+    const p = featProblem(c, f, have);
+    if (p) out.push(p);
+    have.push(f);
+  }
+  for (const id of Object.values(c.equipment)) {
+    if (!id) continue;
+    const it = ITEMS[id];
+    if (!it) out.push(`Unknown item: ${id}.`);
+    else {
+      const p = proficiencyProblem(c, it);
+      if (p) out.push(p);
+    }
+  }
+  return out;
+}
+
+// ------------------------------------------------------------------ level up
+
+export interface LevelChoices {
+  /** Extra ranks to add, by skill id. Missing: picked for you. */
+  skills?: Record<string, number>;
+  /** New feats (one, or several when the level gives several). Missing: picked for you. */
+  feat?: string;
+  feats?: string[];
+  /** Required at levels 4 and 8: the ability that goes up by 1. */
+  ability?: Ability;
+}
+
+/** Feat picks gained on reaching this level. */
+export function featsAtLevel(c: Pick<Character, 'cls' | 'race'>, level: number): number {
+  const a = featPicks({ ...c, level });
+  const b = featPicks({ ...c, level: level - 1 });
+  return a.general + a.combat - (b.general + b.combat);
+}
+
+/** One level up. Returns a new Character; throws with a plain reason when the XP or a choice is missing or wrong. */
+export function levelUp(c: Character, choices: LevelChoices): Character {
+  if (c.level >= MAX_LEVEL) throw new Error(`${c.name} is at the top level (${MAX_LEVEL}).`);
+  if (c.xp < xpForLevel(c.level + 1)) throw new Error(`${c.name} needs ${xpForLevel(c.level + 1)} XP for level ${c.level + 1} (has ${c.xp}).`);
+  const level = c.level + 1;
+  if (level % 4 === 0 && !choices.ability) throw new Error(`Level ${level} raises one ability by 1: choose which.`);
+  const before = derive(c).hpMax;
+  const next: Character = { ...c, level, base: { ...c.base }, ranks: { ...c.ranks }, feats: [...c.feats], equipment: { ...c.equipment }, look: { ...c.look } };
+  if (level % 4 === 0 && choices.ability) next.base[choices.ability] += 1;
+  // Skills.
+  const pts = skillPointsTotal(next) - skillPointsTotal(c);
+  if (choices.skills) {
+    for (const [sk, n] of Object.entries(choices.skills)) next.ranks[sk] = (next.ranks[sk] ?? 0) + n;
+    if (skillPointsSpent(next) - skillPointsSpent(c) > pts) throw new Error(`Level ${level} gives ${pts} skill points.`);
+  } else {
+    let left = pts;
+    for (const sk of SKILL_PRIORITY[c.cls]) {
+      if (left <= 0) break;
+      const room = maxRanks(c.cls, level, sk) - (next.ranks[sk] ?? 0);
+      const n = Math.min(room, left);
+      if (n > 0) {
+        next.ranks[sk] = (next.ranks[sk] ?? 0) + n;
+        left -= n;
+      }
+    }
+  }
+  for (const [sk, r] of Object.entries(next.ranks)) if (r > maxRanks(c.cls, level, sk)) throw new Error(`${SKILLS[sk]?.name ?? sk} can have at most ${maxRanks(c.cls, level, sk)} ranks at level ${level}.`);
+  // Feats.
+  const gain = featsAtLevel(c, level);
+  const picked = choices.feats ?? (choices.feat ? [choices.feat] : undefined);
+  if (picked) {
+    if (picked.length > gain) throw new Error(`Level ${level} gives ${gain} new feat${gain === 1 ? '' : 's'}.`);
+    const have = [...allFeats(next)];
+    for (const f of picked) {
+      const p = featProblem(next, f, have);
+      if (p) throw new Error(p);
+      have.push(f);
+      next.feats.push(f);
+    }
+  }
+  if (next.feats.length < c.feats.length + gain) next.feats = autoFeatPicks(next, next.feats, c.feats.length + gain);
+  next.hp = Math.max(0, c.hp + derive(next).hpMax - before);
+  return next;
+}
+
+// ------------------------------------------------------------------ battle hand-off
+
+export interface UnitGear {
+  alchemistsFire?: number;
+  scrolls?: { grease?: number; web?: number };
+}
+
+const toAttack = (a: SheetAttack, bonus = a.bonus): Attack => ({
+  name: a.name, bonus, dice: parseDice(a.dice), dmgMod: a.dmgMod, crit: parseCrit(a.crit), mode: a.mode,
+  rangeIncrement: a.rangeIncrement, crossbow: a.crossbow || undefined,
+});
+
+/**
+ * The hero as a battle unit (side 'haterades', decision D-007). Premade heroes return their HATERADES def with current HP.
+ * HP is the current HP (at least 1); the battle treats it as the unit's maximum.
+ */
+export function toUnitDef(c: Character, gear: UnitGear = {}): UnitDef {
+  const hp = Math.max(1, c.hp);
+  const scrolls: SpellKnown[] = [];
+  if (gear.scrolls?.grease) scrolls.push({ id: 'grease', uses: gear.scrolls.grease, dc: 11, level: 1, scroll: true });
+  if (gear.scrolls?.web) scrolls.push({ id: 'web', uses: gear.scrolls.web, dc: 13, level: 2, scroll: true });
+  if (c.premadeId) {
+    const def = premadeDef(c.premadeId);
+    if (def) {
+      const spells = [...(def.spells ?? []).map((s) => ({ ...s })), ...scrolls];
+      const fire = (def.alchemistsFire ?? 0) + (gear.alchemistsFire ?? 0);
+      return { ...def, hp, spells: spells.length ? spells : undefined, alchemistsFire: fire || undefined };
+    }
+  }
+  const s = derive(c);
+  const first = c.name.split(' ')[0];
+  const feats = s.feats;
+  const melee = s.attacks.filter((a) => a.mode === 'melee');
+  const main = melee[0];
+  const spells = [...s.spells, ...scrolls];
+  const ranged = s.attacks.some((a) => a.mode === 'projectile');
+  return {
+    id: c.id,
+    name: c.name,
+    short: first.length > 10 ? first.slice(0, 10) : first,
+    side: 'haterades',
+    type: 'humanoid',
+    race: s.race.name,
+    label: labelOf(c),
+    hp,
+    ac: s.ac.total,
+    touchAc: s.touch.total,
+    flatFootedAc: s.flatFooted.total,
+    dexMod: s.mods.dex,
+    strMod: s.mods.str,
+    init: s.init.total,
+    speedFt: s.speed,
+    fort: s.saves.fort.total,
+    ref: s.saves.ref.total,
+    feats,
+    sneakAttack: s.sneakAttack ? parseDice(s.sneakAttack) : undefined,
+    attacks: s.attacks.map((a) => toAttack(a)),
+    fullAttack: main && main.iterative.length > 1 ? main.iterative.map((b) => toAttack(main, b)) : undefined,
+    concentration: s.skills.find((k) => k.id === 'concentration')!.total,
+    spells: spells.length ? spells : undefined,
+    alchemistsFire: gear.alchemistsFire || undefined,
+    art: c.look.art,
+    prefersRanged: c.cls === 'wizard' || c.cls === 'sorcerer' || (c.cls === 'ranger' && ranged) || undefined,
+  };
+}
+
+const ARCANE: ClassId[] = ['wizard', 'sorcerer', 'bard'];
+
+/**
+ * The whole party as battle units, sharing out the bag's consumables: alchemist's fire goes to the scout (or the
+ * best Dex), Grease scrolls to the first arcane caster, Web scrolls to the first wizard or sorcerer.
+ */
+export function partyUnitDefs(party: Party): UnitDef[] {
+  const m = party.members;
+  const gear: UnitGear[] = m.map(() => ({}));
+  const fire = party.bag.alchemistsFire ?? 0;
+  if (fire > 0 && m.length) {
+    let i = m.findIndex((c) => c.role === 'scout');
+    if (i < 0) i = m.reduce((best, c, j) => (racialScores(c).dex > racialScores(m[best]).dex ? j : best), 0);
+    gear[i].alchemistsFire = fire;
+  }
+  const grease = party.bag.scrollGrease ?? 0;
+  const gi = m.findIndex((c) => ARCANE.includes(c.cls));
+  if (grease > 0 && gi >= 0) gear[gi].scrolls = { ...gear[gi].scrolls, grease };
+  const web = party.bag.scrollWeb ?? 0;
+  const wi = m.findIndex((c) => c.cls === 'wizard' || c.cls === 'sorcerer');
+  if (web > 0 && wi >= 0) gear[wi].scrolls = { ...gear[wi].scrolls, web };
+  return m.map((c, i) => toUnitDef(c, gear[i]));
+}
+
+/** Best skill total in the party for each skill, for story checks (StoryState.skills). */
+export function partySkills(party: Party): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const c of party.members) {
+    if (c.premadeId) continue;
+    for (const sk of derive(c).skills) out[sk.id] = Math.max(out[sk.id] ?? -99, sk.total);
+  }
+  return out;
+}
+
+// ------------------------------------------------------------------ the suggested party
+
+/** Four sensible level-3 heroes, one per story role, each inside the 25-point budget. */
+export function suggestedParty(): Character[] {
+  return [
+    newCharacter({ id: 'maren', name: 'Maren Holt', race: 'human', cls: 'fighter', role: 'lead', method: 'pointBuy',
+      base: { str: 16, dex: 13, con: 14, int: 10, wis: 10, cha: 8 } }),
+    newCharacter({ id: 'nim', name: 'Nim Ashbrook', race: 'halfling', cls: 'rogue', role: 'scout', method: 'pointBuy',
+      base: { str: 10, dex: 16, con: 12, int: 14, wis: 10, cha: 9 } }),
+    newCharacter({ id: 'sorrel', name: 'Sorrel Vane', race: 'elf', cls: 'wizard', role: 'caster', method: 'pointBuy',
+      base: { str: 8, dex: 14, con: 12, int: 16, wis: 11, cha: 10 } }),
+    newCharacter({ id: 'hild', name: 'Hild Stonebrow', race: 'dwarf', cls: 'cleric', role: 'healer', method: 'pointBuy',
+      base: { str: 14, dex: 10, con: 13, int: 8, wis: 16, cha: 10 } }),
+  ];
+}
+
+/** Starting bag for a custom party: every member's kit extras. */
+export function startingBag(members: Character[]): Record<string, number> {
+  const bag: Record<string, number> = {};
+  for (const c of members) for (const [id, n] of Object.entries(STARTING_KITS[c.cls].bag)) bag[id] = (bag[id] ?? 0) + n;
+  return bag;
+}
+
+/** 25-point scores that suit a class: 16, 14, 13 in its key abilities, 10, 10 and an 8 in the least useful one. */
+export function suggestedScores(cls: ClassId): Abilities {
+  const keys = CLASSES[cls].keyAbilities;
+  const rest = ABILITIES.filter((a) => !keys.includes(a));
+  const dump: Ability = rest.includes('cha') ? 'cha' : rest.includes('str') ? 'str' : rest[rest.length - 1];
+  const out = { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 } as Abilities;
+  [16, 14, 13].forEach((v, i) => {
+    if (keys[i]) out[keys[i]] = v;
+  });
+  out[dump] = 8;
+  return out;
+}
+
+/** What the battle hands back for one hero (a Unit from src/rules/battle.ts fits). */
+export interface BattleSurvivor {
+  id: string;
+  hp: number;
+  down: boolean;
+  alchemistsFire?: number;
+  spells?: SpellKnown[];
+}
+
+/**
+ * After a battle: copy each hero's HP back (a downed hero keeps 0 HP) and take used alchemist's fire and scrolls
+ * out of the bag. Premade heroes' own prototype gear (Pell's 2 flasks, Ilsabet's Web scroll) refills each battle,
+ * so only bag items they used are taken. Mutates the party; call it inside session.update.
+ */
+export function applyBattleResult(party: Party, units: BattleSurvivor[]): void {
+  const start = partyUnitDefs(party);
+  const premadeStart = party.members.map((c) => (c.premadeId ? premadeDef(c.premadeId) : undefined));
+  let fireUsed = 0;
+  let greaseUsed = 0;
+  let webUsed = 0;
+  party.members.forEach((c, i) => {
+    const u = units.find((x) => x.id === start[i].id);
+    if (!u) return;
+    const max = derive(c).hpMax;
+    c.hp = u.down ? 0 : Math.max(0, Math.min(max, u.hp));
+    const own = premadeStart[i];
+    const fireFromBag = (start[i].alchemistsFire ?? 0) - (own?.alchemistsFire ?? 0);
+    const fireLeft = u.alchemistsFire ?? 0;
+    // Built-in gear is used first, so bag items count as used only when fewer are left than the bag gave.
+    fireUsed += Math.max(0, fireFromBag - Math.min(fireLeft, fireFromBag));
+    const scrollUses = (id: 'grease' | 'web', list?: SpellKnown[]): number => (list ?? []).filter((s) => s.scroll && s.id === id).reduce((n, s) => n + s.uses, 0);
+    const ownScroll = (id: 'grease' | 'web'): number => scrollUses(id, own?.spells);
+    for (const id of ['grease', 'web'] as const) {
+      const fromBag = scrollUses(id, start[i].spells) - ownScroll(id);
+      const left = scrollUses(id, u.spells);
+      const used = Math.max(0, fromBag - Math.min(left, fromBag));
+      if (id === 'grease') greaseUsed += used;
+      else webUsed += used;
+    }
+  });
+  const take = (id: string, n: number): void => {
+    if (n <= 0) return;
+    const left = (party.bag[id] ?? 0) - n;
+    if (left > 0) party.bag[id] = left;
+    else delete party.bag[id];
+  };
+  take('alchemistsFire', fireUsed);
+  take('scrollGrease', greaseUsed);
+  take('scrollWeb', webUsed);
+}
