@@ -71,24 +71,24 @@ describe('SRD class tables, levels 1-5', () => {
     sorcerer: { hd: 4, bab: 'poor', good: ['will'] },
     wizard: { hd: 4, bab: 'poor', good: ['will'] },
   };
-  for (const cls of ALL_CLASSES) {
-    it(`${cls}: hit die, BAB and saves`, () => {
+  it('every class: hit die, BAB, saves and HP', () => {
+    for (const cls of ALL_CLASSES) {
       const e = expected[cls];
-      expect(CLASSES[cls].hitDie).toBe(e.hd);
+      expect(CLASSES[cls].hitDie, `${cls} hit die`).toBe(e.hd);
       for (let level = 1; level <= 5; level++) {
         // Human, all 10s: no ability or race changes, so the sheet shows the bare class numbers.
         const c = newCharacter({ name: 'T', race: 'human', cls, level, base: TEN, method: 'pointBuy', feats: [], ranks: {} });
         const s = derive(c);
-        expect(s.bab).toBe(bab[e.bab][level - 1]);
+        expect(s.bab, `${cls} ${level} BAB`).toBe(bab[e.bab][level - 1]);
         for (const save of ['fort', 'ref', 'will'] as const) {
           // Paladin divine grace adds Cha (0 here).
-          expect(s.saves[save].total).toBe(e.good.includes(save) ? goodSave[level - 1] : poorSave[level - 1]);
+          expect(s.saves[save].total, `${cls} ${level} ${save}`).toBe(e.good.includes(save) ? goodSave[level - 1] : poorSave[level - 1]);
         }
         const avg = Math.ceil((e.hd + 1) / 2);
-        expect(s.hpMax).toBe(e.hd + avg * (level - 1));
+        expect(s.hpMax, `${cls} ${level} HP`).toBe(e.hd + avg * (level - 1));
       }
-    });
-  }
+    }
+  });
 });
 
 describe('derived sheet', () => {
@@ -262,15 +262,16 @@ describe('feats on the sheet (D-230)', () => {
   // A human rogue 3 with Dex 16, Str 10 and a short sword (a light weapon): each feat alone against none.
   const rogue = (feats: string[]) => derive(newCharacter({ name: 'R', race: 'human', cls: 'rogue', level: 3, base: { ...TEN, dex: 16 }, method: 'pointBuy', feats }));
   const spot = (s: ReturnType<typeof derive>) => s.skills.find((k) => k.id === 'spot')!.total;
-  it.each([
-    ['Dodge', (s: ReturnType<typeof derive>) => s.ac.total + s.touch.total, 2],
-    ['Weapon Finesse', (s: ReturnType<typeof derive>) => s.attacks[0].bonus, 3],
-    ['Great Fortitude', (s: ReturnType<typeof derive>) => s.saves.fort.total, 2],
-    ['Lightning Reflexes', (s: ReturnType<typeof derive>) => s.saves.ref.total, 2],
-    ['Iron Will', (s: ReturnType<typeof derive>) => s.saves.will.total, 2],
-    ['Alertness', spot, 2],
-  ])('%s changes the number it should, by the SRD amount', (feat, read, gain) => {
-    expect(read(rogue([feat])) - read(rogue([]))).toBe(gain);
+  it('each feat changes the number it should, by the SRD amount', () => {
+    const rows: Array<[string, (s: ReturnType<typeof derive>) => number, number]> = [
+      ['Dodge', (s) => s.ac.total + s.touch.total, 2],
+      ['Weapon Finesse', (s) => s.attacks[0].bonus, 3],
+      ['Great Fortitude', (s) => s.saves.fort.total, 2],
+      ['Lightning Reflexes', (s) => s.saves.ref.total, 2],
+      ['Iron Will', (s) => s.saves.will.total, 2],
+      ['Alertness', spot, 2],
+    ];
+    for (const [feat, read, gain] of rows) expect(read(rogue([feat])) - read(rogue([])), feat).toBe(gain);
   });
 });
 

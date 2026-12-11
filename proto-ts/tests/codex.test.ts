@@ -20,11 +20,8 @@ const unionOf = (name: string): string[] => {
 describe('codex entries', () => {
   const all = allEntries();
 
-  it('has at least 60 entries', () => {
+  it('has at least 60 entries, each with a unique id and title, text, keywords, a category, see-also links that exist, and the lock its category needs', () => {
     expect(all.length).toBeGreaterThanOrEqual(60);
-  });
-
-  it('every entry has a unique id and title and non-empty text', () => {
     const ids = new Set<string>();
     const titles = new Set<string>();
     for (const e of all) {
@@ -39,24 +36,17 @@ describe('codex entries', () => {
       for (const p of e.body) expect(p.trim(), e.id).not.toBe('');
       expect(e.keywords.length, e.id).toBeGreaterThan(0);
       expect(CATEGORIES.map((c) => c.id)).toContain(e.category);
-    }
-  });
-
-  it('every see-also id exists and is not the entry itself', () => {
-    for (const e of all) for (const s of e.see ?? []) {
-      expect(entry(s), `${e.id} -> ${s}`).toBeDefined();
-      expect(s).not.toBe(e.id);
-    }
-  });
-
-  it('rules, actions, conditions, terrain and controls are always open; story things open when met', () => {
-    for (const e of all) {
+      for (const s of e.see ?? []) {
+        expect(entry(s), `${e.id} -> ${s}`).toBeDefined();
+        expect(s).not.toBe(e.id);
+      }
+      // Rules, actions, conditions, terrain and controls are always open; story things open when met.
       if (['rules', 'actions', 'conditions', 'terrain', 'controls', 'classes', 'races'].includes(e.category)) expect(e.locked, e.id).toBe('always-open');
       if (['monsters', 'people', 'places', 'spells', 'items'].includes(e.category)) expect(e.locked, e.id).toBe('on-unlock');
     }
   });
 
-  it('every house rule has an entry tagged with its id', () => {
+  it('every house rule, class, race, terrain, spell, roster monster, story person and place, and README rules table row has an entry', () => {
     for (const r of HOUSE_RULES) {
       const e = entry(houseRuleEntryId(r.id));
       expect(e, r.id).toBeDefined();
@@ -64,33 +54,25 @@ describe('codex entries', () => {
     }
     const tagged = all.filter((e) => e.houseRule).map((e) => e.houseRule);
     for (const id of tagged) expect(HOUSE_RULES.map((r) => r.id)).toContain(id);
-  });
 
-  it('every class and race in types.ts has an entry', () => {
     const classes = unionOf('ClassId');
     const races = unionOf('RaceId');
     expect(classes.length).toBe(9);
     expect(races.length).toBe(7);
     for (const c of classes) expect(entry(classEntryId(c as never))?.category, c).toBe('classes');
     for (const r of races) expect(entry(raceEntryId(r as never))?.category, r).toBe('races');
-  });
 
-  it('every terrain, spell and roster monster maps to an entry', () => {
     for (const t of Object.keys(TERRAIN) as TerrainId[]) expect(entry(terrainEntryId(t)), t).toBeDefined();
     for (const s of Object.keys(SPELLS) as SpellId[]) expect(entry(spellEntryId(s))?.category, s).toBe('spells');
     for (const m of [GHOUL, FIRE_BEETLE]) expect(entry(monsterEntryId(m.race))?.category, m.race).toBe('monsters');
-  });
 
-  it('story people and places have entries', () => {
     for (const npc of ['saldana', 'veras', 'theodogre', 'alco_holic', 'tamsin', 'gorza', 'haterades']) {
       expect(entry(npcEntryId(npc))?.category, npc).toBe('people');
     }
     for (const place of ['guild_hall', 'shopping_district', 'eldoria_market', 'gravewatch_ford']) {
       expect(entry(placeEntryId(place))?.category, place).toBe('places');
     }
-  });
 
-  it('covers the README rules table', () => {
     const needed = [
       'rule.attack-roll', 'rule.natural-1-20', 'rule.critical-hit', 'rule.flanking', 'rule.sneak-attack', 'rule.range-increment',
       'rule.firing-into-melee', 'rule.diagonals', 'rule.difficult-terrain', 'rule.concealment', 'rule.higher-ground',

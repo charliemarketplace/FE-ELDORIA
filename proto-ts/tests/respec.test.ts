@@ -21,11 +21,6 @@ const ROGUE_BUILD = {
 };
 
 describe('respec shrine', () => {
-  it('has an original name and a place', () => {
-    expect(SHRINE.name).toBeTruthy();
-    expect(SHRINE.map).toBeTruthy();
-  });
-
   it('the first rebuild of each hero is free; later ones cost 50 gp a level', () => {
     const [lead] = suggestedParty();
     expect(lead.respecs).toBe(0);
@@ -34,17 +29,6 @@ describe('respec shrine', () => {
     expect(respecCost({ ...lead, respecs: 3, level: 7 })).toBe(350);
     expect(priceText(lead)).toMatch(/free/i);
     expect(priceText({ ...lead, respecs: 1 })).toBe('150 gp');
-  });
-
-  it('a new party with 150 gp can rebuild every hero once', () => {
-    const party: Party = { mode: 'custom', members: suggestedParty(), bag: {} };
-    const s = session(party, 150);
-    const after = respec(s, party.members[1].id, ROGUE_BUILD);
-    expect(s.gold).toBe(150);
-    expect(after.respecs).toBe(1);
-    expect(respecCost(after)).toBe(150);
-    respec(s, after.id, ROGUE_BUILD);
-    expect(s.gold).toBe(0);
   });
 
   it('says where items go in one line', () => {

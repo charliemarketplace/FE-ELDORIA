@@ -20,7 +20,7 @@ const story = withWorldFlags(buildStory(storyFiles), world);
 const session = (): Session => new Session(newGameState(story, { seed: 3, party: { mode: 'custom', members: [], bag: {} } }), story);
 
 describe('encyclopedia covers every spot the field unlocks', () => {
-  it('the forge search spot and the crypt door have their own place entries', () => {
+  it('the forge search spot and the crypt door have place entries, and every world NPC, field map and field battle monster (the mummy too) has its entry', () => {
     const forge = entry(npcEntryId('forge_cellar'));
     const crypt = entry(npcEntryId('crypt_door'));
     expect(forge?.category).toBe('places');
@@ -29,26 +29,13 @@ describe('encyclopedia covers every spot the field unlocks', () => {
     expect(crypt?.title).toMatch(/crypt/i);
     expect(forge?.locked).toBe('on-unlock');
     expect(crypt?.locked).toBe('on-unlock');
-  });
-
-  it('talking to any world NPC unlocks real entries (its own id and its codex field)', () => {
+    // Talking to any world NPC unlocks real entries (its own id and its codex field).
     for (const [id, npc] of Object.entries(world.npcs)) {
       expect(entry(npcEntryId(id)), `npcEntryId(${id})`).toBeDefined();
       expect(entry(npc.codex), `${id} codex ${npc.codex}`).toBeDefined();
     }
-  });
-
-  it('every field map opens a place entry', () => {
     for (const id of Object.keys(world.maps)) expect(entry(placeEntryId(id))?.category, id).toBe('places');
-  });
-
-  it('every monster the field battles use has an entry, the mummy too', () => {
     for (const m of [GHOUL, FIRE_BEETLE, MUMMY]) expect(entry(monsterEntryId(m.race))?.category, m.race).toBe('monsters');
-  });
-
-  it('the new entries link only to entries that exist', () => {
-    const ids = [npcEntryId('forge_cellar'), npcEntryId('crypt_door'), npcEntryId('lost_boy'), npcEntryId('oswin'), placeEntryId('north_road'), monsterEntryId('Mummy')];
-    for (const id of ids) for (const s of entry(id)?.see ?? []) expect(entry(s), `${id} -> ${s}`).toBeDefined();
   });
 });
 

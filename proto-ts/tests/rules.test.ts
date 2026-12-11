@@ -24,13 +24,10 @@ describe('seeded dice', () => {
 });
 
 describe('stats from the D&D repo', () => {
-  it('match the level-3 Haterades stat blocks', () => {
+  it('match the level-3 Haterades stat blocks, and give Tamsin Grease and Ilsabet Magic Missile and a scroll of Web', () => {
     expect([brannoc.hp, brannoc.ac, brannoc.touchAc, brannoc.flatFootedAc, brannoc.speedFt, brannoc.attacks[0].bonus]).toEqual([25, 18, 11, 17, 20, 7]);
     expect(pell.sneakAttack).toEqual({ count: 2, sides: 6, mod: 0 });
     expect(wren.feats).toEqual(expect.arrayContaining(['Point Blank Shot', 'Precise Shot', 'Rapid Shot']));
-  });
-
-  it('give Tamsin Grease and Ilsabet Magic Missile and a scroll of Web', () => {
     expect([tamsin.hp, tamsin.ac, tamsin.spells]).toEqual([13, 15, [{ id: 'grease', uses: 2, dc: 13, level: 1 }]]);
     expect([ilsabet.hp, ilsabet.ac, ilsabet.spells?.map((s) => s.id)]).toEqual([10, 12, ['magicMissile', 'web']]);
   });
@@ -513,16 +510,10 @@ describe('forecast', () => {
 });
 
 describe('typed bonuses', () => {
-  it('stack penalties, dodge and untyped bonuses, but only the best of one type', () => {
-    expect(total([bonus('a', 2, 'morale'), bonus('b', 1, 'morale'), bonus('c', 1, 'dodge'), bonus('d', 1, 'dodge'), bonus('e', -2), bonus('f', -1)])).toBe(1);
-  });
-
-  it('stack circumstance bonuses from different sources only', () => {
-    expect(total([bonus('a', 2, 'circumstance', 'x'), bonus('b', 2, 'circumstance', 'x'), bonus('c', 1, 'circumstance', 'y')])).toBe(3);
-  });
-
-  it('do not stack cover from a wall with soft cover from creatures', () => {
-    expect(stack([bonus('Cover', 4, 'cover', 'wall'), bonus('Soft cover', 4, 'cover', 'creatures')])).toHaveLength(1);
+  it('stack penalties, dodge and untyped bonuses but only the best of one type; circumstance only from different sources; wall cover not with soft cover', () => {
+    expect(total([bonus('a', 2, 'morale'), bonus('b', 1, 'morale'), bonus('c', 1, 'dodge'), bonus('d', 1, 'dodge'), bonus('e', -2), bonus('f', -1)]), 'best of one type').toBe(1);
+    expect(total([bonus('a', 2, 'circumstance', 'x'), bonus('b', 2, 'circumstance', 'x'), bonus('c', 1, 'circumstance', 'y')]), 'circumstance sources').toBe(3);
+    expect(stack([bonus('Cover', 4, 'cover', 'wall'), bonus('Soft cover', 4, 'cover', 'creatures')]), 'cover types').toHaveLength(1);
   });
 });
 

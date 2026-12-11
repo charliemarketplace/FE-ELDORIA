@@ -36,37 +36,39 @@ describe('field camera', () => {
     return { c, v: fieldView({ canvasW: canvas.w, canvasH: canvas.h, mapW: m.tiles[0].length * TILE, mapH: m.tiles.length * TILE, top: c.top, bottom: c.bottom }), m };
   };
 
-  for (const mapId of ['eldoria_market', 'north_road', 'gravewatch_approach']) {
-    for (const [name, canvas, touch] of [['phone', PHONE, true], ['desktop', DESK, false]] as const) {
-      it(`${mapId} on ${name}: the map fills the space between the reserves, no empty band`, () => {
+  it('on every map and device, the map fills the space between the reserves, no empty band', () => {
+    for (const mapId of ['eldoria_market', 'north_road', 'gravewatch_approach']) {
+      for (const [name, canvas, touch] of [['phone', PHONE, true], ['desktop', DESK, false]] as const) {
+        const at = `${mapId} on ${name}`;
         const { c, v, m } = view(canvas, mapId, touch);
         const mapW = m.tiles[0].length * TILE;
         const mapH = m.tiles.length * TILE;
         // Squares are a comfortable size: 48 to 72 game pixels.
-        expect(v.zoom).toBeGreaterThanOrEqual(1);
-        expect(v.zoom).toBeLessThanOrEqual(1.5);
+        expect(v.zoom, at).toBeGreaterThanOrEqual(1);
+        expect(v.zoom, at).toBeLessThanOrEqual(1.5);
         // The view always covers the visible band with map or drawn border squares (the margin), never black.
         const vw = canvas.w / v.zoom;
         const vh = canvas.h / v.zoom;
-        expect(v.bounds.w).toBeGreaterThanOrEqual(vw - 0.01);
-        expect(v.bounds.h).toBeGreaterThanOrEqual(vh - 0.01);
-        expect(v.margin.left * TILE).toBeGreaterThanOrEqual(-v.bounds.x);
-        expect(v.margin.right * TILE).toBeGreaterThanOrEqual(v.bounds.x + v.bounds.w - mapW);
-        expect(v.margin.top * TILE).toBeGreaterThanOrEqual(-v.bounds.y);
-        expect(v.margin.bottom * TILE).toBeGreaterThanOrEqual(v.bounds.y + v.bounds.h - mapH);
+        expect(v.bounds.w, at).toBeGreaterThanOrEqual(vw - 0.01);
+        expect(v.bounds.h, at).toBeGreaterThanOrEqual(vh - 0.01);
+        expect(v.margin.left * TILE, at).toBeGreaterThanOrEqual(-v.bounds.x);
+        expect(v.margin.right * TILE, at).toBeGreaterThanOrEqual(v.bounds.x + v.bounds.w - mapW);
+        expect(v.margin.top * TILE, at).toBeGreaterThanOrEqual(-v.bounds.y);
+        expect(v.margin.bottom * TILE, at).toBeGreaterThanOrEqual(v.bounds.y + v.bounds.h - mapH);
         // Every square of the map can be brought into the band between the reserves.
         const bandH = (canvas.h - c.top - c.bottom) / v.zoom;
         const lowestTop = v.bounds.y + v.bounds.h - vh; // highest scroll
-        expect(v.bounds.y + c.top / v.zoom).toBeLessThanOrEqual(0.01); // top row reachable below the top reserve
-        expect(lowestTop + c.top / v.zoom + bandH).toBeGreaterThanOrEqual(mapH - 0.01); // bottom row above the deck
-      });
+        expect(v.bounds.y + c.top / v.zoom, at).toBeLessThanOrEqual(0.01); // top row reachable below the top reserve
+        expect(lowestTop + c.top / v.zoom + bandH, at).toBeGreaterThanOrEqual(mapH - 0.01); // bottom row above the deck
+      }
     }
-  }
+  });
 
   it('fills the width of the market on a phone and the width of the market on a 1280 x 800 desktop', () => {
     const phone = view(PHONE, 'eldoria_market', true).v;
-    expect(PHONE.h - 232).toBeGreaterThan(0);
-    expect(phone.zoom * 720).toBeGreaterThanOrEqual(PHONE.h - controlsLayout(PHONE.w, PHONE.h, true).bottom - 0.5);
+    const band = PHONE.h - controlsLayout(PHONE.w, PHONE.h, true).bottom;
+    expect(band).toBeGreaterThan(0); // the deck leaves room for the map, so the next check is not met by a zero band
+    expect(phone.zoom * 720).toBeGreaterThanOrEqual(band - 0.5);
     const desk = view(DESK, 'eldoria_market', false).v;
     expect(desk.zoom * 960).toBeGreaterThanOrEqual(DESK.w - 0.5);
   });
@@ -81,24 +83,26 @@ describe('field camera', () => {
 });
 
 describe('on-screen controls', () => {
-  for (const [name, w, h, touch] of [['phone', 480, 1039, true], ['tall phone', 480, 1300, true], ['landscape phone', 1298, 600, true], ['desktop', 1280, 800, false], ['small window', 700, 600, false]] as const) {
-    it(`${name}: every button sits inside the canvas, none overlap, labels fit, taps are big enough`, () => {
+  it('on every screen size, every button sits inside the canvas, none overlap, labels fit, taps are big enough', () => {
+    for (const [name, w, h, touch] of [['phone', 480, 1039, true], ['tall phone', 480, 1300, true], ['landscape phone', 1298, 600, true], ['desktop', 1280, 800, false], ['small window', 700, 600, false]] as const) {
+      const at = `${name} ${w}x${h}`;
       const c = controlsLayout(w, h, touch);
       for (const b of c.buttons) {
-        expect(b.x - b.w / 2, b.id).toBeGreaterThanOrEqual(0);
-        expect(b.y - b.h / 2, b.id).toBeGreaterThanOrEqual(0);
-        expect(b.x + b.w / 2, b.id).toBeLessThanOrEqual(w);
-        expect(b.y + b.h / 2, b.id).toBeLessThanOrEqual(h);
-        expect(Math.min(b.w, b.h), b.id).toBeGreaterThanOrEqual(48);
+        const id = `${at} ${b.id}`;
+        expect(b.x - b.w / 2, id).toBeGreaterThanOrEqual(0);
+        expect(b.y - b.h / 2, id).toBeGreaterThanOrEqual(0);
+        expect(b.x + b.w / 2, id).toBeLessThanOrEqual(w);
+        expect(b.y + b.h / 2, id).toBeLessThanOrEqual(h);
+        expect(Math.min(b.w, b.h), id).toBeGreaterThanOrEqual(48);
         const px = fitFont(b.label, b.w, b.font);
-        expect(px * 0.62 * b.label.length, b.id).toBeLessThanOrEqual(b.w - 16 + 0.01);
-        expect(px).toBeGreaterThanOrEqual(12);
+        expect(px * 0.62 * b.label.length, id).toBeLessThanOrEqual(b.w - 16 + 0.01);
+        expect(px, id).toBeGreaterThanOrEqual(12);
       }
       const boxes = c.buttons.map((b): Box => ({ x: b.x - b.w / 2, y: b.y - b.h / 2, w: b.w, h: b.h }));
-      for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) expect(overlaps(boxes[i], boxes[j]), `${c.buttons[i].id} ${c.buttons[j].id}`).toBe(false);
-      expect(c.buttons.some((b) => b.id === 'btn-menu')).toBe(true);
-    });
-  }
+      for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) expect(overlaps(boxes[i], boxes[j]), `${at} ${c.buttons[i].id} ${c.buttons[j].id}`).toBe(false);
+      expect(c.buttons.some((b) => b.id === 'btn-menu'), at).toBe(true);
+    }
+  });
 
   it('portrait touch screens get a control deck at the bottom; the map ends above it', () => {
     const c = controlsLayout(480, 1039, true);

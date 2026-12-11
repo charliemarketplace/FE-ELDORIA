@@ -1,6 +1,7 @@
 // Headless check of the built game at phone and desktop size. Build, run 'npx vite preview', then: node scripts/browser-smoke.mjs http://localhost:4173/ screenshots
 // Set CHROMIUM_PATH to use a Chromium binary instead of Playwright's own download.
 import { chromium } from 'playwright';
+import { prepareContext } from './browser-ci.mjs';
 import fs from 'node:fs';
 const [url, out] = process.argv.slice(2);
 fs.mkdirSync(out, { recursive: true });
@@ -9,6 +10,7 @@ const sizes = [{ name: 'phone', w: 390, h: 844, mobile: true }, { name: 'desktop
 const report = [];
 for (const sz of sizes) {
   const ctx = await browser.newContext({ viewport: { width: sz.w, height: sz.h }, isMobile: sz.mobile, hasTouch: sz.mobile, deviceScaleFactor: sz.mobile ? 2 : 1 });
+  await prepareContext(ctx);
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));

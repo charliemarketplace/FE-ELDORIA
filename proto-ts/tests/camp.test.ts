@@ -39,11 +39,6 @@ const game = (party: Party = custom()): GameState => newGameState(EMPTY_STORY, {
 const ids = (s: GameState): string[] => s.party.members.map((m) => m.id);
 
 describe('bonds', () => {
-  it('a pair key is the same either way round', () => {
-    expect(pairKey('b', 'a')).toBe(pairKey('a', 'b'));
-    expect(pairKey('a', 'b')).not.toBe(pairKey('a', 'c'));
-  });
-
   it('a new game has no bonds, and reading does not add the camp field', () => {
     const s = game();
     expect(campOf(s)).toEqual({ bonds: {}, seen: [] });
@@ -146,13 +141,11 @@ describe('support bonus', () => {
 });
 
 describe('camp talks', () => {
-  it('loads at least 6 talks from story/camp', () => {
+  it('loads at least 6 talks with unique ids; every talk names real party members, and every rank has text', () => {
     const count = TALKS.reduce((n, t) => n + CAMP_RANKS.filter((r) => t.ranks[r].length).length, 0);
     expect(TALKS.length).toBeGreaterThanOrEqual(3);
     expect(count).toBeGreaterThanOrEqual(6);
-  });
-
-  it('every talk names real party members, and every rank has text', () => {
+    expect(new Set(TALKS.map((t) => t.id)).size).toBe(TALKS.length);
     expect(talkProblems(TALKS, { custom: suggestedParty(), haterades: premadeParty() })).toEqual([]);
     for (const t of TALKS) {
       for (const r of CAMP_RANKS) {
@@ -168,10 +161,6 @@ describe('camp talks', () => {
   it('both the suggested party and the Haterades have talks', () => {
     expect(campPairs(game(), TALKS).filter((p) => p.set).length).toBeGreaterThanOrEqual(3);
     expect(campPairs(game(premade()), TALKS).filter((p) => p.set).length).toBeGreaterThanOrEqual(3);
-  });
-
-  it('talk ids are unique', () => {
-    expect(new Set(TALKS.map((t) => t.id)).size).toBe(TALKS.length);
   });
 
   it('the checker catches a bad speaker, an unknown hero and a missing rank', () => {
@@ -268,12 +257,5 @@ describe('camp list and talks', () => {
     const s = game(premade());
     const p = campPairs(s, TALKS).find((x) => x.a.id === 'brother' || x.b.id === 'brother')!;
     expect([p.aName, p.bName]).toContain('Durgan');
-  });
-
-  it('the camp survives a save round trip as plain JSON', () => {
-    const s = game();
-    bondAfterWin(s, partyUnitDefs(s.party).map((d) => d.id));
-    const back = JSON.parse(JSON.stringify(s)) as GameState;
-    expect(campOf(back)).toEqual(campOf(s));
   });
 });

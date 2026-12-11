@@ -43,10 +43,6 @@ describe.each(MAPS.map((m) => [m.name, m] as const))('map %s', (_name, map) => {
 });
 
 describe('Gravewatch Ford', () => {
-  it('is 16 x 12 squares', () => {
-    expect([GRAVEWATCH_FORD.width, GRAVEWATCH_FORD.height]).toEqual([16, 12]);
-  });
-
   it('refuses a map with an unknown or missing square', () => {
     expect(() => new GridMap('bad', ['..', '.?'])).toThrow(/unknown terrain/);
     expect(() => new GridMap('short', ['...', '..'])).toThrow(/row 1/);
@@ -71,7 +67,8 @@ describe('Gravewatch Ford', () => {
     expect(crossings).toEqual([5]);
   });
 
-  it('has a palisade with a closed door around the graveyard', () => {
+  it('is 16 x 12 squares and has a palisade with a closed door around the graveyard', () => {
+    expect([GRAVEWATCH_FORD.width, GRAVEWATCH_FORD.height]).toEqual([16, 12]);
     expect([0, 2, 4].map((y) => GRAVEWATCH_FORD.terrainId({ x: 11, y }))).toEqual(['woodwall', 'woodwall', 'woodwall']);
     expect(GRAVEWATCH_FORD.terrainId({ x: 11, y: 3 })).toBe('doorClosed');
   });

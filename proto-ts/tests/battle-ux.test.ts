@@ -16,15 +16,7 @@ const inside = (r: ReturnType<typeof shown>, p: Pos) => {
 };
 
 describe('layoutFor', () => {
-  it('uses the real css width on a phone, so one game pixel is one css pixel', () => {
-    const L = layoutFor(390, 844);
-    expect(L.phone).toBe(true);
-    expect(L.w).toBe(390);
-    expect(L.h).toBe(844);
-    expect(L.map.h + L.hud.h).toBe(L.h);
-    expect(L.map.h).toBeGreaterThan(300);
-  });
-
+  // One game px = one css px on a 390x844 phone (D-085) is pinned exactly by layout.test.ts "phone layouts stay as they were".
   it('keeps the canvas aspect equal to the window on other phones', () => {
     for (const [w, h] of [[360, 740], [430, 932], [375, 667], [412, 915]]) {
       const L = layoutFor(w, h);

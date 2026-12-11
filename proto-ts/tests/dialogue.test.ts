@@ -36,7 +36,7 @@ function play(s: Session, npc: string, place: string, picks: string[]): Dialogue
 }
 
 describe('dialogue golden runs', () => {
-  it('a fixed list of picks gives fixed flags and memory', () => {
+  it('a fixed list of picks gives fixed flags and memory, and the same picks on a fresh game give the same result', () => {
     const s = session();
     // Veras first, then Saldana for the second-witness choice, then Veras again.
     const a = play(s, 'veras', 'eldoria_market', ['Any trouble', "We'll talk"]);
@@ -54,9 +54,7 @@ describe('dialogue golden runs', () => {
       saldana: { met: 1, standing: 1, lastPlace: 'eldoria_market', seen: ['dispute', 'witness_after'] },
     });
     expect(s.state.log).toContain('Choice: market_dispute → second_witness');
-  });
 
-  it('the same picks on a fresh game give the same result', () => {
     const run = () => {
       const s = session();
       play(s, 'lost_boy', 'eldoria_market', ['Ask around', "We'll try"]);

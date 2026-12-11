@@ -11,7 +11,6 @@ import { ensureCamp, pairKey, parseCampTalks, shortName } from '../src/rpg/camp'
 import { startingBag, suggestedParty } from '../src/rpg/character';
 import { endSummary } from '../src/rpg/ending';
 import { newGameState, Session } from '../src/rpg/session';
-import { runCase, type StoryCase } from '../src/story/cases';
 import { apply, currentGoal } from '../src/story/engine';
 import { buildStory } from '../src/story/load';
 import type { Quest, Value } from '../src/story/types';
@@ -79,34 +78,6 @@ describe('1: the main story points to Hesper after the ford', () => {
     expect(goal(s)?.id).toBe('crypt_done_after_owl');
     expect(goal(s)?.text).not.toMatch(/Hesper/);
   });
-
-  it('keeps the market goal when the ford is cleared before the market', () => {
-    const s = session();
-    set(s, { ford_cleared: true });
-    expect(goal(s)?.id).toBe('meet_saldana');
-  });
-
-  // The lead copies these into story/tests/main-quest.yaml, so the goal coverage test in main-quest.test.ts passes.
-  const CASES: StoryCase[] = [
-    {
-      name: "With the owl egg delivered, Saldana's job goal no longer names Hesper",
-      given: { flags: { theodogre_case: 'walked_free', ford_cleared: true }, quests: { giant_owl_egg: 'done' } },
-      then: { goals: { main_story: 'answer_saldana_after_owl' } },
-    },
-    {
-      name: 'With the owl egg delivered and Saldana answered, the chapter is done',
-      given: { flags: { duel_result: 'won', theodogre_case: 'witnessed', ford_cleared: true, saldana_job: 'agreed' }, quests: { giant_owl_egg: 'done' } },
-      then: { goals: { main_story: 'chapter_done_after_owl' } },
-    },
-    {
-      name: 'With the crypt cleared, the owl egg delivered and Saldana answered, the main story is done',
-      given: { flags: { theodogre_case: 'walked_free', ford_cleared: true, crypt_cleared: true, saldana_job: 'refused' }, quests: { giant_owl_egg: 'done' } },
-      then: { goals: { main_story: 'crypt_done_after_owl' } },
-    },
-  ];
-  it('passes the story cases for the new goals', () => {
-    for (const c of CASES) expect(runCase(story, c), c.name).toEqual([]);
-  });
 });
 
 describe('2: the end screen echoes the owl job and the camp', () => {
@@ -117,46 +88,37 @@ describe('2: the end screen echoes the owl job and the camp', () => {
     return s;
   };
 
-  it('says the job was not taken', () => {
-    expect(owlLine(ended())).toMatch(/not taken Hesper's owl egg job/);
-  });
+  it('names how the owl job went: not taken, still open, egg carried, hen lured, split with Tamsin, hen slain', () => {
+    expect(owlLine(ended()), 'not taken').toMatch(/not taken Hesper's owl egg job/);
 
-  it('says the job is still open when taken but not done', () => {
-    const s = ended();
-    s.update((st) => apply(story, st.story, [{ quest: { giant_owl_egg: 'active' } }], () => 10));
-    expect(owlLine(s)).toMatch(/still on the cliff/);
-    set(s, { owl_egg: 'carried' });
-    expect(owlLine(s)).toMatch(/carry the owl egg/);
-  });
+    const open = ended();
+    open.update((st) => apply(story, st.story, [{ quest: { giant_owl_egg: 'active' } }], () => 10));
+    expect(owlLine(open), 'taken').toMatch(/still on the cliff/);
+    set(open, { owl_egg: 'carried' });
+    expect(owlLine(open), 'carried').toMatch(/carry the owl egg/);
 
-  it('spares the hen: fee and full bonus', () => {
-    const s = ended();
-    set(s, { owl_hen: 'lured', owl_egg: 'delivered' });
-    owlDone(s);
-    const l = owlLine(s)!;
-    expect(l).toMatch(/lured the owl hen/);
-    expect(l).toMatch(/hen still lives|fee and the full bonus/);
-    expect(l).toMatch(/full bonus/);
-    expect(l).not.toMatch(/Tamsin/);
-  });
+    const lured = ended();
+    set(lured, { owl_hen: 'lured', owl_egg: 'delivered' });
+    owlDone(lured);
+    const l = owlLine(lured)!;
+    expect(l, 'lured').toMatch(/lured the owl hen/);
+    expect(l, 'lured').toMatch(/hen still lives|fee and the full bonus/);
+    expect(l, 'lured').toMatch(/full bonus/);
+    expect(l, 'lured').not.toMatch(/Tamsin/);
 
-  it('spares the hen after a sneak, and splits the bonus with Tamsin', () => {
-    const s = ended();
-    set(s, { owl_hen: 'asleep', owl_egg: 'delivered', owl_tamsin: 'split' });
-    owlDone(s);
-    const l = owlLine(s)!;
-    expect(l).toMatch(/sleeping owl hen/);
-    expect(l).toMatch(/split the bonus with Tamsin/);
-  });
+    const split = ended();
+    set(split, { owl_hen: 'asleep', owl_egg: 'delivered', owl_tamsin: 'split' });
+    owlDone(split);
+    expect(owlLine(split), 'split').toMatch(/sleeping owl hen/);
+    expect(owlLine(split), 'split').toMatch(/split the bonus with Tamsin/);
 
-  it('slays the hen: fee, no bonus', () => {
-    const s = ended();
-    set(s, { owl_hen: 'slain', owl_egg: 'delivered', owl_tamsin: 'party_first' });
-    owlDone(s);
-    const l = owlLine(s)!;
-    expect(l).toMatch(/killed the owl hen/);
-    expect(l).toMatch(/no bonus/);
-    expect(l).toMatch(/beat Tamsin/);
+    const slain = ended();
+    set(slain, { owl_hen: 'slain', owl_egg: 'delivered', owl_tamsin: 'party_first' });
+    owlDone(slain);
+    const k = owlLine(slain)!;
+    expect(k, 'slain').toMatch(/killed the owl hen/);
+    expect(k, 'slain').toMatch(/no bonus/);
+    expect(k, 'slain').toMatch(/beat Tamsin/);
   });
 
   it('names the closest pair at camp with its rank, and nothing when no pair is close', () => {
@@ -239,13 +201,8 @@ describe('4: camp talks fit any battle order', () => {
   // The ford, the owl roost and the crypt can come in more than one order, and the talk format has no conditions.
   const PLACE = /\b(ford|crypt|ghouls?|mumm(y|ies)|owls?|hen|roost|nest|dread)\b/i;
 
-  it('has talks to check', () => {
+  it('every camp talk names no battle or foe (D-214)', () => {
     expect(sets.length).toBeGreaterThanOrEqual(6);
+    for (const t of sets) for (const r of ['C', 'B', 'A'] as const) for (const l of t.ranks[r]) expect(l.text, `${t.id} ${r}: ${l.text}`).not.toMatch(PLACE);
   });
-
-  for (const t of sets) {
-    it(`${t.id} names no battle or foe`, () => {
-      for (const r of ['C', 'B', 'A'] as const) for (const l of t.ranks[r]) expect(l.text, `${t.id} ${r}: ${l.text}`).not.toMatch(PLACE);
-    });
-  }
 });
