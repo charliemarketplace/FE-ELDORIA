@@ -49,7 +49,7 @@ quests:
 
   - id: the_admirer
     title: "The Admirer"
-    source: "Diary 2026-11-22 (an admirer sends Saelind a rest coin); lore/planning.md beat 7 (anonymous sponsor)"
+    source: "Diary 2026-11-22 (an admirer sends the party wizard a rest coin); lore/planning.md beat 7 (anonymous sponsor)"
     unlock_when: { all: [ { flag: arcane_eye, is: true }, { flag: fame, gte: 2 } ] }
     summary: "An anonymous fan sends the party a rest coin through the Arcane Eye. Later a cloaked figure in purple asks for a favor in return."
     on_done:
