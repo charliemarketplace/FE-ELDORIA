@@ -76,3 +76,6 @@ jobs:
 
       - name: Event unit placements (terrain and collision)
         run: uv run --no-project --python 3.12 --with pygame-ce --with typing-extensions python tools/test_event_placements.py
+
+      - name: d20 combat prototype (rules, per-level switch, map placements, seeded replay)
+        run: uv run --no-project --python 3.12 --with pygame-ce --with typing-extensions python tools/test_d20_combat.py

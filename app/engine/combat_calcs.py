@@ -8,6 +8,7 @@ import app.engine.item_system as item_system
 import app.engine.item_funcs as item_funcs
 import app.engine.skill_system as skill_system
 import app.engine.line_of_sight as line_of_sight
+import app.engine.d20_combat as d20_combat
 from app.engine.combat.utils import resolve_weapon
 
 def get_weapon_rank_bonus(unit, item):
@@ -110,6 +111,8 @@ def compute_advantage(unit1, unit2, item1, item2, advantage=True):
 
 def can_counterattack(attacker, aweapon, defender, dweapon) -> bool:
     if not dweapon:
+        return False
+    if d20_combat.pair(attacker, defender):  # 3.5e: no counterattacks
         return False
     if not item_funcs.available(defender, dweapon):
         return False
@@ -361,6 +364,11 @@ def defense_speed(unit, item, item_to_avoid=None):
 def compute_hit(unit, target, item, def_item, mode, attack_info):
     if not item:
         return None
+    if d20_combat.PENDING_DAMAGE is not None:  # mid-hit: the d20 roll already hit
+        return 100
+    d20_pair = d20_combat.pair(unit, target) if item_system.is_weapon(unit, item) else None
+    if d20_pair:
+        return d20_combat.hit_chance(*d20_pair)
 
     hit = accuracy(unit, item)
     if hit is None:
@@ -409,6 +417,9 @@ def compute_hit(unit, target, item, def_item, mode, attack_info):
 def compute_crit(unit, target, item, def_item, mode, attack_info):
     if not item:
         return None
+    d20_pair = d20_combat.pair(unit, target) if item_system.is_weapon(unit, item) else None
+    if d20_pair:
+        return d20_combat.crit_chance(*d20_pair)
 
     crit = crit_accuracy(unit, item)
     if crit is None:
@@ -460,6 +471,11 @@ def compute_crit(unit, target, item, def_item, mode, attack_info):
 def compute_damage(unit, target, item, def_item, mode, attack_info, crit=False, assist=False):
     if not item:
         return None
+    if d20_combat.PENDING_DAMAGE is not None:  # the solver's rolled d20 damage
+        return d20_combat.PENDING_DAMAGE
+    d20_pair = d20_combat.pair(unit, target) if item_system.is_weapon(unit, item) else None
+    if d20_pair:  # forecast and AI: average of the dice
+        return d20_combat.average_damage(d20_pair[0])
 
     might = damage(unit, item)
     if might is None:
@@ -581,6 +597,8 @@ def compute_true_speed(unit, target, item, def_item, mode, attack_info) -> int:
 
 def outspeed(unit, target, item, def_item, mode, attack_info) -> int:
     if not item:
+        return 0
+    if d20_combat.pair(unit, target):  # 3.5e: one attack per turn
         return 0
     if not item_system.can_double(unit, item):
         return 0

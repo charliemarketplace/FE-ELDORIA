@@ -1802,5 +1802,32 @@
             "remove_skill_check;{unit1};{unit2}"
         ],
         "nid": "S1 SkillCheckResolve"
+    },
+    {
+        "name": "WinGame",
+        "trigger": "combat_end",
+        "level_nid": "D20",
+        "condition": "len(game.get_enemy_units()) == 0",
+        "commands": [],
+        "only_once": false,
+        "priority": 20,
+        "_source": [
+            "transition;Close",
+            "win_game"
+        ],
+        "nid": "D20 WinGame"
+    },
+    {
+        "name": "LoseGame",
+        "trigger": "unit_death",
+        "level_nid": "D20",
+        "condition": "len([u for u in game.get_player_units() if u.get_hp() > 0]) == 0",
+        "commands": [],
+        "only_once": false,
+        "priority": 20,
+        "_source": [
+            "lose_game"
+        ],
+        "nid": "D20 LoseGame"
     }
 ]

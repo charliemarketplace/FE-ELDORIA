@@ -5,7 +5,7 @@ import app.engine.config as cf
 from app.constants import TILEX, TILEY, WINHEIGHT, WINWIDTH
 from app.data.database.database import DB
 from app.data.database.difficulty_modes import RNGOption
-from app.engine import (base_surf, combat_calcs, engine, equations, evaluate,
+from app.engine import (base_surf, combat_calcs, d20_combat, engine, equations, evaluate,
                         icons, image_mods, item_funcs, item_system,
                         skill_system, text_funcs)
 from app.engine.fonts import FONT
@@ -202,7 +202,44 @@ class UIView():
             else:
                 surf.blit(self.initiative_info_disp, (0, 0))
 
+        self.draw_d20_roll(surf)
+
         return surf
+
+    D20_ROLL_SHOW_MS = 5000
+
+    def create_d20_roll(self, result) -> 'engine.Surface':
+        """Box with the last d20 attack: who, the attack roll vs AC, the damage dice."""
+        attacker = game.get_unit(result.attacker)
+        defender = game.get_unit(result.defender)
+        a_name = attacker.name if attacker else result.attacker
+        d_name = defender.name if defender else result.defender
+        lines = ['%s attacks %s: %s' % (a_name, d_name, result.weapon), result.roll_line()]
+        if result.threat:
+            if result.crit:
+                lines.append('Threat! confirm %d%+d = %d: confirmed' % (
+                    result.confirm_natural, result.bonus, result.confirm_total))
+            else:
+                lines.append('Threat, confirm %d%+d = %d: not confirmed' % (
+                    result.confirm_natural, result.bonus, result.confirm_total))
+        if result.hit:
+            lines.append(result.damage_line())
+        width = WINWIDTH - 8
+        bg_surf = base_surf.create_base_surf(width, 16 * len(lines) + 8)
+        colors = [None, 'yellow' if result.hit else 'grey', 'yellow', None]
+        for idx, line in enumerate(lines):
+            color = 'red' if (idx == 1 and result.crit) else colors[min(idx, len(colors) - 1)]
+            render_text(bg_surf, ['text'], [line], [color], (6, 4 + 16 * idx))
+        return bg_surf
+
+    def draw_d20_roll(self, surf):
+        if not d20_combat.LOG or not d20_combat.active():
+            return
+        if engine.get_time() - d20_combat.LAST_TIME > self.D20_ROLL_SHOW_MS:
+            return
+        box = self.create_d20_roll(d20_combat.LOG[-1])
+        # Bottom of the screen, over the terrain window, while it shows.
+        surf.blit(box, (WINWIDTH // 2 - box.get_width() // 2, WINHEIGHT - box.get_height() - 2))
 
     def create_initiative_info(self):
         x_increment = 20

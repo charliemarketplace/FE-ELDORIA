@@ -4,7 +4,7 @@ from typing import Callable, List
 
 from app.data.database.database import DB
 from app.data.database.difficulty_modes import RNGOption
-from app.engine import action, combat_calcs, item_funcs, item_system, skill_system
+from app.engine import action, combat_calcs, d20_combat, item_funcs, item_system, skill_system
 from app.engine.game_state import game
 from app.engine.combat import playback as pb
 from app.engine.combat.playback import PlaybackBrush
@@ -449,7 +449,19 @@ class CombatPhaseSolver():
         if game.rng_mode == RNGOption.FATES_HIT:
             to_hit = self.calculate_fates_hit(to_hit)
 
-        if self.current_command.lower() in ('hit1', 'hit2', 'crit1', 'crit2'):
+        # d20 levels (level tag D20Combat): a 3.5e attack roll vs AC decides
+        # hit and crit, and the rolled damage dice replace FE damage. The
+        # stock hit/crit branches below then apply it as usual.
+        d20_result = None
+        d20_pair = d20_combat.pair(attacker, defender) if item_system.is_weapon(attacker, item) else None
+        if d20_pair:
+            d20_result = d20_combat.resolve_attack(attacker, defender, *d20_pair)
+            d20_combat.record(d20_result)
+            to_hit = 100
+
+        if d20_result:
+            roll = -1 if d20_result.hit else 100
+        elif self.current_command.lower() in ('hit1', 'hit2', 'crit1', 'crit2'):
             roll = -1
         elif self.current_command.lower() in ('miss1', 'miss2'):
             roll = 100
@@ -462,9 +474,13 @@ class CombatPhaseSolver():
                 guard_hit = True
                 roll = -1
 
+        if d20_result and d20_result.hit:
+            d20_combat.PENDING_DAMAGE = d20_result.damage
         if roll < to_hit:
             crit = False
-            if DB.constants.value('crit') or skill_system.crit_anyway(attacker) or self.current_command in ('crit1', 'crit2') \
+            if d20_result:
+                crit = d20_result.crit
+            elif DB.constants.value('crit') or skill_system.crit_anyway(attacker) or self.current_command in ('crit1', 'crit2') \
                     and not guard_hit:
                 to_crit = combat_calcs.compute_crit(attacker, defender, item, def_item, mode, attack_info)
                 if self.current_command.lower() in ('crit1', 'crit2'):
@@ -507,6 +523,7 @@ class CombatPhaseSolver():
             skill_system.after_take_strike(actions, playback, defender, def_item, attacker, item, mode, attack_info, Strike.MISS)
             if defender:
                 playback.append(pb.MarkMiss(attacker, defender, self.attacker, item))
+        d20_combat.PENDING_DAMAGE = None
 
         # Gauge is set to 0. Damage is negated elsewhere
         if DB.constants.value('pairup') and item_system.is_weapon(attacker, item) and skill_system.check_enemy(attacker, defender):

@@ -329,6 +329,8 @@ class GameState():
         self.boundary = None
         self.generic()
         logging.debug("Starting Level %s", level_nid)
+        from app.engine import d20_combat
+        d20_combat.reset_log()
 
         from app.engine.level_cursor import LevelCursor
         from app.engine.objects.level import LevelObject

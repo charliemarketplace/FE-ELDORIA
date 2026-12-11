@@ -1826,5 +1826,245 @@
                 null
             ]
         ]
+    },
+    {
+        "nid": "H_Longsword",
+        "name": "Longsword",
+        "desc": "d20 prototype weapon. Damage comes from the wielder's d20 dice.",
+        "icon_nid": "Sword",
+        "icon_index": [
+            0,
+            0
+        ],
+        "components": [
+            [
+                "weapon",
+                null
+            ],
+            [
+                "target_enemy",
+                null
+            ],
+            [
+                "damage",
+                0
+            ],
+            [
+                "hit",
+                0
+            ],
+            [
+                "weapon_type",
+                "Sword"
+            ],
+            [
+                "weight",
+                0
+            ],
+            [
+                "value",
+                0
+            ],
+            [
+                "min_range",
+                1
+            ],
+            [
+                "max_range",
+                1
+            ]
+        ]
+    },
+    {
+        "nid": "H_Greataxe",
+        "name": "Greataxe",
+        "desc": "d20 prototype weapon. Damage comes from the wielder's d20 dice.",
+        "icon_nid": "Axe",
+        "icon_index": [
+            0,
+            0
+        ],
+        "components": [
+            [
+                "weapon",
+                null
+            ],
+            [
+                "target_enemy",
+                null
+            ],
+            [
+                "damage",
+                0
+            ],
+            [
+                "hit",
+                0
+            ],
+            [
+                "weapon_type",
+                "Axe"
+            ],
+            [
+                "weight",
+                0
+            ],
+            [
+                "value",
+                0
+            ],
+            [
+                "min_range",
+                1
+            ],
+            [
+                "max_range",
+                1
+            ]
+        ]
+    },
+    {
+        "nid": "H_Longbow",
+        "name": "Longbow",
+        "desc": "d20 prototype weapon. Damage comes from the wielder's d20 dice.",
+        "icon_nid": "Bow",
+        "icon_index": [
+            0,
+            0
+        ],
+        "components": [
+            [
+                "weapon",
+                null
+            ],
+            [
+                "target_enemy",
+                null
+            ],
+            [
+                "damage",
+                0
+            ],
+            [
+                "hit",
+                0
+            ],
+            [
+                "weapon_type",
+                "Bow"
+            ],
+            [
+                "weight",
+                0
+            ],
+            [
+                "value",
+                0
+            ],
+            [
+                "min_range",
+                1
+            ],
+            [
+                "max_range",
+                6
+            ]
+        ]
+    },
+    {
+        "nid": "H_ShortSword",
+        "name": "Short Sword",
+        "desc": "d20 prototype weapon. Damage comes from the wielder's d20 dice.",
+        "icon_nid": "Sword",
+        "icon_index": [
+            0,
+            0
+        ],
+        "components": [
+            [
+                "weapon",
+                null
+            ],
+            [
+                "target_enemy",
+                null
+            ],
+            [
+                "damage",
+                0
+            ],
+            [
+                "hit",
+                0
+            ],
+            [
+                "weapon_type",
+                "Sword"
+            ],
+            [
+                "weight",
+                0
+            ],
+            [
+                "value",
+                0
+            ],
+            [
+                "min_range",
+                1
+            ],
+            [
+                "max_range",
+                1
+            ]
+        ]
+    },
+    {
+        "nid": "D20_Bite",
+        "name": "Bite",
+        "desc": "d20 prototype weapon. Damage comes from the wielder's d20 dice.",
+        "icon_nid": "Axe",
+        "icon_index": [
+            0,
+            0
+        ],
+        "components": [
+            [
+                "weapon",
+                null
+            ],
+            [
+                "target_enemy",
+                null
+            ],
+            [
+                "damage",
+                0
+            ],
+            [
+                "hit",
+                0
+            ],
+            [
+                "weapon_type",
+                "Axe"
+            ],
+            [
+                "weight",
+                0
+            ],
+            [
+                "value",
+                0
+            ],
+            [
+                "min_range",
+                1
+            ],
+            [
+                "max_range",
+                1
+            ]
+        ]
     }
 ]
