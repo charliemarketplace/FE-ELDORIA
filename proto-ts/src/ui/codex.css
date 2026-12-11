@@ -1,0 +1,52 @@
+/* Encyclopedia window (src/ui/codexView.ts). Phone first: one column; two columns from 720px. */
+.win-body.codex-body { padding: 8px 10px 12px; }
+.codex { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+.codex-tabs, .codex-search, .codex-item { flex-shrink: 0; }
+
+.codex-tabs { display: flex; gap: 6px; overflow-x: auto; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; padding-bottom: 4px; scrollbar-width: thin; }
+.codex-tab { flex: 0 0 auto; border-radius: 999px; padding: .4em .95em; white-space: nowrap; color: var(--dim); }
+.codex-tab.on { color: var(--text); border-color: var(--gold); background: #3a3420; }
+
+.codex-search { font: inherit; color: var(--text); background: var(--panel2); border: 2px solid var(--edge); border-radius: 10px; padding: .55em .8em; min-height: 44px; box-sizing: border-box; width: 100%; }
+.codex-search:focus { border-color: var(--accent); outline: none; }
+
+.codex-main { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+.codex-list { display: flex; flex-direction: column; gap: 6px; }
+.codex-item { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; padding: .5em .8em; }
+.codex-item.on { border-color: var(--gold); background: #2e2a1c; }
+.codex-item.locked { opacity: .6; }
+.codex-item-title { font-weight: bold; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.codex-item-sum { font-size: .88em; line-height: 1.3; }
+.codex-item .tag { font-weight: normal; }
+.codex-house { border-color: var(--warn); color: var(--warn); }
+.codex-empty, .codex-hint { margin: 8px 4px; }
+
+.codex-entry { line-height: 1.45; }
+.codex-entry p { margin: .55em 0; }
+.codex-title { margin: .2em 0 .3em; color: var(--gold); font-size: 1.25em; }
+.codex-summary { font-style: italic; color: var(--text); }
+.codex-srd { font-size: .9em; border-top: 1px solid var(--edge); padding-top: .6em; }
+.codex-see-head { margin: .8em 0 .4em; color: var(--dim); font-size: .95em; }
+.codex-see button.locked { opacity: .55; }
+.codex-link { display: inline; min-height: 0; min-width: 0; padding: 0 .1em; margin: 0; border: none; border-bottom: 1px dashed var(--accent); border-radius: 0; background: none; color: var(--accent); line-height: inherit; cursor: pointer; }
+.codex-link:hover, .codex-link:focus-visible { border-bottom-style: solid; }
+/* A link sits in running text, so its tap area is the line, not 44px; give it extra hit area without moving the text. */
+.codex-link { position: relative; }
+.codex-link::after { content: ''; position: absolute; inset: -8px -2px; }
+.codex-back { display: none; margin-bottom: 4px; }
+
+/* Phone: the list and the page share one column. With an entry open, the list hides and Back shows. */
+@media (max-width: 719px) {
+  .codex.show-entry .codex-list { display: none; }
+  .codex:not(.show-entry) .codex-entry { display: none; }
+  .codex.show-entry .codex-back { display: inline-block; }
+}
+
+/* Desktop: list and page side by side, each scrolls on its own. */
+@media (min-width: 720px) {
+  .win-body.codex-body { overflow: hidden; display: flex; flex-direction: column; }
+  .codex { flex: 1 1 auto; height: min(70vh, 640px); }
+  .codex-main { flex-direction: row; flex: 1 1 auto; }
+  .codex-list { flex: 0 0 38%; overflow-y: auto; padding-right: 4px; }
+  .codex-entry { flex: 1 1 auto; overflow-y: auto; padding: 0 6px 0 12px; border-left: 2px solid var(--edge); }
+}

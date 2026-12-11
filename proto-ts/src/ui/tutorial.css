@@ -1,0 +1,34 @@
+/* Tutorial hint banner, one-time tips and the start question (src/ui/tutorialView.ts). */
+/* The battle controls own the bottom strip; set --controls-h on #ui to their height so the hint sits just above them. */
+.tut-hint {
+  position: absolute; left: 50%; transform: translateX(-50%);
+  bottom: calc(var(--controls-h, 96px) + env(safe-area-inset-bottom, 0px) + 8px);
+  width: min(560px, calc(100% - 16px)); box-sizing: border-box;
+  background: var(--panel); border: 2px solid var(--accent); border-radius: 12px; padding: 8px 10px;
+  box-shadow: 0 6px 24px rgba(0,0,0,.55); z-index: 20;
+  display: flex; flex-direction: column; gap: 6px;
+}
+.tut-hint .tut-text { margin: 0; line-height: 1.35; }
+.tut-actions { display: flex; gap: 6px; justify-content: flex-end; flex-wrap: wrap; }
+.tut-actions button { padding: .35em .8em; }
+.tut-hide { min-width: 44px; }
+
+.tut-tip {
+  position: absolute; left: 50%; transform: translateX(-50%);
+  top: calc(env(safe-area-inset-top, 0px) + 60px);
+  width: max-content; max-width: calc(100% - 16px); box-sizing: border-box;
+  display: flex; align-items: center; gap: 8px;
+  background: var(--panel); border: 2px solid var(--gold); border-radius: 10px; padding: 4px 4px 4px 10px;
+  box-shadow: 0 6px 20px rgba(0,0,0,.5); z-index: 30;
+}
+.tut-tip .tut-text { line-height: 1.3; font-size: .95em; }
+.tut-tip-label { color: var(--gold); font-weight: bold; font-size: .85em; text-transform: uppercase; letter-spacing: .05em; }
+.tut-tip button { padding: .2em .6em; flex: 0 0 auto; }
+
+.tut-ask p { margin: 0; line-height: 1.45; }
+.tut-ask-buttons button { width: 100%; }
+
+@media (min-width: 720px) {
+  .tut-ask-buttons { flex-direction: row; }
+  .tut-ask-buttons button { flex: 1 1 0; }
+}

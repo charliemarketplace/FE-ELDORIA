@@ -1,0 +1,67 @@
+import type { CodexEntry } from '../../rpg/codex';
+import { HOUSE_RULES } from '../../rules/houseRules';
+
+/** Extra codex fields for each house rule. The rule and SRD text come from src/rules/houseRules.ts, so the two never disagree. */
+const EXTRA: Record<string, Pick<CodexEntry, 'summary' | 'keywords' | 'see' | 'srd'>> = {
+  'HR-DOWN': {
+    summary: 'At 0 hit points or less a creature is down and leaves the battle.',
+    keywords: ['downed', 'knocked out', '0 hp', 'dying'],
+    see: ['rule.hit-points'],
+    srd: 'Combat: injury and death',
+  },
+  'HR-FIRE': {
+    summary: 'Fire burns 3 rounds, may spread to flammable squares next to it on 15+, and burns whoever steps in.',
+    keywords: ['fire', 'burning', 'burning square', 'fire spreads', 'flammable', 'blaze'],
+    see: ['item.alchemists-fire', 'terrain.undergrowth', 'terrain.bridge', 'spell.web'],
+    srd: 'Wilderness: forest fires',
+  },
+  'HR-GREASE': {
+    summary: 'Grease is difficult terrain; entering or starting in it means a Reflex save or fall prone.',
+    keywords: ['grease squares', 'slip', 'Balance check'],
+    see: ['spell.grease', 'condition.prone'],
+    srd: 'Spells: Grease',
+  },
+  'HR-WEB': {
+    summary: 'Web costs 2 squares to enter; a failed Reflex save sticks you; DC 20 Strength to break free.',
+    keywords: ['web squares', 'break free', 'stuck in a web'],
+    see: ['spell.web', 'condition.entangled', 'action.full-round'],
+    srd: 'Spells: Web',
+  },
+  'HR-WALL': {
+    summary: 'Each 5-foot palisade square has hardness 5, 30 hit points and AC 3, and breaks into rubble.',
+    keywords: ['wall section', 'palisade section'],
+    see: ['rule.breaking-objects', 'terrain.walls', 'terrain.rubble'],
+    srd: 'Combat: breaking objects (walls)',
+  },
+  'HR-SPLASH': {
+    summary: 'A flask of alchemist\'s fire sets a flammable target square alight, and a miss lands in the target square.',
+    keywords: ['missed flask', 'splash miss'],
+    see: ['item.alchemists-fire', 'house.fire'],
+    srd: 'Combat: throw splash weapon',
+  },
+};
+
+const slug = (id: string): string => id.replace(/^HR-/, '').toLowerCase();
+
+/** One entry per house rule. Always open: they are rules. */
+export const HOUSE_RULE_ENTRIES: CodexEntry[] = HOUSE_RULES.map((r) => {
+  const extra = EXTRA[r.id] ?? { summary: r.rule.split('. ')[0], keywords: [r.title.toLowerCase()] };
+  return {
+    id: `house.${slug(r.id)}`,
+    category: 'rules',
+    title: r.title,
+    summary: extra.summary,
+    body: [...r.rule.split(/(?<=\.) (?=[A-Z])/).reduce<string[]>((ps, s) => {
+      // Two sentences to a paragraph keeps the text easy to read on a phone.
+      const last = ps[ps.length - 1];
+      if (last && last.split(/(?<=\.) /).length < 2) ps[ps.length - 1] = `${last} ${s}`;
+      else ps.push(s);
+      return ps;
+    }, []), `What the SRD does: ${r.srd.replace(/^SRD: /, '')}`],
+    keywords: extra.keywords,
+    see: [...(extra.see ?? []), 'rule.house-rules'],
+    srd: extra.srd,
+    houseRule: r.id,
+    locked: 'always-open',
+  };
+});
