@@ -3,7 +3,8 @@ import { takeAiTurn } from '../rules/ai';
 import { AttackResult, Battle, BattleEvent, Command, Outcome, SPELLS } from '../rules/battle';
 import { distanceFeet, key, lineOfSight, Pos, Reach, samePos } from '../rules/grid';
 import { Attack, SpellId, Unit } from '../rules/units';
-import { HATERADE_GREEN, makeFigureTexture, makeHeroTexture, makeTerrainTextures, makeUnitTexture } from './art';
+import { addFigure, figurePortrait, HATERADE_GREEN, makeHeroTexture, makeTerrainTextures, makeUnitTexture, preloadSpriteSheets } from './art';
+import { unitFigure } from '../rpg/castSprites';
 import { clampScroll as clampAxis, COMMANDS, deskHud, flagSquares, frameUnits, MORE, phoneHud, type PhoneHud } from './battleUx';
 import { noAttackReason, noStepReason, planCommands, plansFullAttack, planTap, type Plan, type TapMode } from './tapPlan';
 import { Layout, TILE } from './layout';
@@ -165,6 +166,7 @@ export class BattleScene extends Phaser.Scene {
   }
 
   preload(): void {
+    preloadSpriteSheets(this);
     // Load only art that this build has; a unit without art keeps its code-drawn token.
     const have = artFiles();
     const slugs = new Set(this.battle.units.map((u) => u.art).filter((a): a is string => !!a));
@@ -338,33 +340,36 @@ export class BattleScene extends Phaser.Scene {
 
   private addToken(u: Unit): void {
     const spr = u.art && this.textures.exists(`spr-${u.art}`) ? `spr-${u.art}` : null;
-    // A hero with no art: their party colour and shape. Foes: the code-drawn creature.
-    const look = u.side === 'haterades' && !spr ? this.lookOf(u) : null;
-    // A hero with a pixel figure (picked on the new-party page) stands on the green ring like a standee.
-    const fig = look ? this.figureTex(u) : null;
-    const tex = fig ?? (look ? `u-hero-${u.id}` : `u-${u.side}-${u.race}`);
-    if (fig) { /* made by figureTex */ }
-    else if (look) makeHeroTexture(this, tex, look.color, look.shape);
-    else makeUnitTexture(this, tex, u.side, u.race);
+    const ring = u.side === 'haterades' ? HATERADE_GREEN : 0xc0392b;
+    // A pixel figure (or its sprite sheet) for every unit without campaign art: the hero's own figure,
+    // a Haterade's, or the foe's (src/rpg/castSprites.ts). Old custom heroes with no figure keep their shape token.
+    const figId = spr ? null : this.figureId(u);
     const c = this.add.container(u.pos.x * TILE + TILE / 2, u.pos.y * TILE + TILE / 2);
     let img: Phaser.GameObjects.GameObject;
     if (spr) {
       // Standee: a coloured base under the feet, the figure rising above its square.
       const base = this.add.graphics();
       base.fillStyle(0x000000, 0.35).fillEllipse(0, TILE / 2 - 9, 40, 12);
-      base.lineStyle(3, u.side === 'haterades' ? HATERADE_GREEN : 0xc0392b, 0.95).strokeEllipse(0, TILE / 2 - 9, 38, 11);
+      base.lineStyle(3, ring, 0.95).strokeEllipse(0, TILE / 2 - 9, 38, 11);
       const fig = this.add.image(0, TILE / 2 - 8, spr).setOrigin(0.5, 1);
       fig.setScale(Math.min(60 / fig.height, 54 / fig.width));
       c.add(base);
       img = fig;
+    } else if (figId) {
+      img = addFigure(this, figId, ring)!.c;
     } else {
+      const look = u.side === 'haterades' ? this.lookOf(u) : null;
+      const tex = look ? `u-hero-${u.id}` : `u-${u.side}-${u.race}`;
+      if (look) makeHeroTexture(this, tex, look.color, look.shape);
+      else makeUnitTexture(this, tex, u.side, u.race);
       img = this.add.image(0, 0, tex);
     }
-    const mine = u.side === 'haterades' && !spr && !fig;
+    // Heroes with a shape token carry their initials; foes carry a short tag (G1, G2) to tell them apart.
+    const mine = u.side === 'haterades' && !spr && !figId;
     const label = this.add.text(mine ? 2 : 15, mine ? -2 : 13, u.short.slice(0, mine ? 3 : 2), {
       fontFamily: FONT, fontSize: mine ? '12px' : '10px', fontStyle: 'bold', color: '#ffffff',
       stroke: '#2b2d42', strokeThickness: 3, backgroundColor: mine ? undefined : '#2b2d42',
-    }).setOrigin(0.5).setVisible(!spr || u.side !== 'haterades');
+    }).setOrigin(0.5).setVisible(u.side !== 'haterades' || mine);
     const hp = this.add.graphics();
     const tag = this.add.text(0, -6, '', { fontFamily: FONT, fontSize: '10px', fontStyle: 'bold', color: '#fff', backgroundColor: '#6a4cff' })
       .setOrigin(0.5).setVisible(false);
@@ -379,7 +384,9 @@ export class BattleScene extends Phaser.Scene {
     const w = 36;
     const frac = Math.max(0, u.hp) / u.maxHp;
     t.hp.clear();
-    const y = u.art ? TILE / 2 - 6 : -TILE / 2 + 1;
+    // Under a campaign-art standee; just over a pixel figure's head; inside an old shape token's top.
+    const standee = !!u.art && this.textures.exists(`spr-${u.art}`);
+    const y = standee ? TILE / 2 - 6 : this.figureId(u) ? -TILE / 2 - 3 : -TILE / 2 + 1;
     t.hp.fillStyle(0x000000, 0.75).fillRect(-w / 2 - 1, y, w + 2, 6);
     t.hp.fillStyle(frac > 0.5 ? 0x63d471 : frac > 0.25 ? 0xf4d35e : 0xe5533d).fillRect(-w / 2, y + 1, w * frac, 4);
     const tag = u.paralyzedRounds > 0 ? `PARA ${u.paralyzedRounds}` : u.stuck ? 'STUCK' : u.prone ? 'PRONE' : u.burning ? 'BURNING' : '';
@@ -884,15 +891,18 @@ export class BattleScene extends Phaser.Scene {
     tx.setWordWrapWidth(wrap ?? null);
   }
 
-  /** HUD portrait: the art when there is some; a hero without art gets a disc in their token colour with initials. */
+  /** HUD portrait: the art when there is some, else the unit's figure; an old custom hero gets a disc with initials. */
   private drawPortrait(u: Unit): void {
     const p = { x: this.geo.pX, y: this.geo.pTop, size: this.geo.pSize };
     const cx = p.x + p.size / 2, cy = HUD_Y + p.y + p.size / 2;
     const art = u.art && this.textures.exists(`por-${u.art}`) ? `por-${u.art}` : null;
-    const fig = !art && u.side === 'haterades' ? this.figureTex(u) : null;
+    const figId = art ? null : this.figureId(u);
+    const fig = figId ? figurePortrait(this, figId) : null;
     const disc = !art && !fig && u.side === 'haterades';
     this.portrait.setVisible(!disc);
-    if (!disc) this.portrait.setTexture(art ?? fig ?? `u-${u.side}-${u.race}`).setDisplaySize(p.size, p.size);
+    if (art) this.portrait.setTexture(art).setDisplaySize(p.size, p.size);
+    else if (fig) this.portrait.setTexture(fig.key, fig.frame).setDisplaySize(p.size, p.size);
+    else if (!disc) this.portrait.setTexture(`u-${u.side}-${u.race}`).setDisplaySize(p.size, p.size);
     this.portraitDisc.clear();
     this.portraitInitials.setVisible(disc);
     if (disc) {
@@ -904,12 +914,15 @@ export class BattleScene extends Phaser.Scene {
     this.portraitFrame.clear().lineStyle(3, u.side === 'haterades' ? HATERADE_GREEN : 0xc0392b).strokeRect(p.x, HUD_Y + p.y, p.size, p.size);
   }
 
-  /** The texture key of a hero's pixel figure, made on first use; null when the hero has none. */
-  private figureTex(u: Unit): string | null {
-    const sprite = this.looks[u.id]?.sprite;
-    if (!sprite) return null;
-    const key = `u-fig-${sprite}`;
-    return makeFigureTexture(this, key, sprite) ? key : null;
+  /**
+   * The figure id for a unit: the hero's own (picked on the new-party page), else the Haterade's or foe's
+   * by art slug, id or race. Null for an old custom hero with no figure (they keep their shape token).
+   */
+  private figureId(u: Unit): string | null {
+    const own = this.looks[u.id]?.sprite;
+    if (own) return own;
+    if (u.side === 'haterades' && this.looks[u.id] && !u.art) return null;
+    return unitFigure(u);
   }
 
   /** A hero's token look: from the party (init data), or a steady colour picked from the unit id. */

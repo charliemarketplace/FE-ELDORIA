@@ -7,14 +7,19 @@
  * A figure carries no class: classes come after the training fight. The race is part of the figure.
  */
 import type { RaceId } from './types';
+import { CAST_FIGURES, PIXEL_ARTS } from './castSprites';
 
 export const SPRITE_SIZE = 16;
 
 /**
  * Grid letters. '.' is empty. Upper case is the shade of the lower case colour.
- * o outline, s/S skin, h/H hair, c/C clothes, t belt, b boots, w tusks and eye shine.
+ * o outline, s/S skin, h/H hair, c/C clothes, t belt, b boots, w tusks and eye shine,
+ * k/K a second garment (cloak, hood, hat, apron), a/A trim (sash, circlet, hem), m/M metal (armour, helm).
  */
-type Px = '.' | 'o' | 's' | 'S' | 'h' | 'H' | 'c' | 'C' | 't' | 'b' | 'w';
+type Px = '.' | 'o' | 's' | 'S' | 'h' | 'H' | 'c' | 'C' | 't' | 'b' | 'w' | 'k' | 'K' | 'a' | 'A' | 'm' | 'M';
+
+/** Which way a figure looks. The field turns figures as they walk; battles show them facing down. */
+export type Facing = 'down' | 'up' | 'left' | 'right';
 
 /** Two body builds. Small folk (gnome, halfling, dwarf) have the same head on a shorter body. Rows are 16 wide. */
 const BODY: Record<'medium' | 'small', { rows: string[]; headTop: number }> = {
@@ -101,6 +106,64 @@ const FEATURES: Record<Feature, Layer> = {
   bigNose: { from: 4, rows: ['.......SS.......'] },
 };
 
+export type Outfit = 'tunic' | 'robe' | 'apron' | 'armor' | 'cloak';
+export type Hat = 'hood' | 'cap' | 'helm' | 'circlet';
+
+/** Body rows from the collar down (8 rows), replacing the tunic. Same width at the shoulders so heads sit the same. */
+const OUTFIT: Record<Exclude<Outfit, 'tunic'>, string[]> = {
+  robe: [
+    '....occaacco....',
+    '...occcaaccco...',
+    '...ocCcaacCco...',
+    '...osCcaacCso...',
+    '...oCccaaccCo...',
+    '...oCccaaccCo...',
+    '..oCcccaacccCo..',
+    '..oAAAAAAAAAAo..',
+  ],
+  apron: [
+    '....occcccco....',
+    '...ockkkkkkco...',
+    '...oCkkkkkkCo...',
+    '...oskttttkso...',
+    '....okkkkkko....',
+    '....okKooKko....',
+    '....obboobbo....',
+    '.....oo..oo.....',
+  ],
+  armor: [
+    '....ommmmmmo....',
+    '...ommammmmmo...',
+    '...omMmammMmo...',
+    '...osMttatMso...',
+    '....oMccccMo....',
+    '....occoocco....',
+    '....obboobbo....',
+    '.....oo..oo.....',
+  ],
+  cloak: [
+    '...okccccccko...',
+    '..okkccccccKko..',
+    '..okKcCccCcKko..',
+    '..okKsttttsKko..',
+    '..okKCccccCKko..',
+    '..okKccoocckko..',
+    '..ookbboobbkoo..',
+    '...oooo..oooo...',
+  ],
+};
+
+/** Head coverings, head-relative like hair. They go on over the hair. */
+const HAT: Record<Hat, Layer> = {
+  hood: {
+    from: -1,
+    rows: ['.....oooooo.....', '....okkkkkko....', '...okkkkkkkko...', '...okk....kko...', '...ok......ko...', '...ok......ko...', '...oKk....kKo...', '....oKkkkkKo....'],
+  },
+  cap: { from: -2, rows: ['......oooo......', '.....okkkko.....', '...ookkkkkkoo...', '..oKKKKKKKKKKo..', '...oooooooooo...'] },
+  helm: { from: -1, rows: ['.....oooooo.....', '....ommmmmmo....', '....oMmmmmMo....', '....om....mo....', '....oM.mm.Mo....'] },
+  circlet: { from: 1, rows: ['....oaaAaaao....'] },
+};
+
 export interface SpriteDef {
   id: string;
   /** What the picker says about the figure, in a few words. */
@@ -111,6 +174,15 @@ export interface SpriteDef {
   skin: string;
   hairColor: string;
   clothes: string;
+  /** Body: tunic (default), robe, apron, armour or cloak. */
+  outfit?: Outfit;
+  hat?: Hat;
+  /** Colour of the cloak, hood, hat or apron (k). */
+  garment?: string;
+  /** Colour of the trim: a sash, a hem, a circlet (a). */
+  trim?: string;
+  /** Force the short body (a child). */
+  small?: boolean;
 }
 
 /** Small folk use the short body. */
@@ -143,9 +215,10 @@ function shade(hex: string, f = 0.72): string {
   return `#${c.map((v) => v.toString(16).padStart(2, '0')).join('')}`;
 }
 
-/** The figure as 16 rows of grid letters. */
-export function spriteRows(def: SpriteDef): string[] {
-  const body = BODY[SMALL.includes(def.race) ? 'small' : 'medium'];
+/** The figure as 16 rows of grid letters, looking the given way (down by default). */
+export function spriteRows(def: SpriteDef, facing: Facing = 'down'): string[] {
+  const small = def.small || SMALL.includes(def.race);
+  const body = BODY[small ? 'small' : 'medium'];
   const grid = body.rows.map((r) => r.split('') as Px[]);
   const paint = (layer: Layer | null): void => {
     if (!layer) return;
@@ -157,10 +230,43 @@ export function spriteRows(def: SpriteDef): string[] {
       });
     });
   };
-  // Beards go on before hair so long hair frames them; ears go on last, outside the head.
-  for (const f of def.features) if (f === 'beard' || f === 'longBeard' || f === 'tusks' || f === 'bigNose') paint(FEATURES[f]);
+  // The outfit replaces the body from the collar down (small folk lose the top rows of a long outfit).
+  if (def.outfit && def.outfit !== 'tunic') {
+    const full = OUTFIT[def.outfit];
+    // Small folk have six body rows: drop the collar row and one torso row.
+    const rows = small ? [full[1], full[3], full[4], full[5], full[6], full[7]] : full;
+    const collar = SPRITE_SIZE - rows.length;
+    rows.forEach((row, i) => (grid[collar + i] = row.split('') as Px[]));
+  }
+  const back = facing === 'up';
+  // From behind: no face. The head fills with hair (or stays bare skin with no eyes when bald).
+  if (back) {
+    for (let y = body.headTop + 1; y <= body.headTop + 4; y++) {
+      for (let x = 5; x <= 10; x++) {
+        const edge = y === body.headTop + 1 || x === 5 || x === 10;
+        if (def.hat === 'hood') grid[y][x] = edge ? 'K' : 'k';
+        else if (def.hat === 'helm') grid[y][x] = edge ? 'M' : 'm';
+        else if (def.hair === 'bald') grid[y][x] = 's';
+        else grid[y][x] = edge ? 'H' : 'h';
+      }
+    }
+  } else {
+    // Beards go on before hair so long hair frames them.
+    for (const f of def.features) if (f === 'beard' || f === 'longBeard' || f === 'tusks' || f === 'bigNose') paint(FEATURES[f]);
+  }
   paint(HAIR[def.hair]);
+  if (def.hat) paint(HAT[def.hat]);
+  // Ears go on last, outside the head.
   for (const f of def.features) if (f === 'elfEars' || f === 'halfEars') paint(FEATURES[f]);
+  // Looking sideways: the eyes move one square that way.
+  if (facing === 'left' || facing === 'right') {
+    const eyes = body.headTop + 3;
+    const row = grid[eyes];
+    const dx = facing === 'left' ? -1 : 1;
+    const marks = [6, 9].filter((x) => row[x] === 'o');
+    for (const x of marks) row[x] = 's';
+    for (const x of marks) row[x + dx] = 'o';
+  }
   return grid.map((r) => r.join(''));
 }
 
@@ -177,32 +283,62 @@ export function spritePalette(def: SpriteDef): Record<string, string> {
     t: '#5a3b22',
     b: '#3a2a1e',
     w: '#f4f1ea',
+    k: def.garment ?? def.clothes,
+    K: shade(def.garment ?? def.clothes),
+    a: def.trim ?? '#d8b24a',
+    A: shade(def.trim ?? '#d8b24a'),
+    m: '#a7b0bd',
+    M: '#6c7480',
   };
 }
 
-/** Every filled pixel of the figure: x, y and colour. */
-export function spritePixels(id: string): Array<{ x: number; y: number; color: string }> {
-  const def = spriteDef(id);
-  if (!def) return [];
-  const pal = spritePalette(def);
+/** A fixed 16 x 16 picture with its own colours: a creature or a place you talk to (src/rpg/castSprites.ts). */
+export interface PixelArt {
+  id: string;
+  label: string;
+  rows: string[];
+  palette: Record<string, string>;
+}
+
+/** Any figure or picture by id: the 12 hero figures, the townsfolk and rivals, creatures and places. */
+export function figureDef(id: string | undefined): SpriteDef | undefined {
+  return spriteDef(id) ?? CAST_FIGURES.find((s) => s.id === id);
+}
+
+/** Every filled pixel of the figure or picture: x, y and colour. Empty for an unknown id. */
+export function spritePixels(id: string, facing: Facing = 'down'): Array<{ x: number; y: number; color: string }> {
+  const def = figureDef(id);
+  const art = def ? null : PIXEL_ARTS[id];
+  if (!def && !art) return [];
+  const pal = def ? spritePalette(def) : art!.palette;
+  const rows = def ? spriteRows(def, facing) : art!.rows;
   const out: Array<{ x: number; y: number; color: string }> = [];
-  spriteRows(def).forEach((row, y) => row.split('').forEach((ch, x) => {
-    if (ch !== '.') out.push({ x, y, color: pal[ch] });
+  rows.forEach((row, y) => row.split('').forEach((ch, x) => {
+    if (ch !== '.' && pal[ch]) out.push({ x, y, color: pal[ch] });
   }));
   return out;
 }
 
+/** True for a figure that can turn (a person). Creatures and places always face the viewer. */
+export const canTurn = (id: string): boolean => !!figureDef(id);
+
 const svgCache = new Map<string, string>();
 
-/** The figure as an SVG data URL (crisp at any size), for HTML tokens. Empty string for an unknown id. */
-export function spriteSvg(id: string): string {
-  const hit = svgCache.get(id);
+/**
+ * The figure as an SVG data URL (crisp at any size), for HTML tokens. Empty string for an unknown id.
+ * `portrait` crops to the head and shoulders, for the dialogue face.
+ */
+export function spriteSvg(id: string, portrait = false): string {
+  const key = `${id}|${portrait}`;
+  const hit = svgCache.get(key);
   if (hit !== undefined) return hit;
   const px = spritePixels(id);
   if (!px.length) return '';
+  const top = Math.min(...px.map((p) => p.y));
+  const box = portrait ? `2 ${Math.max(0, top - 1)} 12 12` : '0 0 16 16';
   const rects = px.map((p) => `<rect x="${p.x}" y="${p.y}" width="1" height="1" fill="${p.color}"/>`).join('');
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" shape-rendering="crispEdges">${rects}</svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box}" shape-rendering="crispEdges">${rects}</svg>`;
   const url = `data:image/svg+xml,${encodeURIComponent(svg)}`;
-  svgCache.set(id, url);
+  svgCache.set(key, url);
   return url;
 }

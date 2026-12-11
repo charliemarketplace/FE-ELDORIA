@@ -34,7 +34,8 @@ import { FieldGate } from '../world/gate';
 import { LABEL_GAP, placeLabels, type LabelItem } from '../world/labels';
 import { ensureWorldFlags, loadWorld } from '../world/load';
 import type { FieldObject, NpcPlacement, ObjectKind, Pos, Terrain, World, WorldMap } from '../world/types';
-import { HATERADE_GREEN, makeFigureTexture, makeTerrainTextures, TILE } from './art';
+import { lookFigure } from '../rpg/castSprites';
+import { addFigure, HATERADE_GREEN, makeTerrainTextures, preloadSpriteSheets, TILE, turnFigure } from './art';
 
 /**
  * What the field asks the lead to do. talk, use, battle and menu pause the scene first; call resume()
@@ -90,6 +91,8 @@ let sizeOwner: WorldScene | null = null;
 interface Token {
   c: Phaser.GameObjects.Container;
   nose: Phaser.GameObjects.Graphics;
+  /** A pixel figure (or sprite sheet) that turns to face where it walks; none for the old shape tokens. */
+  fig?: { img: Phaser.GameObjects.Image; id: string };
 }
 
 /** A name label over an NPC or a landmark: its own object above every token, so nothing covers it. */
@@ -148,6 +151,14 @@ export class WorldScene extends Phaser.Scene {
   /** Draws the on-screen controls at zoom 1; the main camera draws the zoomed world. */
   private uiCam!: Phaser.Cameras.Scene2D.Camera;
   private buildingUi = false;
+  /** A staged cutscene is playing (src/ui/stagedCutscene.ts drives it through the Stage methods below). */
+  private staging = false;
+  /** Tokens that a staged cutscene brought on (cast members not standing on the map). */
+  private extras = new Map<string, Token>();
+  /** Party tokens that a staged cutscene moved on their own: they stop trailing the leader. */
+  private placed = new Set<Token>();
+  /** Finish the running staged moves and camera pans at once (a tap during the scene). */
+  private finishers = new Set<() => void>();
   private resizeTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor() {
@@ -173,6 +184,10 @@ export class WorldScene extends Phaser.Scene {
     this.ui = [];
     this.arrivedByExit = !!data.arrived;
     this.restarting = false;
+  }
+
+  preload(): void {
+    preloadSpriteSheets(this);
   }
 
   create(): void {
@@ -429,6 +444,7 @@ export class WorldScene extends Phaser.Scene {
     const ms = this.session.state.settings.reducedMotion ? 60 : STEP_MS;
     this.setFacing(this.leader, dir);
     this.leader.c.setDepth(10.5 + next.y);
+    this.hop(this.leader, ms);
     this.tweens.add({
       targets: this.leader.c,
       x: next.x * TILE + TILE / 2,
@@ -443,6 +459,7 @@ export class WorldScene extends Phaser.Scene {
       const fy = to.y * TILE + TILE / 2;
       if (fx !== f.c.x || fy !== f.c.y) this.setFacing(f, facingToward({ x: Math.round((f.c.x - TILE / 2) / TILE), y: Math.round((f.c.y - TILE / 2) / TILE) }, to));
       f.c.setDepth(10.4 - i * 0.01 + to.y);
+      if (fx !== f.c.x || fy !== f.c.y) this.hop(f, ms);
       this.tweens.add({ targets: f.c, x: fx, y: fy, duration: ms });
     });
     return true;
@@ -727,7 +744,8 @@ export class WorldScene extends Phaser.Scene {
     const fit = (l: Label, ax: number, ay: number): void => {
       // A label whose NPC is off screen hides (no stray letters at the edge); one whose NPC is on screen stays whole.
       const onScreen = ax > v.x && ax < v.right && ay > v.y && ay < v.bottom;
-      l.c.setVisible(onScreen);
+      // A staged cutscene shows speech over the heads, so the name labels step aside.
+      l.c.setVisible(onScreen && !this.staging);
       const half = this.labelWidth(l) / 2;
       const x = onScreen ? Math.min(v.right - half - 2, Math.max(v.x + half + 2, ax + l.dx)) : ax + l.dx;
       l.c.setPosition(x, ay + l.dy);
@@ -764,6 +782,7 @@ export class WorldScene extends Phaser.Scene {
       stepped = true;
       this.setFacing(tok, dir);
       tok.c.setDepth(10 + to.y);
+      this.hop(tok, 320);
       this.tweens.add({
         targets: tok.c, x: to.x * TILE + TILE / 2, y: to.y * TILE + TILE / 2, duration: 320,
         onComplete: () => {
@@ -778,15 +797,16 @@ export class WorldScene extends Phaser.Scene {
   // ------------------------------------------------------------------ drawing
 
   private makeToken(look: Look, label: string, party: boolean): Token {
-    const c = this.add.container(0, 0);
-    // A hero with a pixel figure (src/rpg/sprites.ts): the figure on its ring, with the facing mark.
-    if (look.sprite && makeFigureTexture(this, `u-fig-${look.sprite}`, look.sprite)) {
-      const img = this.add.image(0, 0, `u-fig-${look.sprite}`);
-      const nose = this.add.graphics();
-      nose.fillStyle(0xf2efe6).fillTriangle(-5, 0, 5, 0, 0, 6);
-      c.add([img, nose]);
-      return { c, nose };
+    // A pixel figure (src/rpg/sprites.ts, src/rpg/castSprites.ts) or its sprite sheet. Heroes stand on the
+    // crew's green ring; townsfolk stand on a plain shadow. The figure turns to show where it faces.
+    const figId = lookFigure(look);
+    const fig = figId ? addFigure(this, figId, party ? HATERADE_GREEN : null) : null;
+    if (fig && figId) {
+      const nose = this.add.graphics().setVisible(false);
+      fig.c.add(nose);
+      return { c: fig.c, nose, fig: { img: fig.img, id: figId } };
     }
+    const c = this.add.container(0, 0);
     const g = this.add.graphics();
     const r = 18;
     const fill = color(look.color);
@@ -818,9 +838,19 @@ export class WorldScene extends Phaser.Scene {
 
   private setFacing(t: Token, f: Facing): void {
     const d = DIRS[f];
+    if (t.fig) turnFigure(this, t.fig.img, t.fig.id, f);
     t.nose.setPosition(d.x * 21, d.y * 21).setRotation(Math.atan2(d.y, d.x) - Math.PI / 2);
     if ('facing' in t) (t as NpcToken).facing = f;
   }
+  /** A small hop while a figure walks one square, so the field reads as people walking. */
+  private hop(t: Token, ms: number): void {
+    if (!t.fig || this.session.state.settings.reducedMotion) return;
+    const img = t.fig.img;
+    this.tweens.killTweensOf(img);
+    img.y = TILE / 2 - 2;
+    this.tweens.add({ targets: img, y: TILE / 2 - 5, duration: ms / 2, yoyo: true, ease: 'Sine.easeOut' });
+  }
+
 
   /** A ring on what the A button would use, or on a tapped destination. */
   private drawRing(dest?: Pos): void {
@@ -1000,11 +1030,211 @@ export class WorldScene extends Phaser.Scene {
     this.ui.push(bg, t);
   }
 
+  // ------------------------------------------------------------------ staged cutscenes
+
+  /** Start a staged cutscene: the camera stops following, the controls and name labels hide. */
+  stageBegin(enter: Array<{ who: string; at: [number, number]; facing?: Facing }> = [], cast: string[] = []): void {
+    this.pause();
+    this.staging = true;
+    this.placed.clear();
+    this.cameras.main.stopFollow();
+    for (const o of this.ui) (o as unknown as { setVisible(v: boolean): void }).setVisible(false);
+    this.ring.clear();
+    for (const e of enter) {
+      if (this.actor(e.who)) continue;
+      const def = this.world.npcs[e.who];
+      if (!def) continue;
+      const t = this.makeToken(def.look, initials(def.name), false);
+      this.place(t, { x: e.at[0], y: e.at[1] }, e.facing ?? 'down');
+      this.extras.set(e.who, t);
+    }
+    // A cast member who is in the party but not one of the four on the field (the Haterades have seven heroes)
+    // steps out beside the leader for the scene.
+    for (const who of cast) {
+      if (this.actor(who)) continue;
+      const m = this.session.state.party.members.find((c) => c.name.split(/\s+/)[0]?.toLowerCase() === who.toLowerCase());
+      if (!m) continue;
+      const t = this.makeToken(m.look, initials(m.name), true);
+      this.place(t, this.pos, this.pos.facing);
+      this.extras.set(who, t);
+    }
+  }
+
+  /**
+   * The token for a cast member: an NPC on this map (by NPC id), one the scene brought on, a party slot
+   * (party.lead, party.scout ...) or a party member whose first name is the id (the Haterades' own heroes).
+   */
+  private actor(who: string): Token | null {
+    const party = [this.leader, ...this.followers];
+    const members = this.session.state.party.members.slice(0, party.length);
+    if (who.startsWith('party.')) {
+      const role = who.slice(6);
+      const i = members.findIndex((m) => m.role === role);
+      return party[i >= 0 ? i : 0] ?? null;
+    }
+    for (const tok of this.npcs.values()) if (tok.placement.npc === who) return tok;
+    const extra = this.extras.get(who);
+    if (extra) return extra;
+    const i = members.findIndex((m) => m.name.split(/\s+/)[0]?.toLowerCase() === who.toLowerCase());
+    return i >= 0 ? party[i] : null;
+  }
+
+  private squareOf(t: Token): Pos {
+    return { x: Math.round((t.c.x - TILE / 2) / TILE), y: Math.round((t.c.y - TILE / 2) / TILE) };
+  }
+
+  /** Page coordinates of the point just over a cast member's head, for a speech bubble; null when not on the map or off screen. */
+  stageHead(who: string): { x: number; y: number } | null {
+    const t = this.actor(who);
+    if (!t) return null;
+    const p = this.worldToClient(t.c.x, t.c.y - TILE / 2 - 6);
+    const r = this.game.canvas.getBoundingClientRect();
+    if (p.x < r.left || p.x > r.right || p.y < r.top - 20 || p.y > r.bottom) return null;
+    return p;
+  }
+
+  /** Walk a cast member to a square (shortest way round walls) or along squares. The party trails its leader. */
+  stageMove(who: string, to: { to?: [number, number]; path?: [number, number][] }): Promise<void> {
+    const t = this.actor(who);
+    if (!t) return Promise.resolve();
+    const from = this.squareOf(t);
+    const route: Pos[] = to.path
+      ? to.path.map(([x, y]) => ({ x, y }))
+      : (to.to && path(this.field, from, { x: to.to[0], y: to.to[1] })) ?? (to.to ? [{ x: to.to[0], y: to.to[1] }] : []);
+    const isLeader = t === this.leader;
+    if (!isLeader) this.placed.add(t);
+    const trailing = isLeader ? this.followers.filter((f) => !this.placed.has(f)) : [];
+    const trail: Pos[] = trailing.map(() => from);
+    const ms = this.session.state.settings.reducedMotion ? 80 : 260;
+    return new Promise<void>((done) => {
+      let fast = false;
+      const finish = (): void => {
+        fast = true;
+      };
+      this.finishers.add(finish);
+      let prev = from;
+      const stepTo = (n: number): void => {
+        const sq = route[n];
+        if (!sq) {
+          this.finishers.delete(finish);
+          done();
+          return;
+        }
+        trail.unshift(prev);
+        trail.length = trailing.length;
+        const moveOne = (tok: Token, a: Pos, b: Pos, last: boolean): void => {
+          if (a.x !== b.x || a.y !== b.y) this.setFacing(tok, facingToward(a, b));
+          tok.c.setDepth(10.5 + b.y);
+          const x = b.x * TILE + TILE / 2;
+          const y = b.y * TILE + TILE / 2;
+          if (fast) {
+            tok.c.setPosition(x, y);
+            if (last) stepTo(n + 1);
+            return;
+          }
+          this.hop(tok, ms);
+          this.tweens.add({ targets: tok.c, x, y, duration: ms, onComplete: last ? () => stepTo(n + 1) : undefined });
+        };
+        trailing.forEach((f, i) => moveOne(f, this.squareOf(f), trail[i], false));
+        moveOne(t, prev, sq, true);
+        prev = sq;
+      };
+      stepTo(0);
+    });
+  }
+
+  /** Turn a cast member toward a way, or toward another cast member. */
+  stageFace(who: string, to: string): void {
+    const t = this.actor(who);
+    if (!t) return;
+    if (to === 'up' || to === 'down' || to === 'left' || to === 'right') return this.setFacing(t, to);
+    const o = this.actor(to);
+    if (o) this.setFacing(t, facingToward(this.squareOf(t), this.squareOf(o)));
+  }
+
+  /** Pan the camera to a cast member or a square. */
+  stageCamera(to: string | [number, number], ms = 600): Promise<void> {
+    const cam = this.cameras.main;
+    let x: number;
+    let y: number;
+    if (typeof to === 'string') {
+      const t = this.actor(to);
+      if (!t) return Promise.resolve();
+      x = t.c.x;
+      y = t.c.y;
+    } else {
+      x = to[0] * TILE + TILE / 2;
+      y = to[1] * TILE + TILE / 2;
+    }
+    y -= this.view.followY;
+    if (this.session.state.settings.reducedMotion) ms = 0;
+    return new Promise<void>((done) => {
+      const finish = (): void => {
+        this.finishers.delete(finish);
+        cam.panEffect.reset();
+        cam.centerOn(x, y);
+        done();
+      };
+      if (ms <= 0) return finish();
+      this.finishers.add(finish);
+      cam.pan(x, y, ms, 'Sine.easeInOut', true, (_c: Phaser.Cameras.Scene2D.Camera, progress: number) => {
+        if (progress >= 1 && this.finishers.has(finish)) finish();
+      });
+    });
+  }
+
+  /** The screen flashes a colour (a spell, a blow). */
+  stageFlash(css: string): void {
+    if (this.session.state.settings.reducedMotion) return;
+    const c = Phaser.Display.Color.HexStringToColor(css);
+    this.cameras.main.flash(380, c.red, c.green, c.blue);
+  }
+
+  /** A tap during the scene: every walk and pan in progress ends where it was going. */
+  stageHurry(): void {
+    for (const f of [...this.finishers]) f();
+  }
+
+  /**
+   * End a staged cutscene. The leader stays where the scene left them (the party gathers on that square);
+   * NPCs go back to their places on the map; the camera follows the leader again.
+   */
+  stageEnd(): void {
+    this.stageHurry();
+    this.finishers.clear();
+    const lead = this.squareOf(this.leader);
+    if (walkable(this.field, lead.x, lead.y)) {
+      this.pos = { ...this.pos, x: lead.x, y: lead.y };
+      this.save();
+    }
+    this.place(this.leader, this.pos, this.pos.facing);
+    this.leader.c.setDepth(10.5 + this.pos.y);
+    for (const f of this.followers) this.place(f, this.pos, this.pos.facing);
+    this.trail = [];
+    for (const t of this.extras.values()) t.c.destroy();
+    this.extras.clear();
+    for (const tok of this.npcs.values()) {
+      tok.c.destroy();
+      tok.label.c.destroy();
+    }
+    this.npcs.clear();
+    this.placed.clear();
+    this.staging = false;
+    for (const o of this.ui) (o as unknown as { setVisible(v: boolean): void }).setVisible(true);
+    const cam = this.cameras.main;
+    cam.startFollow(this.leader.c, true, 0.2, 0.2, 0, this.view.followY);
+    this.refresh();
+  }
+
   /** Canvas-to-page coordinates of a tile centre (headless tests tap with this). */
   private tileToClient(x: number, y: number): { x: number; y: number } {
+    return this.worldToClient(x * TILE + TILE / 2, y * TILE + TILE / 2);
+  }
+
+  private worldToClient(wx: number, wy: number): { x: number; y: number } {
     const cam = this.cameras.main;
-    const gx = (x * TILE + TILE / 2 - cam.worldView.x) * cam.zoom + cam.x;
-    const gy = (y * TILE + TILE / 2 - cam.worldView.y) * cam.zoom + cam.y;
+    const gx = (wx - cam.worldView.x) * cam.zoom + cam.x;
+    const gy = (wy - cam.worldView.y) * cam.zoom + cam.y;
     const rect = this.game.canvas.getBoundingClientRect();
     return { x: rect.left + (gx * rect.width) / this.scale.width, y: rect.top + (gy * rect.height) / this.scale.height };
   }

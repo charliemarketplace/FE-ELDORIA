@@ -9,6 +9,7 @@ import { atShrine, priceText, PRICE_RULE, SHRINE } from '../rpg/respec';
 import type { Session } from '../rpg/session';
 import { drinkPotion, equip, equipChanges, equipProblem, formatChange, slotFor, unequip } from '../rpg/shop';
 import { ABILITY_NAMES, FEATS } from '../rpg/srd';
+import { lookFigure } from '../rpg/castSprites';
 import { spriteSvg } from '../rpg/sprites';
 import { ABILITIES, type Ability, type Character, type Equipment } from '../rpg/types';
 import { SPELLS } from '../rules/battle';
@@ -22,11 +23,13 @@ const artUrl = (name: string): string => (window as unknown as { __ART?: Record<
 /** A hero's token: the portrait when it has art, the pixel figure when it has one, otherwise a coloured shape. */
 export function token(c: Pick<Character, 'look' | 'name'>, size = 44): HTMLElement {
   const shape = h(`span.ch-token.ch-shape-${c.look.shape}`, { style: `--c:${c.look.color};--s:${size}px`, 'aria-hidden': 'true' });
-  const fig = c.look.sprite ? spriteSvg(c.look.sprite) : '';
-  if (fig && !c.look.art) return h('img.ch-figure', { src: fig, alt: '', width: size, height: size, style: `--c:${c.look.color}` });
-  if (!c.look.art) return shape;
+  const id = lookFigure(c.look);
+  const fig = id ? spriteSvg(id) : '';
+  const figure = (): HTMLElement => (fig ? h('img.ch-figure', { src: fig, alt: '', width: size, height: size, style: `--c:${c.look.color}` }) : shape);
+  if (!c.look.art) return figure();
+  // Campaign portraits (public/art) are private and often not in the build: the pixel figure stands in.
   const img = h('img.ch-portrait', { src: artUrl(`${c.look.art}-portrait.png`), alt: '', width: size, height: size, style: `--c:${c.look.color}` }) as HTMLImageElement;
-  img.addEventListener('error', () => img.replaceWith(shape));
+  img.addEventListener('error', () => img.replaceWith(figure()));
   return img;
 }
 

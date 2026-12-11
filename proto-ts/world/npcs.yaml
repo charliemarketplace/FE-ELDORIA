@@ -1,89 +1,91 @@
 # Recurring NPCs. Memory (times met, standing, last place) is kept per id, so it follows
-# an NPC from map to map. shape: circle, diamond, square or hex.
+# an NPC from map to map. shape: circle, diamond, square or hex (the old token, and the dialogue colour).
+# sprite: the figure drawn in the field, in cutscenes and in the dialogue box (src/rpg/castSprites.ts),
+# or a sheet with the same id in public/sprites/.
 npcs:
   - id: veras
     name: Veras
-    look: { color: "#d9a441", shape: circle }
+    look: { color: "#d9a441", shape: circle, sprite: npc-veras }
     home: eldoria_market
     bio: "A market trader with a loud stall and a long memory. Sells rope, oil and potions."
     codex: person.veras
   - id: theodogre
     name: Theodogre
-    look: { color: "#b5381f", shape: square }
+    look: { color: "#b5381f", shape: square, sprite: npc-theodogre }
     home: eldoria_market
     bio: "The market smith. His prices are high and his forge smells of sulfur."
     codex: person.theodogre
   - id: saldana
     name: Saldana
-    look: { color: "#7a4fd1", shape: hex }
+    look: { color: "#7a4fd1", shape: hex, sprite: npc-saldana }
     home: eldoria_market
     bio: "Master of the Eldoria guild. She judges disputes in the market by the city's law."
     codex: person.saldana
   - id: lost_boy
     name: Lost boy
-    look: { color: "#6fb7ff", shape: circle }
+    look: { color: "#6fb7ff", shape: circle, sprite: npc-lost-boy }
     home: eldoria_market
     bio: "A small boy who walks the market looking for his mother."
     codex: person.lost-boy
   - id: oswin
     name: Brother Oswin
-    look: { color: "#e8e2c8", shape: diamond }
+    look: { color: "#e8e2c8", shape: diamond, sprite: npc-oswin }
     home: north_road
     bio: "A travelling pilgrim who prays for the dead at Gravewatch Ford."
     codex: person.oswin
   - id: tamsin
     name: Tamsin
-    look: { color: "#9be22d", shape: diamond }
+    look: { color: "#9be22d", shape: diamond, sprite: npc-tamsin }
     home: eldoria_market
     bio: "Leader of the Haterades. Sharp tongue, sharper plans. A rival guild party."
     codex: person.tamsin
   - id: gorza
     name: Gorza
-    look: { color: "#9be22d", shape: square }
+    look: { color: "#9be22d", shape: square, sprite: npc-gorza }
     home: eldoria_market
     bio: "The Haterades' biggest fighter. Likes a brawl more than a meal, and likes meals a lot."
     codex: person.gorza
   - id: oriel
     name: Oriel the Reshaper
-    look: { color: "#3e9e9a", shape: hex }
+    look: { color: "#3e9e9a", shape: hex, sprite: npc-oriel }
     home: eldoria_market
     bio: "Keeper of the Stillwater Font. For gold, Oriel lets a hero wake up rebuilt: same memories, new training."
     codex: person.oriel
   # Places you talk to: a search spot and a door. They use the same dialogue runner as people.
   - id: forge_cellar
     name: "Theodogre's forge"
-    look: { color: "#5a3a22", shape: square }
+    look: { color: "#5a3a22", shape: square, sprite: forge-cellar }
     home: eldoria_market
     bio: "The smith's workshop by the market wall. A cellar hatch sits under the bellows. Shown while the party searches it for Saldana."
     codex: person.theodogre
   - id: crypt_door
     name: "Crypt door"
-    look: { color: "#7d7f8c", shape: square }
+    look: { color: "#7d7f8c", shape: square, sprite: crypt-door }
     home: gravewatch_approach
     bio: "A stone door in the graveyard across Gravewatch Ford. It swung open when the ghouls fell."
     codex: place.gravewatch-ford
   # The Giant Owl Egg: the guild's beast-keeper posts the job in the market; the nest is a place you talk to.
   - id: hesper
     name: Hesper Quill
-    look: { color: "#c9a26b", shape: circle }
+    look: { color: "#c9a26b", shape: circle, sprite: npc-hesper }
     home: eldoria_market
     bio: "The guild's beast-keeper. Straw in her hair, feathers on her coat. She raises the animals the guild uses as scouts."
     codex: person.hesper
   - id: edda
     name: Edda Thorne
-    look: { color: "#8a7f6a", shape: square }
+    look: { color: "#8a7f6a", shape: square, sprite: npc-edda }
     home: gravewatch_approach
     bio: "The gravedigger at Gravewatch Ford. She keeps the graves by the river and counts the ones that open."
     codex: person.edda
   - id: wren
     name: Wren Fallow
-    look: { color: "#a0703a", shape: hex }
+    look: { color: "#a0703a", shape: hex, sprite: npc-wren }
     home: owl_roost
     bio: "A hunter who camps under the owl cliff and watches the hen through the trees."
     codex: person.wren
   - id: owl_nest
     name: "Owl nest"
-    look: { color: "#8a6a3a", shape: hex }
+    look: { color: "#8a6a3a", shape: hex, sprite: owl-nest }
     home: owl_roost
     bio: "A nest of sticks and bones on a cliff ledge east of the north road. A giant owl hen sleeps on it by day."
     codex: place.owl-roost

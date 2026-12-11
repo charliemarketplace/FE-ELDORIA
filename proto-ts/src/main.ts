@@ -49,6 +49,7 @@ import { openShop } from './ui/shopView';
 import { openRespec } from './ui/respecView';
 import { openDialogue, openNote } from './ui/dialogueView';
 import { openCutscene } from './ui/cutsceneView';
+import { openStagedCutscene } from './ui/stagedCutscene';
 import { fieldBeat } from './rpg/ending';
 import { openEnd } from './ui/endView';
 
@@ -427,15 +428,19 @@ function boot(): void {
     if (!s || !scene) return;
     cutsceneOpen = true;
     worldScene?.pause();
-    openCutscene(host, s, scene, {
+    const opts = {
       world,
-      onDone: (battles) => {
+      onDone: (battles: string[]) => {
         cutsceneOpen = false;
         const next = [...pendingBattles.splice(0), ...battles];
         if (next.length) startBattle(next[0]);
         else resumeSoon();
       },
-    });
+    };
+    // A staged scene plays on the field with the characters when the party stands on its map; otherwise as the panel.
+    const onStage = scene.staged && mode === 'field' && worldScene && game.scene.isActive('world') && s.state.world.map === scene.map;
+    if (onStage && worldScene) openStagedCutscene(host, s, world, worldScene, scene, opts);
+    else openCutscene(host, s, scene, opts);
   };
 
   /** The field takes input again: the crypt scene after the ford, then the end of this build (src/rpg/ending.ts). */

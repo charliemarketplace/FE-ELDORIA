@@ -118,11 +118,33 @@ export interface QuestsFile {
   quests: Quest[];
 }
 
+/** A square on the field map: [x, y]. */
+export type Square = [number, number];
+export type Facing = 'up' | 'down' | 'left' | 'right';
+
+/**
+ * Cutscene lines. stage, say, do and choice play in every cutscene. The staging lines (move, face, camera, wait,
+ * emote, flash) play only in a staged cutscene on the field (src/ui/stagedCutscene.ts); the box skips them.
+ */
 export type CutsceneLine =
   | { stage: string; when?: Condition }
   | { say: { who: string; text: string }; when?: Condition }
   | { do: Effect[]; when?: Condition }
-  | { choice: string; when?: Condition };
+  | { choice: string; when?: Condition }
+  /** Walk to a square (the shortest path round walls) or along listed squares. wait: false starts the next line at once. */
+  | { move: { who: string; to?: Square; path?: Square[]; wait?: boolean }; when?: Condition }
+  /** Turn toward a way (up, down, left, right) or toward another actor. */
+  | { face: { who: string; to: string }; when?: Condition }
+  /** Pan the camera to an actor or a square; ms is how long the pan takes (default 600). */
+  | { camera: { to: string | Square; ms?: number }; when?: Condition }
+  /** Pause, in milliseconds. */
+  | { wait: number; when?: Condition }
+  /** A small bubble over a head with a mark: "!", "?", "...", "♪" or "♥". */
+  | { emote: { who: string; icon: string }; when?: Condition }
+  /** The screen flashes this colour (a spell, a blow). */
+  | { flash: string; when?: Condition };
+
+export const STAGING_KINDS = ['move', 'face', 'camera', 'wait', 'emote', 'flash'] as const;
 
 export interface Cutscene {
   id: string;
@@ -133,6 +155,15 @@ export interface Cutscene {
   when?: Condition;
   /** NPC ids. Party slots (party.lead, party.scout ...) need no entry. */
   cast: string[];
+  /**
+   * Play on the field map with the characters: speech over their heads, scripted walks and camera moves.
+   * Plays as the box when the party is on another map or the field is not showing.
+   */
+  staged?: boolean;
+  /** The field map a staged cutscene plays on (world/maps). */
+  map?: string;
+  /** Cast members who are not standing on the map at the time: where they appear for the scene. */
+  enter?: Array<{ who: string; at: Square; facing?: Facing }>;
   lines: CutsceneLine[];
 }
 
