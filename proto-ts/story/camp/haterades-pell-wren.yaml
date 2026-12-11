@@ -1,0 +1,24 @@
+# The halfling rogue and the ranger: two who like to stay out of sight.
+id: pell_wren
+party: haterades
+pair: [pell, wren]
+C:
+  - wren: "Pell. Your hand is in my quiver."
+  - pell: "I was checking your arrows. For quality."
+  - wren: "And?"
+  - pell: "Very good quality. I will just keep this one. For reference."
+  - wren: "Give it back."
+  - pell: "...For reference later, then."
+B:
+  - pell: "How do you hit things that far away? I can barely hit things up close."
+  - wren: "You breathe out. You wait for the wind. Then you let go."
+  - pell: "I tried that once with a pie. The pie did not reach the target."
+  - wren: "What was the target?"
+  - pell: "My mouth. It was a very sad day."
+A:
+  - wren: "Back there you threw fire right where I needed it. I could see to shoot."
+  - pell: "You called the spot. I just threw."
+  - wren: "We work well. You up close, me far off."
+  - pell: "A team! Can we have a secret sign?"
+  - wren: "We do not need one. I always know where you are."
+  - pell: "That is either very sweet or very worrying."

@@ -205,6 +205,8 @@ export interface SheetAttack {
   /** Attack bonuses in a full attack (iterative attacks at BAB +6). */
   iterative: number[];
   crossbow?: boolean;
+  /** A melee weapon held in two hands (Power Attack doubles its damage gain). */
+  twoHanded?: boolean;
 }
 
 export interface SheetSkill {
@@ -319,7 +321,7 @@ function weaponAttacks(c: Character, sheet: { bab: number; mods: Abilities; size
     const iterative = mode === 'melee' ? [bonus, ...(bab >= 6 ? [bonus - 5] : []), ...(bab >= 11 ? [bonus - 10] : [])] : [bonus];
     return {
       itemId: wd.id, name, bonus, parts: parts.filter((p) => p.value !== 0 || p.label === 'Base attack'), dice: small ? smallDamage(wd.dmg) : wd.dmg, dmgMod,
-      crit: wd.crit, mode, rangeIncrement: range, iterative, crossbow: wd.crossbow,
+      crit: wd.crit, mode, rangeIncrement: range, iterative, crossbow: wd.crossbow, twoHanded: (mode === 'melee' && wd.hand === 'two') || undefined,
     };
   };
   const melee = c.equipment.weapon ? weaponDef(c.equipment.weapon) : undefined;
@@ -798,7 +800,7 @@ export interface UnitGear {
 
 const toAttack = (a: SheetAttack, bonus = a.bonus): Attack => ({
   name: a.name, bonus, dice: parseDice(a.dice), dmgMod: a.dmgMod, crit: parseCrit(a.crit), mode: a.mode,
-  rangeIncrement: a.rangeIncrement, crossbow: a.crossbow || undefined,
+  rangeIncrement: a.rangeIncrement, crossbow: a.crossbow || undefined, twoHanded: a.twoHanded,
 });
 
 /**
@@ -846,6 +848,7 @@ export function toUnitDef(c: Character, gear: UnitGear = {}): UnitDef {
     ref: s.saves.ref.total,
     will: s.saves.will.total,
     feats,
+    bab: s.bab,
     sneakAttack: s.sneakAttack ? parseDice(s.sneakAttack) : undefined,
     attacks: s.attacks.map((a) => toAttack(a)),
     fullAttack: main && main.iterative.length > 1 ? main.iterative.map((b) => toAttack(main, b)) : undefined,

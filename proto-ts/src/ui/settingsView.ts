@@ -10,6 +10,12 @@ import { h, openWindow, type Host } from './dom';
 
 export const TEXT_SIZES = [1, 1.25, 1.5] as const;
 
+export const BATTLE_SPEED_TEXT: Record<Settings['battleSpeed'], string> = {
+  normal: 'Foes move and strike at the usual pace.',
+  fast: 'Foe turns and hits play about three times faster.',
+  instant: 'Foe turns play almost at once. The log still lists every roll.',
+};
+
 export const DIFFICULTY_TEXT: Record<Settings['difficulty'], string> = {
   story: 'Foes have fewer hit points and hit less often, so you can enjoy the story.',
   normal: 'The rules as written: monsters use their full stat blocks.',
@@ -93,7 +99,7 @@ export function openSettings(host: Host, session: Session | null, opts: Settings
       help ? h('p.set-help', {}, help) : null,
     );
 
-  const toggle = (key: 'confirmMoves' | 'avoidAoO' | 'highContrast' | 'reducedMotion' | 'tips', label: string, help: string): HTMLElement =>
+  const toggle = (key: 'confirmMoves' | 'avoidAoO' | 'highContrast' | 'reducedMotion' | 'tips' | 'leftHand', label: string, help: string): HTMLElement =>
     h(
       'div.set-row.set-toggle',
       { 'data-testid': `set-${key}` },
@@ -128,6 +134,11 @@ export function openSettings(host: Host, session: Session | null, opts: Settings
         { value: 'dual', label: 'Dual' },
         { value: 'single', label: 'Single' },
       ], cur.screen === 'dual' ? 'Map and info panel side by side (or stacked on a phone).' : 'Map only; info opens in a pop-up.'),
+      segmented('battleSpeed', 'Battle speed', [
+        { value: 'normal', label: 'Normal' },
+        { value: 'fast', label: 'Fast' },
+        { value: 'instant', label: 'Instant' },
+      ], BATTLE_SPEED_TEXT[cur.battleSpeed]),
       toggle('confirmMoves', 'Confirm moves', 'Tap a square once to preview the path, again to move.'),
       toggle('avoidAoO', 'Avoid attacks of opportunity', 'Moves always warn you about attacks of opportunity; this only makes the path go around threatened squares when it can.'),
       toggle('tips', 'Tips', 'Short tips that show once each, the first time something new happens.'),
@@ -135,6 +146,7 @@ export function openSettings(host: Host, session: Session | null, opts: Settings
       segmented('textScale', 'Text size', TEXT_SIZES.map((v) => ({ value: v, label: `${Math.round(v * 100)}%` }))),
       toggle('highContrast', 'High contrast', 'Black panels, white edges and brighter text.'),
       toggle('reducedMotion', 'Reduced motion', 'Stops drifting, sliding and shaking effects.'),
+      toggle('leftHand', 'Left-hand layout', 'On a phone held upright, battle buttons and the zoom buttons swap sides for the left thumb. Starts with the next battle.'),
     );
   };
   render();

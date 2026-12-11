@@ -10,6 +10,7 @@ import type { Session } from '../rpg/session';
 import { buy, buyPrice, equipChanges, equipProblem, formatChange, sell, sellPrice, shopDiscount, undoBuy, type Shop, type StatChange } from '../rpg/shop';
 import type { Character } from '../rpg/types';
 import { clear, h, openWindow, toast, type Host } from './dom';
+import { buyLabel } from './uiText';
 
 /** How long the Undo button stays after a purchase. */
 export const UNDO_MS = 6000;
@@ -127,13 +128,13 @@ export function openShop(host: Host, session: Session, shop: Shop): () => void {
       list.append(h('div.ch-shop-row', { role: 'listitem' },
         h('div.col', {}, h('b', {}, it.name, owned ? h('span.tag', {}, `${owned} in bag`) : null), h('span', {}, itemStats(it)), h('span.dim', {}, it.text),
           it.kind === 'consumable' ? null : heroChanges(session.state.party.members, it, `shop-changes-${it.id}`)),
-        h('button', { 'data-testid': `shop-buy-${it.id}`, disabled: session.gold < price, 'aria-label': `Buy ${it.name} for ${price} gp`, onclick: () => {
+        h('button', { 'data-testid': `shop-buy-${it.id}`, disabled: session.gold < price, 'aria-label': price > 0 ? `Buy ${it.name} for ${price} gp` : `Take ${it.name}, free`, onclick: () => {
           try {
             const paid = buy(session, it.id, shop);
-            undoToast(host, `Bought ${it.name} for ${paid} gp. It is in the bag.`, () => {
+            undoToast(host, paid > 0 ? `Bought ${it.name} for ${paid} gp. It is in the bag.` : `Took ${it.name}. It is in the bag.`, () => {
               try {
                 undoBuy(session, it.id, paid);
-                toast(host, `Returned ${it.name}. ${paid} gp back.`);
+                toast(host, paid > 0 ? `Returned ${it.name}. ${paid} gp back.` : `Returned ${it.name}.`);
               } catch (e) {
                 toast(host, (e as Error).message);
               }
@@ -141,7 +142,7 @@ export function openShop(host: Host, session: Session, shop: Shop): () => void {
           } catch (e) {
             toast(host, (e as Error).message);
           }
-        } }, `Buy ${price} gp`)));
+        } }, buyLabel(price))));
     }
   };
   off = session.on(() => render());

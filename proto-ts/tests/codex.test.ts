@@ -107,6 +107,16 @@ describe('codex entries', () => {
   });
 });
 
+describe('battle speed entry (D-226)', () => {
+  it('explains each speed and is found by the words a player types', () => {
+    const e = entry('control.battle-speed');
+    expect(e).toBeDefined();
+    const text = e!.body.join(' ');
+    for (const w of ['Normal', 'Fast', 'Instant', 'Settings']) expect(text).toContain(w);
+    for (const q of ['battle speed', 'animation speed', 'faster']) expect(search(q, [])[0]?.id, q).toBe('control.battle-speed');
+  });
+});
+
 describe('codex search and locks', () => {
   const all = allEntries();
   const everything = all.map((e) => e.id);

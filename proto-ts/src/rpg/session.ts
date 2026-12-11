@@ -111,7 +111,7 @@ export class Session {
 
   /** Unlock encyclopedia entries. Returns the ids that were new. */
   unlock(...ids: string[]): string[] {
-    const fresh = ids.filter((id) => !this.state.codex.includes(id));
+    const fresh = [...new Set(ids)].filter((id) => !this.state.codex.includes(id));
     if (fresh.length) this.update((s) => s.codex.push(...fresh));
     return fresh;
   }

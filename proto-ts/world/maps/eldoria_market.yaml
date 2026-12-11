@@ -20,22 +20,33 @@ tiles:
   - "T........==........T"
   - "Ts.......==.......sT"
   - "T........==........T"
-  - "TTTTTTTTT##TTTTTTTTT"
+  - "TTTTTTTTT==TTTTTTTTT"
 spawns:
   - { id: start, x: 10, y: 12, facing: up }
   - { id: from_north_road, x: 15, y: 1, facing: down }
+  # Arrivals from the guild road stand where the barred gate stands while it is shut; they can only come once it is open.
+  - { id: from_south_gate, x: 9, y: 13, facing: up }
 exits:
   - { id: north_road_w, x: 15, y: 0, to: north_road, spawn: from_market }
   - { id: north_road_e, x: 16, y: 0, to: north_road, spawn: from_market }
+  # The south gate opens when the party answers Saldana's job (gate_open). The guild road leads round the walls
+  # to Gravewatch Approach. While the gate is shut, the barred gate squares below block it.
+  - { id: south_gate_w, x: 9, y: 14, to: gravewatch_approach, spawn: from_market_gate }
+  - { id: south_gate_e, x: 10, y: 14, to: gravewatch_approach, spawn: from_market_gate }
 npcs:
   - { id: veras, npc: veras, x: 14, y: 7, facing: left }
   - { id: theodogre, npc: theodogre, x: 4, y: 7, facing: right }
   - { id: saldana, npc: saldana, x: 5, y: 4, facing: down }
   - { id: lost_boy, npc: lost_boy, x: 7, y: 10, facing: down }
-  - { id: tamsin, npc: tamsin, x: 12, y: 10, facing: left, when: { party_has: "mode:custom" } }
+  # While she waits for the party at the owl roost (owl_roost.yaml), Tamsin is not here too.
+  - { id: tamsin, npc: tamsin, x: 12, y: 10, facing: left, when: { all: [ { party_has: "mode:custom" }, { none: [ { all: [ { flag: haterades_attitude, is: rival }, { quest: giant_owl_egg, is: active }, { flag: owl_tamsin, is: none }, { flag: owl_egg, is: none }, { flag: owl_hen, is: asleep } ] } ] } ] } }
   - { id: gorza, npc: gorza, x: 13, y: 10, facing: left, when: { party_has: "mode:custom" } }
   # Oriel keeps the Stillwater Font (the respec shrine, src/rpg/respec.ts SHRINE) and stands just south of it.
   - { id: oriel, npc: oriel, x: 18, y: 10, facing: up }
+  # Hesper Quill posts The Giant Owl Egg by the notice board.
+  - { id: hesper, npc: hesper, x: 11, y: 4, facing: down }
+  # The forge search (The Forge Below the Forge): the workshop door, while the quest is active.
+  - { id: forge_cellar, npc: forge_cellar, x: 4, y: 3, facing: down, when: { quest: theodogre_forge, is: active } }
 objects:
   - id: veras_counter
     kind: shop
@@ -48,7 +59,15 @@ objects:
     name: "Notice board"
     x: 12
     y: 4
+    when: { flag: ford_cleared, is: false }
     text: "GUILD NOTICES. Gravewatch Ford: ghouls on the north road. Rank F parties welcome. Report to Saldana first."
+  - id: notice_board_owl
+    kind: sign
+    name: "Notice board"
+    x: 12
+    y: 4
+    when: { flag: ford_cleared, is: true }
+    text: "GUILD NOTICES. Gravewatch Ford: cleared. WANTED: one giant owl egg, alive hen preferred. See Hesper Quill by this board."
   - id: stillwater_font
     kind: shrine
     name: "the Stillwater Font"
@@ -61,5 +80,27 @@ objects:
     name: "South gate"
     x: 11
     y: 13
+    when: { flag: gate_open, is: false }
     text: "SOUTH GATE. Closed by order of the guild. Travellers, take the north road."
+  - id: gate_sign_open
+    kind: sign
+    name: "South gate"
+    x: 11
+    y: 13
+    when: { flag: gate_open, is: true }
+    text: "SOUTH GATE. Open on the guild's order. The guild road runs round the walls to Gravewatch Approach."
+  - id: gate_bar_w
+    kind: sign
+    name: "Barred gate"
+    x: 9
+    y: 13
+    when: { flag: gate_open, is: false }
+    text: "The south gate is barred. Saldana's guild holds the key."
+  - id: gate_bar_e
+    kind: sign
+    name: "Barred gate"
+    x: 10
+    y: 13
+    when: { flag: gate_open, is: false }
+    text: "The south gate is barred. Saldana's guild holds the key."
 triggers: []

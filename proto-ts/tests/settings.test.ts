@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { loadSettings, memoryStore, normalizeSettings, storeSettings } from '../src/rpg/save';
-import { DEFAULT_SETTINGS } from '../src/rpg/types';
+import { animMs, DEFAULT_SETTINGS } from '../src/rpg/types';
 import { DIFFICULTY_TEXT, settingsStyle, TEXT_SIZES } from '../src/ui/settingsView';
 
 describe('settings', () => {
@@ -37,5 +37,39 @@ describe('settings', () => {
     const store = memoryStore();
     store.set('settings', '{oops');
     expect(loadSettings(store)).toEqual(DEFAULT_SETTINGS);
+  });
+});
+
+describe('battle speed (D-225)', () => {
+  it('is normal by default, and an old save or settings file without it loads as normal', () => {
+    expect(DEFAULT_SETTINGS.battleSpeed).toBe('normal');
+    const { battleSpeed: _drop, ...old } = DEFAULT_SETTINGS;
+    expect(normalizeSettings(old).battleSpeed).toBe('normal');
+    expect(normalizeSettings({ ...old, battleSpeed: 'warp' }).battleSpeed).toBe('normal');
+  });
+
+  it('keeps fast and instant through a store and a load', () => {
+    for (const v of ['fast', 'instant'] as const) {
+      const store = memoryStore();
+      storeSettings(store, { ...DEFAULT_SETTINGS, battleSpeed: v });
+      expect(loadSettings(store).battleSpeed).toBe(v);
+    }
+  });
+
+  it('fast plays animations at well under half time, instant at almost none, normal unchanged', () => {
+    expect(animMs(400, 'normal')).toBe(400);
+    expect(animMs(400, 'fast')).toBeLessThanOrEqual(160);
+    expect(animMs(400, 'fast')).toBeGreaterThan(0);
+    expect(animMs(400, 'instant')).toBeLessThanOrEqual(20);
+    expect(animMs(0, 'fast')).toBe(0);
+  });
+});
+
+describe('left-hand layout setting (D-227)', () => {
+  it('is off by default and survives a save', () => {
+    expect(DEFAULT_SETTINGS.leftHand).toBe(false);
+    expect(normalizeSettings({}).leftHand).toBe(false);
+    expect(normalizeSettings({ leftHand: 'yes' }).leftHand).toBe(false);
+    expect(normalizeSettings({ leftHand: true }).leftHand).toBe(true);
   });
 });

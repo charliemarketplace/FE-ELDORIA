@@ -1,0 +1,50 @@
+# Given / when / then tests for The Giant Owl Egg (story/quests.yaml giant_owl_egg). See choice-effects.yaml for the format.
+# The job is run by dialogue (world/dialogue/hesper.yaml, owl_nest.yaml, owl_tamsin.yaml) and the owl_roost field
+# battle; tests/owl-egg.test.ts walks every dialogue branch. Here: when the quest opens, the journal goal for each
+# state, and the pay. ford_cleared and the owl_* flags are field flags (world/flags.yaml).
+
+tests:
+
+  - name: "The Giant Owl Egg stays hidden until Gravewatch Ford is clear"
+    then:
+      quests: { giant_owl_egg: hidden }
+
+  - name: "Clearing the ford opens the job: talk to Hesper"
+    given: { flags: { ford_cleared: true } }
+    then:
+      quests: { giant_owl_egg: available }
+      goals: { giant_owl_egg: see_hesper }
+
+  - name: "Job taken: go to the roost"
+    given: { flags: { ford_cleared: true }, quests: { giant_owl_egg: active } }
+    then:
+      goals: { giant_owl_egg: to_roost }
+
+  - name: "A failed sneak, a lost race or an attack wakes the hen: only a fight is left"
+    given: { flags: { ford_cleared: true, owl_hen: alert }, quests: { giant_owl_egg: active } }
+    then:
+      goals: { giant_owl_egg: hen_awake }
+
+  - name: "Egg in hand (sneak, hide or lure): bring it to Hesper"
+    given: { flags: { ford_cleared: true, owl_egg: carried }, quests: { giant_owl_egg: active } }
+    then:
+      goals: { giant_owl_egg: bring_egg }
+
+  - name: "Egg won in a fight: bring it to Hesper"
+    given: { flags: { ford_cleared: true, owl_hen: slain, owl_egg: carried }, quests: { giant_owl_egg: active } }
+    then:
+      goals: { giant_owl_egg: bring_egg }
+
+  - name: "Handing over the egg pays the 120 gp fee, costs a day and raises guild standing"
+    given: { flags: { ford_cleared: true, owl_egg: delivered }, quests: { giant_owl_egg: active } }
+    when:
+      - quest: { giant_owl_egg: done }
+    then:
+      flags: { gold: 270, mother_clock: 1, guild_standing: 1 }
+      quests: { giant_owl_egg: done }
+      goals: { giant_owl_egg: paid }
+
+  - name: "Rank D from the trials opens the job too, ford or not"
+    given: { flags: { guild_rank: D } }
+    then:
+      quests: { giant_owl_egg: available }

@@ -1,0 +1,130 @@
+name: TypeScript game (proto-ts)
+
+# Type check, unit tests and build for the TypeScript game in proto-ts/,
+# then the browser scripts (phone and desktop smoke run, market duel,
+# reload during the duel, story to the end screen, the main route walked by
+# real taps and keys) in headless Chromium.
+
+on:
+  push:
+    paths:
+      - 'proto-ts/**'
+      - '.github/workflows/proto-ts.yml'
+  pull_request:
+    paths:
+      - 'proto-ts/**'
+      - '.github/workflows/proto-ts.yml'
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: proto-ts
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: proto-ts/package-lock.json
+
+      - name: Install
+        run: npm ci --no-audit --no-fund
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+
+      - name: Type check
+        run: npx tsc --noEmit
+
+      - name: Unit tests
+        run: npx vitest run
+
+      - name: Build
+        run: npx vite build
+
+      - name: Upload build
+        uses: actions/upload-artifact@v4
+        with:
+          name: proto-ts-dist
+          path: proto-ts/dist
+          retention-days: 7
+
+  browser:
+    needs: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: proto-ts
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: proto-ts/package-lock.json
+
+      - name: Install
+        run: npm ci --no-audit --no-fund
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+
+      - name: Install Chromium for Playwright
+        run: npx playwright install --with-deps chromium
+
+      - name: Download build
+        uses: actions/download-artifact@v4
+        with:
+          name: proto-ts-dist
+          path: proto-ts/dist
+
+      - name: Start preview server
+        run: |
+          npx vite preview --port 4173 --strictPort > /tmp/preview.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://localhost:4173/ > /dev/null && exit 0; sleep 1; done
+          cat /tmp/preview.log; exit 1
+
+      - name: Smoke run (phone and desktop)
+        run: node scripts/browser-smoke.mjs http://localhost:4173/ shots
+
+      - name: Market duel
+        run: node scripts/browser-duel.mjs shots http://localhost:4173/
+
+      - name: Reload during the duel
+        run: node scripts/browser-duel-reload.mjs shots/reload http://localhost:4173/
+
+      - name: Story to the end screen
+        run: node scripts/browser-story-end.mjs http://localhost:4173/ shots/story
+
+      - name: Owl egg quest and camp talk
+        run: node scripts/browser-owl-camp.mjs http://localhost:4173/ shots/owl
+        timeout-minutes: 10
+
+      # One screen size per step: the two side by side were too slow on the CI runner.
+      - name: Walk the main route by real input (phone)
+        run: node scripts/browser-walk.mjs http://localhost:4173/ shots/walk
+        timeout-minutes: 10
+        env:
+          WALK_ONLY: phone
+
+      - name: Walk the main route by real input (desktop)
+        if: success() || failure()
+        run: node scripts/browser-walk.mjs http://localhost:4173/ shots/walk
+        timeout-minutes: 10
+        env:
+          WALK_ONLY: desktop
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: proto-ts-screenshots
+          path: proto-ts/shots
+          retention-days: 7

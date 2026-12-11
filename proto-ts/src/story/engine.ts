@@ -2,8 +2,12 @@ import type {
   Choice,
   ChoiceOption,
   Condition,
+  Cutscene,
+  CutsceneLine,
   Effect,
   MapTrigger,
+  Quest,
+  QuestGoal,
   QuestStatus,
   Story,
   StoryState,
@@ -66,15 +70,49 @@ export function apply(story: Story, state: StoryState, effects: Effect[], d20: D
   refreshQuests(story, state);
 }
 
-/** Hidden quests whose unlock condition now holds become available. */
+/** Hidden main quests become active. Hidden quests whose unlock condition now holds become available. */
 export function refreshQuests(story: Story, state: StoryState): void {
   for (const q of story.quests) {
-    if (state.quests[q.id] === 'hidden' && q.unlock_when && test(q.unlock_when, state)) state.quests[q.id] = 'available';
+    if (state.quests[q.id] !== 'hidden') continue;
+    if (q.main) state.quests[q.id] = 'active';
+    else if (q.unlock_when && test(q.unlock_when, state)) state.quests[q.id] = 'available';
   }
+}
+
+/**
+ * For a state from an older save: flags and quests added to the story since get their defaults
+ * (a missing main quest becomes active), then quests refresh.
+ */
+export function fillDefaults(story: Story, state: StoryState): void {
+  for (const [id, def] of Object.entries(story.flags)) if (!(id in state.flags)) state.flags[id] = def.default;
+  for (const q of story.quests) if (!(q.id in state.quests)) state.quests[q.id] = 'hidden';
+  refreshQuests(story, state);
+}
+
+/** The quest's current goal: the last goal in story order whose `when` holds. */
+export function currentGoal(quest: Quest, state: StoryState): QuestGoal | undefined {
+  let goal: QuestGoal | undefined;
+  for (const g of quest.goals ?? []) if (test(g.when, state)) goal = g;
+  return goal;
 }
 
 export function offered(choice: Choice, state: StoryState): boolean {
   return test(choice.when, state);
+}
+
+/** The prompt for the state: the first of `prompts` whose condition holds, else `prompt`. */
+export function promptFor(choice: Choice, state: StoryState): string {
+  return choice.prompts?.find((p) => test(p.when, state))?.text ?? choice.prompt;
+}
+
+/** The cutscene lines whose `when` holds for this state, in order (conditions read before any `do` line runs). */
+export function sceneLines(scene: Cutscene, state: StoryState): CutsceneLine[] {
+  return scene.lines.filter((l) => test(l.when, state));
+}
+
+/** Who speaks, line by line, in a cutscene for this state (NPC ids and party slots). */
+export function sceneSpeakers(scene: Cutscene, state: StoryState): string[] {
+  return sceneLines(scene, state).flatMap((l) => ('say' in l ? [l.say.who] : []));
 }
 
 export function optionsFor(choice: Choice, state: StoryState): ChoiceOption[] {

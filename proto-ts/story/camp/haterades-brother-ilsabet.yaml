@@ -1,0 +1,21 @@
+# The dwarf cleric and the sorcerer.
+id: brother_ilsabet
+party: haterades
+pair: [brother, ilsabet]
+C:
+  - brother: "Ilsabet, you look pale. Did that fight wear you out?"
+  - ilsabet: "Magic takes something from me each time. It comes back. Slowly."
+  - brother: "Then eat. A full belly helps more than you would think."
+  - ilsabet: "That is your answer to everything, Durgan."
+  - brother: "And I have never once been wrong."
+B:
+  - ilsabet: "Your faith heals people. My magic only hurts things. Does that bother you?"
+  - brother: "Your bolts kept the enemy off Pell. That was healing too, in its way."
+  - ilsabet: "I had not thought of it like that."
+  - brother: "Sit with it a while. It is a good thought to keep."
+A:
+  - ilsabet: "Back there, the fear almost took me. Then I heard you pray, and I could move."
+  - brother: "I prayed for all of us. But I may have said your name twice."
+  - ilsabet: "Thank you, Durgan. Truly."
+  - brother: "Now eat something. You are pale again."
+  - ilsabet: "...Fine. But only because you were right last time."

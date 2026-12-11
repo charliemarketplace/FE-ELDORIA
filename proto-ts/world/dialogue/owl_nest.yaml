@@ -1,0 +1,118 @@
+# The Giant Owl Egg (story/quests.yaml giant_owl_egg): the nest on the cliff ledge (world/maps/owl_roost.yaml).
+# Three ways to the egg: sneak (Move Silently or Hide, SRD skills), lure the hen off with Hesper's mutton, or fight.
+# Sneak DCs: the hen's Listen is +17, -10 while she sleeps, taking 10: DC 17. Her Spot is +10, taking 10: DC 20.
+# A Spot check (DC 15, Alertness helps) finds the mossy side of the ledge: a favorable condition, +2 to Move Silently,
+# so the sneak there is DC 15 (D-231).
+# A failed sneak wakes her (owl_hen alert) and starts the owl_roost fight at once. A won fight sets the egg (the
+# owl_roost trigger's on_win). Root nodes are tried in order; the first whose when holds starts the talk.
+id: owl_nest
+npc: owl_nest
+nodes:
+  - id: empty
+    root: true
+    when: { flag: owl_hen, is: slain }
+    lines:
+      - "The nest is still. Loose feathers drift off the ledge in the wind."
+    options:
+      - { text: "Leave.", end: true }
+
+  - id: taken
+    root: true
+    when: { flag: owl_egg, not: none }
+    lines:
+      - "The hen is back on her nest, fluffed up over her last egg. She has not missed the other one. Best leave her be."
+    options:
+      - { text: "Leave quietly.", end: true }
+
+  - id: awake
+    root: true
+    when: { all: [ { quest: giant_owl_egg, is: active }, { flag: owl_hen, is: alert } ] }
+    lines:
+      - "The hen is awake. She spreads wings wider than a cart and hisses at you over the nest."
+      - { text: "Tamsin's crew is long gone. Their noise woke her.", when: { flag: owl_tamsin, is: tamsin_first } }
+    options:
+      - { text: "Fight her for the egg.", effects: [ { battle: owl_roost } ], end: true }
+      - { text: "Back away.", end: true }
+
+  - id: nest
+    root: true
+    when: { quest: giant_owl_egg, is: active }
+    lines:
+      - "A giant owl hen sleeps on a nest of sticks and bones, as big as a haycart. Her feathers rise and fall."
+      - "Under her you can see two eggs, each as big as a helmet. Even asleep, her ears turn at every sound."
+      - { text: "Tamsin waits at the foot of the cliff for her share.", when: { flag: owl_tamsin, is: split } }
+    options:
+      - text: "Study the ledge for a quiet way up (Spot check, DC 15)."
+        when: { flag: owl_ledge, is: unknown }
+        effects:
+          - check:
+              skill: spot
+              dc: 15
+              on_success: [ { set: { owl_ledge: found } } ]
+              on_fail: [ { set: { owl_ledge: missed } } ]
+        goto: ledge
+      - text: "Creep up the mossy side and take an egg (Move Silently check, DC 15)."
+        when: { flag: owl_ledge, is: found }
+        effects:
+          - check:
+              skill: moveSilently
+              dc: 15
+              on_success: [ { set: { owl_egg: carried } } ]
+              on_fail: [ { set: { owl_hen: alert } }, { battle: owl_roost } ]
+        goto: sneak
+      - text: "Creep up and take an egg (Move Silently check, DC 17)."
+        when: { flag: owl_ledge, not: found }
+        effects:
+          - check:
+              skill: moveSilently
+              dc: 17
+              on_success: [ { set: { owl_egg: carried } } ]
+              on_fail: [ { set: { owl_hen: alert } }, { battle: owl_roost } ]
+        goto: sneak
+      - text: "Hide in the rocks until she flies off to hunt (Hide check, DC 20)."
+        effects:
+          - check:
+              skill: hide
+              dc: 20
+              on_success: [ { set: { owl_egg: carried } } ]
+              on_fail: [ { set: { owl_hen: alert } }, { battle: owl_roost } ]
+        goto: sneak
+      - text: "Lure her off with the mutton."
+        when: { flag: owl_bait, is: true }
+        effects:
+          - set: { owl_bait: false, owl_hen: lured, owl_egg: carried }
+        goto: lured
+      - text: "Attack the hen."
+        effects:
+          - set: { owl_hen: alert }
+          - battle: owl_roost
+        end: true
+      - { text: "Leave her for now.", end: true }
+
+  - id: sneak
+    lines:
+      - { text: "Not a feather stirs. You lift one warm egg from the nest and back away down the ledge.", when: { flag: owl_egg, is: carried } }
+      - { text: "A pebble skitters off the ledge. The hen's eyes snap open, huge and gold, and she rises with a shriek.", when: { flag: owl_hen, is: alert } }
+    options:
+      - { text: "Go.", end: true }
+
+  - id: ledge
+    lines:
+      - { text: "Thick moss covers the far side of the ledge. Steps there will make almost no sound.", when: { flag: owl_ledge, is: found } }
+      - { text: "Every way up looks loose and noisy. You find nothing better than the straight climb.", when: { flag: owl_ledge, is: missed } }
+    options:
+      - { text: "Back to the nest.", goto: nest }
+
+  - id: lured
+    lines:
+      - "You drop the mutton in the clearing below and hide in the brush. The hen's head turns. Then she glides down to feed."
+      - "While she eats, you climb up and lift one warm egg from the nest. She never sees you."
+    options:
+      - { text: "Go.", end: true }
+
+  - id: quiet
+    root: true
+    lines:
+      - "A giant owl sleeps on a nest high on the cliff ledge. You have no business with her."
+    options:
+      - { text: "Leave her be.", end: true }

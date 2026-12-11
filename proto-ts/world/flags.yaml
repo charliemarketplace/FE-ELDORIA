@@ -3,3 +3,10 @@
 flags:
   ford_cleared:      { type: bool, default: false, about: "The party won the fight at Gravewatch Ford. The road north is open." }
   north_road_chest:  { type: bool, default: false, about: "The party opened the chest by the North Road." }
+  end_shown:         { type: enum, values: [none, ford, crypt], default: none, about: "The last end-of-build screen shown (src/rpg/ending.ts), so it shows once for the ford and once for the crypt." }
+  # The Giant Owl Egg (story/quests.yaml giant_owl_egg; world/dialogue/hesper.yaml, owl_nest.yaml, owl_tamsin.yaml).
+  owl_hen:     { type: enum, values: [asleep, alert, lured, slain], default: asleep, about: "The giant owl hen at the roost: asleep on her nest, awake and guarding it, lured off by bait, or killed. Hesper's bonus pays only if she is not slain." }
+  owl_egg:     { type: enum, values: [none, carried, delivered], default: none, about: "The giant owl egg: still in the nest, carried by the party, or handed to Hesper." }
+  owl_bait:    { type: bool, default: false, about: "The party carries the side of mutton Hesper sold them, to lure the hen off her nest." }
+  owl_tamsin:  { type: enum, values: [none, split, party_first, tamsin_first], default: none, about: "Tamsin at the owl roost: agreed to split the bonus, lost the race up the cliff, or won it and woke the hen." }
+  owl_ledge:   { type: enum, values: [unknown, found, missed], default: unknown, about: "The quiet mossy way up to the owl nest: not looked for yet, spotted (Spot check), or looked for and missed." }

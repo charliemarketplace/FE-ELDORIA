@@ -8,6 +8,7 @@ import { loadWorld } from '../world/load';
 import type { Look } from '../rpg/types';
 import type { World } from '../world/types';
 import { clear, h, type Host } from './dom';
+import { keyEchoes } from './uiText';
 
 export interface DialogueHooks {
   /** Open a shop (shop id). Called after the box closes. */
@@ -126,11 +127,14 @@ export function openDialogue(host: Host, session: Session, npcId: string, hooks:
 
   const showOptions = (): void => {
     if (!node || opts$.childElementCount) return;
+    // The first option gets focus. When the options show during a key press (reduced motion: the talk opens with
+    // its options already there), the browser sends that Enter to the focused option. Ignore that echo.
+    const shownAt = performance.now();
     if (node.choiceTitle) opts$.append(h('div.dlg-choice-title', {}, node.choiceTitle));
     for (const o of node.options) {
       const optButton = h(
         `button.dlg-opt${o.choice ? '.is-choice' : ''}`,
-        { 'data-testid': `dialogue-option-${o.index + 1}`, onclick: (e: Event) => { e.stopPropagation(); pick(o.index); } },
+        { 'data-testid': `dialogue-option-${o.index + 1}`, onclick: (e: Event) => { e.stopPropagation(); if ((e as MouseEvent).detail === 0 && keyEchoes(shownAt, performance.now())) return; pick(o.index); } },
         h('span.dlg-num', { 'aria-hidden': 'true' }, String(o.index + 1)),
         h('span.dlg-opt-body', {}, h('span.dlg-opt-text', {}, o.text), o.choice?.hint ? h('span.dlg-hint', {}, o.choice.hint) : null),
       );
@@ -226,6 +230,12 @@ export function openDialogue(host: Host, session: Session, npcId: string, hooks:
 /** A sign or a note in the same box (no options but Close). Returns a close function. */
 export function openNote(host: Host, title: string, body: string, onClose?: () => void): () => void {
   let done = false;
+  // Enter opens a sign on desktop; the same key press then reaches the focused Close button. Ignore that echo.
+  const openedAt = performance.now();
+  const echo = (e: Event): boolean => (!(e instanceof MouseEvent) || e.detail === 0) && keyEchoes(openedAt, performance.now());
+  const tapClose = (e: Event): void => {
+    if (!echo(e)) close();
+  };
   const close = (): void => {
     if (done) return;
     done = true;
@@ -236,6 +246,7 @@ export function openNote(host: Host, title: string, body: string, onClose?: () =
   const onKey = (e: KeyboardEvent): void => {
     if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ' || e.key === '1') {
       e.preventDefault();
+      if (echo(e)) return;
       e.stopPropagation();
       close();
     }
@@ -243,8 +254,8 @@ export function openNote(host: Host, title: string, body: string, onClose?: () =
   const root = h(
     'section.dlg',
     { role: 'dialog', 'aria-label': title, 'data-testid': 'note' },
-    h('div.dlg-box', { onclick: close }, h('div.dlg-chip', {}, h('span.dlg-name', {}, title)), h('p.dlg-text', { 'data-testid': 'note-text' }, body)),
-    h('div.dlg-options', {}, h('button.dlg-opt', { 'data-testid': 'note-close', onclick: close }, h('span.dlg-num', {}, '1'), h('span.dlg-opt-text', {}, 'Close'))),
+    h('div.dlg-box', { onclick: tapClose }, h('div.dlg-chip', {}, h('span.dlg-name', {}, title)), h('p.dlg-text', { 'data-testid': 'note-text' }, body)),
+    h('div.dlg-options', {}, h('button.dlg-opt', { 'data-testid': 'note-close', onclick: tapClose }, h('span.dlg-num', {}, '1'), h('span.dlg-opt-text', {}, 'Close'))),
   );
   host.root.append(root);
   document.addEventListener('keydown', onKey);

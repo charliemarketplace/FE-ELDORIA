@@ -21,7 +21,7 @@ const story = withWorldFlags(baseStory, world);
 const session = (mode: PartyMode = 'custom'): Session =>
   new Session(newGameState(story, { seed: 7, party: { mode, members: [], bag: {} } }), story);
 
-const MAPS = ['eldoria_market', 'north_road', 'gravewatch_approach'];
+const MAPS = ['eldoria_market', 'north_road', 'gravewatch_approach', 'owl_roost'];
 
 describe('world data', () => {
   it('has the three field maps and a registry', () => {
@@ -237,6 +237,10 @@ describe('the checker catches mistakes', () => {
     expect(broken((m) => { m.npcs[1].id = 'oswin'; }).join('\n')).toMatch(/duplicate id/);
   });
   it('unknown flags, choices, shops, battles and dialogue nodes, and loops', () => {
+    expect(broken((_, w) => {
+      const opt = w.dialogues.owl_nest.nodes.find((n) => n.id === 'nest')!.options!.find((o) => o.text.includes('DC 17'))!;
+      (opt.effects![0] as { check: { dc: number } }).check.dc = 2;
+    }).join('\n')).toMatch(/must say "\(Move Silently check, DC 2\)"/);
     expect(broken((m) => { m.triggers.push({ id: 't', x: 6, y: 3, battle: 'moon_base' }); }).join('\n')).toMatch(/unknown battle "moon_base"/);
     expect(broken((m) => { m.objects[1].flag = 'no_such_flag'; }).join('\n')).toMatch(/no_such_flag/);
     expect(broken((_m, w) => { w.dialogues.veras.nodes[0].options![0].opens = { shop: 'mall' }; }).join('\n')).toMatch(/unknown shop "mall"/);

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { entry } from '../src/rpg/codex';
 import {
-  currentHint, declineTutorial, onEvent, skipTutorial, startTutorial, tipFor, TIPS, TUTORIAL_STEPS, TutorialEvent,
+  currentHint, declineTutorial, hintText, onEvent, skipTutorial, startTutorial, tipFor, TIPS, TUTORIAL_STEPS, TutorialEvent,
 } from '../src/rpg/tutorial';
 import type { TutorialState } from '../src/rpg/types';
 
@@ -93,6 +93,28 @@ describe('tutorial steps', () => {
     const t = fresh();
     expect(onEvent(t, TUTORIAL_STEPS[0].waitFor)).toBeNull();
     expect(currentHint(t)).toBeNull();
+  });
+});
+
+describe('mouse wording on a desktop (D-222)', () => {
+  it('every step or tip that says tap has mouse wording that says click and never tap', () => {
+    for (const h of [...TUTORIAL_STEPS, ...Object.values(TIPS)]) {
+      if (!/\btap/i.test(h.text)) continue;
+      expect(h.desktopText, h.id).toMatch(/click/i);
+      expect(h.desktopText, h.id).not.toMatch(/\btap/i);
+    }
+  });
+
+  it('a phone gets the tap text and a mouse gets the click text', () => {
+    const walk = currentHint({ status: 'active', step: 0, tipsShown: [] })!;
+    expect(hintText(walk, false)).toBe('Tap a spot on the ground to walk there.');
+    expect(hintText(walk, true)).toBe('Click a spot on the ground to walk there.');
+  });
+
+  it('a hint with no mouse wording shows its one text on both', () => {
+    const menu = TUTORIAL_STEPS.find((s) => s.id === 'menu')!;
+    expect(hintText(menu, true)).toBe(menu.text);
+    expect(hintText(menu, false)).toBe(menu.text);
   });
 });
 

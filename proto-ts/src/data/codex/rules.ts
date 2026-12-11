@@ -231,9 +231,10 @@ export const RULES: CodexEntry[] = [
     body: [
       'Casting a spell next to a foe provokes an attack of opportunity. If that attack hurts the caster, the caster rolls a Concentration check: d20 + Concentration bonus against DC 10 + the damage taken + the spell\'s level.',
       'On a failure the spell is lost, and the use is spent.',
+      'Or cast defensively: with Avoid AoO on, a caster next to a foe provokes nothing but rolls Concentration against DC 15 + the spell\'s level first. The Combat Casting feat adds +4 to that roll.',
       'Step away first, or let a fighter hold the foe, before you cast.',
     ],
-    keywords: ['concentration check', 'lose the spell', 'casting defensively', 'Concentration DC'],
+    keywords: ['concentration check', 'lose the spell', 'casting defensively', 'cast defensively', 'Combat Casting', 'Concentration DC'],
     see: ['rule.aoo', 'action.cast'],
     srd: 'Skills: Concentration',
   }),
@@ -335,5 +336,28 @@ export const RULES: CodexEntry[] = [
     keywords: ['house rule', 'System Reference Document'],
     see: ['house.down', 'house.fire', 'house.grease', 'house.web', 'house.wall', 'house.splash'],
     srd: 'System Reference Document',
+  }),
+  rule({
+    id: 'rule.supports',
+    title: 'Supports',
+    summary: 'Heroes who fight and talk together grow closer, and help each other in battle.',
+    body: [
+      'Each battle two heroes win together adds 1 to their bond. Each camp talk they share adds 1 more.',
+      'At bond 1 they reach support rank C, at 3 rank B, at 4 rank A.',
+      'In battle, a hero gets +1 on attack rolls while a friend of rank C or B stands next to them, and +2 at rank A. Only the best friend nearby counts. It is a morale bonus, so it does not add to other morale bonuses.',
+    ],
+    keywords: ['support', 'supports', 'bond', 'bonds', 'support rank'],
+    see: ['rule.camp', 'rule.attack-roll'],
+  }),
+  rule({
+    id: 'rule.camp',
+    title: 'Camp',
+    summary: 'See how close each pair of heroes is, and hear their talks.',
+    body: [
+      'Open Camp from the menu to see how close each pair of heroes is.',
+      'A gold card means a talk is ready: tap Talk, then tap or press Next to hear it. Each rank opens one talk, and each talk plays once. Tap Later to save it for another time.',
+    ],
+    keywords: ['camp', 'camp talk', 'talks', 'campfire'],
+    see: ['rule.supports'],
   }),
 ];

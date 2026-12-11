@@ -51,6 +51,10 @@ choices:
     source: "Diary 2026-11-01"
     when: { all: [ { flag: theodogre_case, is: witnessed }, { flag: duel_result, is: none } ] }
     prompt: "The Haterades join Theodogre's side to show off. They ask for exemption from death and bet 100 gp on the fight."
+    # The Haterades party (the premade party) is on the player's side, so Theodogre makes the offer alone.
+    prompts:
+      - when: { party_has: "mode:haterades" }
+        text: "Nobody stands with Theodogre. He asks for exemption from death and bets 100 gp on the fight."
     options:
       - id: match_wager
         text: "Match their 100 gp and grant the death exemption."
@@ -71,12 +75,22 @@ choices:
         long_term: "Fame opens the side story The Admirer sooner."
       - id: refuse_exemption
         text: "Refuse the exemption. A duel for justice is to the death."
+        when: { none: [ { party_has: "mode:haterades" } ] }
         effects:
           - set: { duel_lethal: true, duel_wager: 0, haterades_attitude: hostile }
           - add: { saldana_favor: -1 }
           - battle: market_duel
         short_term: "No bet. Units at 0 HP die, on both sides. Saldana allows it, but she does not like it."
         long_term: "The Haterades become enemies. The side story Bad Blood opens after the trials, and Rivals No More can never open."
+      - id: refuse_exemption_alone
+        text: "Refuse the exemption. A duel for justice is to the death."
+        when: { party_has: "mode:haterades" }
+        effects:
+          - set: { duel_lethal: true, duel_wager: 0 }
+          - add: { saldana_favor: -1 }
+          - battle: market_duel
+        short_term: "No bet. Units at 0 HP die, on both sides. Saldana allows it, but she does not like it."
+        long_term: "-1 Saldana favor. The market remembers that the Haterades asked for blood."
 
   - id: axe_sale
     title: "Theodogre's axe"
@@ -137,12 +151,12 @@ choices:
         short_term: "The party hears the story later from a crowd at the guild."
         long_term: "In The Stolen Fortress the party must search every cell to find her."
       - id: rush
-        text: "Promise to go now, before the trials."
+        text: "Promise to go now, before the trials (the fortress is not in this build yet)."
         effects:
           - set: { lost_boy: rushed }
           - add: { guild_standing: -2, saldana_favor: -1 }
           - quest: { stolen_fortress: active }
-        short_term: "The guild master says rank F parties cannot take rank C quests. The party goes anyway."
+        short_term: "The guild master says rank F parties cannot take rank C quests. The party promises anyway. The fortress itself is not in this build yet: the journal keeps the promise under Not in this build yet."
         long_term: "No days are lost before the fortress, so the mother is in the outer keep. The guild trusts the party less, and the fight is at rank C difficulty."
 
   - id: sponsorship
@@ -311,3 +325,24 @@ choices:
           - add: { saldana_favor: -1 }
         short_term: "The city gate opens anyway. Saldana lets the party go."
         long_term: "-1 Saldana favor. The side story Return to Saldana opens. When it is done, the job is on offer again."
+
+  - id: crypt_door
+    title: "The crypt door"
+    source: "Invented for this build from the prototype's second fight: the mummy in the graveyard at Gravewatch Ford (src/scenario.ts)"
+    when: { all: [ { flag: ford_cleared, is: true }, { flag: crypt_cleared, is: false } ] }
+    prompt: "A crypt door stands open in the graveyard across Gravewatch Ford. A mummy walks inside. It is the hardest fight in this build."
+    options:
+      - id: face_it
+        text: "Go into the crypt and face what is inside."
+        effects:
+          - set: { crypt_door: entered }
+          - battle: gravewatch_crypt
+        short_term: "A hard fight against a mummy. Its dread can freeze heroes, and weapons lose 5 damage a hit against it. Fire and Magic Missile hurt it fully, and Veras sells alchemist's fire."
+        long_term: "A win puts the dead of Gravewatch to rest. A loss sends the party back to the riverbank, and the door stays open for another try."
+      - id: later
+        text: "Leave it for now."
+        when: { flag: crypt_door, not: later }
+        effects:
+          - set: { crypt_door: later }
+        short_term: "The party stays on the riverbank. The crypt door stays open, so you can come back to it."
+        long_term: "This is the end of the story in this build. You can keep exploring and face the crypt later."

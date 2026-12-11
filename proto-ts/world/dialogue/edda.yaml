@@ -1,0 +1,48 @@
+# Dialogue tree. See the note at the top of veras.yaml.
+# Edda Thorne, the gravedigger at Gravewatch Approach (D-239): she gives the ford and the crypt a face on the map.
+id: edda
+npc: edda
+nodes:
+  - id: first
+    root: true
+    when: { all: [ { memory: met, is: 0 }, { flag: ford_cleared, is: false } ] }
+    lines:
+      - "Mind the fresh earth. Three graves opened this week, and I did not open them."
+      - "The dead climb out at night and wait under the bridge. I dig by day and sleep with a shovel."
+    options:
+      - { text: "What do they want?", goto: want }
+      - { text: "We will clear the ford.", standing: 1, end: true }
+
+  - id: before
+    root: true
+    when: { flag: ford_cleared, is: false }
+    lines:
+      - "Still here? The ghouls do not care how brave you look. Cross together."
+    options:
+      - { text: "We will.", end: true }
+
+  - id: after_crypt
+    root: true
+    when: { flag: crypt_cleared, is: true }
+    lines:
+      - "The crypt is quiet. For the first time in a year I can fill a grave and know it stays filled."
+      - { text: "You listened to an old digger. I will not forget it.", when: { memory: standing, gte: 1 } }
+    options:
+      - { text: "Rest easy, Edda.", end: true }
+
+  # Last root, with no when: the ford is clear and the crypt is not.
+  - id: after_ford
+    root: true
+    lines:
+      - "The bridge is clear. I filled four graves this morning and none of them argued."
+      - "But the crypt door across the ford is open. The cold comes out of it like breath."
+    options:
+      - { text: "We will look inside.", standing: 1, end: true }
+      - { text: "Goodbye.", end: true }
+
+  - id: want
+    lines:
+      - "Want? Nothing a living person wants. They are hungry, that is all."
+      - "Their claws freeze you stiff. Keep a friend close to drag you clear."
+    options:
+      - { text: "Thank you for the warning.", standing: 1, end: true }

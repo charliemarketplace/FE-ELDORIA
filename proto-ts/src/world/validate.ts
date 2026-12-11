@@ -5,6 +5,8 @@
 import { MAP_ACTIONS, QUEST_STATUSES, type Condition, type Effect, type FlagDef, type Story, type Value } from '../story/types';
 import { key, legendOf, parseField, reachable, walkable } from './field';
 import { KNOWN, OBJECT_KINDS, TERRAINS, type DialogueCondition, type DialogueTree, type Pos, type World } from './types';
+import { TEXT_VARS } from './dialogue';
+import { SKILLS } from '../rpg/srd';
 
 export { KNOWN };
 
@@ -146,8 +148,10 @@ export function validateWorld(world: World, story: Story, known: typeof KNOWN = 
     if (!map.spawns.length) err(mw, 'needs at least one spawn');
 
     const busy = new Set([...blockers]);
+    // A spawn may share a square with a blocker that has a `when` (a barred gate): the way in is shut while it stands.
+    const alwaysThere = new Set([...map.npcs.filter((n) => !n.when), ...map.objects.filter((o) => !o.when)].map((p) => key(p.x, p.y)));
     for (const s of map.spawns) {
-      if (busy.has(key(s.x, s.y))) err(`${mw} spawn ${s.id}`, 'stands on an NPC or object');
+      if (alwaysThere.has(key(s.x, s.y))) err(`${mw} spawn ${s.id}`, 'stands on an NPC or object');
       if (map.exits.some((e) => e.x === s.x && e.y === s.y)) err(`${mw} spawn ${s.id}`, 'stands on an exit (the party would bounce)');
       if (map.triggers.some((t) => t.x === s.x && t.y === s.y)) err(`${mw} spawn ${s.id}`, 'stands on a battle trigger');
     }
@@ -161,9 +165,11 @@ export function validateWorld(world: World, story: Story, known: typeof KNOWN = 
       if (!walkable(parseField(target), s.x, s.y)) err(`${mw} exit ${e.id}`, `spawn ${e.to}.${e.spawn} is not walkable`);
     }
 
-    // Reachability from the first spawn, with every NPC and object standing (the strictest case).
+    // Reachability from the first spawn, with every NPC and object that always stands (no `when`). A blocker with a
+    // `when` (the barred south gate) comes and goes with the story, so it may close a way for a while.
     if (map.spawns[0]) {
-      const reach = reachable(f, map.spawns[0], blockers);
+      const always = new Set([...map.npcs.filter((n) => !n.when), ...map.objects.filter((o) => !o.when)].map((p) => key(p.x, p.y)));
+      const reach = reachable(f, map.spawns[0], always);
       const nextTo = (p: Pos) => [[0, 1], [1, 0], [0, -1], [-1, 0]].some(([dx, dy]) => reach.has(key(p.x + dx, p.y + dy)));
       for (const n of map.npcs) if (!nextTo(n)) err(`${mw} npc ${n.id}`, 'cannot be reached on foot from the first spawn');
       for (const o of map.objects) if (!nextTo(o)) err(`${mw} object ${o.id}`, 'cannot be reached on foot from the first spawn');
@@ -221,7 +227,13 @@ export function validateWorld(world: World, story: Story, known: typeof KNOWN = 
       const w = `${tw} node ${n.id}`;
       if (!Array.isArray(n.lines) || !n.lines.length) err(w, 'needs at least one line');
       checkCond(w, n.when, tree);
-      (n.lines ?? []).forEach((l, i) => { if (typeof l !== 'string') checkCond(`${w} line ${i + 1}`, l.when, tree); });
+      (n.lines ?? []).forEach((l, i) => {
+        if (typeof l !== 'string') checkCond(`${w} line ${i + 1}`, l.when, tree);
+        const text = typeof l === 'string' ? l : l.text;
+        for (const m of String(text ?? '').matchAll(/\{([a-zA-Z_0-9]+)\}/g)) {
+          if (m[1] !== 'name' && m[1] !== 'lastPlace' && !(m[1] in TEXT_VARS)) err(`${w} line ${i + 1}`, `unknown {${m[1]}} (known: name, lastPlace, ${Object.keys(TEXT_VARS).join(', ')})`);
+        }
+      });
       if (n.choice !== undefined) {
         const c = story.choices.find((x) => x.id === n.choice);
         if (!c) err(w, `unknown choice "${n.choice}"`);
@@ -238,6 +250,13 @@ export function validateWorld(world: World, story: Story, known: typeof KNOWN = 
         checkCond(ow, o.when, tree);
         checkEffects(ow, o.effects);
         checkOpens(ow, o.opens);
+        // The player reads the skill and DC in the option text: they must match the check it rolls.
+        for (const e of o.effects ?? []) {
+          if (!('check' in e)) continue;
+          const sk = SKILLS[e.check.skill];
+          if (!sk) err(ow, `check uses unknown skill "${e.check.skill}"`);
+          else if (!o.text?.includes(`(${sk.name} check, DC ${e.check.dc})`)) err(ow, `text must say "(${sk.name} check, DC ${e.check.dc})", the check it rolls`);
+        }
         if (o.standing !== undefined && !Number.isInteger(o.standing)) err(ow, 'standing needs a whole number');
       });
       for (const g of gotos(n)) if (!nodeIds.has(g)) err(w, `goto unknown node "${g}"`);

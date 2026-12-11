@@ -15,7 +15,8 @@ import {
   SLOTS,
   upgrade,
 } from '../src/rpg/save';
-import { newGameState } from '../src/rpg/session';
+import { pairKey } from '../src/rpg/camp';
+import { newGameState, Session } from '../src/rpg/session';
 import type { Character, GameState } from '../src/rpg/types';
 import { SAVE_VERSION } from '../src/rpg/types';
 import { buildStory } from '../src/story/load';
@@ -58,6 +59,54 @@ describe('save and load', () => {
     const fresh = game();
     fresh.log.push('Choice: a → b');
     expect(b).toEqual(fresh);
+  });
+
+  it('a played game (NPC memory, wins, story flags, dice counter, gold, a hurt hero, a held battle, camp bonds) comes back exactly', () => {
+    const store = memoryStore();
+    const session = new Session(game(11), story);
+    session.d20();
+    session.d20();
+    session.battleSeed();
+    session.addGold(75, 'test reward');
+    session.unlock('npc.theodogre');
+    session.update((st) => {
+      st.npcs.veras = { met: 3, standing: 2, lastPlace: 'north_road', seen: ['road.hello', 'road.apology.0'] };
+      st.npcs.oswin = { met: 1, standing: -1, seen: [] };
+      st.victories.market_duel = 1;
+      st.victories.gravewatch_ford = 2;
+      st.story.flags.ford_cleared = true;
+      st.story.flags.duel_result = 'won';
+      st.story.quests[story.quests[0].id] = 'done';
+      st.party.members[0].hp = 3;
+      st.party.members[1].xp = 4321;
+      st.world = { map: 'north_road', x: 4, y: 9, facing: 'left' };
+      st.tutorial = { status: 'active', step: 4, tipsShown: ['move'] };
+      st.playSeconds = 754;
+      st.pendingBattle = 'gravewatch_ford';
+      st.camp = { bonds: { [pairKey(st.party.members[0].id, st.party.members[1].id)]: 3 }, seen: [] };
+    });
+    const played = session.state;
+    expect(played.rolls).toBe(3);
+    save(store, 'slot2', played, clock(T1));
+    const back = load(store, 'slot2');
+
+    expect(back.npcs).toEqual(played.npcs);
+    expect(back.victories).toEqual({ market_duel: 1, gravewatch_ford: 2 });
+    expect(back.rolls).toBe(3);
+    expect(back.seed).toBe(played.seed);
+    expect(back.story.flags).toEqual(played.story.flags);
+    expect(back.story.flags.gold).toBe(225);
+    expect(back.story.quests).toEqual(played.story.quests);
+    expect(back.party.members.map((m) => [m.hp, m.xp])).toEqual([[3, 0], [12, 4321]]);
+    expect(back.pendingBattle).toBe('gravewatch_ford');
+    expect(back.codex).toEqual(['npc.theodogre']);
+    expect(back.camp).toEqual(played.camp);
+    for (const k of Object.keys(played) as Array<keyof GameState>) expect(back[k], k).toEqual(played[k]);
+    expect(Object.keys(back).sort()).toEqual(Object.keys(played).sort());
+
+    // The dice carry on from where they were: the loaded game rolls what the saved game would roll next.
+    const next = new Session(back, story).d20();
+    expect(next).toBe(session.d20());
   });
 
   it('lists each slot with its place, party, level, gold and play time', () => {

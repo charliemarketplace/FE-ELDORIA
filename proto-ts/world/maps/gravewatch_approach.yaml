@@ -1,5 +1,6 @@
 # Field map. Legend: . grass  = road  , floor  # wall  ~ water  T tree  H building  D door  B bridge  s shrub
-# The two bridge squares on row 1 start the Gravewatch Ford battle until the party wins it.
+# The two bridge squares on row 1 start the Gravewatch Ford battle until the party wins it. Then the crypt door
+# stands at the far end of the bridge, and the west road leads to the market's south gate once it is open.
 id: gravewatch_approach
 title: "Gravewatch Approach"
 tiles:
@@ -11,18 +12,25 @@ tiles:
   - "T..,,,,==,,,...T"
   - "T.s....==....s.T"
   - "TT.....==.....TT"
-  - "T......==......T"
+  - "=......==......T"
   - "T.T....==...T..T"
   - "TT.....==.....TT"
   - "TTTTTTT==TTTTTTT"
 spawns:
   - { id: from_north_road, x: 7, y: 10, facing: up }
+  # Arrivals from the market stand where the guild barrier stands while the gate is shut; they can only come once it is open.
+  - { id: from_market_gate, x: 1, y: 8, facing: right }
 exits:
   - { id: north_road_w, x: 7, y: 11, to: north_road, spawn: from_approach }
   - { id: north_road_e, x: 8, y: 11, to: north_road, spawn: from_approach }
+  # The guild road to the market's south gate (open once gate_open is true).
+  - { id: guild_road, x: 0, y: 8, to: eldoria_market, spawn: from_south_gate }
 npcs:
   - { id: oswin, npc: oswin, x: 12, y: 4, facing: left }
+  - { id: edda, npc: edda, x: 11, y: 8, facing: left }
   - { id: veras, npc: veras, x: 5, y: 5, facing: right, when: { flag: ford_cleared, is: true } }
+  # Across the bridge, once the ford is clear: the crypt with the mummy (story choice crypt_door).
+  - { id: crypt_door, npc: crypt_door, x: 7, y: 0, facing: down, when: { flag: ford_cleared, is: true } }
 objects:
   - id: camp
     kind: camp
@@ -35,6 +43,13 @@ objects:
     x: 10
     y: 2
     text: "GRAVEWATCH FORD. The dead walk here at night. Cross together or not at all."
+  - id: guild_barrier
+    kind: sign
+    name: "Guild barrier"
+    x: 1
+    y: 8
+    when: { flag: gate_open, is: false }
+    text: "A guild barrier blocks the road to Eldoria's south gate. It opens when the gate does."
 triggers:
   - id: ford_w
     x: 7

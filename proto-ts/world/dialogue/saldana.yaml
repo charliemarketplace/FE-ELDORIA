@@ -23,10 +23,12 @@ nodes:
     when: { all: [ { flag: theodogre_case, is: witnessed }, { flag: duel_result, is: none } ] }
     lines:
       - "The truth is out. Now the duel needs its terms."
-      - "The Haterades stand with Theodogre. Answer their offer."
+      - { text: "The Haterades stand with Theodogre. Answer their offer.", when: { none: [ { party_has: "mode:haterades" } ] } }
+      - { text: "Theodogre stands alone. Answer his offer.", when: { party_has: "mode:haterades" } }
     choice: duel_terms
     after:
       refuse_exemption: { standing: -1, end: true }
+      refuse_exemption_alone: { standing: -1, end: true }
       _: { end: true }
     options:
       - { text: "Not yet.", end: true }
@@ -56,6 +58,17 @@ nodes:
       - "Rank F parties do not take rank C quests. Come back alive, and we will talk about rules."
     options:
       - { text: "We will.", end: true }
+
+  # Return to Saldana (story/quests.yaml): after a refusal, the job can be taken after all.
+  - id: return
+    root: true
+    when: { quest: return_to_saldana, is: available }
+    lines:
+      - "Back already? You told me what you think of my design."
+      - "The offer stands. Eldoria still needs hands."
+    options:
+      - { text: "We will take the job after all.", effects: [ { quest: { return_to_saldana: done } } ], goto: job }
+      - { text: "We have not changed our minds.", end: true }
 
   - id: hello
     root: true

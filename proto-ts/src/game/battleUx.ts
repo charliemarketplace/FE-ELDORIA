@@ -38,6 +38,10 @@ export interface PhoneHud {
   overlay: Box[];
   logY: number;
   logLines: number;
+  /** Height of one log line in px. */
+  logLineH: number;
+  /** Smallest font a button label may shrink to before it wraps. */
+  buttonMin: number;
 }
 
 /** The command buttons, in grid order. BattleScene binds each name to its action. */
@@ -51,7 +55,21 @@ export const COMMANDS: Array<[string, string]> = [
  * Where everything sits in the portrait phone HUD (the HUD panel is under the map and as wide as the game).
  * Every tap target is at least 44 px; every text at least 13 px.
  */
-export function phoneHud(L: Layout): PhoneHud {
+export function phoneHud(L: Layout, leftHand = false): PhoneHud {
+  const g = rightHandPhoneHud(L);
+  if (!leftHand) return g;
+  // Left-hand layout (D-227): every button and zoom button mirrored left to right; the banner moves right of Avoid AoO.
+  const avoid = g.buttons.find((b) => b.name === 'avoid')!;
+  const bx = L.hud.w - avoid.x + avoid.w / 2 + 8;
+  return {
+    ...g,
+    at: { ...g.at, banner: { ...g.at.banner, x: bx, w: L.hud.w - 12 - bx } },
+    buttons: g.buttons.map((b) => ({ ...b, x: L.hud.w - b.x })),
+    overlay: g.overlay.map((b) => ({ ...b, x: L.map.w - b.x })),
+  };
+}
+
+function rightHandPhoneHud(L: Layout): PhoneHud {
   const W = L.hud.w;
   const mapH = L.map.h;
   const hudH = L.hud.h;
@@ -98,6 +116,86 @@ export function phoneHud(L: Layout): PhoneHud {
     overlay,
     logY,
     logLines: Math.max(1, Math.floor((hudH - logY - 2) / 16)),
+    logLineH: 16,
+    buttonMin: PHONE_MIN_TEXT,
+  };
+}
+
+/** Smallest HUD text on a desktop, in css px (body text; headings are bigger). */
+export const DESK_MIN_TEXT = 14;
+/** Shortest desktop button, in css px. */
+export const DESK_MIN_BUTTON = 40;
+
+/**
+ * Where everything sits in the desktop HUD (layout.ts draws desktop games at 1 game px per css px or more,
+ * so these sizes are at least their css sizes). Body text 14-15 px, headings 17-20 px, buttons 40-44 px.
+ * HUD right of the map (wide window): one column, command buttons 3 across, log at the bottom.
+ * HUD under the map (squarish window): unit and controls on the left, forecast on the right, commands 6 across.
+ * The zoom buttons sit in the HUD next to Avoid AoO, so the overlay is empty.
+ */
+export function deskHud(L: Layout): PhoneHud {
+  const W = L.hud.w, H = L.hud.h;
+  const side = L.hud.x > 0;
+  const pad = 14;
+  const colW = side ? W : Math.floor(W / 2);
+  const cw = colW - pad * 2;
+  const text = { banner: 20, name: 18, label: 14, hp: 15, budget: 14, status: 14, terrain: 14, fcTitle: 17, fc: 15, warn: 15, log: 14, button: 16 };
+  const portrait = { x: pad, y: 46, size: 72 };
+  const nx = portrait.x + portrait.size + 12;
+  // Controls row under the unit block: Avoid AoO on the left, zoom out / in / fit on the right of the column.
+  const ctlTop = 192, ctlH = 40;
+  const zoom: Array<[string, string, number]> = [['zoomFit', 'Fit', 56], ['zoomIn', '+', 48], ['zoomOut', '−', 48]];
+  let zr = colW - pad;
+  const zoomBoxes = zoom.map(([name, label, w]): Box => {
+    const b = { name, label, w, h: ctlH, x: zr - w / 2, y: ctlTop + ctlH / 2 };
+    zr -= w + 6;
+    return b;
+  }).reverse();
+  const avoidW = 176;
+  const avoid: Box = { name: 'avoid', label: 'Avoid AoO: off', x: pad + avoidW / 2, y: ctlTop + ctlH / 2, w: avoidW, h: ctlH };
+  // Forecast: under the controls (side panel) or in the right-hand column (bottom panel).
+  const fx = side ? pad : colW + 8;
+  const fw = side ? cw : W - fx - pad;
+  const fTitleY = side ? ctlTop + ctlH + 12 : 12;
+  const fcY = fTitleY + 24;
+  // Command grid and log.
+  const cols = side ? 3 : 6, gap = 8, bh = 44;
+  const rows = Math.ceil(COMMANDS.length / cols);
+  const gridH = rows * bh + (rows - 1) * gap;
+  const logLineH = 18;
+  const fcMin = 5 * 20; // five forecast lines
+  const logLines = side
+    ? Math.max(2, Math.min(5, Math.floor((H - 8 - 6 - gridH - fcY - fcMin) / logLineH)))
+    : Math.max(2, Math.floor((H - 4 - (ctlTop + ctlH + 12 + gridH + 6)) / logLineH));
+  const btnTop = side ? H - 8 - logLines * logLineH - 6 - gridH : ctlTop + ctlH + 12;
+  const bw = (W - pad * 2 - gap * (cols - 1)) / cols;
+  const commands = COMMANDS.map(([name, label], i): Box => ({
+    name, label, w: bw, h: bh,
+    x: pad + bw / 2 + (i % cols) * (bw + gap),
+    y: btnTop + bh / 2 + Math.floor(i / cols) * (bh + gap),
+  }));
+  return {
+    text,
+    at: {
+      banner: { x: pad, y: 12, w: cw },
+      name: { x: nx, y: 46, w: colW - nx - pad },
+      label: { x: nx, y: 70, w: colW - nx - pad },
+      hp: { x: nx, y: 90, w: colW - nx - pad },
+      status: { x: pad, y: 128, w: cw },
+      terrain: { x: pad, y: 148, w: cw },
+      budget: { x: pad, y: 168, w: cw },
+      fcTitle: { x: fx, y: fTitleY, w: fw },
+      fc: { x: fx, y: fcY, w: fw },
+      warn: { x: fx, y: fcY, w: fw },
+    },
+    portrait,
+    hpBar: { x: nx, y: 113, w: Math.min(220, colW - nx - pad) },
+    buttons: [avoid, ...zoomBoxes, ...commands],
+    overlay: [],
+    logY: btnTop + gridH + 6,
+    logLines,
+    logLineH,
+    buttonMin: DESK_MIN_TEXT,
   };
 }
 

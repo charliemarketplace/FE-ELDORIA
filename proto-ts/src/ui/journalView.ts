@@ -1,7 +1,7 @@
 /**
  * Quest journal: tabs Quests, Choices made, People. Redraws when the session changes.
  */
-import { choicesMade, questLine, questsByStatus, standingRows, type ShownStatus, type StandingWord } from '../rpg/journal';
+import { choicesMade, mainQuests, questLine, questsByStatus, standingRows, type ShownStatus, type StandingWord } from '../rpg/journal';
 import { placeName } from '../rpg/save';
 import type { Session } from '../rpg/session';
 import { h, openWindow, type Host } from './dom';
@@ -17,8 +17,8 @@ export interface JournalOpts {
 
 type Tab = 'quests' | 'choices' | 'people';
 
-const STATUS_HEAD: Record<ShownStatus, string> = { active: 'Active', available: 'Available', done: 'Done', failed: 'Failed' };
-const STATUS_ICON: Record<ShownStatus, string> = { active: '✦', available: '❖', done: '✔', failed: '✖' };
+const STATUS_HEAD: Record<ShownStatus, string> = { active: 'Active', available: 'Available', done: 'Done', failed: 'Failed', later: 'Not in this build yet' };
+const STATUS_ICON: Record<ShownStatus, string> = { active: '✦', available: '❖', done: '✔', failed: '✖', later: '…' };
 const WORD_POS: Record<StandingWord, number> = { hostile: 0, cold: 1, neutral: 2, warm: 3, friendly: 4, devoted: 5 };
 
 export function openJournal(host: Host, session: Session, opts: JournalOpts = {}): () => void {
@@ -39,13 +39,39 @@ export function openJournal(host: Host, session: Session, opts: JournalOpts = {}
   const panel = h('div.tab-panel', { role: 'tabpanel', 'data-testid': 'journal-panel' });
   body.before(tabs);
 
+  /** The main story on top: title, current goal, then the summary and notes. */
+  const mainSection = (): HTMLElement | null => {
+    const mains = mainQuests(session.story, session.state);
+    if (!mains.length) return null;
+    return h(
+      'section.quest-group.main-story',
+      { 'data-testid': 'journal-main' },
+      h('h3', {}, 'Main story'),
+      ...mains.map((q) => {
+        const line = questLine(q, session.state);
+        const open = line.status === 'active' || line.status === 'available';
+        const done = line.status === 'done';
+        return h(
+          `article.quest.q-main.q-${line.status}`,
+          { 'data-testid': `quest-${q.id}`, 'data-status': line.status },
+          h('h4', {}, h('span.q-icon', { 'aria-hidden': 'true' }, done ? STATUS_ICON.done : '★'), ' ', line.title, done ? ` (${STATUS_HEAD.done})` : ''),
+          line.goal ? h('p.q-goal', { 'data-testid': 'main-goal' }, h('strong', {}, 'Goal: '), line.goal) : null,
+          h('p.q-summary', {}, line.summary),
+          line.notes.length && open ? h('ul.q-notes', {}, ...line.notes.map((n) => h('li', {}, n))) : null,
+        );
+      }),
+    );
+  };
+
   const quests = (): HTMLElement => {
     const groups = questsByStatus(session.story, session.state);
     const all = Object.values(groups).flat();
-    if (!all.length) return h('p.empty-note', {}, 'No quests yet. Talk to people and read the guild board.');
+    const main = mainSection();
+    if (!all.length && !main) return h('p.empty-note', {}, 'No quests yet. Talk to people and read the guild board.');
     return h(
       'div.quest-groups',
       {},
+      main,
       ...(Object.keys(groups) as ShownStatus[])
         .filter((st) => groups[st].length)
         .map((st) =>
@@ -59,7 +85,10 @@ export function openJournal(host: Host, session: Session, opts: JournalOpts = {}
                 `article.quest.q-${st}`,
                 { 'data-testid': `quest-${q.id}` },
                 h('h4', {}, h('span.q-icon', { 'aria-hidden': 'true' }, STATUS_ICON[st]), ' ', line.title),
+                // The quest's current goal (its next step, or how it ended), as the main story shows it.
+                line.goal && st !== 'later' ? h('p.q-goal', { 'data-testid': `quest-goal-${q.id}` }, h('strong', {}, st === 'done' || st === 'failed' ? 'Outcome: ' : 'Goal: '), line.goal) : null,
                 h('p', {}, line.summary),
+                st === 'later' ? h('p.dim', { 'data-testid': `quest-later-${q.id}` }, 'This story is not in this build yet. The journal keeps your promise for later.') : null,
                 line.notes.length && st !== 'done' && st !== 'failed' ? h('ul.q-notes', {}, ...line.notes.map((n) => h('li', {}, n))) : null,
               );
             }),

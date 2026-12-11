@@ -21,12 +21,13 @@ describe('questsByStatus', () => {
     s.story.quests.return_to_saldana = 'done';
     s.story.quests.hellforge = 'failed';
     const g = questsByStatus(story, s);
-    expect(Object.keys(g)).toEqual(['active', 'available', 'done', 'failed']);
+    expect(Object.keys(g)).toEqual(['active', 'available', 'done', 'failed', 'later']);
     expect(g.active.map((q) => q.id)).toEqual(['theodogre_forge']);
-    expect(g.available.map((q) => q.id)).toEqual(['giant_owl_egg']);
+    expect(g.available.map((q) => q.id)).toEqual([]); // the owl egg is not in this build: it stays out while only available
     expect(g.done.map((q) => q.id)).toEqual(['return_to_saldana']);
-    expect(g.failed.map((q) => q.id)).toEqual(['hellforge']);
-    const shown = [...g.active, ...g.available, ...g.done, ...g.failed].map((q) => q.id);
+    expect(g.failed.map((q) => q.id)).toEqual([]);
+    expect(g.later.map((q) => q.id)).toEqual(['hellforge']);
+    const shown = [...g.active, ...g.available, ...g.done, ...g.failed, ...g.later].map((q) => q.id);
     for (const q of story.quests) if (s.story.quests[q.id] === 'hidden') expect(shown).not.toContain(q.id);
     expect(shown).not.toContain('bad_blood');
   });

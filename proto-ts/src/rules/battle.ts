@@ -13,8 +13,8 @@ export type Command =
   | { t: 'move'; to: Pos; avoid?: boolean }
   | { t: 'step'; to: Pos }
   | { t: 'withdraw'; to: Pos; avoid?: boolean }
-  | { t: 'attack'; target: string; weapon: number; full: boolean }
-  | { t: 'cast'; spell: SpellId; at: Pos }
+  | { t: 'attack'; target: string; weapon: number; full: boolean; power?: number }
+  | { t: 'cast'; spell: SpellId; at: Pos; defensive?: boolean }
   | { t: 'throw'; at: Pos }
   | { t: 'door'; at: Pos }
   | { t: 'smash'; at: Pos; weapon: number }
@@ -291,6 +291,23 @@ export class Battle {
     return out;
   }
 
+  /**
+   * Danger area: every square foe `u` could hit in melee on its next turn after one move action (the overlay when
+   * the player taps a foe out of reach). Ranged attacks are left out. A prone foe stands up and attacks from its
+   * square; a stuck one cannot move.
+   */
+  dangerFrom(u: Unit): Set<string> {
+    const out = new Set<string>();
+    if (u.down || u.paralyzedRounds > 0 || !hasMelee(u)) return out;
+    const ends = u.stuck || u.prone || this.speedSquares(u) === 0
+      ? [u.pos]
+      : [...reachable(this.map, u.pos, this.speedSquares(u), this.moveRules(u)).values()].map((r) => r.path[r.path.length - 1]);
+    for (const from of ends) {
+      for (const p of neighbors(from)) if (this.map.inBounds(p) && this.map.passable(p) && !hasCover(this.map, from, p, this.solid, true)) out.add(key(p));
+    }
+    return out;
+  }
+
   /** avoid: keep the route that provokes the fewest attacks of opportunity; otherwise the shortest route (the player sees the warning and decides). */
   private moveRules(u: Unit, exemptStart = false, avoid = false) {
     return {
@@ -410,14 +427,55 @@ export class Battle {
   }
 
   /** Attacks in one attack action, or in a full attack. */
-  routine(u: Unit, a: Attack, full: boolean): Attack[] {
-    if (!full) return [a];
-    if (u.fullAttack && a.mode === 'melee') return u.fullAttack;
+  routine(u: Unit, a: Attack, full: boolean, power = 0): Attack[] {
+    const pa = (x: Attack): Attack => (power > 0 ? { ...x, power } : x);
+    if (!full) return [pa(a)];
+    if (u.fullAttack && a.mode === 'melee') return u.fullAttack.map(pa);
     if (u.feats.includes('Rapid Shot') && a.mode === 'projectile') {
       const shot = { ...a, bonus: a.bonus - 2, name: `${a.name} (Rapid Shot)` };
       return [shot, shot];
     }
-    return [a];
+    return [pa(a)];
+  }
+
+  /** SRD Power Attack: the most points u can take off a melee attack roll (its base attack bonus). 0 without the feat. */
+  powerAttackMax(u: Unit, a: Attack): number {
+    return a.mode === 'melee' && u.feats.includes('Power Attack') ? Math.max(0, u.bab ?? 0) : 0;
+  }
+
+  /** The Power Attack points that give the most damage on average against this target (0 when none helps). */
+  bestPower(u: Unit, target: Unit, a: Attack, full: boolean): number {
+    let best = 0;
+    let bestDmg = -1;
+    for (let p = 0; p <= this.powerAttackMax(u, a); p++) {
+      const f = this.forecast(u, target, a, full, p);
+      const avg = (f.hitPct / 100) * ((f.min + f.max) / 2);
+      if (avg > bestDmg + 1e-9) {
+        best = p;
+        bestDmg = avg;
+      }
+    }
+    return best;
+  }
+
+  /** Flat damage added to each damage roll: the weapon's own, Point Blank Shot and Power Attack (doubled two-handed). */
+  private flatDamage(u: Unit, target: Unit, a: Attack): number {
+    const pbs = a.mode !== 'melee' && u.feats.includes('Point Blank Shot') && distanceFeet(u.pos, target.pos) <= 30 ? 1 : 0;
+    const power = a.mode === 'melee' ? (a.power ?? 0) * (a.twoHanded ? 2 : 1) : 0;
+    return a.dmgMod + pbs + power;
+  }
+
+  /**
+   * SRD casting defensively: no attacks of opportunity, but a Concentration check (DC 15 + spell level) or the spell
+   * is lost. Combat Casting adds +4. Returns the check bonus, the DC and the chance to keep the spell.
+   */
+  defensiveCast(u: Unit, id: SpellId): { bonus: number; dc: number; pct: number; feat: boolean } {
+    const s = this.spell(u, id);
+    const feat = u.feats.includes('Combat Casting');
+    const bonusV = (u.concentration ?? 0) + (feat ? 4 : 0);
+    const dc = 15 + (s?.level ?? 1);
+    const need = Math.min(21, Math.max(1, dc - bonusV));
+    return { bonus: bonusV, dc, pct: (21 - need) * 5, feat };
   }
 
   /** True when a full attack gives more attacks than a single attack. */
@@ -505,6 +563,8 @@ export class Battle {
         const target = this.unit(c.target);
         const a = u.attacks[c.weapon];
         if (!a || !this.canAttack(u, target, a)) throw new Error(`${u.short} cannot reach ${target.short}`);
+        const power = c.power ?? 0;
+        if (!Number.isInteger(power) || power < 0 || power > this.powerAttackMax(u, a)) throw new Error(`${u.short} cannot Power Attack for ${power}`);
         if (c.full) {
           if (!this.canFullAttack(u)) throw new Error(`${u.short} cannot make a full attack now`);
           Object.assign(this.budget, { standard: false, move: false, fullRound: true });
@@ -515,14 +575,15 @@ export class Battle {
         if (a.mode !== 'melee') this.provoke(u, 'shooting in melee');
         if (u.paralyzedRounds > 0 && !u.down) this.say(`${u.short} is paralyzed and loses the ${c.full ? 'full attack' : 'attack'} with the ${a.name}`);
         if (u.down || u.paralyzedRounds > 0) break;
-        for (const step of this.routine(u, a, c.full)) {
+        if (power > 0) this.say(`${u.short} Power Attacks: -${power} to hit, +${power * (a.twoHanded ? 2 : 1)} damage`);
+        for (const step of this.routine(u, a, c.full, power)) {
           if (target.down) break;
           this.resolve(u, target, step);
         }
         break;
       }
       case 'cast':
-        this.cast(u, c.spell, c.at);
+        this.cast(u, c.spell, c.at, c.defensive ?? false);
         break;
       case 'throw':
         this.throwFlask(u, c.at);
@@ -707,7 +768,13 @@ export class Battle {
   attackBonuses(u: Unit, target: Unit, a: Attack, from: Pos = u.pos): Bonus[] {
     const mods: Bonus[] = [bonus(a.name, a.bonus)];
     const melee = a.mode === 'melee';
+    if (melee && a.power) mods.push(bonus('Power Attack', -a.power));
     if (melee && this.flanked(u, target, from)) mods.push(bonus('Flanking', 2, 'flanking'));
+    if (u.supports) {
+      const sup = u.supports;
+      const best = Math.max(0, ...this.living(u.side).filter((ally) => ally.id !== u.id && adjacent(ally.pos, from)).map((ally) => sup[ally.id] ?? 0));
+      if (best > 0) mods.push(bonus('Support', best, 'morale'));
+    }
     if (melee && this.map.terrain(from).high && !this.map.terrain(target.pos).high) mods.push(bonus('Higher ground', 1));
     if (melee && target.paralyzedRounds > 0) mods.push(bonus('Helpless target', 4));
     if (melee && u.prone) mods.push(bonus('Prone', -4));
@@ -751,8 +818,8 @@ export class Battle {
   }
 
   /** Chance to hit and damage range for one attack, without rolling. */
-  forecast(u: Unit, target: Unit, a: Attack, full: boolean): Forecast {
-    const steps = this.routine(u, a, full);
+  forecast(u: Unit, target: Unit, a: Attack, full: boolean, power = 0): Forecast {
+    const steps = this.routine(u, a, full, power);
     const mods = stack(this.attackBonuses(u, target, steps[0]));
     const acMods = stack(this.acBonuses(target, steps[0], u.pos));
     const bonusV = total(mods);
@@ -761,8 +828,7 @@ export class Battle {
     const concealment = this.map.terrain(target.pos).concealment;
     const pct = (21 - need) * 5;
     const hitPct = Math.round(pct * (1 - concealment / 100));
-    const pbs = a.mode !== 'melee' && u.feats.includes('Point Blank Shot') && distanceFeet(u.pos, target.pos) <= 30 ? 1 : 0;
-    const flat = a.dmgMod + pbs;
+    const flat = this.flatDamage(u, target, steps[0]);
     const sneak = this.sneakApplies(u, target, a) ? u.sneakAttack! : null;
     const dr = target.damageReduction ?? 0;
     const min = Math.max(0, Math.max(1, a.dice.count + flat + (sneak ? sneak.count : 0)) - dr);
@@ -802,10 +868,9 @@ export class Battle {
         res.critConfirmed = confirm !== 1 && (confirm === 20 || confirm + bonusV >= ac);
       }
       const times = res.critConfirmed ? a.crit.mult : 1;
-      const pbs = a.mode !== 'melee' && u.feats.includes('Point Blank Shot') && distanceFeet(u.pos, target.pos) <= 30 ? 1 : 0;
       let dmg = 0;
       for (let i = 0; i < times; i++) {
-        const r = rollDice(this.rng, a.dice, a.dmgMod + pbs);
+        const r = rollDice(this.rng, a.dice, this.flatDamage(u, target, a));
         res.damageRolls.push(...r.rolls);
         dmg += r.total;
       }
@@ -864,7 +929,7 @@ export class Battle {
 
   // ------------------------------------------------------------ spells, flasks, objects
 
-  private cast(u: Unit, id: SpellId, at: Pos): void {
+  private cast(u: Unit, id: SpellId, at: Pos, defensive = false): void {
     const s = this.spell(u, id);
     if (!s) throw new Error(`${u.short} cannot cast ${SPELLS[id].name}`);
     const area = this.spellArea(u, id, at);
@@ -874,8 +939,19 @@ export class Battle {
     s.uses -= 1;
     const name = SPELLS[id].name + (s.scroll ? ' (scroll)' : '');
     this.say(`${u.short} casts ${name}`);
+    if (defensive && this.provokersHere(u).length) {
+      // SRD casting defensively: no attacks of opportunity; fail the Concentration check and the spell is lost.
+      const d = this.defensiveCast(u, id);
+      const roll = this.rng.d20();
+      const ok = roll + d.bonus >= d.dc;
+      this.say(`${u.short} casts defensively: Concentration ${roll}${sgn(d.bonus)}${d.feat ? ' (Combat Casting +4)' : ''} = ${roll + d.bonus} vs DC ${d.dc}: ${ok ? 'keeps the spell' : 'the spell is lost'}`);
+      if (!ok) {
+        this.emit({ kind: 'spell', unit: u.id, spell: id, squares: [], lost: true });
+        return;
+      }
+    }
     // SRD: casting provokes. Damage taken while casting forces a Concentration check (DC 10 + damage + spell level).
-    const dmg = this.provoke(u, 'casting');
+    const dmg = defensive ? 0 : this.provoke(u, 'casting');
     if (u.down) return;
     if (dmg > 0) {
       const roll = this.rng.d20();

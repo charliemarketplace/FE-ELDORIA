@@ -1,0 +1,12 @@
+/* End of this build window (src/ui/endView.ts). Uses the variables in style.css. */
+.end-win .win-body { display: flex; flex-direction: column; gap: 10px; }
+.end-kicker { margin: 0; color: var(--gold); font-size: .85em; letter-spacing: .08em; text-transform: uppercase; }
+.end-title { margin: 0; font-size: 1.35em; }
+.end-lines { margin: 0; padding-left: 1.2em; display: flex; flex-direction: column; gap: 4px; }
+.end-heroes { width: 100%; border-collapse: collapse; }
+.end-heroes th, .end-heroes td { text-align: left; padding: 6px 4px; border-bottom: 1px solid var(--edge); }
+.end-heroes td.num, .end-heroes th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.end-actions { justify-content: flex-end; margin-top: 4px; }
+.end-actions button { flex: 1 1 150px; }
+.end-levelup { color: var(--gold); font-weight: 700; white-space: nowrap; }
+.end-levelup-note { margin: 0; color: var(--gold); font-size: .9em; }

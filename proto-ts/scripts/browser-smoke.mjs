@@ -68,3 +68,4 @@ for (const sz of sizes) {
 }
 await browser.close();
 console.log(report.join('\n'));
+if (report.some((l) => l.startsWith('FAIL') || l.startsWith('ERR'))) process.exitCode = 1;

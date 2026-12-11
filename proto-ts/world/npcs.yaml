@@ -49,3 +49,41 @@ npcs:
     home: eldoria_market
     bio: "Keeper of the Stillwater Font. For gold, Oriel lets a hero wake up rebuilt: same memories, new training."
     codex: person.oriel
+  # Places you talk to: a search spot and a door. They use the same dialogue runner as people.
+  - id: forge_cellar
+    name: "Theodogre's forge"
+    look: { color: "#5a3a22", shape: square }
+    home: eldoria_market
+    bio: "The smith's workshop by the market wall. A cellar hatch sits under the bellows. Shown while the party searches it for Saldana."
+    codex: person.theodogre
+  - id: crypt_door
+    name: "Crypt door"
+    look: { color: "#7d7f8c", shape: square }
+    home: gravewatch_approach
+    bio: "A stone door in the graveyard across Gravewatch Ford. It swung open when the ghouls fell."
+    codex: place.gravewatch-ford
+  # The Giant Owl Egg: the guild's beast-keeper posts the job in the market; the nest is a place you talk to.
+  - id: hesper
+    name: Hesper Quill
+    look: { color: "#c9a26b", shape: circle }
+    home: eldoria_market
+    bio: "The guild's beast-keeper. Straw in her hair, feathers on her coat. She raises the animals the guild uses as scouts."
+    codex: person.hesper
+  - id: edda
+    name: Edda Thorne
+    look: { color: "#8a7f6a", shape: square }
+    home: gravewatch_approach
+    bio: "The gravedigger at Gravewatch Ford. She keeps the graves by the river and counts the ones that open."
+    codex: person.edda
+  - id: wren
+    name: Wren Fallow
+    look: { color: "#a0703a", shape: hex }
+    home: owl_roost
+    bio: "A hunter who camps under the owl cliff and watches the hen through the trees."
+    codex: person.wren
+  - id: owl_nest
+    name: "Owl nest"
+    look: { color: "#8a6a3a", shape: hex }
+    home: owl_roost
+    bio: "A nest of sticks and bones on a cliff ledge east of the north road. A giant owl hen sleeps on it by day."
+    codex: place.owl-roost

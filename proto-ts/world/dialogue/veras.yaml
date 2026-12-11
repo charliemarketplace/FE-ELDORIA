@@ -108,6 +108,7 @@ nodes:
       - "Back again? Good. Have a look around."
       - { text: "You're my favourite customers. Don't tell the others.", when: { memory: standing, gte: 2 } }
       - { text: "I watch my purse when you're near.", when: { memory: standing, lte: -1 } }
+      - { text: "Hesper's in a mood. Something about a dead owl. You wouldn't know anything about that?", when: { flag: owl_hen, is: slain } }
     options:
       - { text: "Show us your wares.", opens: { shop: veras_wares } }
       - { text: "What about the smith?", goto: smith_talk, when: { flag: theodogre_case, in: [open, investigating] } }

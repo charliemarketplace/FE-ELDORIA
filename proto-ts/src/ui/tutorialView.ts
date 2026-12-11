@@ -4,7 +4,7 @@
  */
 import { entry, isOpen } from '../rpg/codex';
 import type { Session } from '../rpg/session';
-import { declineTutorial, Hint, hintFor, onEvent, skipTutorial, startTutorial, tipFor, TUTORIAL_DONE, TutorialEvent } from '../rpg/tutorial';
+import { declineTutorial, Hint, hintFor, hintGoneIn, hintText, onEvent, ScreenMode, skipTutorial, startTutorial, tipFor, TUTORIAL_DONE, TutorialEvent } from '../rpg/tutorial';
 import { h, Host, openWindow } from './dom';
 import { openCodex } from './codexView';
 
@@ -12,6 +12,25 @@ const HINT_ID = 'tut-hint';
 const TIP_ID = 'tut-tip';
 
 const find = (host: Host, id: string): HTMLElement | null => host.root.querySelector(`[data-testid="${id}"]`);
+
+const watched = new WeakSet<HTMLElement>();
+/**
+ * Close tips that do not belong to the new screen mode when main.ts changes #ui[data-mode]: a battle tip must not
+ * sit over the field map or the battle result. On the title screen every tip and hint goes (a load shows them again).
+ * Hints for a tutorial step stay: they wait, hidden by tutorial.css, until their mode comes back.
+ */
+function watchMode(host: Host): void {
+  const root = host.root;
+  if (watched.has(root) || typeof MutationObserver === 'undefined') return;
+  watched.add(root);
+  new MutationObserver(() => {
+    const mode = root.dataset.mode as ScreenMode | undefined;
+    if (!mode) return;
+    const tip = find(host, TIP_ID);
+    if (tip && hintGoneIn({ where: tip.dataset.where as Hint['where'] }, mode)) tip.remove();
+    if (mode === 'title') find(host, HINT_ID)?.remove();
+  }).observe(root, { attributes: true, attributeFilter: ['data-mode'] });
+}
 
 /** The new-game question: "Show me" starts the tutorial, "I know d20 games" turns it off. Modal. */
 export function askTutorial(host: Host, session: Session, onDone: () => void): () => void {
@@ -62,6 +81,7 @@ export interface HintOpts {
  * In a battle it is one compact line at the top; tapping it shows the whole hint and its buttons.
  */
 export function showHint(host: Host, text: string, opts: HintOpts): () => void {
+  watchMode(host);
   find(host, HINT_ID)?.remove();
   let timer: ReturnType<typeof setTimeout> | undefined;
   const close = (): void => {
@@ -96,8 +116,16 @@ export function showHint(host: Host, text: string, opts: HintOpts): () => void {
   return close;
 }
 
-/** A one-line tip near the top that the player can dismiss. It also goes away by itself after a few seconds. */
-export function showTip(host: Host, text: string, opts: { codexId?: string; session?: Session; onLearnMore?: (id: string) => void; ms?: number } = {}): () => void {
+/**
+ * A one-line tip near the top that the player can dismiss. It also goes away by itself after a few seconds,
+ * and when the screen leaves the tip's mode (`where`).
+ */
+export function showTip(
+  host: Host,
+  text: string,
+  opts: { codexId?: string; session?: Session; onLearnMore?: (id: string) => void; ms?: number; where?: Hint['where'] } = {},
+): () => void {
+  watchMode(host);
   find(host, TIP_ID)?.remove();
   const close = (): void => {
     clearTimeout(timer);
@@ -106,7 +134,7 @@ export function showTip(host: Host, text: string, opts: { codexId?: string; sess
   const learn = opts.codexId ? learnMore(host, opts.codexId, opts) : null;
   const tip = h(
     'div.tut-tip',
-    { role: 'status', 'aria-live': 'polite', 'data-testid': TIP_ID },
+    { role: 'status', 'aria-live': 'polite', 'data-testid': TIP_ID, ...(opts.where ? { 'data-where': opts.where } : {}) },
     h('span.tut-tip-label', {}, 'Tip'),
     h('span.tut-text', {}, text),
     learn ? h('button.tut-tip-more', { 'data-testid': 'tut-tip-learn', onclick: () => { close(); learn(); } }, 'More') : null,
@@ -126,8 +154,11 @@ function learnMore(host: Host, id: string, opts: { session?: Session; onLearnMor
   return () => openCodex(host, s, id);
 }
 
+/** True on a desktop with a mouse: hints then say "click", not "tap". */
+const finePointer = (): boolean => typeof matchMedia === 'function' && matchMedia('(pointer: fine)').matches;
+
 function showHintFor(host: Host, session: Session, hint: Hint): void {
-  showHint(host, hint.text, {
+  showHint(host, hintText(hint, finePointer()), {
     codexId: hint.codex,
     session,
     final: hint.id === TUTORIAL_DONE.id,
@@ -158,7 +189,7 @@ export function tutorialEvent(host: Host, session: Session, event: TutorialEvent
   if (hint) showHintFor(host, session, hint);
   // A hint that fades by itself ("defeat every foe") also goes when the next turn ends.
   else if (event === 'battle:turn-ended') host.root.querySelector(`[data-testid="${HINT_ID}"][data-fade]`)?.remove();
-  if (tip) showTip(host, tip.text, { codexId: tip.codex, session });
+  if (tip) showTip(host, hintText(tip, finePointer()), { codexId: tip.codex, session, where: tip.where });
 }
 
 /** After loading a save: show the hint the tutorial is waiting on in this mode, if it is running. */

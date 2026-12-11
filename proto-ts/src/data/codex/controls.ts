@@ -35,8 +35,9 @@ export const CONTROL_ENTRIES: CodexEntry[] = [
       'Blue squares are in reach with one move action. Light blue squares need a double move, which uses your attack.',
       'A red edge marks a square a foe threatens. Orange flags on a preview mark the squares where the move provokes an attack of opportunity.',
       'Red tokens are foes. Tap one to see the forecast.',
+      'Tap a foe you cannot reach, and pink squares show where it can strike on its next turn: one move, then a melee attack. Tap it again to hide them.',
     ],
-    keywords: ['colors', 'colours', 'overlay', 'highlights'],
+    keywords: ['colors', 'colours', 'overlay', 'highlights', 'danger', 'enemy range'],
     see: ['rule.threatened', 'action.double-move', 'rule.aoo'],
   }),
   control({
@@ -46,6 +47,7 @@ export const CONTROL_ENTRIES: CodexEntry[] = [
     body: [
       'Normally a move takes the shortest path and only warns you about attacks of opportunity. You decide.',
       'With Avoid AoO on, the game picks the path that provokes the fewest attacks, even if it is longer. If no safe path exists, you still get the warning.',
+      'It also covers spells: a caster next to a foe casts defensively instead of provoking (see Concentration).',
       'Find it in the battle menu or in Settings.',
     ],
     keywords: ['avoid attacks of opportunity', 'safe route', 'safe path'],
@@ -80,6 +82,18 @@ export const CONTROL_ENTRIES: CodexEntry[] = [
     body: ['Press Auto turn and the computer plays this hero\'s turn with the same rules the foes use. Handy for a hero you do not want to micromanage.'],
     keywords: ['auto', 'AI turn', 'autoplay'],
     see: ['action.turn'],
+  }),
+  control({
+    id: 'control.battle-speed',
+    title: 'Battle speed',
+    summary: 'Makes foe turns and hits play faster. Change it in Settings.',
+    body: [
+      'Normal (the default) plays every step, swing and pause at the usual pace.',
+      'Fast plays them about three times faster. Instant plays foe turns almost at once.',
+      'Damage numbers stay on screen long enough to read, and the battle log still lists every roll. Change it in Settings, even in the middle of a fight.',
+    ],
+    keywords: ['battle speed', 'animation speed', 'faster', 'speed up', 'skip animations'],
+    see: ['control.auto-turn', 'control.ui-mode'],
   }),
   control({
     id: 'control.ui-mode',

@@ -18,6 +18,10 @@ export interface Attack {
   paralysis?: { dc: number; duration: DiceExpr; immuneRace: string };
   /** Crossbows: the one ranged weapon a prone creature can use (SRD Prone). */
   crossbow?: boolean;
+  /** Held in two hands: Power Attack adds twice the points to damage (SRD). */
+  twoHanded?: boolean;
+  /** Power Attack points taken off the attack roll for this one action (set by the battle, never in a def). */
+  power?: number;
 }
 
 export type SpellId = 'grease' | 'web' | 'magicMissile';
@@ -35,6 +39,8 @@ export interface SpellKnown {
 }
 
 export interface UnitDef {
+  /** Camp supports (src/rpg/camp.ts supportTable): ally unit id -> attack bonus while that ally stands adjacent. The best one counts. */
+  supports?: Record<string, number>;
   id: string;
   name: string;
   short: string;
@@ -54,6 +60,8 @@ export interface UnitDef {
   ref: number;
   will: number;
   feats: string[];
+  /** Base attack bonus: the most points Power Attack can trade. */
+  bab?: number;
   sneakAttack?: DiceExpr;
   /** SRD damage reduction x/-: subtracted from each weapon hit. Energy (fire) and force (Magic Missile) ignore it. */
   damageReduction?: number;
@@ -137,11 +145,15 @@ export interface ExportedNpc {
   saves: { fort: number; ref: number; will: number };
   abilities: Record<string, number>;
   sneakAttack: string | null;
+  bab?: number;
   feats: string[];
   attacks: Array<{ name: string; bonus: number; dice: string; dmgMod: number; crit: string; mode: AttackMode; rangeIncrement: string | null }>;
 }
 
 export const abilityMod = (score: number): number => Math.floor((score - 10) / 2);
+
+/** SRD two-handed melee weapons that the exported stat blocks use. */
+const TWO_HANDED = /greataxe|greatsword|greatclub|falchion|glaive|guisarme|halberd|longspear|quarterstaff|scythe|spiked chain|heavy flail|ranseur/i;
 
 export function fromExport(n: ExportedNpc, extra: Partial<UnitDef> = {}): UnitDef {
   const first = n.name.split(' ')[0];
@@ -168,6 +180,7 @@ export function fromExport(n: ExportedNpc, extra: Partial<UnitDef> = {}): UnitDe
     ref: n.saves.ref,
     will: n.saves.will,
     feats,
+    bab: n.bab,
     sneakAttack: n.sneakAttack ? parseDice(n.sneakAttack) : undefined,
     attacks: n.attacks.map((a) => ({
       name: a.name,
@@ -178,6 +191,7 @@ export function fromExport(n: ExportedNpc, extra: Partial<UnitDef> = {}): UnitDe
       mode: a.mode,
       rangeIncrement: a.rangeIncrement ? parseInt(a.rangeIncrement, 10) : undefined,
       crossbow: /crossbow/i.test(a.name) || undefined,
+      twoHanded: (a.mode === 'melee' && TWO_HANDED.test(a.name)) || undefined,
     })),
     ...extra,
   };

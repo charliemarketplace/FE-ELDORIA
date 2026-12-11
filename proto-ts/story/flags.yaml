@@ -47,3 +47,7 @@ flags:
   croc_two:        { type: enum, values: [alive, fighting, killed_fast, killed, left], default: alive, about: "What happened to the second giant crocodile on floor 2." }
   crypt_strategy:  { type: enum, values: [none, commander, true_exit], default: none, about: "How the party ended trial floor 5." }
   warned_haterades: { type: bool, default: false, about: "The party told the Haterades about the ghoul battalion before their run." }
+
+  # Gravewatch crypt (the mummy fight after the ford)
+  crypt_door:      { type: enum, values: [none, entered, later], default: none, about: "What the party did at the crypt door across Gravewatch Ford: not there yet, went in, or left it for later." }
+  crypt_cleared:   { type: bool, default: false, about: "The party beat the mummy in the Gravewatch crypt." }

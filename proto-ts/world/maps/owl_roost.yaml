@@ -1,0 +1,59 @@
+# Field map. Legend: . grass  = road  , floor  # wall  ~ water  T tree  H building  D door  B bridge  s shrub
+# The Giant Owl Egg (story/quests.yaml giant_owl_egg). A trail east off the north road ends at a cliff.
+# Steps cut in the rock (5,3) lead to a narrow ledge (5,2) and the giant owl's nest (5,1). The ledge is the only
+# square next to the nest, so an awake hen (owl_hen alert) strikes as soon as the party steps onto it.
+# Tamsin waits on the steps while the Haterades are rivals, and blocks the way up until the party answers her.
+id: owl_roost
+title: "Owl Roost"
+tiles:
+  - "TTTTTTTTTTTT"
+  - "T####,####TT"
+  - "T####,####TT"
+  - "T.T..,..T..T"
+  - "T....==....T"
+  - "=======....T"
+  - "T..s.....s.T"
+  - "TTTTTTTTTTTT"
+spawns:
+  - { id: from_north_road, x: 1, y: 5, facing: right }
+exits:
+  - { id: north_road, x: 0, y: 5, to: north_road, spawn: from_owl_roost }
+npcs:
+  - { id: owl_nest, npc: owl_nest, x: 5, y: 1, facing: down }
+  - { id: wren, npc: wren, x: 7, y: 6, facing: up }
+  # Only a custom party meets her: in Haterades mode Tamsin is in the party.
+  - id: tamsin
+    npc: tamsin
+    dialogue: owl_tamsin
+    x: 5
+    y: 3
+    facing: down
+    when:
+      all:
+        - { party_has: "mode:custom" }
+        - { flag: haterades_attitude, is: rival }
+        - { quest: giant_owl_egg, is: active }
+        - { flag: owl_tamsin, is: none }
+        - { flag: owl_egg, is: none }
+        - { flag: owl_hen, is: asleep }
+objects:
+  - id: camp
+    kind: camp
+    name: "Campfire"
+    x: 9
+    y: 5
+  - id: roost_sign
+    kind: sign
+    name: "Hunter's marker"
+    x: 3
+    y: 3
+    text: "OWL ROOST. A giant owl nests on the ledge above. She sleeps by day and hears everything. Keep your voice down."
+triggers:
+  # The fight from the nest dialogue (owl_nest.yaml) uses the same battle, so this on_win runs after either way in.
+  - id: hen_strikes
+    x: 5
+    y: 2
+    battle: owl_roost
+    once: true
+    when: { flag: owl_hen, is: alert }
+    on_win: [ { set: { owl_hen: slain, owl_egg: carried } } ]

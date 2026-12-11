@@ -69,7 +69,7 @@ tests:
       - choose: duel_terms.match_wager
       - event: { map: market_duel, on: battle_won }
     then:
-      flags: { gold: 250, duel_result: won, blessing_coordination: true, theodogre_axe: held, xp: 300 }
+      flags: { gold: 250, duel_result: won, blessing_coordination: true, theodogre_axe: held }
       offered: [axe_sale, saldana_job]
 
   - name: "Losing an all-in 150 gp duel costs 150 gp and gives no axe"
@@ -305,5 +305,5 @@ tests:
       - event: { map: fungal_mire, on: battle_won }
     given: { skills: { knowledge: 0 }, rolls: [5] }
     then:
-      flags: { fame: 2, gold: 250, xp: 1550, trials_done: 2, pamphlet_found: false }
+      flags: { fame: 2, gold: 250, xp: 1250, trials_done: 2, pamphlet_found: false }
       quests: { the_admirer: available }

@@ -133,10 +133,11 @@ describe('derived sheet', () => {
     expect(a.bonus).toBe(0 + -1 + 1); // BAB 0, Str 8, size
   });
 
-  it('two-handed weapons add one and a half times Str to damage', () => {
+  it('two-handed weapons add one and a half times Str to damage, and reach battle as two-handed (Power Attack x2)', () => {
     const c = newCharacter({ name: 'G', race: 'halfOrc', cls: 'barbarian', level: 1, base: { ...TEN, str: 16 }, method: 'pointBuy', equipment: { weapon: 'greataxe' } });
     const a = derive(c).attacks.find((x) => x.name === 'Greataxe')!;
     expect(a.dmgMod).toBe(6); // Str 18 -> +4, x1.5
+    expect(toUnitDef(c).attacks.find((x) => x.name === 'Greataxe')!.twoHanded).toBe(true);
   });
 
   it('applies racial ability changes', () => {
@@ -254,6 +255,22 @@ describe('premade party', () => {
     const hurt = { ...party[0], hp: 5 };
     expect(toUnitDef(hurt).hp).toBe(5);
     expect(derive(party[0]).hpMax).toBe(HATERADES[0].hp);
+  });
+});
+
+describe('feats on the sheet (D-230)', () => {
+  // A human rogue 3 with Dex 16, Str 10 and a short sword (a light weapon): each feat alone against none.
+  const rogue = (feats: string[]) => derive(newCharacter({ name: 'R', race: 'human', cls: 'rogue', level: 3, base: { ...TEN, dex: 16 }, method: 'pointBuy', feats }));
+  const spot = (s: ReturnType<typeof derive>) => s.skills.find((k) => k.id === 'spot')!.total;
+  it.each([
+    ['Dodge', (s: ReturnType<typeof derive>) => s.ac.total + s.touch.total, 2],
+    ['Weapon Finesse', (s: ReturnType<typeof derive>) => s.attacks[0].bonus, 3],
+    ['Great Fortitude', (s: ReturnType<typeof derive>) => s.saves.fort.total, 2],
+    ['Lightning Reflexes', (s: ReturnType<typeof derive>) => s.saves.ref.total, 2],
+    ['Iron Will', (s: ReturnType<typeof derive>) => s.saves.will.total, 2],
+    ['Alertness', spot, 2],
+  ])('%s changes the number it should, by the SRD amount', (feat, read, gain) => {
+    expect(read(rogue([feat])) - read(rogue([]))).toBe(gain);
   });
 });
 

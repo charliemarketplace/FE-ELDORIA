@@ -72,6 +72,8 @@ export interface Choice {
   /** The choice is offered only when this holds. */
   when?: Condition;
   prompt: string;
+  /** Other prompts for other states, for example the party mode. The first whose `when` holds replaces `prompt`. */
+  prompts?: Array<{ when: Condition; text: string }>;
   options: ChoiceOption[];
 }
 
@@ -79,10 +81,22 @@ export interface ChoicesFile {
   choices: Choice[];
 }
 
+/** One step of a quest, in plain words. The journal shows the last goal in the list whose `when` holds. */
+export interface QuestGoal {
+  id: string;
+  /** Leave out for the first goal, so the quest always has one. */
+  when?: Condition;
+  text: string;
+}
+
 export interface Quest {
   id: string;
   title: string;
   source: string;
+  /** The main story. It is never hidden: it is active from a new game on, and the journal shows it first. */
+  main?: boolean;
+  /** Steps in story order. The current goal is the last one whose `when` holds. */
+  goals?: QuestGoal[];
   /** A hidden quest becomes available when this holds. */
   unlock_when?: Condition;
   summary: string;
@@ -92,6 +106,12 @@ export interface Quest {
   on_done?: Effect[];
   /** Effects when the quest status becomes failed. */
   on_fail?: Effect[];
+  /**
+   * The quest's content is not in this build yet. Its unlock rules still run (they are the design for later),
+   * but the journal never offers it: while it is only available it stays out of the journal, and when a
+   * choice makes it active anyway, the journal files it under "Not in this build yet", not as active.
+   */
+  later?: boolean;
 }
 
 export interface QuestsFile {

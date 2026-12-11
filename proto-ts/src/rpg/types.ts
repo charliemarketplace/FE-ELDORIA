@@ -78,6 +78,19 @@ export interface Settings {
   highContrast: boolean;
   difficulty: 'story' | 'normal' | 'hard';
   tips: boolean;
+  /** How fast battle animations play: foe moves, hits and pauses between turns. */
+  battleSpeed: BattleSpeed;
+  /** Phone battles held upright: buttons and zoom mirrored for the left thumb. */
+  leftHand: boolean;
+}
+
+export type BattleSpeed = 'normal' | 'fast' | 'instant';
+
+/** A battle animation's length at the chosen speed: fast is 35%, instant is 5%. */
+export function animMs(ms: number, speed: BattleSpeed): number {
+  if (speed === 'fast') return Math.round(ms * 0.35);
+  if (speed === 'instant') return Math.round(ms * 0.05);
+  return ms;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -90,6 +103,8 @@ export const DEFAULT_SETTINGS: Settings = {
   highContrast: false,
   difficulty: 'normal',
   tips: true,
+  battleSpeed: 'normal',
+  leftHand: false,
 };
 
 export type Facing = 'up' | 'down' | 'left' | 'right';
@@ -125,6 +140,8 @@ export interface TutorialState {
 }
 
 export interface GameState {
+  /** Camp supports (src/rpg/camp.ts): bond per pair of heroes and the talks seen. Absent in older saves. */
+  camp?: { bonds: Record<string, number>; seen: string[] };
   /** Save schema version. Bump and add an upgrade step in src/rpg/save.ts when this shape changes. */
   version: number;
   /** Master seed for the run; battles and checks derive their seeds from it. */
@@ -144,6 +161,12 @@ export interface GameState {
   playSeconds: number;
   /** Battles won, by map id. */
   victories: Record<string, number>;
+  /**
+   * The field battle this save was made just before (src/main.ts autosaves as a battle starts).
+   * Continue goes straight back into it, so choices made before it are never offered twice.
+   * Cleared when the battle ends. Absent in older saves.
+   */
+  pendingBattle?: string;
 }
 
 export const SAVE_VERSION = 1;

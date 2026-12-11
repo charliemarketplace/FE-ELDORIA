@@ -1,0 +1,24 @@
+# Two fighters of the Haterades: the steady one and the loud one.
+id: brannoc_gorza
+party: haterades
+pair: [brannoc, gorza]
+C:
+  - gorza: "Brannoc! I landed nine blows out there. How many did you land?"
+  - brannoc: "Fewer. But nothing got past me to Durgan."
+  - gorza: "So I win."
+  - brannoc: "It is not a contest, Gorza."
+  - gorza: "Everything is a contest. That is why I win so much."
+B:
+  - brannoc: "You swing that axe like you are angry at it."
+  - gorza: "I am not angry at the axe. I am angry at the things in front of the axe."
+  - brannoc: "Fair. Try this: wait for my shield to open them up. Then swing."
+  - gorza: "Wait? Hm. That is a lot of thinking for one fight."
+  - brannoc: "One breath of waiting. I will count it for you."
+  - gorza: "Fine. But if you count slowly, I swing anyway."
+A:
+  - gorza: "Last fight, you counted. I swung. It went down hard."
+  - brannoc: "We make a good wall, you and I."
+  - gorza: "A wall with an axe on top."
+  - brannoc: "The best kind of wall."
+  - gorza: "Brannoc. I am keeping score again. Our score. Together."
+  - brannoc: "Then we are winning, Gorza."

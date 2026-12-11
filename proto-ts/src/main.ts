@@ -9,20 +9,23 @@ import './ui/codex.css';
 import './ui/tutorial.css';
 import './ui/characters.css';
 import './ui/dialogue.css';
+import './ui/camp.css';
+import './ui/map.css';
 import { BattleScene, layoutFor, type BattleHooks } from './game/BattleScene';
 import { WorldScene, type WorldHooks } from './game/WorldScene';
 import { DEFAULT_SEED, isFight, newBattle } from './scenario';
 import type { Battle, Outcome } from './rules/battle';
 import { buildStory } from './story/load';
-import { fire, refreshQuests } from './story/engine';
+import { fillDefaults } from './story/engine';
 import { ensureWorldFlags, loadWorld, withWorldFlags } from './world/load';
-import { afterBattle, spawnPos } from './world/field';
+import { spawnPos } from './world/field';
 import { autoBattle } from './rules/ai';
 import { Session, newGameState } from './rpg/session';
 import type { GameState, Party, Settings } from './rpg/types';
 import { localStore, load, loadSettings, newest, save, storeSettings } from './rpg/save';
-import { applyBattleResult, canLevelUp, derive, partyUnitDefs } from './rpg/character';
-import { battleResultLines, FIELD_BATTLES, startFieldBattle, storyEventsFor } from './rpg/battles';
+import { derive, partyUnitDefs } from './rpg/character';
+import { FIELD_BATTLES, holdBattle, openFieldBattle, pendingBattle, releaseBattle } from './rpg/battles';
+import { battleAftermath, replaceState } from './rpg/aftermath';
 import { VERAS_STALL } from './rpg/shop';
 import { monsterEntryId, npcEntryId, placeEntryId } from './rpg/codex';
 import type { TutorialEvent } from './rpg/tutorial';
@@ -32,6 +35,8 @@ import { openMenu } from './ui/menuView';
 import { openSaves } from './ui/saveView';
 import { applySettings, openSettings } from './ui/settingsView';
 import { openJournal } from './ui/journalView';
+import { openCamp } from './ui/campView';
+import { openWorldMap } from './ui/mapView';
 import { openLog } from './ui/logView';
 import { openCodex } from './ui/codexView';
 import { askTutorial, restoreHint, tutorialEvent } from './ui/tutorialView';
@@ -41,6 +46,8 @@ import { openShop } from './ui/shopView';
 import { openRespec } from './ui/respecView';
 import { openDialogue, openNote } from './ui/dialogueView';
 import { openCutscene } from './ui/cutsceneView';
+import { fieldBeat } from './rpg/ending';
+import { openEnd } from './ui/endView';
 
 const params = new URLSearchParams(location.search);
 const seedParam = params.get('seed');
@@ -123,6 +130,7 @@ function boot(): void {
       worldScene.resume();
       // Choices, buys, rebuilds and level-ups happen in windows: save when the last one closes.
       autosave();
+      afterOverlays();
     }
   };
   new MutationObserver(syncPause).observe(ui, { childList: true });
@@ -252,12 +260,8 @@ function boot(): void {
     }
   };
 
-  /** Story flags and quests added since the save was made get their defaults. */
-  const fillStoryDefaults = (st: GameState): void => {
-    for (const [id, def] of Object.entries(story.flags)) if (!(id in st.story.flags)) st.story.flags[id] = def.default;
-    for (const q of story.quests) if (!(q.id in st.story.quests)) st.story.quests[q.id] = 'hidden';
-    refreshQuests(story, st.story);
-  };
+  /** Story flags and quests added since the save was made get their defaults; a missing main quest becomes active. */
+  const fillStoryDefaults = (st: GameState): void => fillDefaults(story, st.story);
 
   const begin = (state: GameState, loaded: boolean): void => {
     const s = new Session(state, story);
@@ -269,6 +273,16 @@ function boot(): void {
     s.unlock(placeEntryId(state.world.map));
     ui.replaceChildren();
     startField();
+    // A save made as a battle started goes straight back into that battle (the choices before it are already made).
+    const held = loaded ? pendingBattle(s.state) : null;
+    if (held) {
+      startBattle(held);
+      if (mode === 'battle') {
+        restoreHint(host, s, 'battle');
+        toast(host, `Welcome back. ${FIELD_BATTLES[held].title}.`);
+        return;
+      }
+    }
     if (loaded) {
       restoreHint(host, s);
       toast(host, `Welcome back. ${placeName(state.world.map)}.`);
@@ -369,6 +383,14 @@ function boot(): void {
     });
   };
 
+  /** The field takes input again: the crypt scene after the ford, then the end of this build (src/rpg/ending.ts). */
+  const afterOverlays = (): void => {
+    const s = session;
+    const beat = s && mode === 'field' ? fieldBeat(s.state) : null;
+    if (beat?.kind === 'cutscene') playCutscene(beat.id);
+    else if (beat?.kind === 'end' && s) openEnd(host, s, { key: beat.key, onTitle: () => (autosave(), showTitle()), onClose: resumeSoon });
+  };
+
   const openStall = (): void => {
     if (!session) return;
     tut('world:shop-opened');
@@ -406,6 +428,8 @@ function boot(): void {
           openCodex(host, s);
         },
         journal: () => openJournal(host, s, { npcName, placeName }),
+        map: () => openWorldMap(host, s, { world, story, onCodex: (id) => openCodex(host, s, id) }),
+        camp: () => openCamp(host, s),
         log: () => openLog(host, s, lastBattleLog),
         settings: () =>
           openSettings(host, s, {
@@ -447,17 +471,14 @@ function boot(): void {
       return;
     }
     // Save before the battle seed is drawn, so loading this save gives the same battle again.
+    // The save holds the battle id: Continue after a reload goes straight back into it (see begin).
+    holdBattle(s.state, battleId);
     autosave();
-    const before = s.state.story.mapActions.length;
     let battle: Battle;
     try {
-      s.update((st) => {
-        for (const e of storyEventsFor(battleId, 'start')) fire(s.story, st.story, e.map, e.on, () => s.d20());
-      });
-      battle = startFieldBattle(battleId, s.state.party, s.state.settings.difficulty, s.battleSeed(), {
-        mapActions: s.state.story.mapActions.slice(before),
-      });
+      battle = openFieldBattle(s, battleId);
     } catch (e) {
+      releaseBattle(s.state);
       openNote(host, def.title, `The party cannot fight now: ${(e as Error).message}.`, resumeSoon);
       return;
     }
@@ -475,12 +496,13 @@ function boot(): void {
     const hooks: BattleHooks = {
       event: (name) => tut(name as TutorialEvent),
       end: (outcome, b) => endBattle(battleId, outcome, b),
+      speed: () => s.state.settings.battleSpeed,
     };
     const sideName = s.state.party.mode === 'haterades' ? 'The Haterades' : 'Your party';
     ui.classList.add('in-battle');
     const defs = partyUnitDefs(s.state.party);
     const looks = Object.fromEntries(s.state.party.members.map((m, i) => [defs[i]?.id ?? m.id, m.look]));
-    game.scene.add('battle', BattleScene, true, { battle, layout, hooks, avoidAoO: s.state.settings.avoidAoO, sideName, looks });
+    game.scene.add('battle', BattleScene, true, { battle, layout, hooks, avoidAoO: s.state.settings.avoidAoO, leftHand: s.state.settings.leftHand, sideName, looks });
     tut('battle:started');
   };
 
@@ -488,30 +510,12 @@ function boot(): void {
     const s = session;
     if (!s || mode !== 'battle' || currentBattle !== b) return;
     currentBattle = null;
-    const won = outcome === 'haterades';
-    const def = FIELD_BATTLES[battleId];
     lastBattleLog = b.log.map((l) => `Round ${l.round}: ${l.text}`);
-    const lines: string[] = [];
-    s.update((st) => {
-      applyBattleResult(st.party, b.units);
-      if (won) {
-        st.victories[battleId] = (st.victories[battleId] ?? 0) + 1;
-        // XP goes to each hero still standing at the end (decision D-018).
-        for (const m of st.party.members) if (m.hp > 0) m.xp += def.xpEach;
-      }
-      // Downed heroes are stabilized after the fight and wake with 1 hit point (decision D-014).
-      for (const m of st.party.members) m.hp = Math.max(1, m.hp);
-      for (const e of storyEventsFor(battleId, won)) fire(s.story, st.story, e.map, e.on, () => s.d20());
-    });
-    lines.push(...battleResultLines(battleId, b, won));
-    if (won) {
-      tut('battle:won');
-      if (def.gold > 0) s.addGold(def.gold, `${def.title} victory`);
-      afterBattle(s, world, battleId, true);
-      const ready = s.state.party.members.filter((m) => canLevelUp(m)).map((m) => m.name.split(' ')[0]);
-      if (ready.length) lines.push(`Ready to level up: ${ready.join(', ')}. Open the menu, then Party.`);
-    }
-    s.logLine(`${def.title}: ${won ? 'victory' : 'defeat'} in round ${b.round}.`);
+    // XP, gold, victories, 1 HP wake, story events and result lines: src/rpg/aftermath.ts (unit tested).
+    const result = battleAftermath(s.state, s.story, world, battleId, outcome, b);
+    s.update((st) => replaceState(st, result.state));
+    const { won, lines } = result;
+    if (won) tut('battle:won');
     game.scene.remove('battle');
     ui.classList.remove('in-battle');
     setMode('field');
@@ -519,7 +523,7 @@ function boot(): void {
     autosave();
     const { body, close } = openWindow(host, { title: won ? 'Victory' : 'Defeat', id: 'battle-result', modal: true });
     body.append(
-      h('p', { class: won ? 'good' : 'bad' }, def.storyMap === 'market_duel' ? (won ? 'You win the duel.' : 'You lose the duel.') : won ? `${def.title} is clear.` : `The fight at ${def.title} is lost.`),
+      h('p', { class: won ? 'good' : 'bad' }, result.headline),
       ...lines.map((l) => h('p', {}, l)),
       h(
         'div.row',

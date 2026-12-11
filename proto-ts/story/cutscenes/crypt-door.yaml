@@ -1,0 +1,13 @@
+# Plays once, right after the Gravewatch Ford fight is won (src/rpg/ending.ts fieldBeat asks for it).
+# The same choice stays on offer at the crypt door on the field (world/dialogue/crypt_door.yaml).
+id: crypt_door
+title: "The Crypt Door"
+source: "Invented for this build from the prototype's second fight (the mummy at Gravewatch Ford)"
+location: gravewatch_ford
+cast: [oswin]
+lines:
+  - stage: "The last ghoul sinks into the river. Across the ford, stone grinds on stone. A crypt door swings open in the graveyard."
+  - say: { who: oswin, text: "That door has been shut since my grandfather's day. Something down there is awake." }
+  - say: { who: oswin, text: "It is slow, but it is strong, and its dread freezes the bold. Fire hurts it. So does a wizard's bolt." }
+  - say: { who: party.lead, text: "We go in now, or we come back for it." }
+  - choice: crypt_door

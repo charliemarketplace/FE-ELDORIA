@@ -35,12 +35,13 @@ describe('layoutFor', () => {
     }
   });
 
-  it('keeps the wide desktop layout', () => {
+  it('draws a 1280x800 desktop at full size: one game pixel is one css pixel, HUD to the right of the whole map', () => {
     const L = layoutFor(1280, 800);
     expect(L.phone).toBe(false);
     expect(L.kind).toBe('desktop');
-    expect(L.w).toBe(16 * TILE);
-    expect(L.map.h).toBe(12 * TILE);
+    expect([L.w, L.h]).toEqual([1280, 800]);
+    expect(L.hud.x).toBe(L.map.w);
+    expect(Math.min(L.map.w / (16 * TILE), L.map.h / (12 * TILE))).toBeGreaterThanOrEqual(1);
   });
 
   it('phone HUD: text at least 13 css px and every button at least 44 css px tall', () => {
@@ -164,5 +165,50 @@ describe('flagSquares (attack of opportunity preview)', () => {
   it('with no plan, one marker on the hero square if leaving it provokes', () => {
     expect(flagSquares('overview', [{ x: 4, y: 3 }], provokes)).toEqual([{ x: 4, y: 3 }]);
     expect(flagSquares('overview', [{ x: 9, y: 9 }], provokes)).toEqual([]);
+  });
+});
+
+describe('left-hand phone layout (D-227)', () => {
+  const sizes = [[390, 844], [360, 740], [430, 932]];
+
+  it('changes nothing when it is off', () => {
+    for (const [w, h] of sizes) {
+      const L = layoutFor(w, h);
+      expect(phoneHud(L, false)).toEqual(phoneHud(L));
+    }
+  });
+
+  it('mirrors every button and zoom button left to right, at the same height', () => {
+    for (const [w, h] of sizes) {
+      const L = layoutFor(w, h);
+      const right = phoneHud(L), left = phoneHud(L, true);
+      expect(left.buttons.map((b) => b.name)).toEqual(right.buttons.map((b) => b.name));
+      right.buttons.forEach((b, i) => {
+        expect(left.buttons[i].x, b.name).toBeCloseTo(L.hud.w - b.x, 6);
+        expect(left.buttons[i].y, b.name).toBe(b.y);
+      });
+      right.overlay.forEach((b, i) => {
+        expect(left.overlay[i].x, b.name).toBeCloseTo(L.map.w - b.x, 6);
+        expect(left.overlay[i].y, b.name).toBe(b.y);
+      });
+    }
+  });
+
+  it('puts the zoom buttons and Avoid AoO under the left thumb', () => {
+    const L = layoutFor(390, 844);
+    const g = phoneHud(L, true);
+    const avoid = g.buttons.find((b) => b.name === 'avoid')!;
+    expect(avoid.x).toBeLessThan(L.hud.w / 2);
+    for (const b of g.overlay) expect(b.x, b.name).toBeLessThan(L.map.w / 2);
+  });
+
+  it('keeps the turn banner clear of the Avoid AoO button', () => {
+    for (const [w, h] of sizes) {
+      const L = layoutFor(w, h);
+      const g = phoneHud(L, true);
+      const avoid = g.buttons.find((b) => b.name === 'avoid')!;
+      expect(g.at.banner.x).toBeGreaterThanOrEqual(avoid.x + avoid.w / 2);
+      expect(g.at.banner.x + g.at.banner.w).toBeLessThanOrEqual(L.hud.w);
+    }
   });
 });

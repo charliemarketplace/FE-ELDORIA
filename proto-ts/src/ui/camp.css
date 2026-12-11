@@ -1,0 +1,51 @@
+/* Camp window (src/ui/campView.ts). Phone first: one column of pair cards; two columns on wide screens. */
+.camp-win { height: min(760px, 100%); }
+.camp { display: flex; flex-direction: column; gap: 10px; flex: 1 1 auto; }
+.camp-intro { margin: 0; color: var(--dim); line-height: 1.4; }
+.camp-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr; gap: 10px; }
+@media (min-width: 760px) { .camp-list { grid-template-columns: 1fr 1fr; } }
+
+.camp-pair { background: var(--panel2); border: 2px solid var(--edge); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+.camp-pair.is-ready { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold) inset; }
+.camp-pair-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.camp-names { flex: 1 1 auto; min-width: 0; font-weight: bold; overflow-wrap: anywhere; }
+.camp-faces { display: inline-flex; flex: none; }
+.camp-faces .camp-token + .camp-token { margin-left: -8px; }
+
+.camp-token { --hero: #888; flex: none; width: 30px; height: 30px; display: inline-grid; place-items: center; background: var(--hero); color: #fff; font-weight: bold; font-size: .8em; text-shadow: 0 0 3px #2b2d42, 0 0 3px #2b2d42; border-radius: 50%; box-shadow: 0 0 0 2px var(--panel) ; }
+.camp-token.shape-square { border-radius: 7px; }
+.camp-token.shape-diamond { border-radius: 4px; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+.camp-token.shape-hex { border-radius: 0; clip-path: polygon(25% 3%, 75% 3%, 100% 50%, 75% 97%, 25% 97%, 0 50%); }
+
+.camp-rank { flex: none; min-width: 36px; height: 36px; display: inline-grid; place-items: center; border-radius: 10px; border: 2px solid var(--edge); font-weight: bold; font-size: 1.1em; color: var(--dim); }
+.camp-rank.rank-C { color: var(--accent); border-color: var(--accent); }
+.camp-rank.rank-B { color: var(--good); border-color: var(--good); }
+.camp-rank.rank-A { color: var(--gold); border-color: var(--gold); }
+
+.camp-bar { position: relative; height: 10px; border-radius: 999px; background: var(--bg); border: 1px solid var(--edge); overflow: hidden; }
+.camp-bar-mark { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--edge); }
+.camp-bar-mark.is-reached { background: rgba(0, 0, 0, .45); }
+.camp-bar-fill { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), var(--gold)); border-radius: 999px; transition: width .3s ease; }
+.camp-pair-foot { display: flex; align-items: center; gap: 10px; }
+.camp-caption { flex: 1 1 auto; margin: 0; font-size: .9em; line-height: 1.35; color: var(--dim); }
+.camp-pair.is-ready .camp-caption { color: var(--gold); }
+.camp-talk { flex: none; min-width: 88px; }
+.camp-none { margin: 0; font-size: .82em; }
+
+/* The talk. */
+.camp-dialogue { display: flex; flex-direction: column; gap: 10px; flex: 1 0 auto; cursor: pointer; }
+.camp-talk-title { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 1.05em; }
+.camp-talk-title .camp-rank { margin-left: auto; }
+.camp-lines { list-style: none; margin: 0; padding: 4px 0; display: flex; flex-direction: column; gap: 10px; }
+.camp-line { max-width: 86%; background: var(--panel2); border: 2px solid var(--edge); border-radius: 14px; padding: 8px 12px; opacity: .75; }
+.camp-line.is-new { opacity: 1; border-color: var(--accent); }
+.camp-line.side-a { align-self: flex-start; border-bottom-left-radius: 4px; }
+.camp-line.side-b { align-self: flex-end; border-bottom-right-radius: 4px; }
+.camp-line p { margin: 4px 0 0; line-height: 1.45; font-size: 1.05em; }
+.camp-speaker { display: flex; align-items: center; gap: 8px; color: var(--gold); }
+.camp-speaker .camp-token { width: 24px; height: 24px; font-size: .7em; }
+.camp-end { align-self: center; text-align: center; color: var(--good); font-weight: bold; padding: 6px 10px; }
+.camp-talk-foot { flex: none; display: flex; gap: 8px; justify-content: flex-end; padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); border-top: 2px solid var(--edge); background: var(--panel); border-radius: 0 0 12px 12px; }
+.camp-talk-foot button { min-width: 120px; }
+@media (max-width: 480px) { .camp-talk-foot button { flex: 1 1 0; } }
+body.reduced-motion .camp-bar-fill { transition: none; }

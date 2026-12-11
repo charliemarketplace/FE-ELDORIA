@@ -138,6 +138,9 @@ button.warnish { border-color: var(--warn); }
 .tile-icon { font-size: 1.6em; line-height: 1; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .7); font-family: "Segoe UI Symbol", "DejaVu Sans", var(--font); }
 .tile-label { font-weight: 700; font-size: 1.05em; }
 .tile-hint { font-size: .75em; color: var(--dim); text-align: center; }
+/* A badge replaces the hint when the tile has something waiting (menuView: level up, camp talk ready). */
+.tile-badge { font-size: .8em; font-weight: 700; color: #1d1f2b; background: var(--gold); border-radius: 999px; padding: 2px 10px; text-align: center; }
+.tile:has(.tile-badge) { border-color: var(--gold); }
 .t-party { --gem: #d9534f; } .t-journal { --gem: #e0a040; } .t-codex { --gem: #5aa6f0; } .t-log { --gem: #9b7bd8; }
 .t-save { --gem: #4cbf7f; } .t-load { --gem: #3fb0b0; } .t-settings { --gem: #8f98ab; } .t-quit { --gem: #c8505c; }
 body.hc .menu-win, body.hc .tile { background: #000; border-color: #fff; }
@@ -171,6 +174,10 @@ body.hc .menu-win, body.hc .tile { background: #000; border-color: #fff; }
 .quest h4 { margin: 0 0 4px; font-size: 1.05em; }
 .quest p { margin: 0; line-height: 1.4; }
 .q-notes { margin: 6px 0 0; padding-left: 1.2em; color: var(--dim); font-size: .92em; line-height: 1.4; }
+.quest.q-main { border-left-color: var(--gold); }
+.quest .q-goal { margin: 2px 0 6px; padding: 6px 8px; background: var(--panel); border-radius: 8px; }
+.quest .q-goal strong { color: var(--gold); }
+.quest .q-summary { color: var(--dim); font-size: .95em; }
 .q-active { border-left-color: var(--gold); }
 .q-active .q-icon { color: var(--gold); }
 .q-available { border-left-color: var(--accent); }
@@ -227,3 +234,15 @@ body.hc .log-line.dice { background: #222; }
 .switch-state { color: var(--dim); font-size: .85em; }
 body.hc .switch[aria-checked='true'] .switch-track { background: #fff; }
 body.hc .switch[aria-checked='true'] .switch-knob { background: #000; }
+/* Short landscape screens (a phone on its side): low tiles, gem beside the name, no hint line, so every tile shows
+   without a scroll (at 112 px high the second row was cut off). */
+@media (orientation: landscape) and (max-height: 520px) {
+  .menu-stats { margin-bottom: 8px; }
+  .stat { padding: 3px 10px; }
+  .tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  .tile { flex-direction: row; justify-content: flex-start; min-height: 52px; padding: 6px 10px; gap: 10px; }
+  .tile-gem { width: 36px; height: 36px; flex: none; }
+  .tile-icon { font-size: 1.2em; }
+  .tile-hint { display: none; }
+  .tile-badge { margin-left: auto; padding: 1px 8px; }
+}
