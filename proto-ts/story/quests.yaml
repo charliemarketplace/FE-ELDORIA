@@ -1,0 +1,89 @@
+# Side stories. Every quest starts hidden. A hidden quest becomes available when
+# unlock_when holds. A choice or a map can also set a quest status directly.
+# Statuses: hidden, available, active, done, failed.
+
+quests:
+
+  - id: theodogre_forge
+    title: "The Forge Below the Forge"
+    source: "Diary 2026-11-01 (struck-out note: visit Theodogre's forge)"
+    summary: "Search Theodogre's forge in the Steamworks Quarter before sundown. A locked cellar holds the devil-pact contract."
+    branches:
+      - "Find the contract: theodogre_evidence becomes true. Option present_evidence opens in Whose to judge?"
+      - "Run out of time: the case goes back to Saldana with no evidence. The party can still be the second witness."
+    # The free-roam search scene sets this quest to done (contract found) or failed (sundown).
+    on_done:
+      - set: { theodogre_evidence: true }
+
+  - id: hellforge
+    title: "The Hellforge"
+    source: "Invented from the devil-pact forge (diary 2026-11-01) and the Abyssal refugees (lore/saldana-and-pax-eldoria.md)"
+    unlock_when: { all: [ { flag: devil_forge_active, is: true }, { flag: trials_done, gte: 3 } ] }
+    summary: "Theodogre's forge now sells infernal weapons in the Undercroft. Abyssal refugees ask the party to shut it down before their old masters find them."
+    branches:
+      - "veras_relation is -1: Veras will not sell supplies to the party until the forge is shut."
+      - "haterades_attitude is rival: the Haterades also hunt the forge, and the first party there takes the reward."
+
+  - id: pact_in_the_steel
+    title: "The Pact in the Steel"
+    source: "Invented from Theodogre's devil-pact axe (diary 2026-11-01)"
+    unlock_when: { flag: theodogre_axe, is: kept }
+    summary: "A contract devil comes to collect what Theodogre owed. The axe's wielder carries the debt now."
+    branches:
+      - "Pay in gold, break the contract in court with Saldana's zone of truth, or fight the devil in the Temple District."
+      - "saldana_favor is 2 or more: Saldana appears as a witness and the court route needs no skill check."
+
+  - id: stolen_fortress
+    title: "The Stolen Fortress"
+    source: "Diary 2026-11-08 (rank C quest: take the fortress back from a goblin horde)"
+    unlock_when:
+      all:
+        - { flag: lost_boy, not: not_met }
+        - any: [ { flag: guild_rank, in: [D, C, B, A, S] }, { flag: lost_boy, is: rushed } ]
+    summary: "Take the old fortress back from a goblin horde and find the boy's mother."
+    branches:
+      - "lost_boy is helped: the party knows her by sight and finds her at once."
+      - "lost_boy is ignored: the party must search every cell, one per round, while goblin reinforcements arrive."
+      - "mother_clock is 2 or more: the goblins moved her to the inner keep. The fight needs a second map."
+      - "lost_boy is rushed: the fight is at rank C difficulty for a rank F party."
+
+  - id: the_admirer
+    title: "The Admirer"
+    source: "Diary 2026-11-22 (an admirer sends the party wizard a rest coin); lore/planning.md beat 7 (anonymous sponsor)"
+    unlock_when: { all: [ { flag: arcane_eye, is: true }, { flag: fame, gte: 2 } ] }
+    summary: "An anonymous fan sends the party a rest coin through the Arcane Eye. Later a cloaked figure in purple asks for a favor in return."
+    on_done:
+      - add: { rest_coins: 1 }
+    branches:
+      - "Accept the favor: a new sponsor offers better gear but asks the party to spy on another guild party."
+      - "Refuse the favor: the admirer stops sending gifts and the party keeps its name clean."
+
+  - id: rivals_no_more
+    title: "Rivals No More"
+    source: "Invented from the Haterades rivalry (diary 2026-11-01 to 2026-12-06)"
+    unlock_when: { flag: haterades_attitude, is: friendly }
+    summary: "Tamsin offers a joint job. Two Haterades of the player's choice can join the party as guest units for one chapter."
+
+  - id: bad_blood
+    title: "Bad Blood"
+    source: "quests/quest-ideas.md (Sanctioned Depths risk floors with PvP); diary rivalry"
+    unlock_when: { all: [ { flag: haterades_attitude, is: hostile }, { flag: trials_done, gte: 5 } ] }
+    summary: "The Haterades challenge the party on a sanctioned PvP risk floor, with gold and gear at stake."
+    branches:
+      - "warned_haterades is true: one Haterade owes the party and stays out of the fight."
+
+  - id: giant_owl_egg
+    title: "The Giant Owl Egg"
+    source: "Diary 2026-11-01 (open quest); quests/quest-ideas.md"
+    unlock_when: { flag: guild_rank, in: [F, E, D, C, B, A, S] }
+    summary: "Open on the guild board from the start. Take a giant owl egg from a live roost. A bonus pays out if the hen lives. The trip takes a day."
+    on_done:
+      - add: { mother_clock: 1 }
+
+  - id: return_to_saldana
+    title: "Return to Saldana"
+    source: "story/key-decision-points.md, Decision 2 option 3"
+    unlock_when: { flag: saldana_job, is: refused }
+    summary: "The party can go back to Saldana's audience hall and take the job after all."
+    on_done:
+      - set: { saldana_job: waiting }

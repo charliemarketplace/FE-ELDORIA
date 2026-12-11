@@ -1,0 +1,41 @@
+import { describe, expect, it } from 'vitest';
+import { loadSettings, memoryStore, normalizeSettings, storeSettings } from '../src/rpg/save';
+import { DEFAULT_SETTINGS } from '../src/rpg/types';
+import { DIFFICULTY_TEXT, settingsStyle, TEXT_SIZES } from '../src/ui/settingsView';
+
+describe('settings', () => {
+  it('defaults leave attack-of-opportunity avoidance off', () => {
+    expect(DEFAULT_SETTINGS.avoidAoO).toBe(false);
+    expect(loadSettings(memoryStore()).avoidAoO).toBe(false);
+  });
+
+  it('default style is scale 1 and no classes', () => {
+    expect(settingsStyle(DEFAULT_SETTINGS)).toEqual({ vars: { '--scale': '1' }, classes: [] });
+  });
+
+  it('high contrast, reduced motion and 150% text become a class list and the scale variable', () => {
+    const s = { ...DEFAULT_SETTINGS, highContrast: true, reducedMotion: true, textScale: 1.5 };
+    expect(settingsStyle(s)).toEqual({ vars: { '--scale': '1.5' }, classes: ['hc', 'reduced-motion'] });
+  });
+
+  it('offers three text sizes and explains each difficulty in one line', () => {
+    expect(TEXT_SIZES).toEqual([1, 1.25, 1.5]);
+    expect(Object.keys(DIFFICULTY_TEXT)).toEqual(['story', 'normal', 'hard']);
+    for (const t of Object.values(DIFFICULTY_TEXT)) expect(t).not.toMatch(/\n/);
+  });
+
+  it('stores settings outside a game under the settings key', () => {
+    const store = memoryStore();
+    storeSettings(store, { ...DEFAULT_SETTINGS, difficulty: 'hard' });
+    expect(store.keys()).toEqual(['settings']);
+    expect(loadSettings(store).difficulty).toBe('hard');
+  });
+
+  it('repairs bad or missing values with the defaults', () => {
+    expect(normalizeSettings({ textScale: 7, difficulty: 'nightmare', tips: false, junk: 1 })).toEqual({ ...DEFAULT_SETTINGS, tips: false });
+    expect(normalizeSettings(null)).toEqual(DEFAULT_SETTINGS);
+    const store = memoryStore();
+    store.set('settings', '{oops');
+    expect(loadSettings(store)).toEqual(DEFAULT_SETTINGS);
+  });
+});

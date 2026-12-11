@@ -1,0 +1,27 @@
+# Dialogue tree. See the note at the top of veras.yaml. Gorza shows only in custom party mode.
+id: gorza
+npc: gorza
+nodes:
+  - id: hostile
+    root: true
+    when: { flag: haterades_attitude, is: hostile }
+    lines:
+      - "Gorza remembers. Gorza does not forgive."
+
+  - id: first
+    root: true
+    when: { memory: met, is: 0 }
+    lines:
+      - "Small party. Gorza could smash small party."
+      - "Not today. Today Gorza eats."
+    options:
+      - { text: "Enjoy your lunch.", standing: 1, end: true }
+      - { text: "Try it.", standing: -1, end: true }
+
+  - id: hello
+    root: true
+    lines:
+      - "You again. Gorza still eating."
+      - { text: "You are okay. For small party.", when: { memory: standing, gte: 1 } }
+    options:
+      - { text: "Goodbye.", end: true }

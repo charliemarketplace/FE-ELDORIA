@@ -1,0 +1,33 @@
+# Dialogue tree. See the note at the top of veras.yaml.
+# Oriel keeps the Stillwater Font, where a hero can be rebuilt for gold (src/rpg/respec.ts).
+id: oriel
+npc: oriel
+nodes:
+  - id: first
+    root: true
+    when: { memory: met, is: 0 }
+    lines:
+      - "Welcome to the Stillwater Font. I am Oriel. I keep the water still."
+      - "Look into it, and you see the hero you might have been. Pay me in gold, and you wake as that hero."
+      - "Your name, your memories and your gear stay. Your race, class, scores, skills and feats can all change."
+    options:
+      - { text: "Rebuild a hero.", opens: { respec: shrine } }
+      - { text: "What does it cost?", goto: cost }
+      - { text: "Not today.", end: true }
+
+  - id: hello
+    root: true
+    lines:
+      - "The water is still. Is one of you ready to wake as someone new?"
+    options:
+      - { text: "Rebuild a hero.", opens: { respec: shrine } }
+      - { text: "What does it cost?", goto: cost }
+      - { text: "Not today.", end: true }
+
+  - id: cost
+    lines:
+      - "One hundred gold for each level the hero has. A hero of level 2 costs two hundred."
+      - "The level and the XP stay. Only the shape of the training changes."
+    options:
+      - { text: "Rebuild a hero.", opens: { respec: shrine } }
+      - { text: "Maybe later.", end: true }

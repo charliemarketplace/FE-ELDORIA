@@ -1,0 +1,37 @@
+/* Dialogue box (src/ui/dialogueView.ts). Bottom of the screen, over the field. */
+.dlg { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; gap: 8px; padding: 10px; box-sizing: border-box; max-height: 78%; z-index: 20; }
+.dlg-box { position: relative; background: var(--panel); border: 2px solid var(--edge); border-radius: 14px; padding: 30px 14px 14px; box-shadow: 0 8px 30px rgba(0,0,0,.55); cursor: pointer; width: min(760px, 100%); margin: 0 auto; box-sizing: border-box; }
+.dlg-chip { position: absolute; top: -18px; left: 12px; display: flex; align-items: center; gap: 8px; background: var(--panel2); border: 2px solid var(--edge); border-radius: 999px; padding: 3px 12px 3px 3px; }
+.dlg-face { --npc: #888; width: 36px; height: 36px; display: grid; place-items: center; background: var(--npc); color: #fff; font-weight: bold; font-size: .85em; text-shadow: 0 0 3px #2b2d42, 0 0 3px #2b2d42; border-radius: 50%; box-shadow: 0 0 0 2px #f2efe6 inset; }
+.dlg-face.shape-square { border-radius: 8px; }
+.dlg-face.shape-diamond { border-radius: 4px; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+.dlg-face.shape-hex { border-radius: 0; clip-path: polygon(25% 3%, 75% 3%, 100% 50%, 75% 97%, 25% 97%, 0 50%); }
+.dlg-chip .dlg-name:only-child { padding-left: 9px; }
+.dlg-name { color: var(--gold); font-weight: bold; letter-spacing: .02em; }
+.dlg-text { margin: 0; min-height: 3em; line-height: 1.45; font-size: 1.08em; }
+.dlg-more { position: absolute; right: 14px; bottom: 6px; color: var(--gold); font-size: .8em; animation: dlg-bob .8s ease-in-out infinite alternate; }
+@keyframes dlg-bob { from { transform: translateY(0); } to { transform: translateY(3px); } }
+.dlg-options { display: flex; flex-direction: column; gap: 6px; overflow-y: auto; -webkit-overflow-scrolling: touch; width: min(760px, 100%); margin: 0 auto; }
+.dlg-options:empty { display: none; }
+.dlg-choice-title { align-self: flex-start; color: var(--gold); font-weight: bold; font-size: .9em; padding: 3px 10px; background: var(--panel); border: 1px solid var(--edge); border-radius: 999px; }
+.dlg-opt { display: flex; align-items: flex-start; gap: 10px; text-align: left; width: 100%; min-height: 52px; background: var(--panel); }
+.dlg-opt.is-choice { border-color: #5a5f86; }
+.dlg-num { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--panel2); border: 1px solid var(--edge); color: var(--gold); font-weight: bold; font-size: .85em; }
+.dlg-opt-body { display: flex; flex-direction: column; gap: 3px; }
+.reduced-motion .dlg-more, body.reduced-motion .dlg-more { animation: none; }
+/* Short, spoiler-free hint under a choice (a skill check, a fight, a cost). */
+.dlg-hint { color: var(--accent); font-size: .82em; }
+/* A choice and its "What could this lead to?" toggle; the outcome shows under the row only when asked. */
+.dlg-opt-wrap { display: flex; flex-direction: column; gap: 4px; }
+.dlg-opt-row { display: flex; gap: 6px; align-items: stretch; }
+.dlg-opt-row .dlg-opt { flex: 1 1 auto; min-width: 0; }
+.dlg-lead { flex: 0 0 auto; min-width: 48px; min-height: 52px; padding: 4px 8px; display: flex; align-items: center; justify-content: center; gap: 6px; background: var(--panel); color: var(--dim); font-size: .85em; }
+.dlg-lead.open { border-color: var(--accent); color: var(--text); }
+.dlg-lead-icon { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; border: 1px solid currentColor; font-weight: bold; }
+.dlg-lead-text { display: none; max-width: 9em; line-height: 1.2; text-align: left; }
+@media (min-width: 720px) { .dlg-lead-text { display: inline; } }
+.dlg-outcome { background: var(--panel2); border: 1px solid var(--edge); border-radius: 10px; padding: 6px 10px; color: var(--dim); font-size: .88em; }
+.dlg-outcome p { margin: 2px 0; line-height: 1.35; }
+.dlg-outcome b { color: var(--text); }
+/* The tutorial hint must not show through behind the answers. */
+#ui:has(> .dlg) .tut-hint { display: none; }

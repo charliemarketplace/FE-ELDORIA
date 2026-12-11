@@ -1,0 +1,53 @@
+id: frozen_hall
+title: "Sanctioned Depths floor 3: Frozen Hall"
+source: "Diary 2026-11-22 and 2026-11-29"
+art_ref: "maps/one-time/sanctioned-depths/sanctioned-depths-frozen-hall (campaign repo)"
+size: [20, 16]
+weather: "A magical blizzard. Units see 6 squares."
+features:
+  - id: ice_sheet
+    terrain: ice
+    behaviour: "Balance DC 10 to run or charge across. Fire melts one square into deep water."
+    homebrew: true
+  - id: braziers
+    terrain: brazier
+    behaviour: "Weak fire. Light radius 4. A unit can carry the coals as a fire source for one round of use."
+  - id: snowdrifts
+    terrain: snow
+    behaviour: "Difficult terrain."
+  - id: columns
+    terrain: wall
+    behaviour: "Ice-covered columns and broken walls. Cover; blocks sight."
+  - id: mephit_watch
+    terrain: zone
+    behaviour: "Standoff: the mephits do not move until a party unit enters this zone. The player places every unit first."
+foes:
+  - { id: ice_mephit, count: "6 to 8", notes: "Cone of frost breath. A unit hit by a cone is frozen: -4 AC and -2 on attacks for 3 rounds (campaign ruling, diary 2026-11-22)." }
+objectives:
+  win: ["One party unit reaches the floor exit."]
+  bonus: ["Defeat every mephit for the full 1000 XP."]
+triggers:
+  - id: pamphlet_marks_exit
+    on: battle_start
+    when: { flag: pamphlet_found, is: true }
+    do:
+      - map: reveal_exit
+  - id: standoff
+    on: battle_start
+    do:
+      - map: mephits_hold_position
+  - id: floor_cleared
+    on: battle_won
+    do:
+      - add: { trials_done: 1, xp: 750 }
+  - id: all_mephits
+    on: foe_defeated
+    target: all_mephits
+    once: true
+    do:
+      - add: { xp: 250 }
+  - id: floor_cleared_fame
+    on: battle_won
+    when: { flag: arcane_eye, is: true }
+    do:
+      - add: { fame: 1 }

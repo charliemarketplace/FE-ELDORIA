@@ -1,0 +1,375 @@
+/**
+ * D&D 3.5e SRD tables for character creation: races, classes, skills, feats, point buy and XP.
+ * Rules text is the SRD's (open content), retold in plain words. Pure data: no DOM, no Phaser.
+ * Only what the game uses is here; the rest is noted as text so the sheet can show it.
+ */
+import type { Ability, Abilities, ClassId, RaceId } from './types';
+
+export type Size = 'Medium' | 'Small';
+export type SaveId = 'fort' | 'ref' | 'will';
+export type BabProgression = 'good' | 'average' | 'poor';
+export type ArmorKind = 'light' | 'medium' | 'heavy';
+
+export interface RaceDef {
+  id: RaceId;
+  /** Display name; the battle compares it (ghoul paralysis: immuneRace 'Elf'). */
+  name: string;
+  adj: Partial<Abilities>;
+  size: Size;
+  /** Base land speed in feet. */
+  speed: number;
+  favoredClass: ClassId | 'any';
+  vision: string;
+  /** Dwarves keep full speed in medium and heavy armor. */
+  armorDoesNotSlow?: boolean;
+  /** Humans: one extra feat at 1st level, 4 extra skill points at 1st level and 1 more each level. */
+  human?: boolean;
+  /** Halfling: +1 on all saves. */
+  saveBonus?: number;
+  /** Racial skill bonuses by skill id. */
+  skillBonus: Record<string, number>;
+  /** Martial weapons the race knows for free (elves). */
+  weapons?: string[];
+  traits: string[];
+  summary: string;
+  inBattle: string;
+}
+
+export const RACES: Record<RaceId, RaceDef> = {
+  human: {
+    id: 'human', name: 'Human', adj: {}, size: 'Medium', speed: 30, favoredClass: 'any', vision: 'Normal', human: true, skillBonus: {},
+    traits: ['One extra feat at 1st level', '4 extra skill points at 1st level and 1 more each level'],
+    summary: 'Humans are quick to learn and spread everywhere. They have no fixed strengths, so they fit any class.',
+    inBattle: 'An extra feat at 1st level. More skill points than anyone.',
+  },
+  dwarf: {
+    id: 'dwarf', name: 'Dwarf', adj: { con: 2, cha: -2 }, size: 'Medium', speed: 20, favoredClass: 'fighter', vision: 'Darkvision 60 ft.',
+    armorDoesNotSlow: true, skillBonus: {},
+    traits: ['Speed 20 ft., even in medium or heavy armor', 'Darkvision 60 ft.', 'Stability: +4 against being tripped or pushed',
+      '+2 on saves against poison, spells and spell-like effects', '+1 to hit orcs and goblinoids', '+4 AC against giants',
+      'Stonecunning: +2 Search to notice unusual stonework', '+2 Appraise and Craft for stone and metal items'],
+    summary: 'Dwarves are stocky, tough folk from the hills and mines. They are slow but hard to knock down.',
+    inBattle: 'More hit points from Con. Heavy armor does not slow them. Sees in the dark.',
+  },
+  elf: {
+    id: 'elf', name: 'Elf', adj: { dex: 2, con: -2 }, size: 'Medium', speed: 30, favoredClass: 'wizard', vision: 'Low-light vision',
+    skillBonus: { listen: 2, search: 2, spot: 2 }, weapons: ['longsword', 'rapier', 'longbow', 'shortbow'],
+    traits: ['Immune to magic sleep and to ghoul paralysis', '+2 on saves against enchantments', 'Low-light vision',
+      'Trained with longsword, rapier, longbow and shortbow', '+2 on Listen, Search and Spot'],
+    summary: 'Elves are graceful and long-lived, with sharp senses. They love bows, blades and magic.',
+    inBattle: 'Better Dex for AC and bows. A ghoul bite cannot paralyze an elf.',
+  },
+  gnome: {
+    id: 'gnome', name: 'Gnome', adj: { con: 2, str: -2 }, size: 'Small', speed: 20, favoredClass: 'bard', vision: 'Low-light vision',
+    skillBonus: { listen: 2, hide: 4 },
+    traits: ['Small: +1 AC, +1 to hit, +4 on Hide', 'Low-light vision', '+2 on saves against illusions', '+1 to hit kobolds and goblinoids',
+      '+4 AC against giants', '+2 on Listen'],
+    summary: 'Gnomes are small, curious tinkerers and tricksters with a knack for illusion.',
+    inBattle: 'Small size: +1 AC and +1 to hit, but smaller weapon dice and 20 ft. speed.',
+  },
+  halfElf: {
+    id: 'halfElf', name: 'Half-Elf', adj: {}, size: 'Medium', speed: 30, favoredClass: 'any', vision: 'Low-light vision',
+    skillBonus: { listen: 1, search: 1, spot: 1, diplomacy: 2, gatherInformation: 2 },
+    traits: ['Immune to magic sleep', '+2 on saves against enchantments', 'Low-light vision', '+1 on Listen, Search and Spot',
+      '+2 on Diplomacy and Gather Information'],
+    summary: 'Half-elves live between two peoples. They are good talkers and fit any class.',
+    inBattle: 'No ability changes. Good at talking, not immune to ghoul paralysis.',
+  },
+  halfOrc: {
+    id: 'halfOrc', name: 'Half-Orc', adj: { str: 2, int: -2, cha: -2 }, size: 'Medium', speed: 30, favoredClass: 'barbarian',
+    vision: 'Darkvision 60 ft.', skillBonus: {},
+    traits: ['Darkvision 60 ft.', '+2 Str, -2 Int, -2 Cha'],
+    summary: 'Half-orcs are strong and fierce. Many people distrust them, so they learn to stand alone.',
+    inBattle: 'The best Str for big weapons. Sees in the dark.',
+  },
+  halfling: {
+    id: 'halfling', name: 'Halfling', adj: { dex: 2, str: -2 }, size: 'Small', speed: 20, favoredClass: 'rogue', vision: 'Normal',
+    saveBonus: 1, skillBonus: { climb: 2, jump: 2, listen: 2, moveSilently: 2, hide: 4 },
+    traits: ['Small: +1 AC, +1 to hit, +4 on Hide', '+1 on all saves', '+2 on saves against fear', '+1 to hit with thrown weapons and slings',
+      '+2 on Climb, Jump, Listen and Move Silently'],
+    summary: 'Halflings are small, nimble and brave. They make fine scouts, thieves and slingers.',
+    inBattle: 'Small size: +1 AC and +1 to hit, better Dex and saves. Slower and hits softer.',
+  },
+};
+
+export interface ClassDef {
+  id: ClassId;
+  name: string;
+  hitDie: number;
+  bab: BabProgression;
+  goodSaves: SaveId[];
+  skillPoints: number;
+  classSkills: string[];
+  armor: ArmorKind[];
+  shields: boolean;
+  /** 'simple' or 'martial' (martial includes simple), plus named extra weapons. */
+  weaponGroup: 'simple' | 'martial';
+  extraWeapons: string[];
+  /** Ability for spell DCs and bonus spells. */
+  castingAbility?: Ability;
+  /** Class features by level (1-10), in plain words. */
+  features: Record<number, string[]>;
+  /** Abilities that matter most, for the suggestions. */
+  keyAbilities: Ability[];
+  summary: string;
+  inBattle: string;
+}
+
+const PRIEST_FEATURES = { 1: ['Turn undead: 3 + Cha bonus times a day, drive undead away (not in battles yet)', 'Two domains'] };
+
+export const CLASSES: Record<ClassId, ClassDef> = {
+  barbarian: {
+    id: 'barbarian', name: 'Barbarian', hitDie: 12, bab: 'good', goodSaves: ['fort'], skillPoints: 4,
+    classSkills: ['climb', 'handleAnimal', 'intimidate', 'jump', 'listen', 'ride', 'survival', 'swim'],
+    armor: ['light', 'medium'], shields: true, weaponGroup: 'martial', extraWeapons: [],
+    features: {
+      1: ['Fast movement: +10 ft. speed when not in heavy armor', 'Rage 1/day: +4 Str and Con, +2 Will, -2 AC (not in battles yet)'],
+      2: ['Uncanny dodge: keeps Dex to AC when caught flat-footed'], 3: ['Trap sense +1'], 4: ['Rage 2/day'],
+      5: ['Improved uncanny dodge: cannot be flanked by most foes'], 6: ['Trap sense +2'], 7: ['Damage reduction 1/-'], 8: ['Rage 3/day'],
+      9: ['Trap sense +3'], 10: ['Damage reduction 2/-'],
+    },
+    keyAbilities: ['str', 'con', 'dex'],
+    summary: 'A wild warrior who fights on fury and toughness. Barbarians hit hard and run fast.',
+    inBattle: 'The most hit points (d12) and a fast 40 ft. speed. Swings a big two-handed weapon.',
+  },
+  bard: {
+    id: 'bard', name: 'Bard', hitDie: 6, bab: 'average', goodSaves: ['ref', 'will'], skillPoints: 6,
+    classSkills: ['appraise', 'balance', 'bluff', 'climb', 'concentration', 'decipherScript', 'diplomacy', 'disguise', 'escapeArtist',
+      'gatherInformation', 'hide', 'jump', 'knowledgeArcana', 'knowledgeHistory', 'knowledgeLocal', 'listen', 'moveSilently', 'perform',
+      'senseMotive', 'sleightOfHand', 'spellcraft', 'swim', 'tumble', 'useMagicDevice'],
+    armor: ['light'], shields: true, weaponGroup: 'simple', extraWeapons: ['longsword', 'rapier', 'shortSword', 'shortbow'], castingAbility: 'cha',
+    features: {
+      1: ['Bardic music: inspire courage and other songs (not in battles yet)', 'Bardic knowledge', 'Spells: only 0-level at 1st level'],
+      2: ['First 1st-level spells: Grease'], 3: ['Inspire competence'], 6: ['Suggestion'], 8: ['Inspire courage +2'], 9: ['Inspire greatness'],
+    },
+    keyAbilities: ['cha', 'dex', 'con'],
+    summary: 'A singer and storyteller who knows a little of everything and casts arcane spells through music.',
+    inBattle: 'Casts Grease from 2nd level to knock foes down. Light armor and a rapier.',
+  },
+  cleric: {
+    id: 'cleric', name: 'Cleric', hitDie: 8, bab: 'average', goodSaves: ['fort', 'will'], skillPoints: 2,
+    classSkills: ['concentration', 'diplomacy', 'heal', 'knowledgeArcana', 'knowledgeHistory', 'knowledgeReligion', 'knowledgePlanes', 'spellcraft'],
+    armor: ['light', 'medium', 'heavy'], shields: true, weaponGroup: 'simple', extraWeapons: [], castingAbility: 'wis',
+    features: { ...PRIEST_FEATURES, 1: [...PRIEST_FEATURES[1], 'Divine spells (cleric spells are not in battles yet)'] },
+    keyAbilities: ['wis', 'con', 'str'],
+    summary: 'A priest who serves a god with mace and prayer. Clerics heal, guard and turn back the undead.',
+    inBattle: 'Heavy armor and a shield. Cleric spells are not in battles yet, so a cleric fights with mace and crossbow.',
+  },
+  fighter: {
+    id: 'fighter', name: 'Fighter', hitDie: 10, bab: 'good', goodSaves: ['fort'], skillPoints: 2,
+    classSkills: ['climb', 'handleAnimal', 'intimidate', 'jump', 'ride', 'swim'],
+    armor: ['light', 'medium', 'heavy'], shields: true, weaponGroup: 'martial', extraWeapons: [],
+    features: { 1: ['Bonus combat feat'], 2: ['Bonus combat feat'], 4: ['Bonus combat feat'], 6: ['Bonus combat feat'], 8: ['Bonus combat feat'], 10: ['Bonus combat feat'] },
+    keyAbilities: ['str', 'con', 'dex'],
+    summary: 'A trained soldier who masters weapons and armor. Fighters get the most feats.',
+    inBattle: 'Best armor, many combat feats and a steady d10 hit die. Holds the front line.',
+  },
+  paladin: {
+    id: 'paladin', name: 'Paladin', hitDie: 10, bab: 'good', goodSaves: ['fort'], skillPoints: 2,
+    classSkills: ['concentration', 'diplomacy', 'handleAnimal', 'heal', 'knowledgeNobility', 'knowledgeReligion', 'ride', 'senseMotive'],
+    armor: ['light', 'medium', 'heavy'], shields: true, weaponGroup: 'martial', extraWeapons: [], castingAbility: 'wis',
+    features: {
+      1: ['Aura of good', 'Detect evil', 'Smite evil 1/day: add Cha to hit and level to damage against an evil foe (not in battles yet)'],
+      2: ['Divine grace: adds Cha bonus to all saves', 'Lay on hands: heals level x Cha bonus a day'], 3: ['Aura of courage: immune to fear', 'Divine health'],
+      4: ['Turn undead', 'Paladin spells (not in battles yet)'], 5: ['Smite evil 2/day', 'Special mount'], 6: ['Remove disease 1/week'],
+      9: ['Remove disease 2/week'], 10: ['Smite evil 3/day'],
+    },
+    keyAbilities: ['str', 'cha', 'con'],
+    summary: 'A holy knight sworn to a strict code. Paladins smite evil and shrug off curses.',
+    inBattle: 'Heavy armor like a fighter. From 2nd level, Cha adds to every save.',
+  },
+  ranger: {
+    id: 'ranger', name: 'Ranger', hitDie: 8, bab: 'good', goodSaves: ['fort', 'ref'], skillPoints: 6,
+    classSkills: ['climb', 'concentration', 'handleAnimal', 'heal', 'hide', 'jump', 'knowledgeDungeoneering', 'knowledgeGeography',
+      'knowledgeNature', 'listen', 'moveSilently', 'ride', 'search', 'spot', 'survival', 'swim', 'useRope'],
+    armor: ['light'], shields: true, weaponGroup: 'martial', extraWeapons: [],
+    features: {
+      1: ['Favored enemy +2 against one kind of foe (not in battles yet)', 'Track', 'Wild empathy'],
+      2: ['Archery style: Rapid Shot (two arrows in a full attack, each at -2)'], 3: ['Endurance'], 4: ['Animal companion', 'Ranger spells (not in battles yet)'],
+      5: ['Second favored enemy'], 6: ['Archery style: Manyshot'], 7: ['Woodland stride'], 8: ['Swift tracker'], 9: ['Evasion'], 10: ['Third favored enemy'],
+    },
+    keyAbilities: ['dex', 'str', 'wis'],
+    summary: 'A hunter and tracker of the wild. Rangers shoot well and know their foes.',
+    inBattle: 'A longbow with Rapid Shot from 2nd level. Good Fort and Reflex saves.',
+  },
+  rogue: {
+    id: 'rogue', name: 'Rogue', hitDie: 6, bab: 'average', goodSaves: ['ref'], skillPoints: 8,
+    classSkills: ['appraise', 'balance', 'bluff', 'climb', 'decipherScript', 'diplomacy', 'disableDevice', 'disguise', 'escapeArtist',
+      'forgery', 'gatherInformation', 'hide', 'intimidate', 'jump', 'knowledgeLocal', 'listen', 'moveSilently', 'openLock', 'perform',
+      'search', 'senseMotive', 'sleightOfHand', 'spot', 'swim', 'tumble', 'useMagicDevice', 'useRope'],
+    armor: ['light'], shields: false, weaponGroup: 'simple', extraWeapons: ['rapier', 'shortSword', 'shortbow'],
+    features: {
+      1: ['Sneak attack +1d6 when flanking or against a foe that cannot defend', 'Trapfinding'], 2: ['Evasion'], 3: ['Sneak attack +2d6', 'Trap sense +1'],
+      4: ['Uncanny dodge: keeps Dex to AC when caught flat-footed'], 5: ['Sneak attack +3d6'], 7: ['Sneak attack +4d6'], 9: ['Sneak attack +5d6'],
+      10: ['Special ability'],
+    },
+    keyAbilities: ['dex', 'int', 'con'],
+    summary: 'A sneak, scout and expert. Rogues find traps, open locks and strike where it hurts.',
+    inBattle: 'Sneak attack adds extra dice when you flank a foe with a friend. Undead are immune.',
+  },
+  sorcerer: {
+    id: 'sorcerer', name: 'Sorcerer', hitDie: 4, bab: 'poor', goodSaves: ['will'], skillPoints: 2,
+    classSkills: ['bluff', 'concentration', 'knowledgeArcana', 'spellcraft'],
+    armor: [], shields: false, weaponGroup: 'simple', extraWeapons: [], castingAbility: 'cha',
+    features: { 1: ['Arcane spells from birth: Magic Missile and Grease', 'Familiar'], 4: ['2nd-level spells: Web'] },
+    keyAbilities: ['cha', 'dex', 'con'],
+    summary: 'A born spellcaster whose magic comes from the blood. Sorcerers know few spells but cast them often.',
+    inBattle: 'The most Magic Missiles a day. Web from 4th level. Very few hit points.',
+  },
+  wizard: {
+    id: 'wizard', name: 'Wizard', hitDie: 4, bab: 'poor', goodSaves: ['will'], skillPoints: 2,
+    classSkills: ['concentration', 'decipherScript', 'knowledgeArcana', 'knowledgeDungeoneering', 'knowledgeHistory', 'knowledgeNature',
+      'knowledgePlanes', 'knowledgeReligion', 'spellcraft'],
+    armor: [], shields: false, weaponGroup: 'simple', extraWeapons: [], castingAbility: 'int',
+    features: { 1: ['Spellbook: Magic Missile and Grease', 'Scribe Scroll', 'Familiar'], 3: ['2nd-level spells: Web'], 5: ['Bonus feat'], 10: ['Bonus feat'] },
+    keyAbilities: ['int', 'dex', 'con'],
+    summary: 'A scholar of arcane magic who prepares spells from a book each morning.',
+    inBattle: 'Magic Missile at 1st level, Grease, and Web from 3rd level. Very few hit points.',
+  },
+};
+
+/** Wizards only know these simple weapons (SRD). */
+export const WIZARD_WEAPONS = ['dagger', 'quarterstaff', 'lightCrossbow', 'club', 'heavyCrossbow'];
+
+export interface SkillDef {
+  name: string;
+  ability: Ability;
+  /** Armor check penalty applies. */
+  armorPenalty?: boolean;
+  /** Only usable with at least one rank. */
+  trainedOnly?: boolean;
+}
+
+export const SKILLS: Record<string, SkillDef> = {
+  appraise: { name: 'Appraise', ability: 'int' },
+  balance: { name: 'Balance', ability: 'dex', armorPenalty: true },
+  bluff: { name: 'Bluff', ability: 'cha' },
+  climb: { name: 'Climb', ability: 'str', armorPenalty: true },
+  concentration: { name: 'Concentration', ability: 'con' },
+  decipherScript: { name: 'Decipher Script', ability: 'int', trainedOnly: true },
+  diplomacy: { name: 'Diplomacy', ability: 'cha' },
+  disableDevice: { name: 'Disable Device', ability: 'int', trainedOnly: true },
+  disguise: { name: 'Disguise', ability: 'cha' },
+  escapeArtist: { name: 'Escape Artist', ability: 'dex', armorPenalty: true },
+  forgery: { name: 'Forgery', ability: 'int' },
+  gatherInformation: { name: 'Gather Information', ability: 'cha' },
+  handleAnimal: { name: 'Handle Animal', ability: 'cha', trainedOnly: true },
+  heal: { name: 'Heal', ability: 'wis' },
+  hide: { name: 'Hide', ability: 'dex', armorPenalty: true },
+  intimidate: { name: 'Intimidate', ability: 'cha' },
+  jump: { name: 'Jump', ability: 'str', armorPenalty: true },
+  knowledgeArcana: { name: 'Knowledge (arcana)', ability: 'int', trainedOnly: true },
+  knowledgeDungeoneering: { name: 'Knowledge (dungeoneering)', ability: 'int', trainedOnly: true },
+  knowledgeGeography: { name: 'Knowledge (geography)', ability: 'int', trainedOnly: true },
+  knowledgeHistory: { name: 'Knowledge (history)', ability: 'int', trainedOnly: true },
+  knowledgeLocal: { name: 'Knowledge (local)', ability: 'int', trainedOnly: true },
+  knowledgeNature: { name: 'Knowledge (nature)', ability: 'int', trainedOnly: true },
+  knowledgeNobility: { name: 'Knowledge (nobility)', ability: 'int', trainedOnly: true },
+  knowledgePlanes: { name: 'Knowledge (the planes)', ability: 'int', trainedOnly: true },
+  knowledgeReligion: { name: 'Knowledge (religion)', ability: 'int', trainedOnly: true },
+  listen: { name: 'Listen', ability: 'wis' },
+  moveSilently: { name: 'Move Silently', ability: 'dex', armorPenalty: true },
+  openLock: { name: 'Open Lock', ability: 'dex', trainedOnly: true },
+  perform: { name: 'Perform', ability: 'cha' },
+  ride: { name: 'Ride', ability: 'dex' },
+  search: { name: 'Search', ability: 'int' },
+  senseMotive: { name: 'Sense Motive', ability: 'wis' },
+  sleightOfHand: { name: 'Sleight of Hand', ability: 'dex', armorPenalty: true, trainedOnly: true },
+  spellcraft: { name: 'Spellcraft', ability: 'int', trainedOnly: true },
+  spot: { name: 'Spot', ability: 'wis' },
+  survival: { name: 'Survival', ability: 'wis' },
+  swim: { name: 'Swim', ability: 'str', armorPenalty: true },
+  tumble: { name: 'Tumble', ability: 'dex', armorPenalty: true, trainedOnly: true },
+  useMagicDevice: { name: 'Use Magic Device', ability: 'cha', trainedOnly: true },
+  useRope: { name: 'Use Rope', ability: 'dex' },
+};
+
+export interface FeatDef {
+  name: string;
+  text: string;
+  /** Counts as a fighter bonus feat. */
+  combat?: boolean;
+  req?: { ability?: Ability; min?: number; feat?: string; bab?: number; casterOnly?: boolean };
+  /** Weapon Focus and the like: one per weapon, written "Weapon Focus (longsword)". */
+  perWeapon?: boolean;
+  /** Used by the battle right now. */
+  inBattle?: boolean;
+}
+
+/** The feats a hero can pick here. Names match the battle's feat checks exactly. */
+export const FEATS: FeatDef[] = [
+  { name: 'Power Attack', text: 'Trade attack bonus for damage (the battle does not ask yet).', combat: true, req: { ability: 'str', min: 13 } },
+  { name: 'Cleave', text: 'When you drop a foe in melee, make one free attack on another foe next to you.', combat: true, req: { feat: 'Power Attack' }, inBattle: true },
+  { name: 'Dodge', text: '+1 AC.', combat: true, req: { ability: 'dex', min: 13 }, inBattle: true },
+  { name: 'Improved Initiative', text: '+4 initiative.', combat: true, inBattle: true },
+  { name: 'Toughness', text: '+3 hit points.', inBattle: true },
+  { name: 'Weapon Focus', text: '+1 to hit with one kind of weapon.', combat: true, perWeapon: true, req: { bab: 1 }, inBattle: true },
+  { name: 'Weapon Finesse', text: 'Use Dex instead of Str to hit with light weapons and the rapier.', combat: true, req: { bab: 1 }, inBattle: true },
+  { name: 'Point Blank Shot', text: '+1 to hit and damage with ranged attacks within 30 ft.', combat: true, inBattle: true },
+  { name: 'Precise Shot', text: 'No -4 penalty for shooting into melee.', combat: true, req: { feat: 'Point Blank Shot' }, inBattle: true },
+  { name: 'Rapid Shot', text: 'One extra arrow or bolt in a full attack; every shot at -2.', combat: true, req: { feat: 'Point Blank Shot', ability: 'dex', min: 13 }, inBattle: true },
+  { name: 'Combat Reflexes', text: 'Make extra attacks of opportunity each round, one per point of Dex bonus.', combat: true, inBattle: true },
+  { name: 'Combat Casting', text: '+4 on Concentration checks to cast defensively (the battle does not use this yet).', req: { casterOnly: true } },
+  { name: 'Great Fortitude', text: '+2 Fortitude saves.', inBattle: true },
+  { name: 'Lightning Reflexes', text: '+2 Reflex saves.', inBattle: true },
+  { name: 'Iron Will', text: '+2 Will saves.' },
+  { name: 'Alertness', text: '+2 Listen and Spot.' },
+];
+
+/** Feats given by a class or race automatically (not counted against picks). */
+export const AUTO_FEATS: Partial<Record<ClassId, Record<number, string[]>>> = {
+  ranger: { 1: ['Track'], 2: ['Rapid Shot'], 3: ['Endurance'] },
+  wizard: { 1: ['Scribe Scroll'] },
+};
+
+/** DMG standard point buy: cost of each score from 8 to 18. */
+export const POINT_BUY_COST: Record<number, number> = { 8: 0, 9: 1, 10: 2, 11: 3, 12: 4, 13: 5, 14: 6, 15: 8, 16: 10, 17: 13, 18: 16 };
+export const POINT_BUY_BUDGET = 25;
+
+/** SRD XP needed for each level, index 0 = level 1. */
+export const XP_TABLE = [0, 1000, 3000, 6000, 10000, 15000, 21000, 28000, 36000, 45000];
+export const MAX_LEVEL = XP_TABLE.length;
+
+/** Custom heroes start here to match the battle's balance (the Haterades are level 3). */
+export const START_LEVEL = 3;
+
+export function babFor(prog: BabProgression, level: number): number {
+  if (prog === 'good') return level;
+  if (prog === 'average') return Math.floor((level * 3) / 4);
+  return Math.floor(level / 2);
+}
+
+export function saveFor(good: boolean, level: number): number {
+  return good ? 2 + Math.floor(level / 2) : Math.floor(level / 3);
+}
+
+/**
+ * SRD spells per day for the battle's spells, before bonus spells, by class level 1..10.
+ * null = no spells of that level yet; 0 = only bonus spells from a high ability.
+ */
+export const SPELL_SLOTS: Partial<Record<ClassId, { 1: Array<number | null>; 2: Array<number | null> }>> = {
+  wizard: { 1: [1, 2, 2, 3, 3, 3, 4, 4, 4, 4], 2: [null, null, 1, 2, 2, 3, 3, 3, 4, 4] },
+  sorcerer: { 1: [3, 4, 5, 6, 6, 6, 6, 6, 6, 6], 2: [null, null, null, 3, 4, 5, 6, 6, 6, 6] },
+  bard: { 1: [null, 0, 1, 2, 3, 3, 3, 3, 3, 3], 2: [null, null, null, 0, 1, 2, 2, 3, 3, 3] },
+};
+
+/** Which battle spells each arcane class can use, by spell level. Web is not a bard spell. */
+export const BATTLE_SPELLS: Partial<Record<ClassId, { 1: Array<'magicMissile' | 'grease'>; 2: Array<'web'> }>> = {
+  wizard: { 1: ['magicMissile', 'grease'], 2: ['web'] },
+  sorcerer: { 1: ['magicMissile', 'grease'], 2: ['web'] },
+  bard: { 1: ['grease'], 2: [] },
+};
+
+/** SRD bonus spells a day for a spell level from the casting ability modifier. */
+export function bonusSpells(mod: number, spellLevel: number): number {
+  return mod >= spellLevel ? Math.floor((mod - spellLevel) / 4) + 1 : 0;
+}
+
+/** Average gold a new 1st-level hero of each class starts with (SRD dice averages). Shown in the shop as a guide. */
+export const STARTING_GOLD: Record<ClassId, number> = {
+  barbarian: 100, bard: 100, cleric: 125, fighter: 150, paladin: 150, ranger: 150, rogue: 125, sorcerer: 75, wizard: 75,
+};
+
+export const ABILITY_NAMES: Record<Ability, string> = {
+  str: 'Strength', dex: 'Dexterity', con: 'Constitution', int: 'Intelligence', wis: 'Wisdom', cha: 'Charisma',
+};

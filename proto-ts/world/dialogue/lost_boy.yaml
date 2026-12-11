@@ -1,0 +1,53 @@
+# Dialogue tree. See the note at the top of veras.yaml.
+id: lost_boy
+npc: lost_boy
+nodes:
+  - id: ask
+    root: true
+    when: { flag: lost_boy, is: not_met }
+    lines:
+      - "Whereza Mamama?"
+      - "She has long yellow hair. Lots of men bring her flowers. Her eyes are kind."
+    choice: lost_boy
+    after:
+      help: { goto: helped_now, standing: 2 }
+      ignore: { goto: ignored_now, standing: -1 }
+      rush: { goto: rushed_now, standing: 1 }
+
+  - id: helped
+    root: true
+    when: { flag: lost_boy, is: helped }
+    lines:
+      - "You're the nice ones! Did you find her yet?"
+      - "The old fortress is scary. Goblins live there now."
+      - { text: "You're my best friends.", when: { memory: standing, gte: 3 } }
+    options:
+      - { text: "We'll find her.", standing: 1, end: true }
+
+  - id: rushed
+    root: true
+    when: { flag: lost_boy, is: rushed }
+    lines:
+      - "You're really going? Right now? Thank you!"
+    options:
+      - { text: "Wait here for us.", end: true }
+
+  - id: ignored
+    root: true
+    lines:
+      - "He turns away and asks the next stranger about his mother."
+
+  - id: helped_now
+    lines:
+      - "A woman by the fountain saw her. She went to the old fortress, past the hills."
+      - "Will you bring her back?"
+    options:
+      - { text: "We'll try.", end: true }
+
+  - id: rushed_now
+    lines:
+      - "Now? Really? You're heroes!"
+
+  - id: ignored_now
+    lines:
+      - "Oh. Okay."

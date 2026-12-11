@@ -1,0 +1,535 @@
+/**
+ * FE-ELDORIA entry point: title screen -> party -> field -> battles, with menus as HTML over the canvas.
+ * ?mode=battle opens the plain Gravewatch Ford battle from the rules core (with ?seed=N), as before.
+ */
+import Phaser from 'phaser';
+import './ui/style.css';
+import './ui/shell.css';
+import './ui/codex.css';
+import './ui/tutorial.css';
+import './ui/characters.css';
+import './ui/dialogue.css';
+import { BattleScene, layoutFor, type BattleHooks } from './game/BattleScene';
+import { WorldScene, type WorldHooks } from './game/WorldScene';
+import { DEFAULT_SEED, isFight, newBattle } from './scenario';
+import type { Battle, Outcome } from './rules/battle';
+import { buildStory } from './story/load';
+import { fire, refreshQuests } from './story/engine';
+import { ensureWorldFlags, loadWorld, withWorldFlags } from './world/load';
+import { afterBattle, spawnPos } from './world/field';
+import { autoBattle } from './rules/ai';
+import { Session, newGameState } from './rpg/session';
+import type { GameState, Party, Settings } from './rpg/types';
+import { localStore, load, loadSettings, newest, save, storeSettings } from './rpg/save';
+import { applyBattleResult, canLevelUp, derive, partyUnitDefs } from './rpg/character';
+import { battleResultLines, FIELD_BATTLES, startFieldBattle, storyEventsFor } from './rpg/battles';
+import { VERAS_STALL } from './rpg/shop';
+import { monsterEntryId, npcEntryId, placeEntryId } from './rpg/codex';
+import type { TutorialEvent } from './rpg/tutorial';
+import { h, openWindow, toast, type Host } from './ui/dom';
+import { openTitle } from './ui/titleView';
+import { openMenu } from './ui/menuView';
+import { openSaves } from './ui/saveView';
+import { applySettings, openSettings } from './ui/settingsView';
+import { openJournal } from './ui/journalView';
+import { openLog } from './ui/logView';
+import { openCodex } from './ui/codexView';
+import { askTutorial, restoreHint, tutorialEvent } from './ui/tutorialView';
+import { openNewParty } from './ui/creatorView';
+import { openParty } from './ui/partyView';
+import { openShop } from './ui/shopView';
+import { openRespec } from './ui/respecView';
+import { openDialogue, openNote } from './ui/dialogueView';
+import { openCutscene } from './ui/cutsceneView';
+
+const params = new URLSearchParams(location.search);
+const seedParam = params.get('seed');
+let layout = layoutFor(window.innerWidth, window.innerHeight);
+
+const game = new Phaser.Game({
+  type: Phaser.AUTO,
+  parent: 'game',
+  backgroundColor: '#11121a',
+  width: layout.w,
+  height: layout.h,
+  scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
+  input: { activePointers: 3 },
+  render: { antialias: true },
+});
+
+if (params.get('mode') === 'battle') {
+  // The plain prototype: ?seed=N, ?fight=ghouls|mummy (default the ghoul fight, as the golden test and scripts expect).
+  const fightParam = params.get('fight');
+  const fight = isFight(fightParam) ? fightParam : 'ghouls';
+  game.scene.add('battle', BattleScene, true, { battle: newBattle(Number(seedParam ?? DEFAULT_SEED), fight), layout, fight });
+} else {
+  boot();
+}
+
+// Turning a phone switches between the portrait and landscape layouts, in the plain battle and in the game's battles.
+// The battle scene restarts with the new layout and the same Battle object, fight, hooks, looks and Avoid AoO setting.
+// The field (WorldScene) sizes its own canvas on resize and is left alone here.
+let pendingResize = 0;
+window.addEventListener('resize', () => {
+  clearTimeout(pendingResize);
+  pendingResize = window.setTimeout(() => {
+    const next = layoutFor(window.innerWidth, window.innerHeight);
+    if (next.kind === layout.kind && next.w === layout.w && next.h === layout.h) return;
+    layout = next;
+    const scene = game.scene.getScene('battle') as BattleScene | null;
+    if (!scene || !game.scene.isActive('battle')) return; // the next battle starts with the new layout
+    game.scale.setGameSize(layout.w, layout.h);
+    scene.scene.restart(scene.restartData(layout));
+  }, 250);
+});
+
+type Mode = 'title' | 'field' | 'battle';
+
+function boot(): void {
+  const ui = h('div', { id: 'ui' });
+  document.body.append(ui);
+  const host: Host = { root: ui };
+  const store = localStore();
+  const world = loadWorld();
+  const storyFiles = import.meta.glob('../story/**/*.yaml', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
+  const story = withWorldFlags(buildStory(storyFiles), world);
+  const clock = (): string => new Date().toISOString();
+  const placeName = (id: string): string => world.maps[id]?.title ?? id.replace(/_/g, ' ');
+  const npcName = (id: string): string => world.npcs[id]?.name ?? id;
+
+  let session: Session | null = null;
+  let mode: Mode = 'title';
+  const setMode = (m: Mode): void => {
+    mode = m;
+    ui.dataset.mode = m;
+  };
+  let worldScene: WorldScene | null = null;
+  let lastBattleLog: string[] = [];
+  let stepsSinceSave = 0;
+  let lastMap = '';
+  let currentBattle: Battle | null = null;
+  let currentBattleId = '';
+
+  applySettings(loadSettings(store));
+
+  // ------------------------------------------------------------ field pause and resume
+  // A window or a dialogue box over the field pauses it. When the last one closes, the field takes input again.
+  const overlayOpen = (): boolean => !!ui.querySelector(':scope > .scrim, :scope > .dlg');
+  const syncPause = (): void => {
+    if (mode !== 'field' || !worldScene) return;
+    if (overlayOpen()) {
+      if (!worldScene.isPaused) worldScene.pause();
+    } else if (worldScene.isPaused) {
+      worldScene.resume();
+      // Choices, buys, rebuilds and level-ups happen in windows: save when the last one closes.
+      autosave();
+    }
+  };
+  new MutationObserver(syncPause).observe(ui, { childList: true });
+  const resumeSoon = (): void => {
+    setTimeout(syncPause, 0);
+  };
+
+  // For headless tests and for debugging in the browser console.
+  const debug = {
+    get session() {
+      return session;
+    },
+    get mode() {
+      return mode;
+    },
+    game,
+    host,
+    store,
+    /** Test hooks: the same paths the field uses, without walking there first. */
+    talk: (npcId: string) => fieldHooks().talk(npcId),
+    battle: (id: string) => startBattle(id),
+    menu: () => openGameMenu(),
+    rest: () => rest(),
+    cutscene: (id: string) => playCutscene(id),
+    /** Lets the computer play both sides of the current battle to the end (tests only). */
+    finishBattle: () => {
+      if (mode !== 'battle' || !currentBattle) return null;
+      const b = currentBattle;
+      autoBattle(b);
+      endBattle(currentBattleId, b.outcome(), b);
+      return b.outcome();
+    },
+  };
+  (window as unknown as { __eldoria: typeof debug }).__eldoria = debug;
+
+  // ------------------------------------------------------------ play time and autosave
+  setInterval(() => {
+    if (session && mode !== 'title' && document.visibilityState === 'visible') session.state.playSeconds += 1;
+  }, 1000);
+
+  const autosave = (): void => {
+    if (!session) return;
+    try {
+      save(store, 'auto', session.state, clock);
+    } catch (e) {
+      toast(host, `Autosave failed: ${(e as Error).message}`, 3500);
+    }
+    stepsSinceSave = 0;
+  };
+
+  const tut = (e: TutorialEvent): void => {
+    if (session) tutorialEvent(host, session, e);
+  };
+
+  // ------------------------------------------------------------ title
+  const stopScenes = (): void => {
+    for (const k of ['battle', 'world']) if (game.scene.getScene(k)) game.scene.remove(k);
+    worldScene = null;
+  };
+
+  const showTitle = (): void => {
+    setMode('title');
+    stopScenes();
+    session = null;
+    ui.replaceChildren();
+    ui.classList.remove('in-battle');
+    const closeTitle = openTitle(host, {
+      hasSaves: newest(store) !== null,
+      onContinue: () => {
+        const slot = newest(store);
+        if (!slot) return;
+        try {
+          const state = load(store, slot);
+          closeTitle();
+          startGame(state, true);
+        } catch (e) {
+          toast(host, (e as Error).message, 4000);
+        }
+      },
+      onNewGame: () => newGame(closeTitle),
+      onLoad: () =>
+        openSaves(host, null, store, {
+          mode: 'load',
+          placeName,
+          onLoad: (state) => {
+            closeTitle();
+            startGame(state, true);
+          },
+        }),
+      onCodex: () => openCodex(host, scratchSession()),
+      onSettings: () =>
+        openSettings(host, null, {
+          settings: loadSettings(store),
+          store,
+          onChange: (s) => applySettings(s),
+        }),
+    });
+  };
+
+  /** A throwaway session so the encyclopedia can open from the title screen. */
+  const scratchSession = (): Session =>
+    new Session(newGameState(story, { seed: 1, party: { mode: 'custom', members: [], bag: {} } }), story);
+
+  // ------------------------------------------------------------ new game
+  const newGame = (closeTitle: () => void): void => {
+    const seed = seedParam ? Number(seedParam) : (Date.now() ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0;
+    openNewParty(host, null, {
+      seed,
+      onDone: (party: Party) => {
+        const start = world.maps.eldoria_market ? spawnPos(world.maps.eldoria_market) : undefined;
+        const state = newGameState(story, { seed, party, start });
+        state.settings = { ...loadSettings(store) };
+        closeTitle();
+        startGame(state, false);
+      },
+    });
+  };
+
+  // ------------------------------------------------------------ start or load a game
+  const startGame = (state: GameState, loaded: boolean): void => {
+    try {
+      begin(state, loaded);
+    } catch (e) {
+      console.error(e);
+      showTitle();
+      toast(host, `That save could not start: ${(e as Error).message}`, 5000);
+    }
+  };
+
+  /** Story flags and quests added since the save was made get their defaults. */
+  const fillStoryDefaults = (st: GameState): void => {
+    for (const [id, def] of Object.entries(story.flags)) if (!(id in st.story.flags)) st.story.flags[id] = def.default;
+    for (const q of story.quests) if (!(q.id in st.story.quests)) st.story.quests[q.id] = 'hidden';
+    refreshQuests(story, st.story);
+  };
+
+  const begin = (state: GameState, loaded: boolean): void => {
+    const s = new Session(state, story);
+    session = s;
+    ensureWorldFlags(s.state.story, world);
+    fillStoryDefaults(s.state);
+    s.update(() => {});
+    applySettings(s.state.settings);
+    s.unlock(placeEntryId(state.world.map));
+    ui.replaceChildren();
+    startField();
+    if (loaded) {
+      restoreHint(host, s);
+      toast(host, `Welcome back. ${placeName(state.world.map)}.`);
+    } else if (s.state.tutorial.status === 'unasked') {
+      askTutorial(host, s, resumeSoon);
+    }
+    autosave();
+  };
+
+  // ------------------------------------------------------------ field
+  const fieldHooks = (): WorldHooks => ({
+    talk: (npcId) => {
+      const s = session;
+      if (!s) return;
+      tut('world:talked');
+      s.unlock(npcEntryId(npcId));
+      openDialogue(
+        host,
+        s,
+        npcId,
+        {
+          shop: () => openStall(),
+          respec: () => openRespec(host, s),
+          cutscene: (id) => playCutscene(id),
+          battle: (id) => (cutsceneOpen ? pendingBattles.push(id) : startBattle(id)),
+          closed: resumeSoon,
+        },
+        { world },
+      );
+    },
+    use: (id, kind, ref) => {
+      const s = session;
+      if (!s) return;
+      const obj = world.maps[s.state.world.map]?.objects.find((o) => o.id === id);
+      switch (kind) {
+        case 'sign':
+          openNote(host, obj?.name ?? 'Sign', ref, resumeSoon);
+          break;
+        case 'chest':
+          openNote(host, obj?.name ?? 'Chest', ref ? `Found: ${ref}.` : 'It is empty.', resumeSoon);
+          autosave();
+          break;
+        case 'shrine':
+          openRespec(host, s);
+          break;
+        case 'shop':
+          openStall();
+          break;
+        case 'camp':
+          rest();
+          break;
+        default:
+          resumeSoon();
+      }
+    },
+    battle: (id) => startBattle(id),
+    menu: () => openGameMenu(),
+    moved: () => {
+      const s = session;
+      if (!s) return;
+      tut('world:moved');
+      const map = s.state.world.map;
+      if (map !== lastMap) {
+        lastMap = map;
+        s.unlock(placeEntryId(map));
+        autosave();
+      } else if (++stepsSinceSave >= 25) {
+        autosave();
+      }
+    },
+  });
+
+  const startField = (): void => {
+    if (!session) return;
+    setMode('field');
+    lastMap = session.state.world.map;
+    if (game.scene.getScene('world')) game.scene.remove('world');
+    game.scene.add('world', WorldScene, true, { session, hooks: fieldHooks(), world });
+    worldScene = game.scene.getScene('world') as WorldScene;
+  };
+
+  let cutsceneOpen = false;
+  const pendingBattles: string[] = [];
+  const playCutscene = (id: string): void => {
+    const s = session;
+    const scene = story.cutscenes.find((c) => c.id === id);
+    if (!s || !scene) return;
+    cutsceneOpen = true;
+    worldScene?.pause();
+    openCutscene(host, s, scene, {
+      world,
+      onDone: (battles) => {
+        cutsceneOpen = false;
+        const next = [...pendingBattles.splice(0), ...battles];
+        if (next.length) startBattle(next[0]);
+        else resumeSoon();
+      },
+    });
+  };
+
+  const openStall = (): void => {
+    if (!session) return;
+    tut('world:shop-opened');
+    openShop(host, session, VERAS_STALL);
+  };
+
+  const rest = (): void => {
+    const s = session;
+    if (!s) return;
+    s.update((st) => {
+      for (const m of st.party.members) m.hp = derive(m).hpMax;
+    });
+    s.logLine('Rested at camp: hit points and spells restored.');
+    autosave();
+    const { body, close } = openWindow(host, { title: 'Camp', id: 'camp' });
+    body.append(
+      h('p', {}, 'The party makes camp. Wounds are bound, spells are prepared again, and everyone sleeps a full night.'),
+      h('p.dim', {}, 'Hit points and spells are back to full. The game saved to the autosave slot.'),
+      h('button.primary', { onclick: () => close(), 'data-testid': 'camp-ok' }, 'Break camp'),
+    );
+  };
+
+  // ------------------------------------------------------------ menu
+  const openGameMenu = (): void => {
+    const s = session;
+    if (!s) return;
+    tut('menu:opened');
+    openMenu(
+      host,
+      s,
+      {
+        party: () => openParty(host, s),
+        codex: () => {
+          tut('codex:opened');
+          openCodex(host, s);
+        },
+        journal: () => openJournal(host, s, { npcName, placeName }),
+        log: () => openLog(host, s, lastBattleLog),
+        settings: () =>
+          openSettings(host, s, {
+            settings: s.state.settings,
+            onChange: (next: Settings) => {
+              s.update((st) => {
+                st.settings = next;
+              });
+              applySettings(next);
+              try {
+                storeSettings(store, next);
+              } catch {
+                toast(host, 'Settings could not be stored on this device; they last until you close the game.', 3500);
+              }
+            },
+          }),
+        save: () => {
+          tut('world:saved');
+          openSaves(host, s, store, { mode: 'save', placeName, onLoad: (st) => startGame(st, true) });
+        },
+        load: () => openSaves(host, s, store, { mode: 'load', placeName, onLoad: (st) => startGame(st, true) }),
+        quit: () => {
+          autosave();
+          showTitle();
+        },
+      },
+      { placeName, onClose: resumeSoon },
+    );
+  };
+
+  // ------------------------------------------------------------ battle
+  const startBattle = (battleId: string): void => {
+    const s = session;
+    if (!s) return;
+    const def = FIELD_BATTLES[battleId];
+    if (!def) {
+      toast(host, `There is no battle called ${battleId} yet.`);
+      resumeSoon();
+      return;
+    }
+    // Save before the battle seed is drawn, so loading this save gives the same battle again.
+    autosave();
+    const before = s.state.story.mapActions.length;
+    let battle: Battle;
+    try {
+      s.update((st) => {
+        for (const e of storyEventsFor(battleId, 'start')) fire(s.story, st.story, e.map, e.on, () => s.d20());
+      });
+      battle = startFieldBattle(battleId, s.state.party, s.state.settings.difficulty, s.battleSeed(), {
+        mapActions: s.state.story.mapActions.slice(before),
+      });
+    } catch (e) {
+      openNote(host, def.title, `The party cannot fight now: ${(e as Error).message}.`, resumeSoon);
+      return;
+    }
+    setMode('battle');
+    currentBattle = battle;
+    currentBattleId = battleId;
+    ui.querySelectorAll(':scope > .scrim, :scope > .dlg').forEach((n) => n.remove());
+    if (def.storyMap === 'market_duel') s.unlock(npcEntryId('theodogre'));
+    else s.unlock(...battle.units.filter((u) => u.side !== 'haterades').map((u) => monsterEntryId(u.race)));
+    game.scene.sleep('world');
+    if (game.scene.getScene('battle')) game.scene.remove('battle');
+    // The field gives back the canvas size it found, which may be from before the window last changed shape.
+    layout = layoutFor(window.innerWidth, window.innerHeight);
+    if (game.scale.width !== layout.w || game.scale.height !== layout.h) game.scale.setGameSize(layout.w, layout.h);
+    const hooks: BattleHooks = {
+      event: (name) => tut(name as TutorialEvent),
+      end: (outcome, b) => endBattle(battleId, outcome, b),
+    };
+    const sideName = s.state.party.mode === 'haterades' ? 'The Haterades' : 'Your party';
+    ui.classList.add('in-battle');
+    const defs = partyUnitDefs(s.state.party);
+    const looks = Object.fromEntries(s.state.party.members.map((m, i) => [defs[i]?.id ?? m.id, m.look]));
+    game.scene.add('battle', BattleScene, true, { battle, layout, hooks, avoidAoO: s.state.settings.avoidAoO, sideName, looks });
+    tut('battle:started');
+  };
+
+  const endBattle = (battleId: string, outcome: Outcome, b: Battle): void => {
+    const s = session;
+    if (!s || mode !== 'battle' || currentBattle !== b) return;
+    currentBattle = null;
+    const won = outcome === 'haterades';
+    const def = FIELD_BATTLES[battleId];
+    lastBattleLog = b.log.map((l) => `Round ${l.round}: ${l.text}`);
+    const lines: string[] = [];
+    s.update((st) => {
+      applyBattleResult(st.party, b.units);
+      if (won) {
+        st.victories[battleId] = (st.victories[battleId] ?? 0) + 1;
+        // XP goes to each hero still standing at the end (decision D-018).
+        for (const m of st.party.members) if (m.hp > 0) m.xp += def.xpEach;
+      }
+      // Downed heroes are stabilized after the fight and wake with 1 hit point (decision D-014).
+      for (const m of st.party.members) m.hp = Math.max(1, m.hp);
+      for (const e of storyEventsFor(battleId, won)) fire(s.story, st.story, e.map, e.on, () => s.d20());
+    });
+    lines.push(...battleResultLines(battleId, b, won));
+    if (won) {
+      tut('battle:won');
+      if (def.gold > 0) s.addGold(def.gold, `${def.title} victory`);
+      afterBattle(s, world, battleId, true);
+      const ready = s.state.party.members.filter((m) => canLevelUp(m)).map((m) => m.name.split(' ')[0]);
+      if (ready.length) lines.push(`Ready to level up: ${ready.join(', ')}. Open the menu, then Party.`);
+    }
+    s.logLine(`${def.title}: ${won ? 'victory' : 'defeat'} in round ${b.round}.`);
+    game.scene.remove('battle');
+    ui.classList.remove('in-battle');
+    setMode('field');
+    game.scene.wake('world');
+    autosave();
+    const { body, close } = openWindow(host, { title: won ? 'Victory' : 'Defeat', id: 'battle-result', modal: true });
+    body.append(
+      h('p', { class: won ? 'good' : 'bad' }, def.storyMap === 'market_duel' ? (won ? 'You win the duel.' : 'You lose the duel.') : won ? `${def.title} is clear.` : `The fight at ${def.title} is lost.`),
+      ...lines.map((l) => h('p', {}, l)),
+      h(
+        'div.row',
+        {},
+        h('button', { onclick: () => openLog(host, s, lastBattleLog), 'data-testid': 'result-log' }, 'Battle log'),
+        h('button.primary', { onclick: () => close(), 'data-testid': 'result-ok' }, 'Continue'),
+      ),
+    );
+    worldScene?.pause();
+  };
+
+  showTitle();
+}

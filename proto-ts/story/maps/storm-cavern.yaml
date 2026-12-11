@@ -1,0 +1,56 @@
+id: storm_cavern
+title: "Sanctioned Depths floor 1: Storm Cavern"
+source: "Diary 2026-11-15"
+art_ref: "maps/one-time/sanctioned-depths/sanctioned-depths-storm-cavern (campaign repo)"
+size: [20, 14]
+weather: "A magical thunderstorm under the cavern roof."
+features:
+  - id: rain_pools
+    terrain: pool
+    behaviour: "Shallow water. A unit in a pool takes +1d6 when hit by electricity."
+    homebrew: true
+  - id: spires
+    terrain: spire
+    behaviour: "Each round lightning arcs between two spires (2d6 electricity, Reflex DC 13 half, to units on the line). The map marks the next arc one round early."
+    homebrew: true
+  - id: channel
+    terrain: water
+    behaviour: "Fast flooded channel. Stepping stones need Balance DC 10; a fail drops the unit into the water."
+  - id: bridge
+    terrain: bridge
+    behaviour: "Broken in the middle. A plank from a side alcove repairs it. A unit can break it again to cut off pursuers."
+  - id: pillars
+    terrain: rubble
+    behaviour: "Toppled pillars and boulders. Cover and difficult terrain."
+foes:
+  - { id: storm_elemental, count: "1, then 1 more", notes: "The first elemental calls a second when it drops below half HP." }
+  - { id: storm_rat_swarm, count: "1", notes: "Its bites can stun." }
+objectives:
+  win: ["One party unit reaches the floor exit."]
+  bonus: ["Defeat every foe."]
+triggers:
+  - id: pamphlet_marks_exit
+    on: battle_start
+    when: { flag: pamphlet_found, is: true }
+    do:
+      - map: reveal_exit
+  - id: arc_preview
+    on: round_start
+    do:
+      - map: show_next_arc
+  - id: fan_hint
+    on: round_start
+    round: 2
+    once: true
+    when: { all: [ { flag: arcane_eye, is: true }, { flag: pamphlet_found, is: false } ] }
+    do:
+      - map: reveal_exit
+  - id: floor_cleared
+    on: battle_won
+    do:
+      - add: { trials_done: 1, xp: 500 }
+  - id: floor_cleared_fame
+    on: battle_won
+    when: { flag: arcane_eye, is: true }
+    do:
+      - add: { fame: 1 }

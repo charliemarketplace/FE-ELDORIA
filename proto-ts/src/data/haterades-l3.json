@@ -1,0 +1,271 @@
+{
+  "source": "dnd-eldoria-story branch claude/keen-davinci-ty3lim (31b30ac), roll20/npcs/haterades_l3.py built by roll20/npcs/build.py",
+  "units": [
+    {
+      "name": "Brannoc Hale",
+      "race": "Human",
+      "cls": "Fighter",
+      "level": 3,
+      "size": "Medium",
+      "hp": 25,
+      "ac": 18,
+      "touch": 11,
+      "flatFooted": 17,
+      "init": 5,
+      "speed": 20,
+      "bab": 3,
+      "saves": {
+        "fort": 5,
+        "ref": 2,
+        "will": 2
+      },
+      "abilities": {
+        "str": 15,
+        "dex": 13,
+        "con": 14,
+        "int": 10,
+        "wis": 12,
+        "cha": 8
+      },
+      "sneakAttack": null,
+      "feats": [
+        "Power Attack",
+        "Improved Initiative",
+        "Toughness",
+        "Cleave",
+        "Weapon Focus (longsword)"
+      ],
+      "attacks": [
+        {
+          "name": "Longsword",
+          "bonus": 7,
+          "dice": "1d8",
+          "dmgMod": 2,
+          "crit": "19-20/x2",
+          "mode": "melee",
+          "rangeIncrement": null
+        },
+        {
+          "name": "Javelin",
+          "bonus": 4,
+          "dice": "1d6",
+          "dmgMod": 2,
+          "crit": "x2",
+          "mode": "thrown",
+          "rangeIncrement": "30 ft."
+        }
+      ]
+    },
+    {
+      "name": "Gorza Redtusk",
+      "race": "Half-Orc",
+      "cls": "Fighter",
+      "level": 3,
+      "size": "Medium",
+      "hp": 22,
+      "ac": 16,
+      "touch": 11,
+      "flatFooted": 15,
+      "init": 5,
+      "speed": 20,
+      "bab": 3,
+      "saves": {
+        "fort": 5,
+        "ref": 2,
+        "will": 2
+      },
+      "abilities": {
+        "str": 17,
+        "dex": 13,
+        "con": 14,
+        "int": 6,
+        "wis": 12,
+        "cha": 8
+      },
+      "sneakAttack": null,
+      "feats": [
+        "Power Attack",
+        "Improved Initiative",
+        "Cleave",
+        "Weapon Focus (greataxe)"
+      ],
+      "attacks": [
+        {
+          "name": "Greataxe",
+          "bonus": 8,
+          "dice": "1d12",
+          "dmgMod": 4,
+          "crit": "x3",
+          "mode": "melee",
+          "rangeIncrement": null
+        },
+        {
+          "name": "Javelin",
+          "bonus": 4,
+          "dice": "1d6",
+          "dmgMod": 3,
+          "crit": "x2",
+          "mode": "thrown",
+          "rangeIncrement": "30 ft."
+        }
+      ]
+    },
+    {
+      "name": "Pell Underbough",
+      "race": "Halfling",
+      "cls": "Rogue",
+      "level": 3,
+      "size": "Small",
+      "hp": 16,
+      "ac": 16,
+      "touch": 14,
+      "flatFooted": 13,
+      "init": 7,
+      "speed": 20,
+      "bab": 2,
+      "saves": {
+        "fort": 4,
+        "ref": 7,
+        "will": 3
+      },
+      "abilities": {
+        "str": 8,
+        "dex": 17,
+        "con": 14,
+        "int": 13,
+        "wis": 12,
+        "cha": 8
+      },
+      "sneakAttack": "2d6",
+      "feats": [
+        "Weapon Finesse",
+        "Improved Initiative"
+      ],
+      "attacks": [
+        {
+          "name": "Short Sword",
+          "bonus": 7,
+          "dice": "1d4",
+          "dmgMod": -1,
+          "crit": "19-20/x2",
+          "mode": "melee",
+          "rangeIncrement": null
+        },
+        {
+          "name": "Sling",
+          "bonus": 7,
+          "dice": "1d3",
+          "dmgMod": -1,
+          "crit": "x2",
+          "mode": "projectile",
+          "rangeIncrement": "50 ft."
+        }
+      ]
+    },
+    {
+      "name": "Brother Durgan Ashfall",
+      "race": "Dwarf",
+      "cls": "Cleric",
+      "level": 3,
+      "size": "Medium",
+      "hp": 19,
+      "ac": 17,
+      "touch": 11,
+      "flatFooted": 16,
+      "init": 1,
+      "speed": 20,
+      "bab": 2,
+      "saves": {
+        "fort": 5,
+        "ref": 2,
+        "will": 5
+      },
+      "abilities": {
+        "str": 14,
+        "dex": 12,
+        "con": 15,
+        "int": 10,
+        "wis": 15,
+        "cha": 6
+      },
+      "sneakAttack": null,
+      "feats": [
+        "Combat Casting",
+        "Power Attack"
+      ],
+      "attacks": [
+        {
+          "name": "Heavy Mace",
+          "bonus": 5,
+          "dice": "1d8",
+          "dmgMod": 2,
+          "crit": "x2",
+          "mode": "melee",
+          "rangeIncrement": null
+        },
+        {
+          "name": "Light Crossbow",
+          "bonus": 3,
+          "dice": "1d8",
+          "dmgMod": 0,
+          "crit": "19-20/x2",
+          "mode": "projectile",
+          "rangeIncrement": "80 ft."
+        }
+      ]
+    },
+    {
+      "name": "Wren Calloway",
+      "race": "Human",
+      "cls": "Ranger",
+      "level": 3,
+      "size": "Medium",
+      "hp": 19,
+      "ac": 15,
+      "touch": 12,
+      "flatFooted": 13,
+      "init": 2,
+      "speed": 30,
+      "bab": 3,
+      "saves": {
+        "fort": 5,
+        "ref": 5,
+        "will": 2
+      },
+      "abilities": {
+        "str": 13,
+        "dex": 15,
+        "con": 14,
+        "int": 10,
+        "wis": 12,
+        "cha": 8
+      },
+      "sneakAttack": null,
+      "feats": [
+        "Point Blank Shot",
+        "Precise Shot",
+        "Weapon Focus (longbow)"
+      ],
+      "attacks": [
+        {
+          "name": "Longbow",
+          "bonus": 7,
+          "dice": "1d8",
+          "dmgMod": 0,
+          "crit": "x3",
+          "mode": "projectile",
+          "rangeIncrement": "100 ft."
+        },
+        {
+          "name": "Short Sword",
+          "bonus": 4,
+          "dice": "1d6",
+          "dmgMod": 1,
+          "crit": "19-20/x2",
+          "mode": "melee",
+          "rangeIncrement": null
+        }
+      ]
+    }
+  ]
+}

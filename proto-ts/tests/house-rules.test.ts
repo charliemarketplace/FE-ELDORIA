@@ -1,0 +1,85 @@
+import { describe, expect, it } from 'vitest';
+import { HOUSE_RULES } from '../src/rules/houseRules';
+import { TERRAIN } from '../src/rules/terrain';
+import self from './house-rules.test.ts?raw';
+import { at, beetle, brannoc, ghoul, ilsabet, OPEN, pell, rigged, tamsin } from './helpers';
+
+/** One test per house rule. Each test name starts with the rule id. */
+describe('house rules', () => {
+  it('HR-DOWN: a creature at 0 hit points is down and out of the battle', () => {
+    const b = rigged(OPEN, [{ def: brannoc, pos: at(0, 0) }, { def: beetle, pos: at(1, 0) }], [15]);
+    b.rng.die = () => 1; // longsword 1 + 2 = 3 damage
+    b.unit('b').hp = 3;
+    b.exec({ t: 'attack', target: 'b', weapon: 0, full: false });
+    expect(b.unit('b').hp).toBe(0);
+    expect(b.unit('b').down).toBe(true);
+    expect(b.outcome()).toBe('haterades');
+  });
+
+  it('HR-FIRE: fire spreads to undergrowth on 15+, burns 3 rounds and leaves burnt ground', () => {
+    const b = rigged(['.TTT.', '.....'], [{ def: pell, pos: at(0, 1) }, { def: beetle, pos: at(4, 1) }], [1]);
+    b.ignite(at(1, 0));
+    b.exec({ t: 'end' });
+    b.rng.d20 = () => 15;
+    b.exec({ t: 'end' }); // round 2 starts: 2,0 catches
+    expect(b.field(at(2, 0)).fire).toBeDefined();
+    b.rng.d20 = () => 14;
+    for (let i = 0; i < 4; i++) b.exec({ t: 'end' }); // rounds 3 and 4
+    expect(b.field(at(3, 0)).fire).toBeUndefined();
+    expect(b.map.terrainId(at(1, 0))).toBe('ash');
+    expect(TERRAIN.bridge.burnsTo).toBe('charredBridge');
+    expect(TERRAIN.charredBridge.cost).toBe(2);
+  });
+
+  it('HR-GREASE: grease is difficult terrain; entering it on a failed save means prone and stop', () => {
+    const b = rigged(OPEN, [{ def: tamsin, pos: at(0, 0) }, { def: brannoc, pos: at(0, 4) }, { def: beetle, pos: at(4, 0) }], [1]);
+    b.exec({ t: 'cast', spell: 'grease', at: at(1, 1) });
+    b.exec({ t: 'end' });
+    while (b.current().id !== 'brannoc') b.exec({ t: 'end' });
+    expect(b.enterCost(at(1, 2))).toBe(2);
+    b.rng.d20 = () => 1;
+    b.exec({ t: 'move', to: at(1, 2) });
+    const u = b.unit('brannoc');
+    expect(u.prone).toBe(true);
+    expect(b.field(u.pos).grease).toBeDefined();
+  });
+
+  it('HR-WEB: web costs 2 squares to enter, a failed save means stuck, DC 20 Strength to break loose', () => {
+    const map = ['.........', '.........', '.........', '.........', '.........', '.........', '.........'];
+    const b = rigged(map, [{ def: ilsabet, pos: at(0, 0) }, { def: beetle, pos: at(8, 6) }]);
+    b.exec({ t: 'cast', spell: 'web', at: at(5, 3) });
+    expect(b.enterCost(at(5, 3))).toBe(2);
+    b.exec({ t: 'end' });
+    b.rng.d20 = () => 5;
+    const t = b.unit('b');
+    const into = [...b.moveOptions(t).values()].find((o) => o.cost > 0 && b.field(o.path[o.path.length - 1]).web)!;
+    b.exec({ t: 'move', to: into.path[into.path.length - 1] });
+    expect(t.stuck).toBe(true);
+    b.exec({ t: 'end' });
+    b.exec({ t: 'end' });
+    b.rng.d20 = () => 20;
+    b.exec({ t: 'breakFree' });
+    expect(t.stuck).toBe(false);
+  });
+
+  it('HR-WALL: a palisade square has hardness 5, 30 hp and AC 3, and breaks into rubble', () => {
+    expect(TERRAIN.woodwall.object).toEqual({ hp: 30, hardness: 5, ac: 3, breaksTo: 'rubble' });
+    const b = rigged(['.w.'], [{ def: brannoc, pos: at(0, 0) }, { def: beetle, pos: at(2, 0) }], [3]);
+    b.rng.die = (s) => s;
+    b.exec({ t: 'smash', at: at(1, 0), weapon: 0 }); // 3 + 7 = 10 vs AC 3: hit for 10 - 5
+    expect(b.objectHp.get('1,0')).toBe(25);
+  });
+
+  it('HR-SPLASH: a missed flask lands in the target square, splashes and lights undergrowth', () => {
+    const b = rigged(['..T.', '....'], [{ def: pell, pos: at(0, 0) }, { def: ghoul, pos: at(2, 0) }, { def: beetle, pos: at(3, 0) }], [1]);
+    b.exec({ t: 'throw', at: at(2, 0) });
+    expect(b.log.some((l) => l.text.includes('miss'))).toBe(true);
+    expect(b.unit('g').hp).toBe(12);
+    expect(b.unit('b').hp).toBe(3);
+    expect(b.field(at(2, 0)).fire).toBeDefined();
+  });
+
+  it('every house rule has a test named after it', () => {
+    for (const r of HOUSE_RULES) expect(self, r.id).toContain(`it('${r.id}:`);
+  });
+});

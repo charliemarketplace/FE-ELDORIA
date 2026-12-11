@@ -1,0 +1,83 @@
+# Dialogue tree. See the note at the top of veras.yaml.
+id: oswin
+npc: oswin
+nodes:
+  # --- On the North Road ---
+  - id: road_first
+    root: true
+    when: { all: [ { here: north_road }, { memory: met, is: 0 } ] }
+    lines:
+      - "Peace on the road, friends. I walk to Gravewatch Ford to pray for the dead."
+      - "The graves there have been restless."
+    options:
+      - { text: "Restless how?", goto: ghouls }
+      - { text: "Walk safely.", standing: 1, end: true }
+
+  - id: road_after_ford
+    root: true
+    when: { all: [ { here: north_road }, { flag: ford_cleared, is: true } ] }
+    lines:
+      - "The ford is quiet. I slept a whole night without hearing scratching."
+      - { text: "We last spoke at {lastPlace}. You kept your word to the dead.", when: { memory: lastPlace, is: gravewatch_approach } }
+    options:
+      - { text: "Goodbye, Brother.", end: true }
+
+  - id: road_hello
+    root: true
+    when: { here: north_road }
+    lines:
+      - "Still on the road? So am I. Slow feet, steady prayers."
+    options:
+      - { text: "Tell us about the ford again.", goto: ghouls }
+      - { text: "Goodbye.", end: true }
+
+  # --- At Gravewatch Approach ---
+  - id: ford_before_known
+    root: true
+    when: { all: [ { here: gravewatch_approach }, { flag: ford_cleared, is: false }, { memory: lastPlace, is: north_road } ] }
+    lines:
+      - "You came after all. Listen well."
+      - "Ghoul claws freeze the body. Stay together, so someone can help a frozen friend."
+    options:
+      - { text: "Thank you.", standing: 1, end: true }
+
+  - id: ford_before
+    root: true
+    when: { all: [ { here: gravewatch_approach }, { flag: ford_cleared, is: false } ] }
+    lines:
+      - "Don't cross alone. The dead wait under the bridge at night."
+    options:
+      - { text: "We won't.", end: true }
+
+  - id: ford_after
+    root: true
+    when: { here: gravewatch_approach }
+    lines:
+      - "The dead are quiet again. I'll say a prayer for the ones you put to rest."
+      - { text: "You listened to an old pilgrim on the road. Few do.", when: { memory: standing, gte: 1 } }
+    options:
+      - id: blessing
+        text: "Will you bless us, Brother?"
+        when: { memory: standing, gte: 2 }
+        once: true
+        effects: [ { add: { rest_coins: 1 } } ]
+        goto: blessed
+      - { text: "Rest well, Brother.", end: true }
+
+  - id: hello
+    root: true
+    lines:
+      - "Peace be with you, friends."
+    options:
+      - { text: "And with you.", end: true }
+
+  - id: ghouls
+    lines:
+      - "Hungry dead. Ghouls. Their claws stop your muscles cold."
+      - "A cleric's prayer can help. So can a friend who drags you clear."
+    options:
+      - { text: "We'll be careful.", standing: 1, end: true }
+
+  - id: blessed
+    lines:
+      - "Go in peace, and rest when you need it. This coin buys one good night's sleep."

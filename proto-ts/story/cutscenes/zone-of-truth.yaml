@@ -1,0 +1,25 @@
+id: zone_of_truth
+title: "The Zone of Truth"
+source: "Diary 2026-11-01"
+location: shopping_district
+cast: [saldana, theodogre, veras, tamsin, gorza]
+# Speakers that start with party. are slots in the player's own party:
+# party.lead (the leader), party.scout, party.caster, party.healer, party.any.
+lines:
+  - stage: "The market goes quiet. Saldana walks through the crowd. Purple-clad guards hold a ring of open stone around Veras and Theodogre."
+  - say: { who: saldana, text: "Two witnesses. The law is satisfied. Now we will have the truth." }
+  - stage: "Saldana raises one hand. A pale light settles over the square. Theodogre's shoulders drop."
+  - say: { who: theodogre, text: "The prices are fair for what I sell. Every blade from my forge is quenched in a devil's bargain." }
+  - say: { who: veras, text: "There. You all heard him." }
+  - say:
+      who: saldana
+      text: "I did. And I already knew. Your contract was found before I arrived."
+    when: { flag: theodogre_evidence, is: true }
+  - say: { who: saldana, text: "A devil-pact forge inside my walls. The punishment is death." }
+  - say: { who: party.lead, text: "We witnessed. We claim the right to justice." }
+  - say: { who: saldana, text: "Then it is an honor duel. Theodogre may find allies, if anyone wants to stand with him." }
+  - stage: "Laughter from the edge of the crowd. The Haterades push to the front."
+  - say: { who: tamsin, text: "We will stand with him. It is no fun if the fight is even. You can still back down." }
+  - say: { who: gorza, text: "Please do not back down." }
+  - say: { who: tamsin, text: "We ask for exemption from death, and we put 100 gold on it." }
+  - choice: duel_terms

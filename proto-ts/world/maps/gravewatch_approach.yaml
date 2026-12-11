@@ -1,0 +1,52 @@
+# Field map. Legend: . grass  = road  , floor  # wall  ~ water  T tree  H building  D door  B bridge  s shrub
+# The two bridge squares on row 1 start the Gravewatch Ford battle until the party wins it.
+id: gravewatch_approach
+title: "Gravewatch Approach"
+tiles:
+  - "~~~~~~~BB~~~~~~~"
+  - "~~~~~~~BB~~~~~~~"
+  - "T.....s==.....TT"
+  - "T.....,==,.....T"
+  - "T..,,,,==,,,...T"
+  - "T..,,,,==,,,...T"
+  - "T.s....==....s.T"
+  - "TT.....==.....TT"
+  - "T......==......T"
+  - "T.T....==...T..T"
+  - "TT.....==.....TT"
+  - "TTTTTTT==TTTTTTT"
+spawns:
+  - { id: from_north_road, x: 7, y: 10, facing: up }
+exits:
+  - { id: north_road_w, x: 7, y: 11, to: north_road, spawn: from_approach }
+  - { id: north_road_e, x: 8, y: 11, to: north_road, spawn: from_approach }
+npcs:
+  - { id: oswin, npc: oswin, x: 12, y: 4, facing: left }
+  - { id: veras, npc: veras, x: 5, y: 5, facing: right, when: { flag: ford_cleared, is: true } }
+objects:
+  - id: camp
+    kind: camp
+    name: "Campfire"
+    x: 4
+    y: 4
+  - id: ford_sign
+    kind: sign
+    name: "Warning sign"
+    x: 10
+    y: 2
+    text: "GRAVEWATCH FORD. The dead walk here at night. Cross together or not at all."
+triggers:
+  - id: ford_w
+    x: 7
+    y: 1
+    battle: gravewatch_ford
+    once: true
+    when: { flag: ford_cleared, is: false }
+    on_win: [ { set: { ford_cleared: true } } ]
+  - id: ford_e
+    x: 8
+    y: 1
+    battle: gravewatch_ford
+    once: true
+    when: { flag: ford_cleared, is: false }
+    on_win: [ { set: { ford_cleared: true } } ]

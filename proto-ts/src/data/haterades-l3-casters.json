@@ -1,0 +1,29 @@
+{
+  "source": "Hand copy of the Ilsabet Marrow and Tamsin Reyl stat blocks in dnd-eldoria-story roll20/npcs/haterades-l3.md (branch claude/keen-davinci-ty3lim). Same shape as haterades-l3.json.",
+  "units": [
+    {
+      "name": "Tamsin Reyl", "race": "Half-Elf", "cls": "Bard", "level": 3, "size": "Medium",
+      "hp": 13, "ac": 15, "touch": 12, "flatFooted": 13, "init": 2, "speed": 30, "bab": 2,
+      "saves": { "fort": 2, "ref": 5, "will": 2 },
+      "abilities": { "str": 10, "dex": 14, "con": 13, "int": 12, "wis": 8, "cha": 15 },
+      "sneakAttack": null,
+      "feats": ["Weapon Finesse", "Captivating Melody"],
+      "attacks": [
+        { "name": "Rapier", "bonus": 5, "dice": "1d6", "dmgMod": 0, "crit": "18-20/x2", "mode": "melee", "rangeIncrement": null },
+        { "name": "Dagger (thrown)", "bonus": 4, "dice": "1d4", "dmgMod": 0, "crit": "19-20/x2", "mode": "thrown", "rangeIncrement": "10 ft." }
+      ]
+    },
+    {
+      "name": "Ilsabet Marrow", "race": "Human", "cls": "Sorcerer", "level": 3, "size": "Medium",
+      "hp": 10, "ac": 12, "touch": 12, "flatFooted": 10, "init": 6, "speed": 30, "bab": 1,
+      "saves": { "fort": 2, "ref": 3, "will": 3 },
+      "abilities": { "str": 8, "dex": 14, "con": 13, "int": 12, "wis": 10, "cha": 15 },
+      "sneakAttack": null,
+      "feats": ["Improved Initiative", "Spell Focus (enchantment)", "Combat Casting"],
+      "attacks": [
+        { "name": "Light Crossbow", "bonus": 3, "dice": "1d8", "dmgMod": 0, "crit": "19-20/x2", "mode": "projectile", "rangeIncrement": "80 ft." },
+        { "name": "Dagger", "bonus": 0, "dice": "1d4", "dmgMod": -1, "crit": "19-20/x2", "mode": "melee", "rangeIncrement": null }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,1147 @@
+import { Bonus, bonus, stack, total } from './bonus';
+import { DiceExpr, rollDice } from './dice';
+import {
+  adjacent, distanceFeet, fromKey, GridMap, hasCover, key, lineOfSight, neighbors, orthogonal, Pos, Reach, reachable, samePos, spreadSquares,
+} from './grid';
+import { Rng } from './rng';
+import { aooLimit, Attack, hasMelee, makeUnit, Side, SpellId, SpellKnown, Unit, UnitDef } from './units';
+
+// ---------------------------------------------------------------- commands
+
+/** Every change to a battle is one of these. The list of commands plus the seed is the whole game. */
+export type Command =
+  | { t: 'move'; to: Pos; avoid?: boolean }
+  | { t: 'step'; to: Pos }
+  | { t: 'withdraw'; to: Pos; avoid?: boolean }
+  | { t: 'attack'; target: string; weapon: number; full: boolean }
+  | { t: 'cast'; spell: SpellId; at: Pos }
+  | { t: 'throw'; at: Pos }
+  | { t: 'door'; at: Pos }
+  | { t: 'smash'; at: Pos; weapon: number }
+  | { t: 'standUp' }
+  | { t: 'breakFree' }
+  | { t: 'end' };
+
+/** SRD action budget for one turn. */
+export interface Budget {
+  standard: boolean;
+  move: boolean;
+  /** Moved any distance with a move action or a withdraw: no 5-foot step this turn. */
+  moved: boolean;
+  /** Took the 5-foot step: no other movement this turn. */
+  stepped: boolean;
+  /** Made a full attack or another full-round action: only a 5-foot step is left. */
+  fullRound: boolean;
+}
+
+export interface Field {
+  grease?: { rounds: number; dc: number };
+  web?: { dc: number };
+  fire?: { rounds: number };
+}
+
+export interface AttackResult {
+  attacker: string;
+  target: string;
+  attack: string;
+  aoo: boolean;
+  natural: number;
+  mods: Bonus[];
+  acMods: Bonus[];
+  total: number;
+  targetAc: number;
+  hit: boolean;
+  /** Set when a hit was lost to concealment. */
+  missChance?: { chance: number; roll: number };
+  /** Damage stopped by the target's damage reduction. */
+  reduced?: number;
+  critThreat: boolean;
+  critConfirmed: boolean;
+  damageRolls: number[];
+  damage: number;
+  sneak?: number[];
+  paralysis?: { save: number; dc: number; paralyzed: boolean; rounds: number; immune?: boolean };
+  downed: boolean;
+  text: string;
+}
+
+export interface LogEntry {
+  round: number;
+  text: string;
+}
+
+export type Outcome = 'haterades' | 'monsters' | null;
+
+export type BattleEvent =
+  | { kind: 'turn'; unit: string; round: number }
+  | { kind: 'round'; round: number }
+  | { kind: 'step'; unit: string; from: Pos; to: Pos }
+  | { kind: 'attack'; result: AttackResult }
+  | { kind: 'damage'; unit: string; amount: number; cause: string }
+  | { kind: 'status'; unit: string; text: string }
+  | { kind: 'terrain'; at: Pos }
+  | { kind: 'fields' }
+  | { kind: 'spell'; unit: string; spell: SpellId; squares: Pos[]; lost: boolean };
+
+export interface Setup {
+  def: UnitDef;
+  pos: Pos;
+  /** Hit points at the start, when lower than full (a creature carried over from an earlier fight). */
+  hp?: number;
+}
+
+export interface Forecast {
+  bonus: number;
+  ac: number;
+  need: number;
+  hitPct: number;
+  /** "needs 12+ (45%)" */
+  odds: string;
+  min: number;
+  max: number;
+  mods: Bonus[];
+  acMods: Bonus[];
+  concealment: number;
+  attacks: number;
+  critText: string;
+  sneak: boolean;
+  /** Foes whose attack of opportunity this attack provokes. */
+  provokes: string[];
+}
+
+export const SPELLS: Record<SpellId, { name: string; rangeFt: number; area: string }> = {
+  grease: { name: 'Grease', rangeFt: 30, area: '10-ft. square' },
+  web: { name: 'Web', rangeFt: 130, area: '20-ft.-radius spread' },
+  magicMissile: { name: 'Magic Missile', rangeFt: 130, area: 'one creature, 2 missiles' },
+};
+
+const FIRE_ROUNDS = 3;
+const FIRE_SPREAD_DC = 15;
+const ALCH_FIRE: Attack = { name: "Alchemist's fire", bonus: 0, dice: { count: 1, sides: 6, mod: 0 }, dmgMod: 0, crit: { threat: 20, mult: 2 }, mode: 'thrown', rangeIncrement: 10 };
+
+/**
+ * SRD initiative: d20 + initiative modifier, highest first. A tie goes to the higher modifier;
+ * if that ties too, the tied creatures roll again (here: one extra d20 each, rolled up front).
+ */
+export function rollInitiative(units: Array<{ id: string; init: number }>, rng: { d20(): number }): Array<{ id: string; total: number }> {
+  const rolls = units.map((u, i) => ({ id: u.id, init: u.init, i, total: rng.d20() + u.init, tie: rng.d20() }));
+  rolls.sort((a, b) => b.total - a.total || b.init - a.init || b.tie - a.tie || a.i - b.i);
+  return rolls.map(({ id, total }) => ({ id, total }));
+}
+
+const sgn = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
+
+export class Battle {
+  readonly map: GridMap;
+  readonly units: Unit[];
+  readonly rng: Rng;
+  readonly log: LogEntry[] = [];
+  readonly order: string[];
+  readonly history: Command[] = [];
+  readonly fields = new Map<string, Field>();
+  readonly objectHp = new Map<string, number>();
+  round = 1;
+  turnIndex = 0;
+  budget: Budget = { standard: true, move: true, moved: false, stepped: false, fullRound: false };
+  /** History length when the current turn began. Undo cannot go further back. */
+  turnStart = 0;
+  /** Foes that already took a movement attack of opportunity on the current creature this turn. */
+  private moveAoo = new Set<string>();
+  private replaying = false;
+  /** UI hook: called for each step, attack roll, status change and new turn. */
+  onEvent: (e: BattleEvent) => void = () => {};
+
+  constructor(map: GridMap, readonly setup: Setup[], readonly seed: number) {
+    this.map = map.clone();
+    this.rng = new Rng(seed);
+    this.units = setup.map((s) => {
+      const u = makeUnit(s.def, s.pos);
+      if (s.hp !== undefined) u.hp = Math.min(u.maxHp, s.hp);
+      return u;
+    });
+    const rolls = rollInitiative(this.units, this.rng);
+    this.order = rolls.map((r) => r.id);
+    this.say(`Initiative: ${rolls.map((r) => `${this.unit(r.id).short} ${r.total}`).join(', ')}`);
+    this.startTurn();
+  }
+
+  /** Rebuild a battle from its seed and command list. */
+  static replay(map: GridMap, setup: Setup[], seed: number, commands: Command[]): Battle {
+    const b = new Battle(map, setup, seed);
+    b.replaying = true;
+    for (const c of commands) b.exec(c);
+    b.replaying = false;
+    return b;
+  }
+
+  /** Can the current creature take back its last command? */
+  canUndo(): boolean {
+    return this.history.length > this.turnStart;
+  }
+
+  /** The same battle without its last command. The dice come out the same when the command is repeated. */
+  undo(): Battle {
+    if (!this.canUndo()) throw new Error('nothing to undo this turn');
+    return Battle.replay(this.mapSource(), this.setup, this.seed, this.history.slice(0, -1));
+  }
+
+  /** The map as it was before the battle began (terrain changes live in the cells, not the rows). */
+  mapSource(): GridMap {
+    return new GridMap(this.map.name, this.map.rows);
+  }
+
+  private emit(e: BattleEvent): void {
+    if (!this.replaying) this.onEvent(e);
+  }
+
+  say(text: string): void {
+    this.log.push({ round: this.round, text });
+  }
+
+  unit(id: string): Unit {
+    const u = this.units.find((x) => x.id === id);
+    if (!u) throw new Error(`no unit ${id}`);
+    return u;
+  }
+
+  current(): Unit {
+    return this.unit(this.order[this.turnIndex]);
+  }
+
+  living(side?: Side): Unit[] {
+    return this.units.filter((u) => !u.down && (!side || u.side === side));
+  }
+
+  foesOf(u: Unit): Unit[] {
+    return this.living(u.side === 'haterades' ? 'monsters' : 'haterades');
+  }
+
+  unitAt(p: Pos): Unit | undefined {
+    return this.units.find((u) => !u.down && u.pos.x === p.x && u.pos.y === p.y);
+  }
+
+  outcome(): Outcome {
+    if (!this.living('monsters').length) return 'haterades';
+    if (!this.living('haterades').length) return 'monsters';
+    return null;
+  }
+
+  field(p: Pos): Field {
+    return this.fields.get(key(p)) ?? {};
+  }
+
+  private setField(p: Pos, f: Field): void {
+    if (!f.grease && !f.web && !f.fire) this.fields.delete(key(p));
+    else this.fields.set(key(p), f);
+  }
+
+  // ------------------------------------------------------------ geometry
+
+  /** Squares that block line of effect: walls and closed doors. */
+  private solid = (p: Pos): boolean => this.map.blocksSight(p);
+
+  /** Soft cover against ranged attacks: other creatures, and web (SRD Web). */
+  private softBlock(a: Pos, b: Pos): (p: Pos) => boolean {
+    return (p) => !samePos(p, a) && !samePos(p, b) && (!!this.unitAt(p) || !!this.field(p).web);
+  }
+
+  /** Squares of movement to enter p, with grease (HR-GREASE) and web (HR-WEB). */
+  enterCost(p: Pos): number {
+    const t = this.map.terrain(p);
+    if (!t.passable) return Infinity;
+    const f = this.field(p);
+    let c = t.cost;
+    if (f.grease) c *= 2;
+    if (f.web) c = Math.max(c, 2);
+    return c;
+  }
+
+  /** Hampered squares (difficult terrain, grease, web) stop a 5-foot step (SRD). */
+  hampered(p: Pos): boolean {
+    return this.enterCost(p) > 1;
+  }
+
+  /** Does u threaten square p? SRD: a creature with a melee weapon threatens the squares next to it. */
+  threatensSquare(u: Unit, p: Pos): boolean {
+    return !u.down && u.paralyzedRounds === 0 && hasMelee(u) && adjacent(u.pos, p) && !hasCover(this.map, u.pos, p, this.solid, true);
+  }
+
+  /** Can u make an attack of opportunity now? Flat-footed creatures cannot (SRD). */
+  canAoo(u: Unit): boolean {
+    return !u.down && !u.flatFooted && u.paralyzedRounds === 0 && u.aooUsed < aooLimit(u);
+  }
+
+  /** Foes of `mover` that would get an attack of opportunity if it left square p now. */
+  provokersAt(mover: Unit, p: Pos): string[] {
+    return this.order
+      .map((id) => this.unit(id))
+      .filter((e) => e.side !== mover.side && this.threatensSquare(e, p) && this.canAoo(e) && !this.moveAoo.has(`${e.id}>${mover.id}`))
+      .map((e) => e.id);
+  }
+
+  /** Squares threatened by any living foe of `side`, for the map overlay. */
+  threatened(side: Side): Map<string, string[]> {
+    const out = new Map<string, string[]>();
+    for (const e of this.living(side === 'haterades' ? 'monsters' : 'haterades')) {
+      for (const p of neighbors(e.pos)) {
+        if (!this.map.inBounds(p) || !this.threatensSquare(e, p)) continue;
+        out.set(key(p), [...(out.get(key(p)) ?? []), e.id]);
+      }
+    }
+    return out;
+  }
+
+  /** avoid: keep the route that provokes the fewest attacks of opportunity; otherwise the shortest route (the player sees the warning and decides). */
+  private moveRules(u: Unit, exemptStart = false, avoid = false) {
+    return {
+      prefer: avoid ? ('safe' as const) : ('short' as const),
+      blocked: (p: Pos) => {
+        const o = this.unitAt(p);
+        if (!o || o.id === u.id) return null;
+        return o.side === u.side ? ('ally' as const) : ('enemy' as const);
+      },
+      enterCost: (p: Pos) => this.enterCost(p),
+      provokers: (p: Pos) => this.provokersAt(u, p),
+      hazard: (p: Pos) => (this.field(p).fire ? 1 : 0),
+      exemptStart,
+    };
+  }
+
+  /** Speed in squares for one move action. SRD entangled: half speed. */
+  speedSquares(u: Unit): number {
+    const sq = Math.floor(u.speedFt / 5);
+    return u.entangled ? Math.floor(sq / 2) : sq;
+  }
+
+  // ------------------------------------------------------------ what the current creature can do
+
+  private able(u: Unit): boolean {
+    return u.id === this.current().id && !u.down && u.paralyzedRounds === 0 && !this.outcome();
+  }
+
+  /** A move action that moves is possible: the move action, or the standard action used as a move. */
+  canMove(u: Unit): boolean {
+    const b = this.budget;
+    return this.able(u) && !u.stuck && !u.prone && !b.stepped && !b.fullRound && (b.move || b.standard) && this.speedSquares(u) > 0;
+  }
+
+  /** Squares one move action reaches (the start square included, at cost 0). */
+  moveOptions(u: Unit, avoid = false): Map<string, Reach> {
+    if (!this.canMove(u)) return new Map();
+    return reachable(this.map, u.pos, this.speedSquares(u), this.moveRules(u, false, avoid));
+  }
+
+  /**
+   * Squares that two move actions reach this turn (SRD double move), beyond the first move's range.
+   * Each entry gives the square where the first move ends. The planner provokes as few attacks
+   * of opportunity as it can over both moves when avoid is on, else the shortest route.
+   */
+  doubleMoveOptions(u: Unit, avoid = false): Map<string, { mid: Pos; first: Reach; second: Reach }> {
+    const out = new Map<string, { mid: Pos; first: Reach; second: Reach }>();
+    const b = this.budget;
+    if (!this.canMove(u) || !b.move || !b.standard) return out;
+    const single = this.moveOptions(u, avoid);
+    const home = u.pos;
+    const score = (a: Reach, c: Reach) => {
+      const prov = new Set([...a.provokers, ...c.provokers]).size, haz = a.hazards + c.hazards, cost = a.cost + c.cost;
+      return avoid ? prov * 10000 + haz * 100 + cost : cost * 10000 + prov * 100 + haz;
+    };
+    try {
+      for (const first of single.values()) {
+        if (first.cost === 0) continue;
+        const mid = first.path[first.path.length - 1];
+        u.pos = mid;
+        for (const [k, second] of reachable(this.map, mid, this.speedSquares(u), this.moveRules(u, false, avoid))) {
+          if (second.cost === 0 || single.has(k)) continue;
+          const prev = out.get(k);
+          if (!prev || score(first, second) < score(prev.first, prev.second)) out.set(k, { mid, first, second });
+        }
+      }
+    } finally {
+      u.pos = home;
+    }
+    return out;
+  }
+
+  canStep(u: Unit): boolean {
+    const b = this.budget;
+    return this.able(u) && !u.stuck && !u.prone && !b.moved && !b.stepped && u.speedFt > 5 && !this.hampered(u.pos);
+  }
+
+  /** SRD 5-foot step: one square, never into hampered terrain, never provokes. */
+  stepOptions(u: Unit): Pos[] {
+    if (!this.canStep(u)) return [];
+    return neighbors(u.pos).filter((p) => {
+      if (!this.map.passable(p) || this.unitAt(p) || this.hampered(p)) return false;
+      const dx = p.x - u.pos.x, dy = p.y - u.pos.y;
+      if (dx && dy && (!this.map.passable({ x: u.pos.x + dx, y: u.pos.y }) || !this.map.passable({ x: u.pos.x, y: u.pos.y + dy }))) return false;
+      return true;
+    });
+  }
+
+  canWithdraw(u: Unit): boolean {
+    const b = this.budget;
+    return this.able(u) && !u.stuck && !u.prone && b.standard && b.move && !b.moved && !b.stepped && !b.fullRound;
+  }
+
+  /** SRD withdraw: up to double speed; the start square provokes no attack of opportunity. */
+  withdrawOptions(u: Unit, avoid = false): Map<string, Reach> {
+    if (!this.canWithdraw(u)) return new Map();
+    return reachable(this.map, u.pos, this.speedSquares(u) * 2, this.moveRules(u, true, avoid));
+  }
+
+  canFullAttack(u: Unit): boolean {
+    const b = this.budget;
+    return this.able(u) && b.standard && b.move && !b.moved && !b.fullRound;
+  }
+
+  canStandard(u: Unit): boolean {
+    return this.able(u) && this.budget.standard && !this.budget.fullRound;
+  }
+
+  /** Can this attack reach the target from a square? */
+  canAttack(u: Unit, target: Unit, a: Attack, from: Pos = u.pos): boolean {
+    if (target.down || target.side === u.side) return false;
+    if (u.prone && a.mode !== 'melee' && !a.crossbow) return false; // SRD prone: no ranged attacks but a crossbow
+    if (a.mode === 'melee') return adjacent(from, target.pos);
+    if (!a.rangeIncrement) return false;
+    const maxIncrements = a.mode === 'thrown' ? 5 : 10;
+    return distanceFeet(from, target.pos) <= a.rangeIncrement * maxIncrements && lineOfSight(this.map, from, target.pos, this.solid);
+  }
+
+  /** Attacks in one attack action, or in a full attack. */
+  routine(u: Unit, a: Attack, full: boolean): Attack[] {
+    if (!full) return [a];
+    if (u.fullAttack && a.mode === 'melee') return u.fullAttack;
+    if (u.feats.includes('Rapid Shot') && a.mode === 'projectile') {
+      const shot = { ...a, bonus: a.bonus - 2, name: `${a.name} (Rapid Shot)` };
+      return [shot, shot];
+    }
+    return [a];
+  }
+
+  /** True when a full attack gives more attacks than a single attack. */
+  fullAttackHelps(u: Unit, a: Attack): boolean {
+    return this.routine(u, a, true).length > 1;
+  }
+
+  /** Foes threatening u who could take an attack of opportunity on it now (ranged attack, spell, standing up). */
+  provokersHere(u: Unit): string[] {
+    return this.order
+      .map((id) => this.unit(id))
+      .filter((e) => e.side !== u.side && this.threatensSquare(e, u.pos) && this.canAoo(e))
+      .map((e) => e.id);
+  }
+
+  spell(u: Unit, id: SpellId): SpellKnown | undefined {
+    return u.spells?.find((s) => s.id === id && s.uses > 0);
+  }
+
+  /** Squares a spell would cover when aimed at p, or null when it cannot be cast there. */
+  spellArea(u: Unit, id: SpellId, at: Pos): Pos[] | null {
+    if (!this.map.inBounds(at)) return null;
+    const range = SPELLS[id].rangeFt;
+    if (distanceFeet(u.pos, at) > range || !lineOfSight(this.map, u.pos, at, this.solid)) return null;
+    if (id === 'magicMissile') {
+      const t = this.unitAt(at);
+      return t && t.side !== u.side ? [at] : null;
+    }
+    if (!this.map.passable(at)) return null;
+    if (id === 'grease') {
+      return [at, { x: at.x + 1, y: at.y }, { x: at.x, y: at.y + 1 }, { x: at.x + 1, y: at.y + 1 }].filter((p) => this.map.passable(p));
+    }
+    // Web: a 20-ft.-radius spread from the corner of the chosen square, on open ground only.
+    return spreadSquares(this.map, at, 20).filter((p) => this.map.passable(p) && lineOfSight(this.map, at, p, this.solid));
+  }
+
+  canThrow(u: Unit, at: Pos): boolean {
+    return (u.alchemistsFire ?? 0) > 0 && !u.prone && this.map.inBounds(at) && distanceFeet(u.pos, at) <= 50 && distanceFeet(u.pos, at) > 0 &&
+      lineOfSight(this.map, u.pos, at, this.solid);
+  }
+
+  /** Doors next to u that it could open or close. */
+  doorAt(u: Unit, at: Pos): boolean {
+    const t = this.map.terrain(at);
+    if (!t.door || !adjacent(u.pos, at)) return false;
+    return t.door === 'closed' || !this.unitAt(at);
+  }
+
+  smashable(u: Unit, at: Pos): boolean {
+    return this.map.inBounds(at) && !!this.map.terrain(at).object && adjacent(u.pos, at) && hasMelee(u);
+  }
+
+  // ------------------------------------------------------------ the one entry point
+
+  exec(c: Command): void {
+    const u = this.current();
+    if (c.t !== 'end' && !this.able(u)) throw new Error(`${u.short} cannot act now`);
+    switch (c.t) {
+      case 'move': {
+        const r = this.moveOptions(u, c.avoid).get(key(c.to));
+        if (!r || r.cost === 0) throw new Error(`${u.short} cannot reach ${key(c.to)}`);
+        if (this.budget.move) this.budget.move = false;
+        else this.budget.standard = false; // SRD double move: the standard action used as a move action
+        this.budget.moved = true;
+        this.say(`${u.short} moves ${r.cost * 5} ft.`);
+        this.walk(u, r.path, false);
+        break;
+      }
+      case 'step': {
+        if (!this.stepOptions(u).some((p) => samePos(p, c.to))) throw new Error(`${u.short} cannot step to ${key(c.to)}`);
+        this.budget.stepped = true;
+        this.say(`${u.short} takes a 5-foot step`);
+        this.walk(u, [u.pos, c.to], true);
+        break;
+      }
+      case 'withdraw': {
+        const r = this.withdrawOptions(u, c.avoid).get(key(c.to));
+        if (!r || r.cost === 0) throw new Error(`${u.short} cannot withdraw to ${key(c.to)}`);
+        Object.assign(this.budget, { standard: false, move: false, moved: true, fullRound: true });
+        this.say(`${u.short} withdraws ${r.cost * 5} ft.`);
+        this.walk(u, r.path, true, true);
+        break;
+      }
+      case 'attack': {
+        const target = this.unit(c.target);
+        const a = u.attacks[c.weapon];
+        if (!a || !this.canAttack(u, target, a)) throw new Error(`${u.short} cannot reach ${target.short}`);
+        if (c.full) {
+          if (!this.canFullAttack(u)) throw new Error(`${u.short} cannot make a full attack now`);
+          Object.assign(this.budget, { standard: false, move: false, fullRound: true });
+        } else {
+          if (!this.canStandard(u)) throw new Error(`${u.short} has no standard action left`);
+          this.budget.standard = false;
+        }
+        if (a.mode !== 'melee') this.provoke(u, 'shooting in melee');
+        if (u.paralyzedRounds > 0 && !u.down) this.say(`${u.short} is paralyzed and loses the ${c.full ? 'full attack' : 'attack'} with the ${a.name}`);
+        if (u.down || u.paralyzedRounds > 0) break;
+        for (const step of this.routine(u, a, c.full)) {
+          if (target.down) break;
+          this.resolve(u, target, step);
+        }
+        break;
+      }
+      case 'cast':
+        this.cast(u, c.spell, c.at);
+        break;
+      case 'throw':
+        this.throwFlask(u, c.at);
+        break;
+      case 'door': {
+        if (!this.doorAt(u, c.at)) throw new Error('no door to use there');
+        this.useMoveAction(u);
+        const open = this.map.terrain(c.at).door === 'closed';
+        this.map.setTerrain(c.at, open ? 'doorOpen' : 'doorClosed');
+        this.say(`${u.short} ${open ? 'opens' : 'closes'} the door`);
+        this.emit({ kind: 'terrain', at: c.at });
+        break;
+      }
+      case 'smash':
+        this.smash(u, c.at, c.weapon);
+        break;
+      case 'standUp': {
+        if (!u.prone) throw new Error(`${u.short} is not prone`);
+        this.useMoveAction(u);
+        this.provoke(u, 'standing up');
+        if (!u.down) {
+          u.prone = false;
+          this.say(`${u.short} stands up`);
+          this.emit({ kind: 'status', unit: u.id, text: 'Stands up' });
+        }
+        break;
+      }
+      case 'breakFree': {
+        if (!u.stuck) throw new Error(`${u.short} is not stuck`);
+        if (!this.canFullAttack(u)) throw new Error(`${u.short} needs a full round to break loose`);
+        Object.assign(this.budget, { standard: false, move: false, fullRound: true });
+        const roll = this.rng.d20();
+        const res = roll + u.strMod;
+        const ok = res >= 20;
+        if (ok) u.stuck = false;
+        this.say(`${u.short} Strength check ${roll}${sgn(u.strMod)} = ${res} vs DC 20: ${ok ? 'breaks loose' : 'still stuck'}`);
+        this.emit({ kind: 'status', unit: u.id, text: ok ? 'Breaks loose' : 'Still stuck' });
+        break;
+      }
+      case 'end':
+        this.history.push(c);
+        this.endTurn();
+        return;
+    }
+    this.history.push(c);
+  }
+
+  private useMoveAction(u: Unit): void {
+    if (this.budget.fullRound) throw new Error(`${u.short} has no move action left`);
+    if (this.budget.move) this.budget.move = false;
+    else if (this.budget.standard) this.budget.standard = false;
+    else throw new Error(`${u.short} has no move action left`);
+  }
+
+  // ------------------------------------------------------------ movement
+
+  /** Walk a path one square at a time: attacks of opportunity on leaving threatened squares, hazards on entering. */
+  private walk(u: Unit, path: Pos[], noAoo: boolean, exemptStart = false): void {
+    let lastFree = 0;
+    for (let i = 0; i + 1 < path.length; i++) {
+      if (!noAoo && !(exemptStart && i === 0)) {
+        for (const id of this.provokersAt(u, path[i])) {
+          const e = this.unit(id);
+          if (!this.canAoo(e) || !this.threatensSquare(e, u.pos)) continue;
+          this.moveAoo.add(`${e.id}>${u.id}`);
+          this.aoo(e, u);
+          if (u.down) return;
+          if (u.paralyzedRounds > 0) {
+            this.settle(u, path[lastFree]);
+            return;
+          }
+        }
+      }
+      const from = u.pos;
+      u.pos = { ...path[i + 1] };
+      this.emit({ kind: 'step', unit: u.id, from, to: u.pos });
+      const shared = this.units.some((o) => o !== u && !o.down && samePos(o.pos, u.pos));
+      if (!shared) lastFree = i + 1;
+      if (!this.enter(u)) {
+        // Stopped on an ally's square (grease or web): it ends in the last free square it passed (SRD: no shared squares).
+        if (!u.down) this.settle(u, path[lastFree]);
+        break;
+      }
+    }
+    u.entangled = !!this.field(u.pos).web;
+  }
+
+  /** A creature stopped on an ally's square moves back to the last free square it passed (SRD: no shared squares). */
+  private settle(u: Unit, back: Pos): void {
+    if (!this.units.some((o) => o !== u && !o.down && samePos(o.pos, u.pos))) return;
+    this.emit({ kind: 'step', unit: u.id, from: u.pos, to: { ...back } });
+    u.pos = { ...back };
+  }
+
+  /** Effects of entering a square. Returns false when the creature must stop. */
+  private enter(u: Unit): boolean {
+    const f = this.field(u.pos);
+    if (f.fire) {
+      this.hurt(u, f.web ? { count: 2, sides: 4, mod: 0 } : { count: 1, sides: 6, mod: 0 }, 'fire');
+      if (u.down) return false;
+    }
+    if (f.grease && !this.save(u, 'ref', f.grease.dc, 'grease')) {
+      u.prone = true;
+      this.emit({ kind: 'status', unit: u.id, text: 'Falls prone' });
+      return false;
+    }
+    if (f.web) {
+      u.entangled = true;
+      if (!this.save(u, 'ref', f.web.dc, 'web')) {
+        u.stuck = true;
+        this.emit({ kind: 'status', unit: u.id, text: 'Stuck in web' });
+        return false;
+      }
+    }
+    return true;
+  }
+
+  private save(u: Unit, kind: 'ref' | 'fort' | 'will', dc: number, what: string): boolean {
+    const roll = this.rng.d20();
+    const bonusV = u[kind];
+    const res = roll + bonusV;
+    const ok = roll !== 1 && (roll === 20 || res >= dc);
+    const name = { ref: 'Reflex', fort: 'Fortitude', will: 'Will' }[kind];
+    this.say(`${u.short} ${name} save vs ${what}: ${roll}${sgn(bonusV)} = ${res} vs DC ${dc}, ${ok ? 'saved' : 'failed'}`);
+    return ok;
+  }
+
+  private hurt(u: Unit, dice: DiceExpr, cause: string): number {
+    const r = rollDice(this.rng, dice);
+    const base = Math.max(1, r.total);
+    // SRD vulnerability to fire: half again as much (+50%) fire damage.
+    const vulnerable = !!u.vulnerableToFire && cause.startsWith('fire');
+    const dmg = vulnerable ? Math.floor(base * 1.5) : base;
+    u.hp -= dmg;
+    this.say(`${u.short} takes ${dmg} ${cause} damage${vulnerable ? ` (${base} +50%, vulnerable to fire)` : ''}`);
+    this.emit({ kind: 'damage', unit: u.id, amount: dmg, cause });
+    if (u.hp <= 0) this.down(u);
+    return dmg;
+  }
+
+  /** HR-DOWN: 0 hp or less is out of the battle. */
+  private down(u: Unit): void {
+    u.down = true;
+    u.stuck = false;
+    this.say(`${u.short} is down`);
+  }
+
+  // ------------------------------------------------------------ attacks
+
+  private aoo(e: Unit, target: Unit): AttackResult | null {
+    const a = e.attacks.find((x) => x.mode === 'melee');
+    if (!a) return null;
+    e.aooUsed += 1;
+    return this.resolve(e, target, a, { aoo: true });
+  }
+
+  /** Provoke from every foe threatening u. Returns the damage u took. */
+  private provoke(u: Unit, why: string): number {
+    const hp = u.hp;
+    const ids = this.provokersHere(u);
+    if (ids.length) this.say(`${u.short} provokes attacks of opportunity by ${why}`);
+    for (const id of ids) {
+      if (u.down) break;
+      this.aoo(this.unit(id), u);
+    }
+    return Math.max(0, hp - u.hp);
+  }
+
+  private flanked(attacker: Unit, target: Unit, from: Pos = attacker.pos): boolean {
+    const dx = from.x - target.pos.x;
+    const dy = from.y - target.pos.y;
+    return this.living(attacker.side).some(
+      (ally) => ally.id !== attacker.id && this.threatensSquare(ally, target.pos) && ally.pos.x - target.pos.x === -dx && ally.pos.y - target.pos.y === -dy,
+    );
+  }
+
+  private deniedDex(t: Unit): boolean {
+    return t.flatFooted || t.paralyzedRounds > 0;
+  }
+
+  /** Hook list for attack-roll modifiers. Each returns typed bonuses; stacking picks what applies. */
+  attackBonuses(u: Unit, target: Unit, a: Attack, from: Pos = u.pos): Bonus[] {
+    const mods: Bonus[] = [bonus(a.name, a.bonus)];
+    const melee = a.mode === 'melee';
+    if (melee && this.flanked(u, target, from)) mods.push(bonus('Flanking', 2, 'flanking'));
+    if (melee && this.map.terrain(from).high && !this.map.terrain(target.pos).high) mods.push(bonus('Higher ground', 1));
+    if (melee && target.paralyzedRounds > 0) mods.push(bonus('Helpless target', 4));
+    if (melee && u.prone) mods.push(bonus('Prone', -4));
+    if (u.entangled) mods.push(bonus('Entangled', -2));
+    if (!melee) {
+      const ft = distanceFeet(from, target.pos);
+      const increments = Math.floor((ft - 1) / (a.rangeIncrement ?? 1));
+      if (increments > 0) mods.push(bonus('Range', -2 * increments));
+      if (u.feats.includes('Point Blank Shot') && ft <= 30) mods.push(bonus('Point Blank Shot', 1));
+      const inMelee = this.living(u.side).some((ally) => ally.id !== u.id && this.threatensSquare(ally, target.pos));
+      if (inMelee && !u.feats.includes('Precise Shot')) mods.push(bonus('Into melee', -4));
+    }
+    return mods;
+  }
+
+  /** Hook list for the target's Armor Class against one attack. */
+  acBonuses(target: Unit, a: Attack, from: Pos, touch = false): Bonus[] {
+    const melee = a.mode === 'melee';
+    const helpless = target.paralyzedRounds > 0;
+    const dex = Math.max(0, target.dexMod);
+    let base: Bonus;
+    if (helpless) base = bonus('Helpless (Dex 0)', (touch ? target.touchAc : target.ac) - target.dexMod - 5, 'armor');
+    else if (target.flatFooted) base = bonus('Flat-footed', touch ? target.touchAc - dex : target.flatFootedAc, 'armor');
+    else base = bonus(touch ? 'Touch AC' : 'AC', touch ? target.touchAc : target.ac, 'armor');
+    const mods = [base];
+    if (melee) {
+      if (hasCover(this.map, from, target.pos, this.solid, true)) mods.push(bonus('Cover', 4, 'cover', 'wall'));
+    } else {
+      if (hasCover(this.map, from, target.pos, this.solid)) mods.push(bonus('Cover', 4, 'cover', 'wall'));
+      if (hasCover(this.map, from, target.pos, this.softBlock(from, target.pos))) mods.push(bonus('Soft cover', 4, 'cover', 'creatures'));
+    }
+    if (target.prone) mods.push(melee ? bonus('Prone', -4) : bonus('Prone', 4));
+    if (target.entangled && !helpless) mods.push(bonus('Entangled', -2));
+    return mods;
+  }
+
+  private sneakApplies(u: Unit, target: Unit, a: Attack, from: Pos = u.pos): boolean {
+    if (!u.sneakAttack || target.type === 'undead') return false; // SRD: undead have no vital spots
+    if (a.mode !== 'melee' && distanceFeet(from, target.pos) > 30) return false;
+    return (a.mode === 'melee' && this.flanked(u, target, from)) || this.deniedDex(target);
+  }
+
+  /** Chance to hit and damage range for one attack, without rolling. */
+  forecast(u: Unit, target: Unit, a: Attack, full: boolean): Forecast {
+    const steps = this.routine(u, a, full);
+    const mods = stack(this.attackBonuses(u, target, steps[0]));
+    const acMods = stack(this.acBonuses(target, steps[0], u.pos));
+    const bonusV = total(mods);
+    const ac = total(acMods);
+    const need = Math.min(20, Math.max(2, ac - bonusV));
+    const concealment = this.map.terrain(target.pos).concealment;
+    const pct = (21 - need) * 5;
+    const hitPct = Math.round(pct * (1 - concealment / 100));
+    const pbs = a.mode !== 'melee' && u.feats.includes('Point Blank Shot') && distanceFeet(u.pos, target.pos) <= 30 ? 1 : 0;
+    const flat = a.dmgMod + pbs;
+    const sneak = this.sneakApplies(u, target, a) ? u.sneakAttack! : null;
+    const dr = target.damageReduction ?? 0;
+    const min = Math.max(0, Math.max(1, a.dice.count + flat + (sneak ? sneak.count : 0)) - dr);
+    const max = Math.max(0, Math.max(1, a.dice.count * a.dice.sides + flat + (sneak ? sneak.count * sneak.sides : 0)) - dr);
+    const critText = target.type === 'undead' ? 'no crits (undead)' : `${a.crit.threat < 20 ? `${a.crit.threat}-20` : '20'}/x${a.crit.mult}`;
+    return {
+      bonus: bonusV, ac, need, hitPct, odds: `needs ${need}+ (${hitPct}%)`, min, max, mods, acMods, concealment,
+      attacks: steps.length, critText, sneak: !!sneak, provokes: a.mode !== 'melee' ? this.provokersHere(u) : [],
+    };
+  }
+
+  /** One attack roll and its damage. */
+  resolve(u: Unit, target: Unit, a: Attack, opts: { aoo?: boolean } = {}): AttackResult {
+    const mods = stack(this.attackBonuses(u, target, a));
+    const acMods = stack(this.acBonuses(target, a, u.pos));
+    const bonusV = total(mods);
+    const ac = total(acMods);
+    const natural = this.rng.d20();
+    const totalV = natural + bonusV;
+    let hit = natural === 20 || (natural !== 1 && totalV >= ac);
+    const res: AttackResult = {
+      attacker: u.id, target: target.id, attack: a.name, aoo: !!opts.aoo, natural, mods, acMods, total: totalV, targetAc: ac, hit,
+      critThreat: false, critConfirmed: false, damageRolls: [], damage: 0, downed: false, text: '',
+    };
+    const conceal = this.map.terrain(target.pos).concealment;
+    if (hit && conceal > 0) {
+      const roll = this.rng.d100();
+      res.missChance = { chance: conceal, roll };
+      if (roll <= conceal) hit = false;
+    }
+    res.hit = hit;
+    if (hit) {
+      // SRD: undead are not subject to critical hits.
+      res.critThreat = natural >= a.crit.threat && target.type !== 'undead';
+      if (res.critThreat) {
+        const confirm = this.rng.d20();
+        res.critConfirmed = confirm !== 1 && (confirm === 20 || confirm + bonusV >= ac);
+      }
+      const times = res.critConfirmed ? a.crit.mult : 1;
+      const pbs = a.mode !== 'melee' && u.feats.includes('Point Blank Shot') && distanceFeet(u.pos, target.pos) <= 30 ? 1 : 0;
+      let dmg = 0;
+      for (let i = 0; i < times; i++) {
+        const r = rollDice(this.rng, a.dice, a.dmgMod + pbs);
+        res.damageRolls.push(...r.rolls);
+        dmg += r.total;
+      }
+      if (this.sneakApplies(u, target, a)) {
+        const s = rollDice(this.rng, u.sneakAttack!);
+        res.sneak = s.rolls;
+        dmg += s.total;
+      }
+      res.damage = Math.max(1, dmg); // SRD: a hit always deals at least 1 damage
+      if (target.damageReduction) {
+        // SRD damage reduction: subtract from each weapon hit; it can bring the damage to 0.
+        res.reduced = Math.min(res.damage, target.damageReduction);
+        res.damage -= res.reduced;
+      }
+      target.hp -= res.damage;
+      if (res.damage === 0) {
+        // SRD: an effect that rides on damage does not happen when DR stops all of it.
+      } else if (target.hp <= 0) {
+        target.down = true;
+        target.stuck = false;
+        res.downed = true;
+      } else if (a.paralysis) {
+        if (target.race === a.paralysis.immuneRace) {
+          res.paralysis = { save: 0, dc: a.paralysis.dc, paralyzed: false, rounds: 0, immune: true };
+        } else {
+          const save = this.rng.d20() + target.fort;
+          const paralyzed = save < a.paralysis.dc;
+          const rounds = paralyzed ? rollDice(this.rng, a.paralysis.duration).total : 0;
+          if (paralyzed) target.paralyzedRounds = Math.max(target.paralyzedRounds, rounds);
+          res.paralysis = { save, dc: a.paralysis.dc, paralyzed, rounds };
+        }
+      }
+    }
+    res.text = describe(u, target, res);
+    this.say(res.text);
+    this.emit({ kind: 'attack', result: res });
+    // SRD Cleave: once per round, an extra melee attack on another adjacent foe after dropping one.
+    if (res.downed && a.mode === 'melee' && u.feats.includes('Cleave') && !this.cleavedBy(u)) {
+      const next = this.foesOf(u).filter((f) => adjacent(f.pos, u.pos)).sort((x, y) => x.hp - y.hp || x.id.localeCompare(y.id))[0];
+      if (next) {
+        this.markCleave(u);
+        this.say(`${u.short} cleaves into ${next.short}`);
+        this.resolve(u, next, { ...a, name: `${a.name} (Cleave)` }, opts);
+      }
+    }
+    return res;
+  }
+
+  private cleaveUsed = new Set<string>();
+  private cleavedBy(u: Unit): boolean {
+    return this.cleaveUsed.has(u.id);
+  }
+  private markCleave(u: Unit): void {
+    this.cleaveUsed.add(u.id);
+  }
+
+  // ------------------------------------------------------------ spells, flasks, objects
+
+  private cast(u: Unit, id: SpellId, at: Pos): void {
+    const s = this.spell(u, id);
+    if (!s) throw new Error(`${u.short} cannot cast ${SPELLS[id].name}`);
+    const area = this.spellArea(u, id, at);
+    if (!area) throw new Error(`${SPELLS[id].name} cannot reach ${key(at)}`);
+    if (!this.canStandard(u)) throw new Error(`${u.short} has no standard action left`);
+    this.budget.standard = false;
+    s.uses -= 1;
+    const name = SPELLS[id].name + (s.scroll ? ' (scroll)' : '');
+    this.say(`${u.short} casts ${name}`);
+    // SRD: casting provokes. Damage taken while casting forces a Concentration check (DC 10 + damage + spell level).
+    const dmg = this.provoke(u, 'casting');
+    if (u.down) return;
+    if (dmg > 0) {
+      const roll = this.rng.d20();
+      const conc = u.concentration ?? 0;
+      const dc = 10 + dmg + s.level;
+      const ok = roll + conc >= dc;
+      this.say(`${u.short} Concentration ${roll}${sgn(conc)} = ${roll + conc} vs DC ${dc}: ${ok ? 'keeps the spell' : 'the spell is lost'}`);
+      if (!ok) {
+        this.emit({ kind: 'spell', unit: u.id, spell: id, squares: [], lost: true });
+        return;
+      }
+    }
+    if (id === 'magicMissile') {
+      const t = this.unitAt(at);
+      if (!t) return;
+      this.emit({ kind: 'spell', unit: u.id, spell: id, squares: [at], lost: false });
+      // SRD: two missiles at caster level 3, 1d4+1 force each, never miss.
+      for (let i = 0; i < 2 && !t.down; i++) this.hurt(t, { count: 1, sides: 4, mod: 1 }, 'force (Magic Missile)');
+      return;
+    }
+    for (const p of area) {
+      const f = { ...this.field(p) };
+      if (id === 'grease') f.grease = { rounds: 3, dc: s.dc }; // 1 round per caster level
+      else f.web = { dc: s.dc };
+      this.setField(p, f);
+    }
+    this.emit({ kind: 'spell', unit: u.id, spell: id, squares: area, lost: false });
+    this.emit({ kind: 'fields' });
+    // Creatures in the area when the spell is cast save at once.
+    for (const p of area) {
+      const t = this.unitAt(p);
+      if (!t) continue;
+      if (id === 'grease') {
+        if (!this.save(t, 'ref', s.dc, 'grease')) {
+          t.prone = true;
+          this.emit({ kind: 'status', unit: t.id, text: 'Falls prone' });
+        }
+      } else {
+        t.entangled = true;
+        if (!this.save(t, 'ref', s.dc, 'web')) {
+          t.stuck = true;
+          this.emit({ kind: 'status', unit: t.id, text: 'Stuck in web' });
+        } else this.emit({ kind: 'status', unit: t.id, text: 'Entangled' });
+      }
+    }
+  }
+
+  private throwFlask(u: Unit, at: Pos): void {
+    if (!this.canThrow(u, at)) throw new Error(`${u.short} cannot throw there`);
+    if (!this.canStandard(u)) throw new Error(`${u.short} has no standard action left`);
+    this.budget.standard = false;
+    u.alchemistsFire = (u.alchemistsFire ?? 0) - 1;
+    this.provoke(u, 'throwing');
+    if (u.paralyzedRounds > 0 && !u.down) this.say(`${u.short} is paralyzed and loses the alchemist's fire throw`);
+    if (u.down || u.paralyzedRounds > 0) return;
+    const t = this.unitAt(at);
+    const att = { ...ALCH_FIRE, bonus: u.attacks.find((a) => a.mode !== 'melee')?.bonus ?? u.attacks[0].bonus }; // ranged attack bonus
+    let direct = false;
+    if (t && t.side !== u.side) {
+      // SRD splash weapon: a ranged touch attack.
+      const mods = stack(this.attackBonuses(u, t, att));
+      const acMods = stack(this.acBonuses(t, att, u.pos, true));
+      const nat = this.rng.d20();
+      direct = nat === 20 || (nat !== 1 && nat + total(mods) >= total(acMods));
+      this.say(`${u.short} throws alchemist's fire at ${t.short}: d20 ${nat} ${sgn(total(mods))} vs touch AC ${total(acMods)}, ${direct ? 'direct hit' : 'miss'}`);
+      if (direct) {
+        this.hurt(t, ALCH_FIRE.dice, 'fire');
+        if (!t.down) t.burning = true;
+      }
+    } else {
+      this.say(`${u.short} throws alchemist's fire at ${key(at)}`);
+    }
+    // Splash: 1 fire damage to every creature within 5 ft. (HR-SPLASH: a miss lands in the target square).
+    for (const p of [at, ...neighbors(at)]) {
+      const s = this.map.inBounds(p) ? this.unitAt(p) : undefined;
+      if (!s || (direct && s === t)) continue;
+      this.hurt(s, { count: 0, sides: 1, mod: 1 }, 'fire (splash)');
+    }
+    this.ignite(at);
+    this.emit({ kind: 'fields' });
+  }
+
+  /** HR-SPLASH and HR-FIRE: a flammable square or web catches fire. */
+  ignite(p: Pos): boolean {
+    const f = { ...this.field(p) };
+    if (f.fire || (!this.map.terrain(p).flammable && !f.web)) return false;
+    f.fire = { rounds: this.map.terrain(p).flammable ? FIRE_ROUNDS : 1 };
+    this.setField(p, f);
+    this.say(`Fire at ${key(p)}`);
+    return true;
+  }
+
+  private smash(u: Unit, at: Pos, weapon: number): void {
+    if (!this.smashable(u, at)) throw new Error('nothing to break there');
+    if (!this.canStandard(u)) throw new Error(`${u.short} has no standard action left`);
+    const a = u.attacks[weapon]?.mode === 'melee' ? u.attacks[weapon] : u.attacks.find((x) => x.mode === 'melee')!;
+    this.budget.standard = false;
+    const obj = this.map.terrain(at).object!;
+    const k = key(at);
+    const hp = this.objectHp.get(k) ?? obj.hp;
+    const nat = this.rng.d20();
+    const hit = nat !== 1 && (nat === 20 || nat + a.bonus >= obj.ac);
+    let left = hp;
+    if (hit) {
+      const r = rollDice(this.rng, a.dice, a.dmgMod);
+      const dmg = Math.max(0, r.total - obj.hardness); // SRD: hardness is subtracted from each hit
+      left = hp - dmg;
+      this.say(`${u.short} hits the ${this.map.terrain(at).name.toLowerCase()}: ${r.total} - hardness ${obj.hardness} = ${dmg} (${Math.max(0, left)}/${obj.hp} left)`);
+    } else {
+      this.say(`${u.short} misses the ${this.map.terrain(at).name.toLowerCase()}`);
+    }
+    if (left <= 0) {
+      this.objectHp.delete(k);
+      this.map.setTerrain(at, obj.breaksTo);
+      this.say(`The ${this.map.terrain(at).name.toLowerCase()} gives way`);
+      this.emit({ kind: 'terrain', at });
+    } else {
+      this.objectHp.set(k, left);
+    }
+  }
+
+  // ------------------------------------------------------------ turns and rounds
+
+  private startTurn(): void {
+    this.budget = { standard: true, move: true, moved: false, stepped: false, fullRound: false };
+    this.turnStart = this.history.length;
+    this.moveAoo.clear();
+    const u = this.current();
+    u.aooUsed = 0;
+    u.flatFooted = false;
+    this.cleaveUsed.delete(u.id);
+    this.say(`Round ${this.round}: ${u.short}'s turn`);
+    this.emit({ kind: 'turn', unit: u.id, round: this.round });
+    if (u.burning) {
+      u.burning = false;
+      this.hurt(u, ALCH_FIRE.dice, 'fire (burning)');
+    }
+    const f = this.field(u.pos);
+    if (!u.down && f.fire) this.hurt(u, f.web ? { count: 2, sides: 4, mod: 0 } : { count: 1, sides: 6, mod: 0 }, 'fire');
+    if (!u.down && f.grease && !u.prone && !this.save(u, 'ref', f.grease.dc, 'grease')) {
+      u.prone = true;
+      this.emit({ kind: 'status', unit: u.id, text: 'Falls prone' });
+    }
+    if (!u.down) this.faceDespair(u);
+    if (u.paralyzedRounds > 0) this.say(`${u.short} is paralyzed (${u.paralyzedRounds} round${u.paralyzedRounds > 1 ? 's' : ''} left)`);
+  }
+
+  /**
+   * SRD mummy despair: a creature that sees a foe with despair makes one Will save. On a failure it is
+   * paralyzed with fear for the rolled rounds. Either way it does not face that foe's despair again in this battle.
+   */
+  private faceDespair(u: Unit): void {
+    for (const f of this.foesOf(u)) {
+      if (!f.despair || u.despairFaced.includes(f.id)) continue;
+      if (!lineOfSight(this.map, u.pos, f.pos)) continue;
+      u.despairFaced.push(f.id);
+      if (!this.save(u, 'will', f.despair.dc, `${f.short}'s despair`)) {
+        const rounds = rollDice(this.rng, f.despair.duration).total;
+        u.paralyzedRounds = Math.max(u.paralyzedRounds, rounds);
+        this.say(`${u.short} is paralyzed with fear for ${rounds} round${rounds > 1 ? 's' : ''}`);
+        this.emit({ kind: 'status', unit: u.id, text: 'Paralyzed with fear' });
+      }
+    }
+  }
+
+  /** Start of a round: spell durations run down and fire spreads (HR-FIRE). */
+  private startRound(): void {
+    this.emit({ kind: 'round', round: this.round });
+    const burning = [...this.fields.entries()].filter(([, f]) => f.fire).map(([k]) => fromKey(k));
+    const lit: Pos[] = [];
+    for (const p of burning) {
+      for (const n of orthogonal(p)) {
+        if (!this.map.inBounds(n) || lit.some((q) => samePos(q, n))) continue;
+        const f = this.field(n);
+        if (f.fire) continue;
+        if (f.web) lit.push(n);
+        else if (this.map.terrain(n).flammable) {
+          const roll = this.rng.d20();
+          if (roll >= FIRE_SPREAD_DC) lit.push(n);
+        }
+      }
+    }
+    for (const p of burning) {
+      const f = { ...this.field(p) };
+      const fire = { rounds: f.fire!.rounds - 1 };
+      if (fire.rounds > 0) {
+        f.fire = fire;
+      } else {
+        delete f.fire;
+        if (f.web) {
+          delete f.web; // the web burns away
+          const t = this.unitAt(p);
+          if (t) {
+            t.stuck = false;
+            t.entangled = false;
+          }
+        }
+        const to = this.map.terrain(p).burnsTo;
+        if (to) {
+          this.map.setTerrain(p, to);
+          this.emit({ kind: 'terrain', at: p });
+        }
+      }
+      this.setField(p, f);
+    }
+    for (const p of lit) this.ignite(p);
+    for (const [k, f0] of [...this.fields.entries()]) {
+      if (!f0.grease) continue;
+      const f = { ...f0 };
+      f.grease = { ...f0.grease, rounds: f0.grease.rounds - 1 };
+      if (f.grease.rounds <= 0) delete f.grease;
+      this.setField(fromKey(k), f);
+    }
+    this.emit({ kind: 'fields' });
+  }
+
+  private endTurn(): void {
+    const u = this.current();
+    if (u.paralyzedRounds > 0) u.paralyzedRounds -= 1;
+    if (this.outcome()) return;
+    do {
+      this.turnIndex += 1;
+      if (this.turnIndex >= this.order.length) {
+        this.turnIndex = 0;
+        this.round += 1;
+        this.startRound();
+      }
+    } while (this.current().down);
+    this.startTurn();
+  }
+
+  /** Stable text of the whole state, for golden replays. */
+  snapshot(): string {
+    return JSON.stringify({
+      round: this.round,
+      turn: this.order[this.turnIndex],
+      rng: this.rng.getState(),
+      units: this.units.map((u) => [u.id, u.pos.x, u.pos.y, u.hp, u.paralyzedRounds, u.down, u.prone, u.stuck]),
+      fields: [...this.fields.entries()].sort(),
+      map: [...this.map.squares()].map((p) => this.map.terrainId(p)).join(','),
+      log: this.log.length,
+    });
+  }
+}
+
+function describe(u: Unit, t: Unit, r: AttackResult): string {
+  const mods = r.mods.map((m, i) => (i === 0 ? sgn(m.value) : `${sgn(m.value)} ${m.label.toLowerCase()}`)).join(' ');
+  let s = `${r.aoo ? 'Attack of opportunity: ' : ''}${u.short} ${r.attack} at ${t.short}: d20 ${r.natural} ${mods} = ${r.total} vs AC ${r.targetAc}`;
+  if (r.missChance && r.missChance.roll <= r.missChance.chance) return `${s}, hit, but lost in undergrowth (d100 ${r.missChance.roll} ≤ ${r.missChance.chance}%)`;
+  if (!r.hit) return `${s}, miss`;
+  s += r.critConfirmed ? ', critical hit' : ', hit';
+  s += `, ${r.damage} damage`;
+  if (r.reduced) s += ` (${r.reduced} stopped by DR ${t.damageReduction}/-)`;
+  if (r.sneak) s += ` (incl. sneak attack ${r.sneak.join('+')})`;
+  if (r.downed) s += `. ${t.short} is down`;
+  if (r.paralysis?.immune) s += `. ${t.short} is immune to paralysis`;
+  else if (r.paralysis) s += r.paralysis.paralyzed ? `. Fort ${r.paralysis.save} vs DC ${r.paralysis.dc}: paralyzed ${r.paralysis.rounds} rounds` : `. Fort ${r.paralysis.save} vs DC ${r.paralysis.dc}: resists paralysis`;
+  return s;
+}
+
+/** FNV-1a 32-bit hash of a string, as 8 hex digits. */
+export function hash(text: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h.toString(16).padStart(8, '0');
+}
