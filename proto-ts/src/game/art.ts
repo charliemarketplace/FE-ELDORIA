@@ -1,0 +1,114 @@
+import Phaser from 'phaser';
+import { TerrainId } from '../rules/terrain';
+
+/** Placeholder art, drawn in code. Original shapes only; no copied game assets. */
+export const TILE = 48;
+export const HATERADE_GREEN = 0x9be22d; // the crew's acid-green sashes
+
+/** Small deterministic noise so tiles vary but every load looks the same. */
+const noise = (i: number) => {
+  const x = Math.sin(i * 12.9898) * 43758.5453;
+  return x - Math.floor(x);
+};
+
+export function makeTerrainTextures(scene: Phaser.Scene): void {
+  const g = scene.make.graphics({ x: 0, y: 0 }, false);
+  const draw = (id: TerrainId, fn: (g: Phaser.GameObjects.Graphics) => void) => {
+    g.clear();
+    fn(g);
+    g.generateTexture(`t-${id}`, TILE, TILE);
+  };
+  const grassBase = (g: Phaser.GameObjects.Graphics, color = 0x4f8a3c) => {
+    g.fillStyle(color).fillRect(0, 0, TILE, TILE);
+    g.fillStyle(0x3f7330);
+    for (let i = 0; i < 7; i++) g.fillRect(4 + noise(i) * 38, 4 + noise(i + 9) * 38, 2, 4);
+  };
+  draw('grass', (g) => grassBase(g));
+  draw('road', (g) => {
+    g.fillStyle(0xb99a68).fillRect(0, 0, TILE, TILE);
+    g.fillStyle(0x9c7f52);
+    for (let i = 0; i < 6; i++) g.fillCircle(5 + noise(i + 3) * 38, 5 + noise(i + 30) * 38, 2);
+  });
+  draw('bridge', (g) => {
+    g.fillStyle(0x2f6fa8).fillRect(0, 0, TILE, TILE);
+    g.fillStyle(0x8a5a2b).fillRect(0, 4, TILE, TILE - 8);
+    g.lineStyle(2, 0x5e3b1a);
+    for (let x = 6; x < TILE; x += 9) g.lineBetween(x, 4, x, TILE - 4);
+    g.fillStyle(0x5e3b1a).fillRect(0, 2, TILE, 3).fillRect(0, TILE - 5, TILE, 3);
+  });
+  draw('forest', (g) => {
+    grassBase(g, 0x3e7431);
+    const trees: Array<[number, number, number]> = [[14, 16, 11], [34, 14, 10], [24, 33, 12]];
+    for (const [x, y, r] of trees) {
+      g.fillStyle(0x5a3a1e).fillRect(x - 2, y + r - 4, 4, 7);
+      g.fillStyle(0x1f4d22).fillCircle(x, y, r);
+      g.fillStyle(0x2d6a30).fillCircle(x - 3, y - 3, r * 0.55);
+    }
+  });
+  draw('rubble', (g) => {
+    grassBase(g, 0x6b7a4a);
+    g.fillStyle(0x8c8577);
+    for (let i = 0; i < 6; i++) g.fillRect(4 + noise(i + 50) * 34, 4 + noise(i + 70) * 34, 7 + noise(i) * 5, 5 + noise(i + 1) * 4);
+    g.fillStyle(0x6f695d).fillRect(20, 22, 10, 8);
+  });
+  draw('hill', (g) => {
+    grassBase(g, 0x77a447);
+    g.lineStyle(2, 0x5d8a35);
+    g.strokeEllipse(24, 28, 40, 26).strokeEllipse(24, 26, 24, 14);
+    g.fillStyle(0x8fbd57).fillEllipse(24, 24, 10, 6);
+  });
+  draw('grave', (g) => {
+    grassBase(g, 0x55703f);
+    g.fillStyle(0x6b5a40).fillEllipse(24, 36, 30, 10);
+    g.fillStyle(0xa8a8a0).fillRoundedRect(16, 10, 16, 24, { tl: 8, tr: 8, bl: 1, br: 1 });
+    g.lineStyle(2, 0x77776f).lineBetween(24, 16, 24, 26).lineBetween(20, 19, 28, 19);
+  });
+  draw('water', (g) => {
+    g.fillStyle(0x2f6fa8).fillRect(0, 0, TILE, TILE);
+    g.lineStyle(2, 0x5b9bd0);
+    for (let y = 10; y < TILE; y += 14) {
+      g.beginPath();
+      g.moveTo(4, y);
+      for (let x = 4; x <= 44; x += 4) g.lineTo(x, y + Math.sin(x / 4) * 2);
+      g.strokePath();
+    }
+  });
+  draw('wall', (g) => {
+    g.fillStyle(0x6e6a64).fillRect(0, 0, TILE, TILE);
+    g.lineStyle(2, 0x4a4743);
+    for (let row = 0; row < 4; row++) {
+      const y = row * 12;
+      g.lineBetween(0, y, TILE, y);
+      for (let x = row % 2 ? 0 : 12; x < TILE; x += 24) g.lineBetween(x, y, x, y + 12);
+    }
+  });
+  g.destroy();
+}
+
+export function makeUnitTexture(scene: Phaser.Scene, key: string, side: 'haterades' | 'monsters', race: string): void {
+  if (scene.textures.exists(key)) return;
+  const g = scene.make.graphics({ x: 0, y: 0 }, false);
+  const r = 19;
+  const c = TILE / 2;
+  g.fillStyle(0x000000, 0.35).fillEllipse(c, c + 16, 34, 10);
+  if (side === 'haterades') {
+    g.fillStyle(0x2b2d42).fillCircle(c, c, r);
+    g.lineStyle(4, HATERADE_GREEN).strokeCircle(c, c, r - 1);
+    // the sash
+    g.lineStyle(5, HATERADE_GREEN).lineBetween(c - 12, c - 12, c + 12, c + 12);
+  } else if (race === 'Ghoul') {
+    g.fillStyle(0x8b7fa8).fillCircle(c, c, r);
+    g.lineStyle(3, 0x3b2f4f).strokeCircle(c, c, r - 1);
+    g.fillStyle(0xf4e04d).fillCircle(c - 7, c - 5, 3).fillCircle(c + 7, c - 5, 3);
+    g.lineStyle(2, 0x3b2f4f).lineBetween(c - 8, c + 8, c + 8, c + 8);
+    for (let x = -6; x <= 6; x += 4) g.lineBetween(c + x, c + 6, c + x, c + 10);
+  } else {
+    g.fillStyle(0xb5381f).fillEllipse(c, c + 2, 34, 30);
+    g.lineStyle(2, 0x5a1a0e).lineBetween(c, c - 12, c, c + 16).strokeEllipse(c, c + 2, 34, 30);
+    g.fillStyle(0xff7a30).fillCircle(c - 6, c - 9, 4).fillCircle(c + 6, c - 9, 4); // glowing glands
+    g.lineStyle(2, 0x2a0d06);
+    for (const s of [-1, 1]) for (const y of [-2, 6, 14]) g.lineBetween(c + s * 15, c + y, c + s * 22, c + y + 3);
+  }
+  g.generateTexture(key, TILE, TILE);
+  g.destroy();
+}
