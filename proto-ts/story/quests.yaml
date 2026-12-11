@@ -4,6 +4,52 @@
 
 quests:
 
+  # The main story. main: true makes it active from a new game on, and the journal shows it first.
+  # The journal shows the LAST goal in this list whose `when` holds, so list goals in story order.
+  # ford_cleared is a field flag (world/flags.yaml): the Gravewatch Ford battle sets it.
+  - id: main_story
+    main: true
+    title: "The Guild's Newest Party"
+    source: "Diary 2026-11-01; story/key-decision-points.md, Decisions 1 and 2; the guild notice board on the Gravewatch Ford job"
+    summary: "Your party is the newest rank F party in Eldoria's guild. Prove yourselves to Saldana, the guild master, and to the city."
+    goals:
+      - id: meet_saldana
+        text: "Talk to Saldana, the guild master, in the market. Veras says the smith Theodogre cheats, and the law needs a second witness."
+      - id: search_forge
+        when: { flag: theodogre_case, is: investigating }
+        text: "Look for proof at Theodogre's forge before sundown. Then go back to Saldana and decide what to do."
+      - id: show_contract
+        when: { all: [ { flag: theodogre_case, is: investigating }, { flag: theodogre_evidence, is: true } ] }
+        text: "You found the devil-pact contract. Show it to Saldana in the market."
+      - id: honor_duel
+        when: { all: [ { flag: theodogre_case, is: witnessed }, { flag: duel_result, is: none } ] }
+        text: "The truth is out. Talk to Saldana to set the terms of the honor duel, then fight it in the market."
+      - id: to_the_ford
+        when:
+          all:
+            - any: [ { flag: duel_result, not: none }, { flag: theodogre_case, is: walked_free } ]
+            - { flag: ford_cleared, is: false }
+        text: "Take the north road to Gravewatch Ford. Clear the ghouls at the bridge."
+      - id: answer_saldana
+        when:
+          all:
+            - any: [ { flag: duel_result, not: none }, { flag: theodogre_case, is: walked_free } ]
+            - { flag: ford_cleared, is: true }
+            - { flag: saldana_job, in: [open, waiting] }
+        text: "Gravewatch Ford is clear. Go back to Saldana in the market and answer her job offer."
+      - id: chapter_done
+        when:
+          all:
+            - any: [ { flag: duel_result, not: none }, { flag: theodogre_case, is: walked_free } ]
+            - { flag: ford_cleared, is: true }
+            - { flag: saldana_job, in: [agreed, refused] }
+        text: "Gravewatch Ford is clear, and Saldana has your answer. This is the end of the story so far."
+    branches:
+      - "duel_result is won: You won the honor duel. Theodogre's axe is yours, and so is Saldana's blessing."
+      - "duel_result is lost: You lost the honor duel, but the truth about Theodogre's forge is out."
+      - "theodogre_case is walked_free: Nobody spoke against Theodogre. He went free, and his forge still works."
+      - "saldana_job is waiting: Saldana still waits for your answer to her job offer."
+
   - id: theodogre_forge
     title: "The Forge Below the Forge"
     source: "Diary 2026-11-01 (struck-out note: visit Theodogre's forge)"

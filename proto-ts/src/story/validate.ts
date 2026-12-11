@@ -4,6 +4,7 @@ import {
   type Condition,
   type CutsceneLine,
   type Effect,
+  type FlagDef,
   type Story,
   type Value,
 } from './types';
@@ -13,8 +14,11 @@ import {
  * exists and that every value fits its flag. Returns one line per problem;
  * an empty list means the data is good.
  */
-export function validate(story: Story): string[] {
+export function validate(story: Story, opts: { fieldFlags?: Record<string, FlagDef> } = {}): string[] {
   const errors: string[] = [];
+  /** Story flags plus the field's own flags (world/flags.yaml), which the field sets and the story may read. */
+  const field = opts.fieldFlags ?? {};
+  const flags: Record<string, FlagDef> = { ...field, ...story.flags };
   const err = (where: string, msg: string): void => {
     errors.push(`${where}: ${msg}`);
   };
@@ -27,7 +31,7 @@ export function validate(story: Story): string[] {
   const tested = new Map<string, string>();
 
   const checkValue = (where: string, flag: string, v: Value) => {
-    const def = story.flags[flag];
+    const def = flags[flag];
     if (!def) return err(where, `unknown flag "${flag}"`);
     used.add(flag);
     if (def.type === 'bool' && typeof v !== 'boolean') err(where, `flag "${flag}" needs true or false, got ${JSON.stringify(v)}`);
@@ -47,7 +51,7 @@ export function validate(story: Story): string[] {
     }
     if ('party_has' in c) return;
     if (!('flag' in c)) return err(where, `condition has no flag, quest, party_has, all, any or none`);
-    const def = story.flags[c.flag];
+    const def = flags[c.flag];
     if (!def) return err(where, `unknown flag "${c.flag}"`);
     used.add(c.flag);
     if (!tested.has(c.flag)) tested.set(c.flag, where);
@@ -62,7 +66,7 @@ export function validate(story: Story): string[] {
       if (keys.length !== 1) { err(where, `an effect needs exactly one key, got ${keys.join(', ') || 'none'}`); continue; }
       if ('set' in e) for (const [k, v] of Object.entries(e.set)) { checkValue(where, k, v); changed.add(k); }
       else if ('add' in e) for (const [k, n] of Object.entries(e.add)) {
-        if (story.flags[k]?.type !== 'int') err(where, `add needs an int flag, "${k}" is ${story.flags[k]?.type ?? 'unknown'}`);
+        if (flags[k]?.type !== 'int') err(where, `add needs an int flag, "${k}" is ${flags[k]?.type ?? 'unknown'}`);
         else { used.add(k); changed.add(k); }
         if (!Number.isInteger(n)) err(where, `add ${k} needs a whole number`);
       }
@@ -114,6 +118,14 @@ export function validate(story: Story): string[] {
     checkCond(`quest ${q.id}`, q.unlock_when);
     if (q.on_done) checkEffects(`quest ${q.id} on_done`, q.on_done);
     if (q.on_fail) checkEffects(`quest ${q.id} on_fail`, q.on_fail);
+    if (q.main && !q.goals?.length) err(`quest ${q.id}`, 'a main quest needs goals');
+    if (q.main && q.unlock_when) err(`quest ${q.id}`, 'a main quest is active from the start, so it takes no unlock_when');
+    dup(`quest ${q.id} goals`, (q.goals ?? []).map((g) => g.id));
+    (q.goals ?? []).forEach((g, i) => {
+      if (!g.text?.trim()) err(`quest ${q.id} goal ${g.id}`, 'needs text');
+      if (i === 0 && g.when) err(`quest ${q.id} goal ${g.id}`, 'the first goal takes no when, so the quest always has a goal');
+      checkCond(`quest ${q.id} goal ${g.id}`, g.when);
+    });
   }
   for (const cs of story.cutscenes) {
     checkCond(`cutscene ${cs.id}`, cs.when);
@@ -135,6 +147,6 @@ export function validate(story: Story): string[] {
   }
 
   for (const id of Object.keys(story.flags)) if (!used.has(id)) err(`flag ${id}`, 'no choice, quest, cutscene or map uses it');
-  for (const [id, where] of tested) if (!changed.has(id)) err(where, `tests flag "${id}", but no effect ever changes it`);
+  for (const [id, where] of tested) if (!changed.has(id) && !(id in field && !(id in story.flags))) err(where, `tests flag "${id}", but no effect ever changes it`);
   return errors;
 }

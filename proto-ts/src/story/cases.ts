@@ -1,4 +1,4 @@
-import { choose, fire, newState, offered, optionsFor, apply } from './engine';
+import { choose, currentGoal, fire, newState, offered, optionsFor, apply } from './engine';
 import type { QuestStatus, Story, StoryState, TriggerEvent, Value } from './types';
 
 export interface StoryCase {
@@ -25,6 +25,8 @@ export interface StoryCase {
     offers?: string[];
     battles?: string[];
     map_actions?: string[];
+    /** quest id -> the id of its current goal. */
+    goals?: Record<string, string>;
     error?: string;
   };
 }
@@ -87,5 +89,10 @@ export function runCase(story: Story, c: StoryCase): string[] {
   if (t.offers) eq('offers', state.offers, t.offers);
   if (t.battles) eq('battles', state.battles, t.battles);
   if (t.map_actions) eq('map actions', state.mapActions, t.map_actions);
+  for (const [id, want] of Object.entries(t.goals ?? {})) {
+    const q = story.quests.find((x) => x.id === id);
+    if (!q) problems.push(`goal of ${id}: no such quest`);
+    else eq(`goal of ${id}`, currentGoal(q, state)?.id ?? null, want);
+  }
   return problems;
 }

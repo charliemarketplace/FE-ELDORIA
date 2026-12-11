@@ -2,16 +2,23 @@
  * Pure helpers for the journal and log windows: quest lists, branch notes that apply now,
  * choices made, NPC standing words and log rows. No DOM.
  */
+import { currentGoal } from '../story/engine';
 import type { Quest, QuestStatus, Story, Value } from '../story/types';
 import type { GameState } from './types';
 
 export type ShownStatus = Exclude<QuestStatus, 'hidden'>;
 export type QuestGroups = Record<ShownStatus, Quest[]>;
 
-/** Quests the player may see, grouped by status. Key order is the display order: active first. Hidden quests never appear. */
+/** The main story quests the player may see (main: true in quests.yaml), shown above the side stories. */
+export function mainQuests(story: Story, state: GameState): Quest[] {
+  return story.quests.filter((q) => q.main && (state.story.quests[q.id] ?? 'hidden') !== 'hidden');
+}
+
+/** Side stories the player may see, grouped by status. Key order is the display order: active first. Hidden and main quests never appear. */
 export function questsByStatus(story: Story, state: GameState): QuestGroups {
   const out: QuestGroups = { active: [], available: [], done: [], failed: [] };
   for (const q of story.quests) {
+    if (q.main) continue;
     const st = state.story.quests[q.id] ?? 'hidden';
     if (st !== 'hidden') out[st].push(q);
   }
@@ -25,6 +32,10 @@ export interface QuestLine {
   summary: string;
   /** Branch notes that apply now, in plain words. */
   notes: string[];
+  /** The main story. */
+  main: boolean;
+  /** The current goal in plain words, for a quest with goals. */
+  goal?: string;
 }
 
 /** "flag is value:" / "flag is N or more:" / "flag is N or less:" at the start of a branch note. */
@@ -48,7 +59,8 @@ export function questLine(quest: Quest, state: GameState): QuestLine {
     else ok = have === want;
     if (ok) notes.push(capitalize(text));
   }
-  return { id: quest.id, title: quest.title, status: state.story.quests[quest.id] ?? 'hidden', summary: quest.summary, notes };
+  const goal = currentGoal(quest, state.story)?.text;
+  return { id: quest.id, title: quest.title, status: state.story.quests[quest.id] ?? 'hidden', summary: quest.summary, notes, main: !!quest.main, ...(goal ? { goal } : {}) };
 }
 
 function parseValue(s: string): Value {

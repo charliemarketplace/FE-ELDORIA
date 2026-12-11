@@ -1,0 +1,85 @@
+# Given / when / then tests for the main quest's goals. See choice-effects.yaml for the format.
+# then.goals: { quest_id: goal_id } is the goal the journal shows for that quest.
+# ford_cleared is a field flag (world/flags.yaml): the Gravewatch Ford battle sets it.
+
+tests:
+
+  - name: "A new game starts the main quest at Saldana's market dispute"
+    then:
+      quests: { main_story: active }
+      goals: { main_story: meet_saldana }
+
+  - name: "Asking for time sends the party to search the forge"
+    when:
+      - choose: market_dispute.investigate
+    then:
+      goals: { main_story: search_forge }
+
+  - name: "With the contract found, the goal is to show it to Saldana"
+    when:
+      - choose: market_dispute.investigate
+      - quest: { theodogre_forge: done }
+    then:
+      goals: { main_story: show_contract }
+
+  - name: "Running out of time at the forge sends the party back to Saldana's choice"
+    when:
+      - choose: market_dispute.investigate
+      - quest: { theodogre_forge: failed }
+    then:
+      goals: { main_story: search_forge }
+      options: { market_dispute: [second_witness, stay_out] }
+
+  - name: "After the zone of truth, the goal is the honor duel"
+    when:
+      - choose: market_dispute.second_witness
+    then:
+      goals: { main_story: honor_duel }
+
+  - name: "Winning the duel points the party to Gravewatch Ford"
+    when:
+      - choose: market_dispute.second_witness
+      - choose: duel_terms.match_wager
+      - event: { map: market_duel, on: battle_won }
+    then:
+      flags: { duel_result: won }
+      goals: { main_story: to_the_ford }
+
+  - name: "Losing the duel also points the party to Gravewatch Ford"
+    when:
+      - choose: market_dispute.second_witness
+      - choose: duel_terms.refuse_exemption
+      - event: { map: market_duel, on: battle_lost }
+    then:
+      goals: { main_story: to_the_ford }
+
+  - name: "Walking away from the dispute points the party to Gravewatch Ford"
+    when:
+      - choose: market_dispute.stay_out
+    then:
+      goals: { main_story: to_the_ford }
+
+  - name: "Clearing the ford before the market keeps the market goal"
+    given: { flags: { ford_cleared: true } }
+    then:
+      goals: { main_story: meet_saldana }
+
+  - name: "With the ford clear, the goal is Saldana's job offer"
+    given: { flags: { duel_result: won, theodogre_case: witnessed, ford_cleared: true } }
+    then:
+      offered: [saldana_job]
+      goals: { main_story: answer_saldana }
+
+  - name: "Asking Saldana for more time keeps the job goal"
+    given: { flags: { duel_result: lost, theodogre_case: witnessed, ford_cleared: true } }
+    when:
+      - choose: saldana_job.wait
+    then:
+      goals: { main_story: answer_saldana }
+
+  - name: "Answering Saldana after the ford ends the chapter"
+    given: { flags: { theodogre_case: walked_free, ford_cleared: true } }
+    when:
+      - choose: saldana_job.refuse
+    then:
+      goals: { main_story: chapter_done }

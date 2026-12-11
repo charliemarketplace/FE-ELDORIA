@@ -4,6 +4,8 @@ import type {
   Condition,
   Effect,
   MapTrigger,
+  Quest,
+  QuestGoal,
   QuestStatus,
   Story,
   StoryState,
@@ -66,11 +68,30 @@ export function apply(story: Story, state: StoryState, effects: Effect[], d20: D
   refreshQuests(story, state);
 }
 
-/** Hidden quests whose unlock condition now holds become available. */
+/** Hidden main quests become active. Hidden quests whose unlock condition now holds become available. */
 export function refreshQuests(story: Story, state: StoryState): void {
   for (const q of story.quests) {
-    if (state.quests[q.id] === 'hidden' && q.unlock_when && test(q.unlock_when, state)) state.quests[q.id] = 'available';
+    if (state.quests[q.id] !== 'hidden') continue;
+    if (q.main) state.quests[q.id] = 'active';
+    else if (q.unlock_when && test(q.unlock_when, state)) state.quests[q.id] = 'available';
   }
+}
+
+/**
+ * For a state from an older save: flags and quests added to the story since get their defaults
+ * (a missing main quest becomes active), then quests refresh.
+ */
+export function fillDefaults(story: Story, state: StoryState): void {
+  for (const [id, def] of Object.entries(story.flags)) if (!(id in state.flags)) state.flags[id] = def.default;
+  for (const q of story.quests) if (!(q.id in state.quests)) state.quests[q.id] = 'hidden';
+  refreshQuests(story, state);
+}
+
+/** The quest's current goal: the last goal in story order whose `when` holds. */
+export function currentGoal(quest: Quest, state: StoryState): QuestGoal | undefined {
+  let goal: QuestGoal | undefined;
+  for (const g of quest.goals ?? []) if (test(g.when, state)) goal = g;
+  return goal;
 }
 
 export function offered(choice: Choice, state: StoryState): boolean {

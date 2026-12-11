@@ -79,10 +79,22 @@ export interface ChoicesFile {
   choices: Choice[];
 }
 
+/** One step of a quest, in plain words. The journal shows the last goal in the list whose `when` holds. */
+export interface QuestGoal {
+  id: string;
+  /** Leave out for the first goal, so the quest always has one. */
+  when?: Condition;
+  text: string;
+}
+
 export interface Quest {
   id: string;
   title: string;
   source: string;
+  /** The main story. It is never hidden: it is active from a new game on, and the journal shows it first. */
+  main?: boolean;
+  /** Steps in story order. The current goal is the last one whose `when` holds. */
+  goals?: QuestGoal[];
   /** A hidden quest becomes available when this holds. */
   unlock_when?: Condition;
   summary: string;

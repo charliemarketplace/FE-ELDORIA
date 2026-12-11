@@ -14,7 +14,7 @@ import { WorldScene, type WorldHooks } from './game/WorldScene';
 import { DEFAULT_SEED, isFight, newBattle } from './scenario';
 import type { Battle, Outcome } from './rules/battle';
 import { buildStory } from './story/load';
-import { fire, refreshQuests } from './story/engine';
+import { fillDefaults, fire } from './story/engine';
 import { ensureWorldFlags, loadWorld, withWorldFlags } from './world/load';
 import { afterBattle, spawnPos } from './world/field';
 import { autoBattle } from './rules/ai';
@@ -252,12 +252,8 @@ function boot(): void {
     }
   };
 
-  /** Story flags and quests added since the save was made get their defaults. */
-  const fillStoryDefaults = (st: GameState): void => {
-    for (const [id, def] of Object.entries(story.flags)) if (!(id in st.story.flags)) st.story.flags[id] = def.default;
-    for (const q of story.quests) if (!(q.id in st.story.quests)) st.story.quests[q.id] = 'hidden';
-    refreshQuests(story, st.story);
-  };
+  /** Story flags and quests added since the save was made get their defaults; a missing main quest becomes active. */
+  const fillStoryDefaults = (st: GameState): void => fillDefaults(story, st.story);
 
   const begin = (state: GameState, loaded: boolean): void => {
     const s = new Session(state, story);

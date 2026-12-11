@@ -1,7 +1,7 @@
 /**
  * Quest journal: tabs Quests, Choices made, People. Redraws when the session changes.
  */
-import { choicesMade, questLine, questsByStatus, standingRows, type ShownStatus, type StandingWord } from '../rpg/journal';
+import { choicesMade, mainQuests, questLine, questsByStatus, standingRows, type ShownStatus, type StandingWord } from '../rpg/journal';
 import { placeName } from '../rpg/save';
 import type { Session } from '../rpg/session';
 import { h, openWindow, type Host } from './dom';
@@ -39,13 +39,38 @@ export function openJournal(host: Host, session: Session, opts: JournalOpts = {}
   const panel = h('div.tab-panel', { role: 'tabpanel', 'data-testid': 'journal-panel' });
   body.before(tabs);
 
+  /** The main story on top: title, current goal, then the summary and notes. */
+  const mainSection = (): HTMLElement | null => {
+    const mains = mainQuests(session.story, session.state);
+    if (!mains.length) return null;
+    return h(
+      'section.quest-group.main-story',
+      { 'data-testid': 'journal-main' },
+      h('h3', {}, 'Main story'),
+      ...mains.map((q) => {
+        const line = questLine(q, session.state);
+        const open = line.status === 'active' || line.status === 'available';
+        return h(
+          'article.quest.q-main',
+          { 'data-testid': `quest-${q.id}` },
+          h('h4', {}, h('span.q-icon', { 'aria-hidden': 'true' }, '★'), ' ', line.title),
+          line.goal ? h('p.q-goal', { 'data-testid': 'main-goal' }, h('strong', {}, 'Goal: '), line.goal) : null,
+          h('p.q-summary', {}, line.summary),
+          line.notes.length && open ? h('ul.q-notes', {}, ...line.notes.map((n) => h('li', {}, n))) : null,
+        );
+      }),
+    );
+  };
+
   const quests = (): HTMLElement => {
     const groups = questsByStatus(session.story, session.state);
     const all = Object.values(groups).flat();
-    if (!all.length) return h('p.empty-note', {}, 'No quests yet. Talk to people and read the guild board.');
+    const main = mainSection();
+    if (!all.length && !main) return h('p.empty-note', {}, 'No quests yet. Talk to people and read the guild board.');
     return h(
       'div.quest-groups',
       {},
+      main,
       ...(Object.keys(groups) as ShownStatus[])
         .filter((st) => groups[st].length)
         .map((st) =>

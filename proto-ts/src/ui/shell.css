@@ -171,6 +171,10 @@ body.hc .menu-win, body.hc .tile { background: #000; border-color: #fff; }
 .quest h4 { margin: 0 0 4px; font-size: 1.05em; }
 .quest p { margin: 0; line-height: 1.4; }
 .q-notes { margin: 6px 0 0; padding-left: 1.2em; color: var(--dim); font-size: .92em; line-height: 1.4; }
+.quest.q-main { border-left-color: var(--gold); }
+.quest .q-goal { margin: 2px 0 6px; padding: 6px 8px; background: var(--panel); border-radius: 8px; }
+.quest .q-goal strong { color: var(--gold); }
+.quest .q-summary { color: var(--dim); font-size: .95em; }
 .q-active { border-left-color: var(--gold); }
 .q-active .q-icon { color: var(--gold); }
 .q-available { border-left-color: var(--accent); }
