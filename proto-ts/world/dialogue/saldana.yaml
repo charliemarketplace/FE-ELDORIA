@@ -1,0 +1,83 @@
+# Dialogue tree. See the note at the top of veras.yaml.
+id: saldana
+npc: saldana
+nodes:
+  - id: dispute
+    root: true
+    when: { flag: theodogre_case, in: [open, investigating] }
+    lines:
+      - { text: "I am Saldana, master of this guild. You arrive on a busy day.", when: { memory: met, is: 0 } }
+      - "Veras accuses Theodogre of cheating. Under our law, an accusation needs a second witness."
+      - { text: "You asked for time. Has your search found anything?", when: { flag: theodogre_case, is: investigating } }
+    choice: market_dispute
+    after:
+      second_witness: { goto: witness_after, standing: 1 }
+      present_evidence: { goto: witness_after, standing: 2 }
+      investigate: { goto: investigate_after }
+      stay_out: { goto: stay_out_after, standing: -1 }
+    options:
+      - { text: "Let us think about it.", end: true }
+
+  - id: duel
+    root: true
+    when: { all: [ { flag: theodogre_case, is: witnessed }, { flag: duel_result, is: none } ] }
+    lines:
+      - "The truth is out. Now the duel needs its terms."
+      - "The Haterades stand with Theodogre. Answer their offer."
+    choice: duel_terms
+    after:
+      refuse_exemption: { standing: -1, end: true }
+      _: { end: true }
+    options:
+      - { text: "Not yet.", end: true }
+
+  - id: job
+    root: true
+    when:
+      all:
+        - { flag: saldana_job, in: [open, waiting] }
+        - any: [ { flag: duel_result, not: none }, { flag: theodogre_case, is: walked_free } ]
+    lines:
+      - "Eldoria needs order, and order needs hands. I have work for you."
+    choice: saldana_job
+    after:
+      agree_vanguard: { standing: 1, end: true }
+      refuse: { standing: -1, end: true }
+      _: { end: true }
+    options:
+      - { text: "Not yet.", end: true }
+
+  - id: rushed
+    root: true
+    once: true
+    when: { flag: lost_boy, is: rushed }
+    lines:
+      - "I hear you promised that boy a rescue at the old fortress."
+      - "Rank F parties do not take rank C quests. Come back alive, and we will talk about rules."
+    options:
+      - { text: "We will.", end: true }
+
+  - id: hello
+    root: true
+    lines:
+      - { text: "I am Saldana, master of this guild. Eldoria keeps its laws. So will you.", when: { memory: met, is: 0 } }
+      - "Stay out of trouble. If you can't, bring witnesses."
+      - { text: "The ford is clear, I hear. Good work.", when: { flag: ford_cleared, is: true } }
+    options:
+      - { text: "Goodbye.", end: true }
+
+  - id: witness_after
+    lines:
+      - "Then the law is satisfied. Stand back while I cast."
+    options:
+      - { text: "Go on.", end: true }
+
+  - id: investigate_after
+    lines:
+      - "You have until sundown. Look closely at his forge."
+    options:
+      - { text: "We'll be back.", end: true }
+
+  - id: stay_out_after
+    lines:
+      - "Then nobody speaks, and Theodogre goes free. Remember this day."

@@ -1,0 +1,5 @@
+# Story flags that only the field uses. Same format as story/flags.yaml.
+# The loader merges them into the story flags.
+flags:
+  ford_cleared:      { type: bool, default: false, about: "The party won the fight at Gravewatch Ford. The road north is open." }
+  north_road_chest:  { type: bool, default: false, about: "The party opened the chest by the North Road." }

@@ -1,0 +1,61 @@
+# Field map. Legend: . grass  = road  , floor  # wall  ~ water  T tree  H building  D door  B bridge  s shrub
+# Grass, road, floor, door and bridge can be walked on. x counts columns from 0 (left), y rows from 0 (top).
+# npcs: npc is an id from world/npcs.yaml; when is a story condition (story/README.md).
+# objects: sign (text), chest (flag, loot), shrine (ref: respec view), shop (ref: shop id), camp.
+id: eldoria_market
+title: "Eldoria Market"
+tiles:
+  - "TTTTTTTTTTTTTTT==TTT"
+  - "THHHHHHHT.....,==.sT"
+  - "THHHHHHHT.,,,,,==..T"
+  - "THHHDHHHs.,,,,,==..T"
+  - "T,,,,,,,,,,,,,,==..T"
+  - "T,,,,,,,,,,,,,,,,,.T"
+  - "T.HH,,,,,~~,,,,HH..T"
+  - "T.HH,,,,,~~,,,,HH..T"
+  - "T.,,,,,,,,,,,,,,,,.T"
+  - "T.s,,,,,,,,,,,,,,s.T"
+  - "T..,,,,,,,,,,,,,,..T"
+  - "T........==........T"
+  - "Ts.......==.......sT"
+  - "T........==........T"
+  - "TTTTTTTTT##TTTTTTTTT"
+spawns:
+  - { id: start, x: 10, y: 12, facing: up }
+  - { id: from_north_road, x: 15, y: 1, facing: down }
+exits:
+  - { id: north_road_w, x: 15, y: 0, to: north_road, spawn: from_market }
+  - { id: north_road_e, x: 16, y: 0, to: north_road, spawn: from_market }
+npcs:
+  - { id: veras, npc: veras, x: 14, y: 7, facing: left }
+  - { id: theodogre, npc: theodogre, x: 4, y: 7, facing: right }
+  - { id: saldana, npc: saldana, x: 5, y: 4, facing: down }
+  - { id: lost_boy, npc: lost_boy, x: 7, y: 10, facing: down }
+  - { id: tamsin, npc: tamsin, x: 12, y: 10, facing: left, when: { party_has: "mode:custom" } }
+  - { id: gorza, npc: gorza, x: 13, y: 10, facing: left, when: { party_has: "mode:custom" } }
+objects:
+  - id: veras_counter
+    kind: shop
+    name: "Veras's stall"
+    x: 14
+    y: 6
+    ref: veras_wares
+  - id: notice_board
+    kind: sign
+    name: "Notice board"
+    x: 12
+    y: 4
+    text: "GUILD NOTICES. Gravewatch Ford: ghouls on the north road. Rank F parties welcome. Report to Saldana first."
+  - id: shrine
+    kind: shrine
+    name: "Shrine of Second Paths"
+    x: 18
+    y: 9
+    ref: shrine
+  - id: gate_sign
+    kind: sign
+    name: "South gate"
+    x: 11
+    y: 13
+    text: "SOUTH GATE. Closed by order of the guild. Travellers, take the north road."
+triggers: []

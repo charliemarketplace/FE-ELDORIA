@@ -1,0 +1,64 @@
+# Dialogue tree. See the note at the top of veras.yaml. Tamsin shows only in custom party mode.
+id: tamsin
+npc: tamsin
+nodes:
+  - id: hostile
+    root: true
+    when: { flag: haterades_attitude, is: hostile }
+    lines:
+      - "After what you did, you'd better watch your back."
+    options:
+      - { text: "Noted.", end: true }
+
+  - id: friendly
+    root: true
+    when: { flag: haterades_attitude, is: friendly }
+    lines:
+      - "...Thanks. For before. Don't make it weird."
+    options:
+      - { text: "Too late.", standing: 1, end: true }
+
+  - id: market_first
+    root: true
+    when: { all: [ { here: eldoria_market }, { memory: met, is: 0 } ] }
+    lines:
+      - "Look, the new crew. Matching boots and everything."
+      - "The Haterades were here first. Stay out of our way."
+    options:
+      - { text: "We'll see.", end: true }
+      - { text: "Nice sash.", standing: 1, end: true }
+      - { text: "Get out of our way.", standing: -1, end: true }
+
+  - id: road_followed
+    root: true
+    when: { all: [ { here: north_road }, { memory: lastPlace, is: eldoria_market } ] }
+    lines:
+      - "Following us from the market? Cute."
+      - { text: "We beat you once. We can do it again.", when: { flag: duel_result, is: won } }
+      - "The ford is ours, if the ghouls leave anything."
+    options:
+      - { text: "Race you there.", standing: 1, end: true }
+      - { text: "Whatever you say.", end: true }
+
+  - id: road_first
+    root: true
+    when: { here: north_road }
+    lines:
+      - "Out of the way, newbies. Real adventurers are walking."
+    options:
+      - { text: "After you.", end: true }
+
+  - id: duel_won
+    root: true
+    when: { flag: duel_result, is: won }
+    lines:
+      - "Lucky swing in the market. Next time we won't go easy."
+    options:
+      - { text: "Sure you won't.", end: true }
+
+  - id: hello
+    root: true
+    lines:
+      - "You again. Don't you have a quest?"
+    options:
+      - { text: "Goodbye.", end: true }

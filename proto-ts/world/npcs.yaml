@@ -1,0 +1,45 @@
+# Recurring NPCs. Memory (times met, standing, last place) is kept per id, so it follows
+# an NPC from map to map. shape: circle, diamond, square or hex.
+npcs:
+  - id: veras
+    name: Veras
+    look: { color: "#d9a441", shape: circle }
+    home: eldoria_market
+    bio: "A market trader with a loud stall and a long memory. Sells rope, oil and potions."
+    codex: person.veras
+  - id: theodogre
+    name: Theodogre
+    look: { color: "#b5381f", shape: square }
+    home: eldoria_market
+    bio: "The market smith. His prices are high and his forge smells of sulfur."
+    codex: person.theodogre
+  - id: saldana
+    name: Saldana
+    look: { color: "#7a4fd1", shape: hex }
+    home: eldoria_market
+    bio: "Master of the Eldoria guild. She judges disputes in the market by the city's law."
+    codex: person.saldana
+  - id: lost_boy
+    name: Lost boy
+    look: { color: "#6fb7ff", shape: circle }
+    home: eldoria_market
+    bio: "A small boy who walks the market looking for his mother."
+    codex: person.lost-boy
+  - id: oswin
+    name: Brother Oswin
+    look: { color: "#e8e2c8", shape: diamond }
+    home: north_road
+    bio: "A travelling pilgrim who prays for the dead at Gravewatch Ford."
+    codex: person.oswin
+  - id: tamsin
+    name: Tamsin
+    look: { color: "#9be22d", shape: diamond }
+    home: eldoria_market
+    bio: "Leader of the Haterades. Sharp tongue, sharper plans. A rival guild party."
+    codex: person.tamsin
+  - id: gorza
+    name: Gorza
+    look: { color: "#9be22d", shape: square }
+    home: eldoria_market
+    bio: "The Haterades' biggest fighter. Likes a brawl more than a meal, and likes meals a lot."
+    codex: person.gorza

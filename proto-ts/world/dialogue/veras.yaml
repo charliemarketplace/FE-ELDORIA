@@ -1,0 +1,138 @@
+# Dialogue tree. A talk starts at the first node with root: true whose `when` holds.
+# Extra conditions: { memory: met|standing|lastPlace, ... }, { here: map_id }, { seen: node_id }.
+# met and lastPlace are as they were before this talk. {name} and {lastPlace} fill in.
+id: veras
+npc: veras
+nodes:
+  # --- At the camp by Gravewatch Ford, after the fight ---
+  - id: camp_never_met
+    root: true
+    when: { all: [ { here: gravewatch_approach }, { memory: met, is: 0 } ] }
+    lines:
+      - "We haven't met, but I know who cleared the ford. Everyone on the road does."
+      - "Veras, trader. I follow brave people. Brave people buy potions."
+    options:
+      - { text: "Show us your wares.", opens: { shop: veras_wares } }
+      - { text: "Good to meet you.", standing: 1, end: true }
+
+  - id: camp_walked
+    root: true
+    when: { all: [ { here: gravewatch_approach }, { flag: theodogre_case, is: walked_free } ] }
+    lines:
+      - "Oh. The ones who walked away in the market."
+      - "Trade is trade. My prices are the same for everyone. Even you."
+    options:
+      - { text: "Show us your wares.", opens: { shop: veras_wares } }
+      - id: sorry
+        text: "We should have helped you. We're sorry."
+        once: true
+        standing: 1
+        goto: camp_sorry
+      - { text: "Goodbye.", end: true }
+
+  - id: camp_helped
+    root: true
+    when:
+      all:
+        - { here: gravewatch_approach }
+        - any: [ { flag: theodogre_case, is: witnessed }, { flag: veras_relation, gte: 1 } ]
+    lines:
+      - "My friends from the market! You stood up for me when nobody else would."
+      - "I kept the fire going for you. Sit, warm your hands."
+      - { text: "For you, the tea is free. So is the second cup.", when: { memory: standing, gte: 2 } }
+    options:
+      - { text: "Show us your wares.", opens: { shop: veras_wares } }
+      - { text: "How is the market?", goto: market_news }
+      - { text: "Thanks, Veras.", standing: 1, end: true }
+
+  - id: camp_hello
+    root: true
+    when: { here: gravewatch_approach }
+    lines:
+      - "We met at {lastPlace}, didn't we? Good to see a known face out here."
+      - "The road is quiet now the ford is clear. Quiet roads are good for trade."
+    options:
+      - { text: "Show us your wares.", opens: { shop: veras_wares } }
+      - { text: "Goodbye.", end: true }
+
+  # --- In the market ---
+  - id: axe_offer
+    root: true
+    when: { flag: theodogre_axe, is: held }
+    lines:
+      - "Is that Theodogre's axe? Devil steel or not, I can sell it."
+      - "I'll pay you 125 gold, today, no questions."
+    choice: axe_sale
+    after:
+      first_offer: { standing: 1, end: true }
+      appraise: { end: true }
+      keep_axe: { end: true }
+      give_to_saldana: { standing: -1, end: true }
+    options:
+      - { text: "Let us think about it.", end: true }
+
+  - id: market_first
+    root: true
+    once: true
+    when: { memory: met, is: 0 }
+    lines:
+      - "Welcome, welcome! Veras's Wares: rope, oil, potions, and free advice."
+      - "The advice is worth what you pay for it."
+    options:
+      - { text: "Show us your wares.", opens: { shop: veras_wares } }
+      - { text: "Any trouble in the market?", goto: smith_talk, when: { flag: theodogre_case, in: [open, investigating] } }
+      - { text: "Goodbye.", end: true }
+
+  - id: market_walked
+    root: true
+    when: { flag: theodogre_case, is: walked_free }
+    lines:
+      - "I closed early yesterday. Some people saw a cheat and said nothing."
+      - "Still, gold is gold. Buy something."
+    options:
+      - { text: "Show us your wares.", opens: { shop: veras_wares } }
+      - { text: "Goodbye.", end: true }
+
+  - id: market_back_from_ford
+    root: true
+    when: { memory: lastPlace, is: gravewatch_approach }
+    lines:
+      - "Back from the ford, and in one piece! My fire out there is still warm, I hope."
+    options:
+      - { text: "Show us your wares.", opens: { shop: veras_wares } }
+      - { text: "Goodbye.", end: true }
+
+  - id: market_hello
+    root: true
+    lines:
+      - "Back again? Good. Have a look around."
+      - { text: "You're my favourite customers. Don't tell the others.", when: { memory: standing, gte: 2 } }
+      - { text: "I watch my purse when you're near.", when: { memory: standing, lte: -1 } }
+    options:
+      - { text: "Show us your wares.", opens: { shop: veras_wares } }
+      - { text: "What about the smith?", goto: smith_talk, when: { flag: theodogre_case, in: [open, investigating] } }
+      - { text: "Goodbye.", end: true }
+
+  # --- Shared nodes ---
+  - id: smith_talk
+    lines:
+      - "Theodogre charges double, and his steel smells of sulfur."
+      - "I asked Saldana for justice. But the law needs a second witness, and nobody will speak."
+    options:
+      - { text: "We'll talk to Saldana.", standing: 1, end: true }
+      - { text: "That's not our business.", end: true }
+
+  - id: market_news
+    lines:
+      - "Busy. People ask about the ford, and I tell them it was you."
+      - "Good stories sell potions."
+    options:
+      - { text: "Show us your wares.", opens: { shop: veras_wares } }
+      - { text: "Goodbye.", end: true }
+
+  - id: camp_sorry
+    lines:
+      - "Hm. Sorry doesn't fill a stall. But it helps a little."
+    options:
+      - { text: "Show us your wares.", opens: { shop: veras_wares } }
+      - { text: "Goodbye.", end: true }

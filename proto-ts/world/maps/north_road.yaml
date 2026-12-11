@@ -1,0 +1,51 @@
+# Field map. Legend: . grass  = road  , floor  # wall  ~ water  T tree  H building  D door  B bridge  s shrub
+id: north_road
+title: "North Road"
+tiles:
+  - "TTTTTT==TTTTTT"
+  - "TT....==...sTT"
+  - "T.....==.....T"
+  - "T..s..==..T..T"
+  - "T.....==.....T"
+  - "TT....==....TT"
+  - "T...,,==,,...T"
+  - "T...,,==,,...T"
+  - "T.....==..s..T"
+  - "TT....==.....T"
+  - "T~~~~~BB~~~~~T"
+  - "T.....==.....T"
+  - "T..s..==..T..T"
+  - "T.....==.....T"
+  - "TT....==....TT"
+  - "TTTTTT==TTTTTT"
+spawns:
+  - { id: from_market, x: 6, y: 14, facing: up }
+  - { id: from_approach, x: 6, y: 1, facing: down }
+exits:
+  - { id: market_w, x: 6, y: 15, to: eldoria_market, spawn: from_north_road }
+  - { id: market_e, x: 7, y: 15, to: eldoria_market, spawn: from_north_road }
+  - { id: approach_w, x: 6, y: 0, to: gravewatch_approach, spawn: from_north_road }
+  - { id: approach_e, x: 7, y: 0, to: gravewatch_approach, spawn: from_north_road }
+npcs:
+  - { id: oswin, npc: oswin, x: 9, y: 4, facing: left, wander: 2 }
+  - { id: tamsin, npc: tamsin, x: 9, y: 7, facing: left, when: { party_has: "mode:custom" } }
+objects:
+  - id: camp
+    kind: camp
+    name: "Campfire"
+    x: 4
+    y: 7
+  - id: road_chest
+    kind: chest
+    name: "Old chest"
+    x: 12
+    y: 2
+    flag: north_road_chest
+    loot: { gold: 40, items: { potionCureLight: 1 } }
+  - id: road_sign
+    kind: sign
+    name: "Signpost"
+    x: 8
+    y: 13
+    text: "NORTH: Gravewatch Ford. SOUTH: Eldoria. The stream bridge is sound."
+triggers: []

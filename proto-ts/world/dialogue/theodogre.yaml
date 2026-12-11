@@ -1,0 +1,49 @@
+# Dialogue tree. See the note at the top of veras.yaml.
+id: theodogre
+npc: theodogre
+nodes:
+  - id: walked
+    root: true
+    when: { flag: theodogre_case, is: walked_free }
+    lines:
+      - "Smart folk. You know when to keep your noses out of a smith's business."
+      - { text: "Come by the forge some time. I give friends a fair price.", when: { memory: standing, gte: 0 } }
+    options:
+      - { text: "We're not your friends.", standing: -1, end: true }
+      - { text: "Maybe.", standing: 1, end: true }
+
+  - id: witnessed
+    root: true
+    when: { flag: theodogre_case, is: witnessed }
+    lines:
+      - "You stood against me. Fine. Steel remembers."
+    options:
+      - { text: "So does the law.", end: true }
+
+  - id: investigating
+    root: true
+    when: { flag: theodogre_case, is: investigating }
+    lines:
+      - "Why are you poking around my forge? Buy something or move along."
+    options:
+      - { text: "Just looking.", end: true }
+
+  - id: first
+    root: true
+    when: { memory: met, is: 0 }
+    lines:
+      - "Theodogre. Best smith in Eldoria. My prices are fair, whatever the merchant says."
+    options:
+      - { text: "Why does your forge smell of sulfur?", standing: -1, goto: sulfur }
+      - { text: "Good day.", end: true }
+
+  - id: hello
+    root: true
+    lines:
+      - "Need a blade sharpened? Come back when I'm not busy."
+    options:
+      - { text: "Goodbye.", end: true }
+
+  - id: sulfur
+    lines:
+      - "Coal smells, friend. All coal. Run along."
