@@ -14,6 +14,15 @@ npm test           # rules tests, under 1 second
 npm run build      # static site in dist/
 ```
 
+## New game
+
+1. Title, then New game. Two choices: make your own party (the default; the Haterades are your rivals) or play as the 7 premade Haterades.
+2. Your own party: pick 4 of the 12 pixel figures and type a name for each. The figure sets the race. "Pick for me" fills the empty heroes.
+3. Training at the ford: you command 4 Haterades against 3 fire beetles, with or without hints. You can skip it.
+4. Each hero picks a class (any of 9), then levels up from 1 to 3 with a feat pick at each new feat. Then your party sets out from the market.
+
+A reload during these steps goes back to the same step. Decisions D-240 to D-242 in `docs/decisions.md`.
+
 ## How to play
 
 - Each turn follows D&D 3.5e: a move action and a standard action, or a full-round action. The HUD shows what is left.
@@ -61,6 +70,7 @@ Stats: `src/data/haterades-l3.json` comes from `roll20/npcs/build.py` in dnd-eld
 - `tests/layout.test.ts`: desktop, portrait and landscape layouts; squares at least 44 px on a phone at the start of a turn.
 - `tests/house-rules.test.ts`: one test for each house rule in `src/rules/houseRules.ts`.
 - `tests/mummy.test.ts`: DR, fire vulnerability, despair (and a wall blocking it), the mummy's guard AI, the AI's flask throw, the fight order, and a balance band over 20 seeded mummy fights.
+- `tests/prologue.test.ts`: the 12 figures, the training party and fight, a legal level-3 hero from a figure and class, one story role each, the switch to your own party, and saves with and without the opening.
 - `tests/golden.test.ts`: seed 20261211 plays a full AI-vs-AI fight and must end in the recorded state hash.
 
 `npx vite-node scripts/simulate.ts [seed] [ghouls|mummy]` prints a full fight log. `npx vite-node scripts/balance.ts [seeds]` prints win counts and Haterades down for each fight.

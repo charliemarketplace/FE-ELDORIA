@@ -911,6 +911,15 @@ const SUGGESTED: Array<Omit<NewCharOpts, 'method'> & { role: PartyRole }> = [
   { name: 'Hild Stonebrow', race: 'dwarf', cls: 'cleric', role: 'healer', base: { str: 14, dex: 10, con: 13, int: 8, wis: 16, cha: 10 } },
 ];
 
+/**
+ * Scores for a new hero of this race and class: the suggested party's own scores when one of them has the same race and
+ * class (so the suggested party plays as it was balanced, D-012), otherwise suggestedScores for the class.
+ */
+export function suggestedBase(race: RaceId, cls: ClassId): Abilities {
+  const s = SUGGESTED.find((o) => o.race === race && o.cls === cls);
+  return s ? { ...s.base } : suggestedScores(cls);
+}
+
 /** Four sensible level-3 heroes, one per story role, each inside the 25-point budget. */
 export function suggestedParty(): Character[] {
   return SUGGESTED.map((o) => newCharacter({ ...o, method: 'pointBuy' }));

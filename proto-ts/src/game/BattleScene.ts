@@ -3,7 +3,7 @@ import { takeAiTurn } from '../rules/ai';
 import { AttackResult, Battle, BattleEvent, Command, Outcome, SPELLS } from '../rules/battle';
 import { distanceFeet, key, lineOfSight, Pos, Reach, samePos } from '../rules/grid';
 import { Attack, SpellId, Unit } from '../rules/units';
-import { HATERADE_GREEN, makeHeroTexture, makeTerrainTextures, makeUnitTexture } from './art';
+import { HATERADE_GREEN, makeFigureTexture, makeHeroTexture, makeTerrainTextures, makeUnitTexture } from './art';
 import { clampScroll as clampAxis, COMMANDS, deskHud, flagSquares, frameUnits, phoneHud, type PhoneHud } from './battleUx';
 import { Layout, TILE } from './layout';
 import { FIGHTS, FightId, newBattle, nextFight } from '../scenario';
@@ -77,7 +77,7 @@ export interface BattleInit {
   leftHand?: boolean;
   sideName?: string;
   /** Optional: each hero's token look by unit id (Character.look), drawn when the hero has no art. */
-  looks?: Record<string, { color: string; shape: string }>;
+  looks?: Record<string, { color: string; shape: string; sprite?: string }>;
 }
 
 export class BattleScene extends Phaser.Scene {
@@ -120,7 +120,7 @@ export class BattleScene extends Phaser.Scene {
   private drag: { x: number; y: number; sx: number; sy: number; moved: boolean } | null = null;
   private pinch: { dist: number; zoom: number } | null = null;
   /** Hero token looks (colour, shape) by unit id, for heroes with no art. */
-  private looks: Record<string, { color: string; shape: string }> = {};
+  private looks: Record<string, { color: string; shape: string; sprite?: string }> = {};
   private portraitDisc!: Phaser.GameObjects.Graphics;
   private portraitInitials!: Phaser.GameObjects.Text;
   /** Phone HUD geometry; null on desktop. */
@@ -346,8 +346,11 @@ export class BattleScene extends Phaser.Scene {
     const spr = u.art && this.textures.exists(`spr-${u.art}`) ? `spr-${u.art}` : null;
     // A hero with no art: their party colour and shape. Foes: the code-drawn creature.
     const look = u.side === 'haterades' && !spr ? this.lookOf(u) : null;
-    const tex = look ? `u-hero-${u.id}` : `u-${u.side}-${u.race}`;
-    if (look) makeHeroTexture(this, tex, look.color, look.shape);
+    // A hero with a pixel figure (picked on the new-party page) stands on the green ring like a standee.
+    const fig = look ? this.figureTex(u) : null;
+    const tex = fig ?? (look ? `u-hero-${u.id}` : `u-${u.side}-${u.race}`);
+    if (fig) { /* made by figureTex */ }
+    else if (look) makeHeroTexture(this, tex, look.color, look.shape);
     else makeUnitTexture(this, tex, u.side, u.race);
     const c = this.add.container(u.pos.x * TILE + TILE / 2, u.pos.y * TILE + TILE / 2);
     let img: Phaser.GameObjects.GameObject;
@@ -363,7 +366,7 @@ export class BattleScene extends Phaser.Scene {
     } else {
       img = this.add.image(0, 0, tex);
     }
-    const mine = u.side === 'haterades' && !spr;
+    const mine = u.side === 'haterades' && !spr && !fig;
     const label = this.add.text(mine ? 2 : 15, mine ? -2 : 13, u.short.slice(0, mine ? 3 : 2), {
       fontFamily: FONT, fontSize: mine ? '12px' : '10px', fontStyle: 'bold', color: '#ffffff',
       stroke: '#2b2d42', strokeThickness: 3, backgroundColor: mine ? undefined : '#2b2d42',
@@ -834,9 +837,10 @@ export class BattleScene extends Phaser.Scene {
     const p = { x: this.geo.pX, y: this.geo.pTop, size: this.geo.pSize };
     const cx = p.x + p.size / 2, cy = HUD_Y + p.y + p.size / 2;
     const art = u.art && this.textures.exists(`por-${u.art}`) ? `por-${u.art}` : null;
-    const disc = !art && u.side === 'haterades';
+    const fig = !art && u.side === 'haterades' ? this.figureTex(u) : null;
+    const disc = !art && !fig && u.side === 'haterades';
     this.portrait.setVisible(!disc);
-    if (!disc) this.portrait.setTexture(art ?? `u-${u.side}-${u.race}`).setDisplaySize(p.size, p.size);
+    if (!disc) this.portrait.setTexture(art ?? fig ?? `u-${u.side}-${u.race}`).setDisplaySize(p.size, p.size);
     this.portraitDisc.clear();
     this.portraitInitials.setVisible(disc);
     if (disc) {
@@ -846,6 +850,14 @@ export class BattleScene extends Phaser.Scene {
       this.portraitInitials.setText(initials(u.name));
     }
     this.portraitFrame.clear().lineStyle(3, u.side === 'haterades' ? HATERADE_GREEN : 0xc0392b).strokeRect(p.x, HUD_Y + p.y, p.size, p.size);
+  }
+
+  /** The texture key of a hero's pixel figure, made on first use; null when the hero has none. */
+  private figureTex(u: Unit): string | null {
+    const sprite = this.looks[u.id]?.sprite;
+    if (!sprite) return null;
+    const key = `u-fig-${sprite}`;
+    return makeFigureTexture(this, key, sprite) ? key : null;
   }
 
   /** A hero's token look: from the party (init data), or a steady colour picked from the unit id. */

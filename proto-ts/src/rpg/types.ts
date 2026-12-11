@@ -18,8 +18,10 @@ export interface Look {
   /** CSS colour of the token. */
   color: string;
   shape: 'circle' | 'diamond' | 'square' | 'hex';
-  /** Art slug for premade heroes (public/art/<art>-portrait.png). Custom heroes use shapes. */
+  /** Art slug for premade heroes (public/art/<art>-portrait.png). */
   art?: string;
+  /** Pixel figure id (src/rpg/sprites.ts) for heroes made from the twelve figures. Older custom heroes have none and show shapes. */
+  sprite?: string;
 }
 
 export interface Equipment {
@@ -56,7 +58,7 @@ export interface Character {
   increases?: Ability[];
 }
 
-/** 'custom': the player made the party and the Haterades are rivals. 'haterades': the premade party. Open question, see decisions D-004. */
+/** 'custom': the player made the party and the Haterades are rivals (the default, D-004). 'haterades': the premade party. */
 export type PartyMode = 'custom' | 'haterades';
 
 export interface Party {
@@ -139,7 +141,25 @@ export interface TutorialState {
   fought?: boolean;
 }
 
+/** A hero picked on the new-party screen: a figure and a name. The class comes after the training fight. */
+export interface Recruit {
+  name: string;
+  /** Figure id from src/rpg/sprites.ts; the figure sets the race. */
+  sprite: string;
+}
+
+/**
+ * The opening of a new game (src/rpg/prologue.ts). While it lasts, the party is four Haterades for the training fight.
+ * 'training': the fight is next (or running). 'classes': the player picks each recruit's class. Gone once the party is made.
+ */
+export interface Prologue {
+  stage: 'training' | 'classes';
+  recruits: Recruit[];
+}
+
 export interface GameState {
+  /** The new-game opening, until the player's heroes have classes. Absent in older saves and after it ends. */
+  prologue?: Prologue;
   /** Camp supports (src/rpg/camp.ts): bond per pair of heroes and the talks seen. Absent in older saves. */
   camp?: { bonds: Record<string, number>; seen: string[] };
   /** Save schema version. Bump and add an upgrade step in src/rpg/save.ts when this shape changes. */
