@@ -241,6 +241,29 @@ describe('attacks of opportunity', () => {
     expect(texts.findIndex((t) => t.startsWith('Attack of opportunity'))).toBeLessThan(texts.findIndex((t) => t.startsWith('Wren Longbow')));
   });
 
+  it('given a shooter next to a ghoul, when the ghoul\'s attack of opportunity paralyzes the shooter, then the log says the attack is lost and the target takes no harm', () => {
+    const b = rigged(OPEN, [{ def: wren, pos: at(1, 1) }, { def: ghoul, pos: at(2, 1) }, { def: beetle, pos: at(4, 4) }], [17, 1]);
+    const hp = b.unit('b').hp;
+    b.exec({ t: 'attack', target: 'b', weapon: 0, full: false });
+    const texts = b.log.map((l) => l.text);
+    expect(b.unit('wren').paralyzedRounds).toBeGreaterThan(0);
+    expect(texts).toContain('Wren is paralyzed and loses the attack with the Longbow');
+    expect(texts.some((t) => t.startsWith('Wren Longbow'))).toBe(false);
+    expect(b.unit('b').hp).toBe(hp);
+  });
+
+  it('given a full attack from a threatened square, when the attack of opportunity paralyzes the shooter, then the log says the full attack is lost', () => {
+    const b = rigged(OPEN, [{ def: wren, pos: at(1, 1) }, { def: ghoul, pos: at(2, 1) }, { def: beetle, pos: at(4, 4) }], [17, 1]);
+    b.exec({ t: 'attack', target: 'b', weapon: 0, full: true });
+    expect(b.log.map((l) => l.text)).toContain('Wren is paralyzed and loses the full attack with the Longbow');
+  });
+
+  it('given a shooter next to a ghoul, when the attack of opportunity misses, then no lost-attack line is logged', () => {
+    const b = rigged(OPEN, [{ def: wren, pos: at(1, 1) }, { def: ghoul, pos: at(2, 1) }, { def: beetle, pos: at(4, 4) }], [2]);
+    b.exec({ t: 'attack', target: 'b', weapon: 0, full: false });
+    expect(b.log.map((l) => l.text).some((t) => t.includes('loses the'))).toBe(false);
+  });
+
   it('given a wall corner between two diagonal squares, then the foe does not threaten across it', () => {
     const b = rigged(['.#', '..'], [{ def: brannoc, pos: at(0, 0) }, { def: beetle, pos: at(1, 1) }]);
     expect(b.threatensSquare(b.unit('b'), at(0, 0))).toBe(false);

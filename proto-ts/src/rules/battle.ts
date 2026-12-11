@@ -505,6 +505,7 @@ export class Battle {
           this.budget.standard = false;
         }
         if (a.mode !== 'melee') this.provoke(u, 'shooting in melee');
+        if (u.paralyzedRounds > 0 && !u.down) this.say(`${u.short} is paralyzed and loses the ${c.full ? 'full attack' : 'attack'} with the ${a.name}`);
         if (u.down || u.paralyzedRounds > 0) break;
         for (const step of this.routine(u, a, c.full)) {
           if (target.down) break;
@@ -908,6 +909,7 @@ export class Battle {
     this.budget.standard = false;
     u.alchemistsFire = (u.alchemistsFire ?? 0) - 1;
     this.provoke(u, 'throwing');
+    if (u.paralyzedRounds > 0 && !u.down) this.say(`${u.short} is paralyzed and loses the alchemist's fire throw`);
     if (u.down || u.paralyzedRounds > 0) return;
     const t = this.unitAt(at);
     const att = { ...ALCH_FIRE, bonus: u.attacks.find((a) => a.mode !== 'melee')?.bonus ?? u.attacks[0].bonus }; // ranged attack bonus
