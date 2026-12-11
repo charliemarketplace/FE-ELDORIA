@@ -2,7 +2,13 @@
   "name": "eldoria",
   "compatibility_date": "2026-07-15",
   "account_id": "d2c1f6ecabf50c2dadc7ec5aebbd2aa5",
+  // The site serves the TypeScript game at / and the older Python game at /classic/.
+  // tools/build-site.mjs builds ./site. To serve only the Python game again,
+  // set "directory" to "./build/web" and remove the "build" block.
+  "build": {
+    "command": "node tools/build-site.mjs"
+  },
   "assets": {
-    "directory": "./build/web"
+    "directory": "./site"
   }
 }

@@ -34,6 +34,14 @@ uvx pygbag --ume_block 0 --template lt.tmpl .    # build + serve at http://local
 uvx pygbag --build --template lt.tmpl .          # build only; static output in build/web/
 ```
 
+## Cloudflare site
+
+`npx wrangler deploy` runs `tools/build-site.mjs` first. It builds the
+TypeScript game in `proto-ts/` and serves it at `/`. When `build/web/` exists
+(Cloudflare's build runs pygbag first), the Python game is served at `/classic/`.
+To serve only the Python game again, set `assets.directory` in `wrangler.jsonc`
+to `./build/web` and remove its `build` block.
+
 `lt.tmpl` is a customized pygbag page template (dark theme, controls card,
 `?` help button). Without `--template` you get pygbag's stock gray page.
 
