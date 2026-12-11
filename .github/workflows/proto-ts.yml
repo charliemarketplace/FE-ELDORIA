@@ -56,6 +56,7 @@ jobs:
   browser:
     needs: checks
     runs-on: ubuntu-latest
+    timeout-minutes: 40
     defaults:
       run:
         working-directory: proto-ts
@@ -102,8 +103,19 @@ jobs:
       - name: Story to the end screen
         run: node scripts/browser-story-end.mjs http://localhost:4173/ shots/story
 
-      - name: Walk the main route by real input
+      # One screen size per step: the two side by side were too slow on the CI runner.
+      - name: Walk the main route by real input (phone)
         run: node scripts/browser-walk.mjs http://localhost:4173/ shots/walk
+        timeout-minutes: 10
+        env:
+          WALK_ONLY: phone
+
+      - name: Walk the main route by real input (desktop)
+        if: success() || failure()
+        run: node scripts/browser-walk.mjs http://localhost:4173/ shots/walk
+        timeout-minutes: 10
+        env:
+          WALK_ONLY: desktop
 
       - name: Upload screenshots
         if: always()

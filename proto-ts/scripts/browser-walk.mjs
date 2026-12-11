@@ -14,6 +14,9 @@ fs.mkdirSync(out, { recursive: true });
 // Seed 11 wins both fights on both screen sizes with this script's inputs (checked by running it; see the decisions log).
 const SEED = Number(process.env.WALK_SEED ?? 11);
 const t0 = Date.now();
+// Watchdog: a run that is not done after WALK_LIMIT_S seconds fails, so CI never waits for hours.
+const LIMIT_S = Number(process.env.WALK_LIMIT_S ?? 480);
+setTimeout(() => { console.log(`FAIL the walk is still running after ${LIMIT_S} s`); process.exit(1); }, LIMIT_S * 1000).unref();
 const browser = await chromium.launch({ headless: true, ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH, args: (process.env.CHROMIUM_ARGS ?? '--no-sandbox --no-zygote --disable-setuid-sandbox --in-process-gpu --use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader --headless=shell').split(' ') } : {}) });
 
 const DIR = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
@@ -64,7 +67,9 @@ async function run(sz) {
   const step = async (n, fn) => {
     if (failed) { steps.push(`skip ${n}`); return; }
     const t = Date.now();
+    console.log(`[${sz.name}] start ${n}`); // live progress, so a slow or stuck run shows where it is
     try { await fn(); steps.push(`ok   ${n} (${((Date.now() - t) / 1000).toFixed(1)} s)`); } catch (e) { failed = true; steps.push(`FAIL ${n}: ${String(e.message).split('\n')[0]}`); await shot(`fail-${n.replace(/\W+/g, '-')}`).catch(() => {}); }
+    console.log(`[${sz.name}] ${steps.at(-1)}`);
   };
   const note = (s) => steps.push(`     ${s}`);
 
