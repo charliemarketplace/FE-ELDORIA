@@ -3,7 +3,8 @@
 // Desktop: fight path (attack the hen, win, hand over the egg, 120 gp, no bonus), then the camp talk the win opened.
 // The story is moved forward by the page's test hooks (talk, battle, finishBattle, rest) and one flag (ford_cleared, with
 // the quest set to available as the story engine's quest refresh would),
-// so this checks the new content, not the walk to it (scripts/browser-walk.mjs does the walk).
+// so this checks the new content, not the walk to it (scripts/browser-walk.mjs does the walk). Last, the Map window
+// must show the roost with the egg taken.
 // Usage: node scripts/browser-owl-camp.mjs <url> <outdir>   (CHROMIUM_PATH optional, as in the other scripts)
 import { chromium } from 'playwright';
 import fs from 'node:fs';
@@ -136,6 +137,14 @@ for (const sz of [{ name: 'phone', w: 390, h: 844, mobile: true, path: 'lure' },
       steps.push('     ' + (await page.locator('[data-testid="camp-end"]').innerText()));
       await tap('camp-back');
     }
+    await closeWindows();
+  });
+  await step('the Map shows the roost and what happened there', async () => {
+    await ev('window.__eldoria.menu()'); await tap('menu-map'); await see('map-drawing'); await page.waitForTimeout(300); await shot('09-map');
+    if (!(await page.locator('[data-testid="map-drawing"] svg .wm-ring').count())) throw new Error('no "you are here" ring');
+    const roost = await page.locator('[data-testid="map-place-owl_roost"]').innerText();
+    steps.push('     ' + roost.replace(/\s+/g, ' ').trim());
+    if (!roost.includes('Egg taken')) throw new Error('roost card: ' + roost);
     await closeWindows();
   });
   await ctx.close();

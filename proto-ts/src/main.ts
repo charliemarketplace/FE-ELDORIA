@@ -10,6 +10,7 @@ import './ui/tutorial.css';
 import './ui/characters.css';
 import './ui/dialogue.css';
 import './ui/camp.css';
+import './ui/map.css';
 import { BattleScene, layoutFor, type BattleHooks } from './game/BattleScene';
 import { WorldScene, type WorldHooks } from './game/WorldScene';
 import { DEFAULT_SEED, isFight, newBattle } from './scenario';
@@ -35,6 +36,7 @@ import { openSaves } from './ui/saveView';
 import { applySettings, openSettings } from './ui/settingsView';
 import { openJournal } from './ui/journalView';
 import { openCamp } from './ui/campView';
+import { openWorldMap } from './ui/mapView';
 import { openLog } from './ui/logView';
 import { openCodex } from './ui/codexView';
 import { askTutorial, restoreHint, tutorialEvent } from './ui/tutorialView';
@@ -426,6 +428,7 @@ function boot(): void {
           openCodex(host, s);
         },
         journal: () => openJournal(host, s, { npcName, placeName }),
+        map: () => openWorldMap(host, s, { world, story, onCodex: (id) => openCodex(host, s, id) }),
         camp: () => openCamp(host, s),
         log: () => openLog(host, s, lastBattleLog),
         settings: () =>
