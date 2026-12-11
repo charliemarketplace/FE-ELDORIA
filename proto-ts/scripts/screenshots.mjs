@@ -25,7 +25,9 @@ for (const v of views) {
   const tap = async (pt) => (v.touch ? page.touchscreen.tap(pt.x, pt.y) : page.mouse.click(pt.x, pt.y));
   await idle();
   await page.waitForTimeout(300);
-  await page.screenshot({ path: `${out}/${v.name}-1-map-move-range.png` });
+  await page.screenshot({ path: `${out}/${v.name}-1-move-range.png` });
+  const tileAt = (p) => page.evaluate(({ x, y }) => window.__proto.tileToClient(x, y), p);
+  const button = (n) => page.evaluate((name) => window.__proto.buttonToClient(name), n);
 
   // Find a square from which the current Haterade can hit a foe; end turns until one exists.
   let plan = null;
@@ -34,31 +36,38 @@ for (const v of views) {
       const b = window.__proto.battle;
       const u = b.current();
       const foes = b.living('monsters');
-      for (const r of b.moveOptions(u).values()) {
+      const opts = [...b.moveOptions(u).values()].sort((x, y) => y.provokers.length - x.provokers.length);
+      for (const r of opts) {
         const p = r.path[r.path.length - 1];
         for (const a of u.attacks) for (const f of foes) if (b.canAttack(u, f, a, p)) return { to: p, foe: f.id, weapon: u.attacks.indexOf(a), stay: r.cost === 0 };
       }
       return null;
     });
     if (!plan) {
-      await tap(await page.evaluate(() => window.__proto.buttonToClient('end')));
+      await tap(await button('end'));
       await idle();
     }
   }
   if (!plan) throw new Error('no attack found');
+  if (v.touch) {
+    await page.evaluate(() => window.__proto.zoom(1.4));
+    await page.waitForTimeout(100);
+  }
   if (!plan.stay) {
-    await tap(await page.evaluate(({ x, y }) => window.__proto.tileToClient(x, y), plan.to));
+    await tap(await tileAt(plan.to)); // first tap: preview with path and AoO flags
+    await page.waitForTimeout(200);
+    await page.screenshot({ path: `${out}/${v.name}-2-move-preview.png` });
+    await tap(await button('confirm'));
     await idle();
   }
-  for (let w = 0; w < plan.weapon; w++) await tap(await page.evaluate(() => window.__proto.buttonToClient('weapon')));
+  for (let w = 0; w < plan.weapon; w++) await tap(await button('weapon'));
   const foe = await page.evaluate((id) => window.__proto.battle.unit(id).pos, plan.foe);
-  const foePt = await page.evaluate(({ x, y }) => window.__proto.tileToClient(x, y), foe);
-  await tap(foePt);
+  await tap(await tileAt(foe));
   await page.waitForTimeout(200);
-  await page.screenshot({ path: `${out}/${v.name}-2-attack-forecast.png` });
-  await tap(foePt);
+  await page.screenshot({ path: `${out}/${v.name}-3-attack-forecast.png` });
+  await tap(await tileAt(foe));
   await page.waitForTimeout(650);
-  await page.screenshot({ path: `${out}/${v.name}-3-attack-result.png` });
+  await page.screenshot({ path: `${out}/${v.name}-4-attack-result.png` });
   await ctx.close();
 }
 await browser.close();

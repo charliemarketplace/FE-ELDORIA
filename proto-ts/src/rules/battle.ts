@@ -10,9 +10,9 @@ import { aooLimit, Attack, hasMelee, makeUnit, Side, SpellId, SpellKnown, Unit, 
 
 /** Every change to a battle is one of these. The list of commands plus the seed is the whole game. */
 export type Command =
-  | { t: 'move'; to: Pos }
+  | { t: 'move'; to: Pos; avoid?: boolean }
   | { t: 'step'; to: Pos }
-  | { t: 'withdraw'; to: Pos }
+  | { t: 'withdraw'; to: Pos; avoid?: boolean }
   | { t: 'attack'; target: string; weapon: number; full: boolean }
   | { t: 'cast'; spell: SpellId; at: Pos }
   | { t: 'throw'; at: Pos }
@@ -283,8 +283,10 @@ export class Battle {
     return out;
   }
 
-  private moveRules(u: Unit, exemptStart = false) {
+  /** avoid: keep the route that provokes the fewest attacks of opportunity; otherwise the shortest route (the player sees the warning and decides). */
+  private moveRules(u: Unit, exemptStart = false, avoid = false) {
     return {
+      prefer: avoid ? ('safe' as const) : ('short' as const),
       blocked: (p: Pos) => {
         const o = this.unitAt(p);
         if (!o || o.id === u.id) return null;
@@ -316,9 +318,41 @@ export class Battle {
   }
 
   /** Squares one move action reaches (the start square included, at cost 0). */
-  moveOptions(u: Unit): Map<string, Reach> {
+  moveOptions(u: Unit, avoid = false): Map<string, Reach> {
     if (!this.canMove(u)) return new Map();
-    return reachable(this.map, u.pos, this.speedSquares(u), this.moveRules(u));
+    return reachable(this.map, u.pos, this.speedSquares(u), this.moveRules(u, false, avoid));
+  }
+
+  /**
+   * Squares that two move actions reach this turn (SRD double move), beyond the first move's range.
+   * Each entry gives the square where the first move ends. The planner provokes as few attacks
+   * of opportunity as it can over both moves when avoid is on, else the shortest route.
+   */
+  doubleMoveOptions(u: Unit, avoid = false): Map<string, { mid: Pos; first: Reach; second: Reach }> {
+    const out = new Map<string, { mid: Pos; first: Reach; second: Reach }>();
+    const b = this.budget;
+    if (!this.canMove(u) || !b.move || !b.standard) return out;
+    const single = this.moveOptions(u, avoid);
+    const home = u.pos;
+    const score = (a: Reach, c: Reach) => {
+      const prov = new Set([...a.provokers, ...c.provokers]).size, haz = a.hazards + c.hazards, cost = a.cost + c.cost;
+      return avoid ? prov * 10000 + haz * 100 + cost : cost * 10000 + prov * 100 + haz;
+    };
+    try {
+      for (const first of single.values()) {
+        if (first.cost === 0) continue;
+        const mid = first.path[first.path.length - 1];
+        u.pos = mid;
+        for (const [k, second] of reachable(this.map, mid, this.speedSquares(u), this.moveRules(u, false, avoid))) {
+          if (second.cost === 0 || single.has(k)) continue;
+          const prev = out.get(k);
+          if (!prev || score(first, second) < score(prev.first, prev.second)) out.set(k, { mid, first, second });
+        }
+      }
+    } finally {
+      u.pos = home;
+    }
+    return out;
   }
 
   canStep(u: Unit): boolean {
@@ -343,9 +377,9 @@ export class Battle {
   }
 
   /** SRD withdraw: up to double speed; the start square provokes no attack of opportunity. */
-  withdrawOptions(u: Unit): Map<string, Reach> {
+  withdrawOptions(u: Unit, avoid = false): Map<string, Reach> {
     if (!this.canWithdraw(u)) return new Map();
-    return reachable(this.map, u.pos, this.speedSquares(u) * 2, this.moveRules(u, true));
+    return reachable(this.map, u.pos, this.speedSquares(u) * 2, this.moveRules(u, true, avoid));
   }
 
   canFullAttack(u: Unit): boolean {
@@ -435,7 +469,7 @@ export class Battle {
     if (c.t !== 'end' && !this.able(u)) throw new Error(`${u.short} cannot act now`);
     switch (c.t) {
       case 'move': {
-        const r = this.moveOptions(u).get(key(c.to));
+        const r = this.moveOptions(u, c.avoid).get(key(c.to));
         if (!r || r.cost === 0) throw new Error(`${u.short} cannot reach ${key(c.to)}`);
         if (this.budget.move) this.budget.move = false;
         else this.budget.standard = false; // SRD double move: the standard action used as a move action
@@ -452,7 +486,7 @@ export class Battle {
         break;
       }
       case 'withdraw': {
-        const r = this.withdrawOptions(u).get(key(c.to));
+        const r = this.withdrawOptions(u, c.avoid).get(key(c.to));
         if (!r || r.cost === 0) throw new Error(`${u.short} cannot withdraw to ${key(c.to)}`);
         Object.assign(this.budget, { standard: false, move: false, moved: true, fullRound: true });
         this.say(`${u.short} withdraws ${r.cost * 5} ft.`);

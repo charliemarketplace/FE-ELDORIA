@@ -1,23 +1,50 @@
 import Phaser from 'phaser';
 import { takeAiTurn } from '../rules/ai';
-import { AttackResult, Battle, BattleEvent } from '../rules/battle';
-import { key, Pos, Reach } from '../rules/grid';
-import { Attack, Unit } from '../rules/units';
-import { makeTerrainTextures, makeUnitTexture, TILE, HATERADE_GREEN } from './art';
+import { AttackResult, Battle, BattleEvent, Command, SPELLS } from '../rules/battle';
+import { distanceFeet, key, lineOfSight, Pos, Reach, samePos } from '../rules/grid';
+import { Attack, SpellId, Unit } from '../rules/units';
+import { HATERADE_GREEN, makeTerrainTextures, makeUnitTexture, TILE } from './art';
 
 export const MAP_W = 16 * TILE;
 export const MAP_H = 12 * TILE;
-export const HUD_H = 330;
-export const GAME_W = MAP_W;
-export const GAME_H = MAP_H + HUD_H;
+/** HUD objects live far below the map in world space; a second camera shows them. */
+const HUD_Y = 10000;
+
+export interface Layout {
+  w: number;
+  h: number;
+  mapH: number;
+  hudH: number;
+  phone: boolean;
+}
+
+/** Desktop: the whole map over a wide HUD. Phone (portrait): a narrower game so text stays readable, with zoom and pan. */
+export function layoutFor(winW: number, winH: number): Layout {
+  if (winW / winH >= 0.8) return { w: MAP_W, h: MAP_H + 350, mapH: MAP_H, hudH: 350, phone: false };
+  const w = 480;
+  const h = Math.max(880, Math.min(1100, Math.round((w * winH) / winW)));
+  const mapH = Math.round(h * 0.5);
+  return { w, h, mapH, hudH: h - mapH, phone: true };
+}
 
 const FONT = '"Trebuchet MS", "Segoe UI", sans-serif';
-const C = { panel: 0x1d1f2b, panelEdge: 0x3a3e55, text: '#f2efe6', dim: '#a9a6b8', good: '#9be22d', bad: '#ff6b5b', gold: '#f4d35e' };
+const C = { panel: 0x1d1f2b, panelEdge: 0x3a3e55, text: '#f2efe6', dim: '#a9a6b8', good: '#9be22d', bad: '#ff6b5b', gold: '#f4d35e', warn: '#ffa53d' };
+
+type Mode = 'move' | 'step' | 'withdraw' | 'spell' | 'throw';
+
+type Plan =
+  | { kind: 'move'; to: Pos; path: Pos[]; provokers: string[]; mid?: Pos; feet: number }
+  | { kind: 'step' | 'withdraw'; to: Pos; path: Pos[]; provokers: string[]; feet: number }
+  | { kind: 'attack'; target: string }
+  | { kind: 'cast'; spell: SpellId; at: Pos; area: Pos[] }
+  | { kind: 'throw'; at: Pos }
+  | { kind: 'door' | 'smash'; at: Pos }
+  | { kind: 'standUp' | 'breakFree' };
 
 interface Token {
   c: Phaser.GameObjects.Container;
   hp: Phaser.GameObjects.Graphics;
-  para: Phaser.GameObjects.Text;
+  tag: Phaser.GameObjects.Text;
 }
 
 interface Button {
@@ -28,27 +55,42 @@ interface Button {
 
 export class BattleScene extends Phaser.Scene {
   battle!: Battle;
+  private L!: Layout;
   private tokens = new Map<string, Token>();
+  private tiles = new Map<string, Phaser.GameObjects.Image>();
+  private fieldGfx!: Phaser.GameObjects.Graphics;
   private overlay!: Phaser.GameObjects.Graphics;
-  private cursor!: Phaser.GameObjects.Graphics;
+  private planGfx!: Phaser.GameObjects.Graphics;
   private queue: BattleEvent[] = [];
   private busy = false;
+  private mode: Mode = 'move';
+  private plan: Plan | null = null;
   private moves = new Map<string, Reach>();
+  private doubles = new Map<string, { mid: Pos; first: Reach; second: Reach }>();
+  private steps: Pos[] = [];
+  private withdraws = new Map<string, Reach>();
   private weapon = new Map<string, number>();
-  private pending: Unit | null = null;
+  private spellPick = new Map<string, number>();
+  private fullAttack = true;
+  /** Off by default: moves take the shortest route and only warn about attacks of opportunity. */
+  private avoid = false;
   private ui: Record<string, Phaser.GameObjects.Text> = {};
   private hpBar!: Phaser.GameObjects.Graphics;
   private buttons: Record<string, Button> = {};
   private hoverText = '';
+  private note = '';
   private portrait!: Phaser.GameObjects.Image;
   private portraitFrame!: Phaser.GameObjects.Graphics;
+  private drag: { x: number; y: number; sx: number; sy: number; moved: boolean } | null = null;
+  private pinch: { dist: number; zoom: number } | null = null;
 
   constructor() {
     super('battle');
   }
 
-  init(data: { battle: Battle }): void {
+  init(data: { battle: Battle; layout: Layout }): void {
     this.battle = data.battle;
+    this.L = data.layout;
   }
 
   preload(): void {
@@ -64,32 +106,115 @@ export class BattleScene extends Phaser.Scene {
     makeTerrainTextures(this);
     const b = this.battle;
     for (const p of b.map.squares()) {
-      this.add.image(p.x * TILE + TILE / 2, p.y * TILE + TILE / 2, `t-${b.map.terrainId(p)}`);
+      this.tiles.set(key(p), this.add.image(p.x * TILE + TILE / 2, p.y * TILE + TILE / 2, `t-${b.map.terrainId(p)}`));
     }
     const grid = this.add.graphics();
     grid.lineStyle(1, 0x000000, 0.12);
     for (let x = 0; x <= MAP_W; x += TILE) grid.lineBetween(x, 0, x, MAP_H);
     for (let y = 0; y <= MAP_H; y += TILE) grid.lineBetween(0, y, MAP_W, y);
-    this.overlay = this.add.graphics();
-    this.cursor = this.add.graphics();
+    this.fieldGfx = this.add.graphics().setDepth(2);
+    this.overlay = this.add.graphics().setDepth(3);
+    this.planGfx = this.add.graphics().setDepth(40);
     for (const u of b.units) this.addToken(u);
+    this.drawFields();
+
+    const cam = this.cameras.main;
+    cam.setViewport(0, 0, this.L.w, this.L.mapH);
+    cam.setZoom(this.L.phone ? 1 : this.fitZoom());
+    this.clampScroll();
+    this.cameras.add(0, this.L.mapH, this.L.w, this.L.hudH).setScroll(0, HUD_Y);
     this.buildHud();
 
-    b.onEvent = (e) => this.queue.push(e);
-    this.input.on('pointerup', (p: Phaser.Input.Pointer) => this.onTap(p));
-    this.input.on('pointermove', (p: Phaser.Input.Pointer) => this.onHover(p));
+    this.attach(b);
+    this.input.on('pointerdown', (p: Phaser.Input.Pointer) => this.onDown(p));
+    this.input.on('pointermove', (p: Phaser.Input.Pointer) => this.onMove(p));
+    this.input.on('pointerup', (p: Phaser.Input.Pointer) => this.onUp(p));
+    this.input.on('wheel', (p: Phaser.Input.Pointer, _o: unknown, _dx: number, dy: number) => {
+      if (p.y < this.L.mapH) this.zoomAt(p.x, p.y, dy < 0 ? 1.15 : 1 / 1.15);
+    });
 
+    const scene = this;
     (window as unknown as { __proto: unknown }).__proto = {
-      battle: b,
+      get battle() {
+        return scene.battle;
+      },
       scene: this,
-      tileToClient: (x: number, y: number) => this.toClient(x * TILE + TILE / 2, y * TILE + TILE / 2),
+      tileToClient: (x: number, y: number) => this.toClient(...this.worldToGame(x * TILE + TILE / 2, y * TILE + TILE / 2)),
       buttonToClient: (name: string) => {
         const bt = this.buttons[name];
-        return this.toClient(bt.bg.x, bt.bg.y);
+        return this.toClient(bt.bg.x, this.L.mapH + bt.bg.y - HUD_Y);
       },
+      zoom: (f: number) => this.zoomAt(this.L.w / 2, this.L.mapH / 2, f),
       isIdle: () => !this.busy,
     };
     void this.runUntilPlayer();
+  }
+
+  private attach(b: Battle): void {
+    this.battle = b;
+    b.onEvent = (e) => this.queue.push(e);
+  }
+
+  // ------------------------------------------------------------------ camera
+
+  private fitZoom(): number {
+    return Math.min(this.L.w / MAP_W, this.L.mapH / MAP_H);
+  }
+
+  /** Game-canvas point of a world point on the map camera (the camera zooms about its center). */
+  private worldToGame(wx: number, wy: number): [number, number] {
+    const cam = this.cameras.main;
+    return [cam.x + cam.width / 2 + (wx - cam.scrollX - cam.width / 2) * cam.zoom, cam.y + cam.height / 2 + (wy - cam.scrollY - cam.height / 2) * cam.zoom];
+  }
+
+  private gameToWorld(gx: number, gy: number, zoom = this.cameras.main.zoom, sx = this.cameras.main.scrollX, sy = this.cameras.main.scrollY): Pos {
+    const cam = this.cameras.main;
+    return { x: sx + cam.width / 2 + (gx - cam.x - cam.width / 2) / zoom, y: sy + cam.height / 2 + (gy - cam.y - cam.height / 2) / zoom };
+  }
+
+  /** Keep the map in view: the visible edge never passes the map edge; a map smaller than the view stays centered. */
+  private clampScroll(): void {
+    const cam = this.cameras.main;
+    const fix = (v: number, world: number, size: number) => {
+      const view = size / cam.zoom;
+      const lo = view / 2 - size / 2; // scroll that puts the visible edge at 0
+      return view >= world ? world / 2 - size / 2 : Phaser.Math.Clamp(v, lo, lo + world - view);
+    };
+    cam.scrollX = fix(cam.scrollX, MAP_W, cam.width);
+    cam.scrollY = fix(cam.scrollY, MAP_H, cam.height);
+  }
+
+  private zoomAt(gx: number, gy: number, factor: number): void {
+    const cam = this.cameras.main;
+    const before = this.gameToWorld(gx, gy);
+    const z = Phaser.Math.Clamp(cam.zoom * factor, this.fitZoom(), 2.5);
+    cam.setZoom(z);
+    const after = this.gameToWorld(gx, gy, z);
+    cam.scrollX += before.x - after.x;
+    cam.scrollY += before.y - after.y;
+    this.clampScroll();
+  }
+
+  /** At the start of a turn on a phone: zoom so the move range fills the map view, with squares big enough to tap. */
+  private frameTurn(u: Unit): void {
+    if (!this.L.phone) return this.follow(u);
+    const pts = [u.pos, ...[...this.moves.values()].map((r) => r.path[r.path.length - 1])];
+    const xs = pts.map((q) => q.x), ys = pts.map((q) => q.y);
+    const x0 = Math.min(...xs) - 1, x1 = Math.max(...xs) + 2, y0 = Math.min(...ys) - 1, y1 = Math.max(...ys) + 2;
+    const cam = this.cameras.main;
+    const z = Phaser.Math.Clamp(Math.min(cam.width / ((x1 - x0) * TILE), cam.height / ((y1 - y0) * TILE)), 1.25, 2.2);
+    cam.setZoom(z);
+    cam.scrollX = ((x0 + x1) / 2) * TILE - cam.width / 2;
+    cam.scrollY = ((y0 + y1) / 2) * TILE - cam.height / 2;
+    this.clampScroll();
+  }
+
+  private follow(u: Unit): void {
+    const cam = this.cameras.main;
+    if (cam.zoom <= this.fitZoom() + 0.01) return;
+    cam.scrollX = u.pos.x * TILE + TILE / 2 - cam.width / 2;
+    cam.scrollY = u.pos.y * TILE + TILE / 2 - cam.height / 2;
+    this.clampScroll();
   }
 
   // ------------------------------------------------------------------ drawing
@@ -106,8 +231,7 @@ export class BattleScene extends Phaser.Scene {
       base.fillStyle(0x000000, 0.35).fillEllipse(0, TILE / 2 - 9, 40, 12);
       base.lineStyle(3, u.side === 'haterades' ? HATERADE_GREEN : 0xc0392b, 0.95).strokeEllipse(0, TILE / 2 - 9, 38, 11);
       const fig = this.add.image(0, TILE / 2 - 8, spr).setOrigin(0.5, 1);
-      const scale = Math.min(60 / fig.height, 54 / fig.width);
-      fig.setScale(scale);
+      fig.setScale(Math.min(60 / fig.height, 54 / fig.width));
       c.add(base);
       img = fig;
     } else {
@@ -119,11 +243,11 @@ export class BattleScene extends Phaser.Scene {
       stroke: '#2b2d42', strokeThickness: 3, backgroundColor: mine ? undefined : '#2b2d42',
     }).setOrigin(0.5).setVisible(!spr || u.side !== 'haterades');
     const hp = this.add.graphics();
-    const para = this.add.text(0, -2, '', { fontFamily: FONT, fontSize: '11px', fontStyle: 'bold', color: '#fff', backgroundColor: '#6a4cff' })
+    const tag = this.add.text(0, -6, '', { fontFamily: FONT, fontSize: '10px', fontStyle: 'bold', color: '#fff', backgroundColor: '#6a4cff' })
       .setOrigin(0.5).setVisible(false);
-    c.add([img, label, hp, para]);
+    c.add([img, label, hp, tag]);
     c.setDepth(10 + u.pos.y);
-    this.tokens.set(u.id, { c, hp, para });
+    this.tokens.set(u.id, { c, hp, tag });
     this.drawHp(u);
   }
 
@@ -135,66 +259,197 @@ export class BattleScene extends Phaser.Scene {
     const y = u.art ? TILE / 2 - 6 : -TILE / 2 + 1;
     t.hp.fillStyle(0x000000, 0.75).fillRect(-w / 2 - 1, y, w + 2, 6);
     t.hp.fillStyle(frac > 0.5 ? 0x63d471 : frac > 0.25 ? 0xf4d35e : 0xe5533d).fillRect(-w / 2, y + 1, w * frac, 4);
-    t.para.setText(u.paralyzedRounds > 0 ? ` PARA ${u.paralyzedRounds} ` : '').setVisible(u.paralyzedRounds > 0);
+    const tag = u.paralyzedRounds > 0 ? `PARA ${u.paralyzedRounds}` : u.stuck ? 'STUCK' : u.prone ? 'PRONE' : u.burning ? 'BURNING' : '';
+    t.tag.setText(tag ? ` ${tag} ` : '').setVisible(!!tag && !u.down)
+      .setBackgroundColor(u.paralyzedRounds > 0 ? '#6a4cff' : u.burning ? '#c2410c' : '#8a6d1f');
+  }
+
+  private drawFields(): void {
+    const g = this.fieldGfx;
+    g.clear();
+    for (const [k, f] of this.battle.fields) {
+      const [x, y] = k.split(',').map(Number);
+      const X = x * TILE, Y = y * TILE;
+      if (f.grease) {
+        g.fillStyle(0xc9a227, 0.35).fillRect(X, Y, TILE, TILE);
+        g.lineStyle(2, 0x8a6d1f, 0.6);
+        for (let d = 8; d < TILE * 2; d += 12) g.lineBetween(X + Math.max(0, d - TILE), Y + Math.min(TILE, d), X + Math.min(TILE, d), Y + Math.max(0, d - TILE));
+      }
+      if (f.web) {
+        g.lineStyle(1.5, 0xf5f5f5, 0.75);
+        g.lineBetween(X, Y, X + TILE, Y + TILE).lineBetween(X + TILE, Y, X, Y + TILE).lineBetween(X + TILE / 2, Y, X + TILE / 2, Y + TILE).lineBetween(X, Y + TILE / 2, X + TILE, Y + TILE / 2);
+        g.strokeCircle(X + TILE / 2, Y + TILE / 2, 9).strokeCircle(X + TILE / 2, Y + TILE / 2, 18);
+      }
+      if (f.fire) {
+        g.fillStyle(0xd9480f, 0.5).fillRect(X, Y, TILE, TILE);
+        g.fillStyle(0xffa53d, 0.9);
+        for (const [fx, h] of [[12, 18], [24, 26], [36, 16]]) g.fillTriangle(X + fx - 6, Y + TILE - 6, X + fx + 6, Y + TILE - 6, X + fx, Y + TILE - 6 - h);
+      }
+    }
+  }
+
+  private hero(): Unit | null {
+    const b = this.battle;
+    if (this.busy || b.outcome()) return null;
+    const u = b.current();
+    return u.side === 'haterades' && u.paralyzedRounds === 0 && !u.down ? u : null;
+  }
+
+  private square(g: Phaser.GameObjects.Graphics, p: Pos, color: number, alpha: number, edge?: number): void {
+    g.fillStyle(color, alpha).fillRect(p.x * TILE + 1, p.y * TILE + 1, TILE - 2, TILE - 2);
+    if (edge !== undefined) g.lineStyle(1, edge, 0.8).strokeRect(p.x * TILE + 2, p.y * TILE + 2, TILE - 4, TILE - 4);
+  }
+
+  /** Orange corner flag: leaving here, or this move, provokes an attack of opportunity. */
+  private flag(g: Phaser.GameObjects.Graphics, p: Pos): void {
+    const X = p.x * TILE + TILE, Y = p.y * TILE;
+    g.fillStyle(0xff8c1a, 1).fillTriangle(X - 16, Y + 2, X - 2, Y + 2, X - 2, Y + 16);
+    g.fillStyle(0x2b1600, 1).fillRect(X - 6, Y + 3, 2, 6).fillRect(X - 6, Y + 10, 2, 2);
   }
 
   private drawOverlay(): void {
     const g = this.overlay;
+    const pg = this.planGfx;
     g.clear();
-    this.cursor.clear();
-    if (this.busy || this.battle.outcome()) return;
-    const u = this.battle.current();
-    if (u.side !== 'haterades') return;
-    for (const [k, r] of this.moves) {
-      if (r.cost === 0) continue;
+    pg.clear();
+    const u = this.hero();
+    if (!u) return;
+    const b = this.battle;
+
+    // Squares foes threaten: a red edge. Leaving one provokes.
+    for (const k of b.threatened(u.side).keys()) {
       const [x, y] = k.split(',').map(Number);
-      g.fillStyle(0x3d8bfd, 0.38).fillRect(x * TILE + 1, y * TILE + 1, TILE - 2, TILE - 2);
-      g.lineStyle(1, 0x9cc4ff, 0.7).strokeRect(x * TILE + 2, y * TILE + 2, TILE - 4, TILE - 4);
+      g.lineStyle(2, 0xff3b3b, 0.75).strokeRect(x * TILE + 3, y * TILE + 3, TILE - 6, TILE - 6);
     }
-    if (!this.battle.acted) {
+
+    if (this.mode === 'move') {
+      for (const [k, r] of this.doubles) this.markReach(g, k, r.first.provokers.length + r.second.provokers.length, 0x7fb2ff, 0.2);
+      for (const [k, r] of this.moves) if (r.cost > 0) this.markReach(g, k, r.provokers.length, 0x3d8bfd, 0.4);
+    } else if (this.mode === 'step') {
+      for (const p of this.steps) this.square(g, p, 0x22d3ee, 0.4, 0xa5f3fc);
+    } else if (this.mode === 'withdraw') {
+      for (const [k, r] of this.withdraws) if (r.cost > 0) this.markReach(g, k, r.provokers.length, 0xa855f7, 0.35);
+    } else if (this.mode === 'spell' || this.mode === 'throw') {
+      const spell = this.currentSpell(u);
+      const range = this.mode === 'throw' ? 50 : spell ? SPELLS[spell].rangeFt : 0;
+      for (const p of b.map.squares()) {
+        if (distanceFeet(u.pos, p) <= range && lineOfSight(b.map, u.pos, p, (q) => b.map.blocksSight(q))) this.square(g, p, 0xf4d35e, 0.12);
+      }
+    }
+
+    if (b.canStandard(u) && (this.mode === 'move' || this.mode === 'step')) {
       const a = this.selectedAttack(u);
       for (const f of this.targets(u, a)) {
         g.fillStyle(0xe5533d, 0.45).fillRect(f.pos.x * TILE + 1, f.pos.y * TILE + 1, TILE - 2, TILE - 2);
         g.lineStyle(3, 0xff6b5b, 1).strokeRect(f.pos.x * TILE + 2, f.pos.y * TILE + 2, TILE - 4, TILE - 4);
       }
     }
-    this.cursor.lineStyle(3, 0xf4d35e, 1).strokeRect(u.pos.x * TILE + 1, u.pos.y * TILE + 1, TILE - 2, TILE - 2);
-    if (this.pending) {
-      this.cursor.lineStyle(3, 0xffffff, 1).strokeRect(this.pending.pos.x * TILE - 2, this.pending.pos.y * TILE - 2, TILE + 4, TILE + 4);
+    g.lineStyle(3, 0xf4d35e, 1).strokeRect(u.pos.x * TILE + 1, u.pos.y * TILE + 1, TILE - 2, TILE - 2);
+
+    const pl = this.plan;
+    if (!pl) return;
+    if ('path' in pl) {
+      pg.lineStyle(4, 0xffffff, 0.9);
+      pg.beginPath();
+      pl.path.forEach((p, i) => (i ? pg.lineTo(p.x * TILE + TILE / 2, p.y * TILE + TILE / 2) : pg.moveTo(p.x * TILE + TILE / 2, p.y * TILE + TILE / 2)));
+      pg.strokePath();
+      // Squares where leaving provokes: orange fill and flag.
+      pl.path.slice(0, -1).forEach((p, i) => {
+        if (pl.kind === 'step' || (pl.kind === 'withdraw' && i === 0)) return;
+        if (b.provokersAt(u, p).length) {
+          this.square(pg, p, 0xff8c1a, 0.45);
+          this.flag(pg, p);
+        }
+      });
+      pg.lineStyle(3, 0xffffff, 1).strokeCircle(pl.to.x * TILE + TILE / 2, pl.to.y * TILE + TILE / 2, TILE / 2 - 4);
+      pg.fillStyle(0xffffff, 0.25).fillCircle(pl.to.x * TILE + TILE / 2, pl.to.y * TILE + TILE / 2, TILE / 2 - 4);
+    } else if (pl.kind === 'attack') {
+      const t = b.unit(pl.target);
+      pg.lineStyle(4, 0xffffff, 1).strokeRect(t.pos.x * TILE - 2, t.pos.y * TILE - 2, TILE + 4, TILE + 4);
+    } else if (pl.kind === 'cast') {
+      for (const p of pl.area) this.square(pg, p, 0xf4d35e, 0.5, 0xffffff);
+    } else if (pl.kind === 'throw') {
+      for (const p of [pl.at, ...[-1, 0, 1].flatMap((dx) => [-1, 0, 1].map((dy) => ({ x: pl.at.x + dx, y: pl.at.y + dy })))]) {
+        if (b.map.inBounds(p)) this.square(pg, p, 0xff8c1a, samePos(p, pl.at) ? 0.6 : 0.25);
+      }
+    } else if (pl.kind === 'door' || pl.kind === 'smash') {
+      pg.lineStyle(4, 0xffffff, 1).strokeRect(pl.at.x * TILE - 2, pl.at.y * TILE - 2, TILE + 4, TILE + 4);
     }
+  }
+
+  private markReach(g: Phaser.GameObjects.Graphics, k: string, provokes: number, color: number, alpha: number): void {
+    const [x, y] = k.split(',').map(Number);
+    this.square(g, { x, y }, color, alpha, 0x9cc4ff);
+    if (provokes) this.flag(g, { x, y });
   }
 
   // ---------------------------------------------------------------------- HUD
 
   private buildHud(): void {
-    const y0 = MAP_H;
-    this.add.rectangle(GAME_W / 2, y0 + HUD_H / 2, GAME_W, HUD_H, C.panel);
-    this.add.rectangle(GAME_W / 2, y0 + 1, GAME_W, 3, HATERADE_GREEN);
-    const t = (k: string, x: number, y: number, size: number, color = C.text, style = '') => {
-      this.ui[k] = this.add.text(x, y0 + y, '', { fontFamily: FONT, fontSize: `${size}px`, color, fontStyle: style, wordWrap: { width: GAME_W / 2 - 24 } });
+    const L = this.L;
+    const y0 = HUD_Y;
+    const ph = L.phone;
+    this.add.rectangle(L.w / 2, y0 + L.hudH / 2, L.w, L.hudH, C.panel);
+    this.add.rectangle(L.w / 2, y0 + 1, L.w, 3, HATERADE_GREEN);
+    const colW = ph ? L.w - 24 : L.w / 2 - 24;
+    const t = (k: string, x: number, y: number, size: number, color = C.text, style = '', width = colW) => {
+      this.ui[k] = this.add.text(x, y0 + y, '', { fontFamily: FONT, fontSize: `${size}px`, color, fontStyle: style, wordWrap: { width }, lineSpacing: 1 });
     };
-    t('banner', 16, 12, 20, C.gold, 'bold');
-    t('terrain', GAME_W / 2 + 8, 16, 14, C.dim);
-    this.portrait = this.add.image(16 + 48, y0 + 44 + 48, '__DEFAULT').setDisplaySize(96, 96);
+    t('banner', 12, 10, 19, C.gold, 'bold', L.w - 190);
+    const pSize = ph ? 72 : 84;
+    const nx = 12 + pSize + 12;
+    this.portrait = this.add.image(12 + pSize / 2, y0 + 40 + pSize / 2, '__DEFAULT').setDisplaySize(pSize, pSize);
     this.portraitFrame = this.add.graphics();
-    t('name', 124, 46, 18, C.text, 'bold');
-    t('label', 124, 70, 14, C.dim);
-    t('hp', 124, 92, 15);
-    t('stats', 124, 136, 14, C.dim);
-    t('fcTitle', GAME_W / 2 + 8, 46, 16, C.text, 'bold');
-    t('fc', GAME_W / 2 + 8, 70, 14, C.text);
+    t('name', nx, 38, 17, C.text, 'bold', colW - nx);
+    t('label', nx, 60, 13, C.dim, '', colW - nx);
+    t('hp', nx, 78, 14, C.text, '', colW - nx);
     this.hpBar = this.add.graphics();
-    this.ui.log = this.add.text(16, y0 + 248, '', { fontFamily: FONT, fontSize: '13px', color: C.dim, lineSpacing: 2, wordWrap: { width: GAME_W - 32 } });
-    const bw = 172, by = y0 + 214;
-    this.button('weapon', 16 + bw / 2, by, bw, 'Weapon', () => this.cycleWeapon());
-    this.button('attack', 16 + bw * 1.5 + 12, by, bw, 'Attack', () => this.confirmAttack());
-    this.button('end', 16 + bw * 2.5 + 24, by, bw, 'End turn', () => this.endPlayerTurn());
-    this.button('auto', 16 + bw * 3.5 + 36, by, bw, 'Auto turn', () => this.autoTurn());
+    t('status', nx, 106, 13, C.warn, 'bold', (ph ? L.w : L.w / 2) - nx - 8);
+    t('budget', 12, ph ? 120 : 40 + pSize + 6, 13, C.dim, '', ph ? L.w - 200 : colW);
+    const fx = ph ? 12 : L.w / 2 + 8;
+    const fy = ph ? 162 : 38;
+    t('fcTitle', fx, fy, 15, C.text, 'bold', ph ? L.w - 24 : L.w / 2 - 20);
+    t('fc', fx, fy + 22, 13, C.text, '', ph ? L.w - 24 : L.w / 2 - 20);
+    t('warn', fx, fy + 22, 13, C.warn, 'bold', ph ? L.w - 24 : L.w / 2 - 20);
+    t('terrain', fx, ph ? 144 : 12, 12, C.dim, '', ph ? L.w - 24 : L.w / 2 - 110);
+
+    const names: Array<[string, string, () => void]> = [
+      ['move', 'Move', () => this.setMode('move')],
+      ['step', '5-ft step', () => this.setMode('step')],
+      ['withdraw', 'Withdraw', () => this.setMode('withdraw')],
+      ['weapon', 'Weapon', () => this.cycleWeapon()],
+      ['full', 'Full attack', () => this.toggleFull()],
+      ['spell', 'Spell', () => this.cycleSpell()],
+      ['flask', 'Fire flask', () => this.setMode('throw')],
+      ['rise', 'Stand up', () => this.riseOrBreak()],
+      ['undo', 'Undo', () => this.undo()],
+      ['confirm', 'Confirm', () => this.confirm()],
+      ['end', 'End turn', () => this.endPlayerTurn()],
+      ['auto', 'Auto turn', () => this.autoTurn()],
+    ];
+    const cols = ph ? 4 : 6;
+    const gap = 8;
+    const bw = (L.w - 24 - gap * (cols - 1)) / cols;
+    const bh = ph ? 42 : 36;
+    const by0 = ph ? 300 : 196;
+    names.forEach(([n, label, fn], i) => {
+      const col = i % cols, row = Math.floor(i / cols);
+      this.button(n, 12 + bw / 2 + col * (bw + gap), y0 + by0 + row * (bh + gap), bw, bh, label, fn);
+    });
+    const zx = L.w - 12;
+    if (ph) this.button('avoid', L.w - 88, y0 + 126, 152, 28, 'Avoid AoO: off', () => this.toggleAvoid());
+    else this.button('avoid', 12 + 90, y0 + 40 + pSize + 34, 180, 26, 'Avoid AoO: off', () => this.toggleAvoid());
+    this.button('zoomOut', zx - 120, y0 + 20, 40, 30, '−', () => this.zoomAt(L.w / 2, L.mapH / 2, 1 / 1.25));
+    this.button('zoomIn', zx - 74, y0 + 20, 40, 30, '+', () => this.zoomAt(L.w / 2, L.mapH / 2, 1.25));
+    this.button('zoomFit', zx - 26, y0 + 20, 48, 30, 'Fit', () => this.zoomAt(L.w / 2, L.mapH / 2, 0.01));
+    const logY = by0 + Math.ceil(names.length / cols) * (bh + gap) + 2;
+    this.ui.log = this.add.text(12, y0 + logY, '', { fontFamily: FONT, fontSize: '12px', color: C.dim, lineSpacing: 1, wordWrap: { width: L.w - 24 } });
+    this.ui.log.setData('lines', Math.max(3, Math.floor((L.hudH - logY - 4) / 15)));
   }
 
-  private button(name: string, x: number, y: number, w: number, text: string, fn: () => void): void {
-    const bg = this.add.rectangle(x, y, w, 44, 0x2f3350).setStrokeStyle(2, C.panelEdge).setInteractive({ useHandCursor: true });
-    const label = this.add.text(x, y, text, { fontFamily: FONT, fontSize: '15px', color: C.text, fontStyle: 'bold' }).setOrigin(0.5);
+  private button(name: string, x: number, y: number, w: number, h: number, text: string, fn: () => void): void {
+    const bg = this.add.rectangle(x, y, w, h, 0x2f3350).setStrokeStyle(2, C.panelEdge).setInteractive({ useHandCursor: true });
+    const label = this.add.text(x, y, text, { fontFamily: FONT, fontSize: this.L.phone ? '15px' : '14px', color: C.text, fontStyle: 'bold', align: 'center' }).setOrigin(0.5);
     const bt: Button = { bg, label, enabled: true };
     bg.on('pointerup', (_p: Phaser.Input.Pointer, _x: number, _y: number, ev: Phaser.Types.Input.EventData) => {
       ev.stopPropagation();
@@ -203,10 +458,10 @@ export class BattleScene extends Phaser.Scene {
     this.buttons[name] = bt;
   }
 
-  private setButton(name: string, enabled: boolean, text?: string): void {
+  private setButton(name: string, enabled: boolean, text?: string, active = false): void {
     const bt = this.buttons[name];
     bt.enabled = enabled;
-    bt.bg.setFillStyle(enabled ? (name === 'attack' && this.pending ? 0xb5381f : 0x2f3350) : 0x23253a);
+    bt.bg.setFillStyle(!enabled ? 0x23253a : active ? (name === 'confirm' ? 0xb5381f : 0x3d5a9e) : 0x2f3350);
     bt.label.setColor(enabled ? C.text : '#5d5f75');
     if (text) bt.label.setText(text);
   }
@@ -217,64 +472,219 @@ export class BattleScene extends Phaser.Scene {
     const out = b.outcome();
     this.ui.banner.setText(out ? (out === 'haterades' ? 'The Haterades win' : 'The Haterades fall') : `Round ${b.round} · ${u.short}'s turn`);
     this.ui.terrain.setText(this.hoverText);
-    const show = this.pending ?? u;
-    this.ui.name.setText(show.name).setColor(show.side === 'haterades' ? C.good : C.bad);
-    this.ui.label.setText(show.label + (show.paralyzedRounds > 0 ? ` · paralyzed ${show.paralyzedRounds} rd` : ''));
-    this.ui.hp.setText(`HP ${Math.max(0, show.hp)}/${show.maxHp}    AC ${show.ac}    Speed ${show.speedFt} ft.`);
+    const shown = this.plan?.kind === 'attack' ? b.unit(this.plan.target) : u;
+    this.ui.name.setText(shown.name).setColor(shown.side === 'haterades' ? C.good : C.bad);
+    this.ui.label.setText(shown.label);
+    this.ui.hp.setText(`HP ${Math.max(0, shown.hp)}/${shown.maxHp}  AC ${shown.ac}  Speed ${shown.speedFt} ft.`);
     this.hpBar.clear();
-    const frac = Math.max(0, show.hp) / show.maxHp;
-    this.hpBar.fillStyle(0x000000).fillRect(124, MAP_H + 114, 220, 10);
-    this.hpBar.fillStyle(frac > 0.5 ? 0x63d471 : frac > 0.25 ? 0xf4d35e : 0xe5533d).fillRect(125, MAP_H + 115, 218 * frac, 8);
-    const por = show.art && this.textures.exists(`por-${show.art}`) ? `por-${show.art}` : `u-${show.side}-${show.race}`;
-    this.portrait.setTexture(por).setDisplaySize(96, 96);
-    this.portraitFrame.clear().lineStyle(3, show.side === 'haterades' ? HATERADE_GREEN : 0xc0392b).strokeRect(16, MAP_H + 44, 96, 96);
-    this.ui.stats.setText(show.attacks.map((a) => `${a.name} ${sgn(a.bonus)}  ${dmgText(a)}  ${a.crit.threat < 20 ? `${a.crit.threat}-20/` : ''}x${a.crit.mult}`).join('\n'));
+    const nx = (this.L.phone ? 72 : 84) + 24;
+    const frac = Math.max(0, shown.hp) / shown.maxHp;
+    this.hpBar.fillStyle(0x000000).fillRect(nx, HUD_Y + 96, 200, 8);
+    this.hpBar.fillStyle(frac > 0.5 ? 0x63d471 : frac > 0.25 ? 0xf4d35e : 0xe5533d).fillRect(nx + 1, HUD_Y + 97, 198 * frac, 6);
+    const st: string[] = [];
+    if (shown.flatFooted) st.push('Flat-footed');
+    if (shown.paralyzedRounds > 0) st.push(`Paralyzed ${shown.paralyzedRounds} rd`);
+    if (shown.prone) st.push('Prone');
+    if (shown.stuck) st.push('Stuck in web');
+    else if (shown.entangled) st.push('Entangled');
+    if (shown.burning) st.push('Burning');
+    this.ui.status.setText(st.join(' · '));
+    const pSize = this.L.phone ? 72 : 84;
+    const por = shown.art && this.textures.exists(`por-${shown.art}`) ? `por-${shown.art}` : `u-${shown.side}-${shown.race}`;
+    this.portrait.setTexture(por).setDisplaySize(pSize, pSize);
+    this.portraitFrame.clear().lineStyle(3, shown.side === 'haterades' ? HATERADE_GREEN : 0xc0392b).strokeRect(12, HUD_Y + 40, pSize, pSize);
 
-    const mine = !out && !this.busy && u.side === 'haterades' && u.paralyzedRounds === 0;
-    const a = mine ? this.selectedAttack(u) : null;
-    if (this.pending && a) {
-      const f = b.forecast(u, this.pending, a);
-      this.ui.fcTitle.setText(`${a.name}${f.attacks > 1 ? ` x${f.attacks}` : ''} → ${this.pending.short}`);
-      const lines = [
-        `Hit ${f.hitPct}%   (need ${Math.max(2, f.ac - f.bonus)}+ on d20)`,
-        `Damage ${f.min}-${f.max}`,
-        `Roll d20 ${f.mods.map((m, i) => (i === 0 ? sgn(m.value) : `${sgn(m.value)} ${m.label.toLowerCase()}`)).join(' ')}  vs AC ${f.ac}`,
-      ];
-      if (f.concealment) lines.push(`Target in undergrowth: ${f.concealment}% miss chance`);
-      if (this.pending.type === 'undead') lines.push('Undead: no critical hits, no sneak attack');
-      lines.push('Tap the target again or Attack');
-      this.ui.fc.setText(lines.join('\n'));
-    } else if (mine) {
-      this.ui.fcTitle.setText(b.moved ? 'Moved. Pick a target or end the turn.' : 'Tap a blue square to move');
-      this.ui.fc.setText(b.moved ? '' : 'Red squares: foes in reach now.\nStanding still allows a full attack\n(Rapid Shot, ghoul claws).');
-    } else {
-      this.ui.fcTitle.setText(out ? 'Battle over. Reload for a new seed.' : 'Enemy turn');
-      this.ui.fc.setText('');
-    }
-    this.setButton('weapon', mine && u.attacks.length > 1 && !b.acted, a ? `${a.name} ▸` : 'Weapon');
-    this.setButton('attack', mine && !!this.pending && !b.acted, this.pending ? 'Attack!' : 'Attack');
-    this.setButton('end', mine);
-    this.setButton('auto', mine && !b.moved && !b.acted);
-    const tail = b.log.filter((l) => !l.text.startsWith('Round ')).slice(-4).map((l) => l.text);
+    const hero = this.hero();
+    const bud = b.budget;
+    if (hero) {
+      const left = [bud.standard && !bud.fullRound ? 'standard' : '', (bud.move || bud.standard) && !bud.fullRound && !bud.stepped ? 'move' : '', b.canStep(hero) ? '5-ft step' : ''].filter(Boolean);
+      this.ui.budget.setText(`Left this turn: ${left.length ? left.join(', ') : 'nothing'}`);
+    } else this.ui.budget.setText('');
+    this.writePanel(hero);
+
+    const a = hero ? this.selectedAttack(hero) : null;
+    const spell = hero ? this.currentSpell(hero) : undefined;
+    this.setButton('move', !!hero && b.canMove(hero), undefined, this.mode === 'move');
+    this.setButton('step', !!hero && b.canStep(hero), undefined, this.mode === 'step');
+    this.setButton('withdraw', !!hero && b.canWithdraw(hero), undefined, this.mode === 'withdraw');
+    this.setButton('weapon', !!hero && hero.attacks.length > 1, a ? `${short(a.name)} ▸` : 'Weapon');
+    const fullOk = !!hero && !!a && b.canFullAttack(hero) && b.fullAttackHelps(hero, a);
+    this.setButton('full', fullOk, `Full attack: ${fullOk && this.fullAttack ? 'on' : 'off'}`, fullOk && this.fullAttack);
+    const sp = spell && hero ? hero.spells!.find((s) => s.id === spell)! : undefined;
+    this.setButton('spell', !!hero && !!sp && b.canStandard(hero), sp ? `${SPELLS[sp.id].name} (${sp.uses})` : 'Spell', this.mode === 'spell');
+    this.setButton('flask', !!hero && (hero.alchemistsFire ?? 0) > 0 && b.canStandard(hero), hero?.alchemistsFire ? `Fire flask (${hero.alchemistsFire})` : 'Fire flask', this.mode === 'throw');
+    const rise = hero?.stuck ? 'Break free' : 'Stand up';
+    this.setButton('rise', !!hero && ((hero.prone && !hero.stuck) || (hero.stuck && b.canFullAttack(hero))), rise);
+    this.setButton('avoid', !!hero, `Avoid AoO: ${this.avoid ? 'on' : 'off'}`, this.avoid);
+    this.setButton('undo', !!hero && b.canUndo());
+    this.setButton('confirm', !!hero && !!this.plan, 'Confirm', !!this.plan);
+    this.setButton('end', !!hero);
+    this.setButton('auto', !!hero && !b.canUndo());
+    for (const z of ['zoomOut', 'zoomIn', 'zoomFit']) this.setButton(z, true);
+    const n = (this.ui.log.getData('lines') as number) ?? 4;
+    const tail = b.log.filter((l) => !l.text.startsWith('Round ')).slice(-n).map((l) => l.text);
     this.ui.log.setText(tail.join('\n'));
+  }
+
+  /** The right-hand panel: what the pending command does, or how to use the current mode. */
+  private writePanel(u: Unit | null): void {
+    const b = this.battle;
+    let title = '';
+    const lines: string[] = [];
+    const warn: string[] = [];
+    const names = (ids: string[]) => ids.map((id) => b.unit(id).short).join(', ');
+    const pl = this.plan;
+    if (!u) {
+      title = b.outcome() ? 'Battle over. Reload for a new seed.' : 'Enemy turn';
+    } else if (pl?.kind === 'attack') {
+      const t = b.unit(pl.target);
+      const a = this.selectedAttack(u);
+      const full = this.fullAttack && b.canFullAttack(u) && b.fullAttackHelps(u, a);
+      const f = b.forecast(u, t, a, full);
+      title = `${a.name}${full ? ` full attack x${f.attacks}` : ''} → ${t.short}`;
+      lines.push(`${f.odds}${f.attacks > 1 ? ' each' : ''} · damage ${f.min}-${f.max}`);
+      lines.push(`d20 ${f.mods.map((m, i) => (i === 0 ? sgn(m.value) : `${sgn(m.value)} ${m.label.toLowerCase()}`)).join(' ')} vs AC ${f.ac}`);
+      const acx = f.acMods.slice(1).map((m) => `${sgn(m.value)} ${m.label.toLowerCase()}`);
+      if (acx.length) lines.push(`AC ${acx.join(', ')}`);
+      if (f.concealment) lines.push(`${f.concealment}% miss chance (undergrowth)`);
+      lines.push(t.type === 'undead' ? 'Undead: no crits, no sneak attack' : `Crit ${f.critText}${f.sneak ? ' · sneak attack' : ''}`);
+      if (f.provokes.length) warn.push(`Provokes attacks of opportunity: ${names(f.provokes)}`);
+    } else if (pl && 'path' in pl) {
+      title = pl.kind === 'step' ? '5-foot step' : pl.kind === 'withdraw' ? `Withdraw ${pl.feet} ft.` : pl.kind === 'move' && pl.mid ? `Double move ${pl.feet} ft.` : `Move ${pl.feet} ft.`;
+      if (pl.kind === 'move' && pl.mid) lines.push('Uses the standard action: no attack after it.');
+      if (pl.kind === 'withdraw') lines.push('Whole turn. Leaving the start square provokes nothing.');
+      if (pl.kind === 'step') lines.push('Never provokes. Attack or full attack after it.');
+      const f = pl.path.slice(1).map((p) => b.field(p));
+      if (f.some((x) => x.fire)) warn.push('Path enters fire: 1d6 fire damage per square');
+      if (f.some((x) => x.grease)) warn.push('Grease: Reflex save or fall prone and stop');
+      if (f.some((x) => x.web)) warn.push('Web: Reflex save or stuck');
+      if (pl.provokers.length) warn.push(`Provokes attacks of opportunity: ${names(pl.provokers)}`);
+    } else if (pl?.kind === 'cast') {
+      const s = SPELLS[pl.spell];
+      title = `${s.name} (${s.area})`;
+      const hit = pl.area.map((p) => b.unitAt(p)).filter((x): x is Unit => !!x);
+      if (pl.spell === 'magicMissile') lines.push('2 missiles, 1d4+1 force each, no attack roll');
+      else lines.push(`Caught: ${hit.length ? hit.map((x) => x.short).join(', ') : 'nobody yet'}`);
+      if (hit.some((x) => x.side === u.side)) warn.push('Your own allies are in the area');
+      const pv = b.provokersHere(u);
+      if (pv.length) warn.push(`Casting provokes: ${names(pv)}. A hit forces a Concentration check.`);
+    } else if (pl?.kind === 'throw') {
+      const t = b.unitAt(pl.at);
+      title = `Alchemist's fire at ${t ? t.short : 'the square'}`;
+      lines.push('Ranged touch attack. Hit: 1d6 fire now and 1d6 next turn.');
+      lines.push('Splash: 1 fire damage to every creature next to it.');
+      if (b.map.terrain(pl.at).flammable) warn.push('The square will catch fire');
+      const pv = b.provokersHere(u);
+      if (pv.length) warn.push(`Throwing provokes: ${names(pv)}`);
+    } else if (pl?.kind === 'door') {
+      title = b.map.terrain(pl.at).door === 'closed' ? 'Open the door' : 'Close the door';
+      lines.push('Move action. Provokes nothing.');
+    } else if (pl?.kind === 'smash') {
+      const o = b.map.terrain(pl.at).object!;
+      title = `Smash the ${b.map.terrain(pl.at).name.toLowerCase()}`;
+      lines.push(`Standard action. AC ${o.ac}, hardness ${o.hardness}, ${b.objectHp.get(key(pl.at)) ?? o.hp}/${o.hp} hp left.`);
+    } else if (pl?.kind === 'standUp') {
+      title = 'Stand up';
+      lines.push('Move action.');
+      const pv = b.provokersHere(u);
+      if (pv.length) warn.push(`Standing up provokes: ${names(pv)}`);
+    } else if (pl?.kind === 'breakFree') {
+      title = 'Break free of the web';
+      lines.push(`Full round. Strength check d20 ${sgn(u.strMod)} vs DC 20.`);
+    } else if (this.mode === 'move') {
+      title = b.canMove(u) ? 'Tap a square to plan a move, tap again to go' : 'Tap a red foe to attack, or end the turn';
+      if (this.doubles.size) lines.push('Light blue: double move (uses your attack).');
+      lines.push('Red edge: a foe threatens it. Orange flag: the move provokes. You may still go.');
+      lines.push('Tap a door or palisade next to you to open or smash it.');
+    } else if (this.mode === 'step') {
+      title = 'Tap a cyan square for a 5-foot step';
+    } else if (this.mode === 'withdraw') {
+      title = 'Tap a purple square to withdraw (whole turn)';
+    } else if (this.mode === 'spell') {
+      title = `Tap where to cast ${SPELLS[this.currentSpell(u) ?? 'grease'].name}`;
+    } else if (this.mode === 'throw') {
+      title = 'Tap a square within 50 ft. for the flask';
+    }
+    if (this.note) {
+      warn.unshift(this.note);
+    }
+    if (pl) lines.push('Tap again or press Confirm.');
+    this.ui.fcTitle.setText(title);
+    this.ui.fc.setText(lines.join('\n'));
+    this.ui.warn.setY(this.ui.fc.y + this.ui.fc.height + 2).setText(warn.join('\n'));
   }
 
   // -------------------------------------------------------------------- input
 
-  private tileAt(p: Phaser.Input.Pointer): Pos | null {
-    if (p.worldY >= MAP_H || p.worldX < 0 || p.worldY < 0 || p.worldX >= MAP_W) return null;
-    return { x: Math.floor(p.worldX / TILE), y: Math.floor(p.worldY / TILE) };
+  private onDown(p: Phaser.Input.Pointer): void {
+    const pts = [this.input.pointer1, this.input.pointer2].filter((q) => q.isDown);
+    if (pts.length === 2) {
+      this.pinch = { dist: Phaser.Math.Distance.Between(pts[0].x, pts[0].y, pts[1].x, pts[1].y), zoom: this.cameras.main.zoom };
+      if (this.drag) this.drag.moved = true;
+      return;
+    }
+    if (p.y < this.L.mapH) this.drag = { x: p.x, y: p.y, sx: this.cameras.main.scrollX, sy: this.cameras.main.scrollY, moved: false };
   }
 
-  private onHover(p: Phaser.Input.Pointer): void {
+  private onMove(p: Phaser.Input.Pointer): void {
+    if (this.pinch) {
+      const pts = [this.input.pointer1, this.input.pointer2];
+      if (pts[0].isDown && pts[1].isDown) {
+        const d = Phaser.Math.Distance.Between(pts[0].x, pts[0].y, pts[1].x, pts[1].y);
+        const mx = (pts[0].x + pts[1].x) / 2, my = (pts[0].y + pts[1].y) / 2;
+        this.zoomAt(mx, my, (this.pinch.zoom * d) / this.pinch.dist / this.cameras.main.zoom);
+      }
+      return;
+    }
+    if (this.drag && p.isDown) {
+      const dx = p.x - this.drag.x, dy = p.y - this.drag.y;
+      if (!this.drag.moved && Math.hypot(dx, dy) > 10) this.drag.moved = true;
+      if (this.drag.moved) {
+        const cam = this.cameras.main;
+            cam.scrollX = this.drag.sx - dx / cam.zoom;
+        cam.scrollY = this.drag.sy - dy / cam.zoom;
+        this.clampScroll();
+      }
+      return;
+    }
+    this.hover(p);
+  }
+
+  private onUp(p: Phaser.Input.Pointer): void {
+    const wasDrag = this.drag?.moved || !!this.pinch;
+    if (!this.input.pointer1.isDown && !this.input.pointer2.isDown) {
+      this.pinch = null;
+      this.drag = null;
+    }
+    if (wasDrag) return;
+    this.hover(p);
+    this.onTap(p);
+  }
+
+  private tileAt(p: Phaser.Input.Pointer): Pos | null {
+    if (p.y >= this.L.mapH) return null;
+    const w = this.gameToWorld(p.x, p.y);
+    const t = { x: Math.floor(w.x / TILE), y: Math.floor(w.y / TILE) };
+    return this.battle.map.inBounds(t) ? t : null;
+  }
+
+  private hover(p: Phaser.Input.Pointer): void {
     const t = this.tileAt(p);
     if (!t) return;
-    const ter = this.battle.map.terrain(t);
+    const b = this.battle;
+    const ter = b.map.terrain(t);
     const bits = [ter.name];
     if (!ter.passable) bits.push('impassable');
     else if (ter.cost > 1) bits.push(`costs ${ter.cost} squares`);
     if (ter.concealment) bits.push(`${ter.concealment}% concealment`);
     if (ter.high) bits.push('+1 melee from higher ground');
+    const f = b.field(t);
+    if (f.grease) bits.push('grease');
+    if (f.web) bits.push('web');
+    if (f.fire) bits.push(`fire (${f.fire.rounds} rd)`);
+    const hero = this.hero();
+    const thr = hero ? b.threatened(hero.side).get(key(t)) : undefined;
+    if (thr) bits.push(`threatened by ${thr.map((id) => b.unit(id).short).join(', ')}`);
     const text = bits.join(', ');
     if (text !== this.hoverText) {
       this.hoverText = text;
@@ -282,40 +692,91 @@ export class BattleScene extends Phaser.Scene {
     }
   }
 
+  private samePlan(a: Plan, b: Plan): boolean {
+    return JSON.stringify(a) === JSON.stringify(b);
+  }
+
   private onTap(p: Phaser.Input.Pointer): void {
-    this.onHover(p);
     const t = this.tileAt(p);
-    if (!t || this.busy || this.battle.outcome()) return;
-    const b = this.battle;
-    const u = b.current();
-    if (u.side !== 'haterades') return;
-    const there = b.unitAt(t);
-    if (there && there.side !== u.side) {
-      const a = this.selectedAttack(u);
-      if (!b.acted && b.canAttack(u, there, a)) {
-        if (this.pending?.id === there.id) {
-          this.confirmAttack();
-          return;
-        }
-        this.pending = there;
-      } else {
-        this.pending = null;
-        this.ui.fcTitle.setText(`${there.short} is out of reach`);
-      }
-      this.drawOverlay();
-      this.refreshHud();
+    const u = this.hero();
+    if (!t || !u) return;
+    const next = this.planFor(u, t) ?? this.nearbyPlan(u, p);
+    this.note = '';
+    if (next && this.plan && this.samePlan(next, this.plan)) {
+      this.confirm();
       return;
     }
-    if (!there || there.id === u.id) {
-      const r = this.moves.get(key(t));
-      if (r && r.cost > 0 && !b.moved) {
-        this.pending = null;
-        b.move(u, t);
-        void this.afterAction(false);
-        return;
+    this.plan = next;
+    if (!next) {
+      const there = this.battle.unitAt(t);
+      if (there && there.side !== u.side) this.note = `${there.short} is out of reach with ${this.selectedAttack(u).name}`;
+    }
+    this.drawOverlay();
+    this.refreshHud();
+  }
+
+  /**
+   * Bigger tap targets: a tap that misses every option, on an empty square, picks the move square
+   * whose center is nearest the finger, if one is within three quarters of a square.
+   */
+  private nearbyPlan(u: Unit, p: Phaser.Input.Pointer): Plan | null {
+    const w = this.gameToWorld(p.x, p.y);
+    const t = { x: Math.floor(w.x / TILE), y: Math.floor(w.y / TILE) };
+    if (this.battle.unitAt(t) || (this.mode !== 'move' && this.mode !== 'step' && this.mode !== 'withdraw')) return null;
+    let best: { plan: Plan; d: number } | null = null;
+    for (let dx = -1; dx <= 1; dx++) {
+      for (let dy = -1; dy <= 1; dy++) {
+        const q = { x: t.x + dx, y: t.y + dy };
+        if ((!dx && !dy) || !this.battle.map.inBounds(q) || this.battle.unitAt(q)) continue;
+        const d = Math.hypot(w.x - (q.x + 0.5) * TILE, w.y - (q.y + 0.5) * TILE);
+        if (d > TILE * 0.75 || (best && d >= best.d)) continue;
+        const plan = this.planFor(u, q);
+        if (plan && 'path' in plan) best = { plan, d };
       }
     }
-    this.pending = null;
+    return best?.plan ?? null;
+  }
+
+  /** What a tap on square t would do in the current mode. */
+  private planFor(u: Unit, t: Pos): Plan | null {
+    const b = this.battle;
+    const there = b.unitAt(t);
+    const foe = there && there.side !== u.side ? there : null;
+    if (this.mode === 'spell') {
+      const s = this.currentSpell(u);
+      const area = s ? b.spellArea(u, s, t) : null;
+      return s && area && b.canStandard(u) ? { kind: 'cast', spell: s, at: t, area } : null;
+    }
+    if (this.mode === 'throw') return b.canThrow(u, t) && b.canStandard(u) ? { kind: 'throw', at: t } : null;
+    if (foe) {
+      const a = this.selectedAttack(u);
+      return b.canStandard(u) && b.canAttack(u, foe, a) ? { kind: 'attack', target: foe.id } : null;
+    }
+    if (this.mode === 'step') {
+      if (!this.steps.some((q) => samePos(q, t))) return null;
+      return { kind: 'step', to: t, path: [u.pos, t], provokers: [], feet: 5 };
+    }
+    if (this.mode === 'withdraw') {
+      const r = this.withdraws.get(key(t));
+      return r && r.cost > 0 ? { kind: 'withdraw', to: t, path: r.path, provokers: r.provokers, feet: r.cost * 5 } : null;
+    }
+    const ter = b.map.terrain(t);
+    if (ter.door === 'closed' && b.doorAt(u, t) && (b.budget.move || b.budget.standard) && !b.budget.fullRound) return { kind: 'door', at: t };
+    if (!ter.passable && b.smashable(u, t) && b.canStandard(u)) return { kind: 'smash', at: t };
+    const r = this.moves.get(key(t));
+    if (r && r.cost > 0) return { kind: 'move', to: t, path: r.path, provokers: r.provokers, feet: r.cost * 5 };
+    const d = this.doubles.get(key(t));
+    if (d) {
+      const path = [...d.first.path, ...d.second.path.slice(1)];
+      return { kind: 'move', to: t, path, provokers: [...new Set([...d.first.provokers, ...d.second.provokers])], mid: d.mid, feet: (d.first.cost + d.second.cost) * 5 };
+    }
+    return null;
+  }
+
+  private setMode(m: Mode): void {
+    this.mode = m;
+    this.plan = null;
+    this.note = '';
     this.drawOverlay();
     this.refreshHud();
   }
@@ -324,52 +785,186 @@ export class BattleScene extends Phaser.Scene {
     return u.attacks[this.weapon.get(u.id) ?? 0];
   }
 
+  private currentSpell(u: Unit): SpellId | undefined {
+    const ready = (u.spells ?? []).filter((s) => s.uses > 0);
+    if (!ready.length) return undefined;
+    return ready[(this.spellPick.get(u.id) ?? 0) % ready.length].id;
+  }
+
   private targets(u: Unit, a: Attack): Unit[] {
-    return this.battle.living(u.side === 'haterades' ? 'monsters' : 'haterades').filter((f) => this.battle.canAttack(u, f, a));
+    return this.battle.foesOf(u).filter((f) => this.battle.canAttack(u, f, a));
   }
 
   private cycleWeapon(): void {
     const u = this.battle.current();
     this.weapon.set(u.id, ((this.weapon.get(u.id) ?? 0) + 1) % u.attacks.length);
-    if (this.pending && !this.battle.canAttack(u, this.pending, this.selectedAttack(u))) this.pending = null;
+    if (this.plan?.kind === 'attack' && !this.battle.canAttack(u, this.battle.unit(this.plan.target), this.selectedAttack(u))) this.plan = null;
     this.drawOverlay();
     this.refreshHud();
   }
 
-  private confirmAttack(): void {
+  /** Optional: plan routes that dodge attacks of opportunity where a route exists. Off: the shortest route, with a warning. */
+  private toggleAvoid(): void {
+    this.avoid = !this.avoid;
+    this.plan = null;
+    this.refreshOptions();
+    this.drawOverlay();
+    this.refreshHud();
+  }
+
+  private toggleFull(): void {
+    this.fullAttack = !this.fullAttack;
+    this.refreshHud();
+  }
+
+  private cycleSpell(): void {
     const u = this.battle.current();
-    if (!this.pending) return;
-    const target = this.pending;
-    this.pending = null;
-    this.battle.attack(u, target, this.selectedAttack(u));
-    void this.afterAction(true);
+    if (this.mode === 'spell') this.spellPick.set(u.id, (this.spellPick.get(u.id) ?? 0) + 1);
+    this.setMode('spell');
+  }
+
+  private riseOrBreak(): void {
+    const u = this.battle.current();
+    this.plan = u.stuck ? { kind: 'breakFree' } : { kind: 'standUp' };
+    this.drawOverlay();
+    this.refreshHud();
+  }
+
+  private confirm(): void {
+    const pl = this.plan;
+    const u = this.hero();
+    if (!pl || !u) return;
+    this.plan = null;
+    this.note = '';
+    const cmds: Command[] = [];
+    switch (pl.kind) {
+      case 'move':
+        if (pl.mid) cmds.push({ t: 'move', to: pl.mid, avoid: this.avoid }, { t: 'move', to: pl.to, avoid: this.avoid });
+        else cmds.push({ t: 'move', to: pl.to, avoid: this.avoid });
+        break;
+      case 'step':
+        cmds.push({ t: 'step', to: pl.to });
+        break;
+      case 'withdraw':
+        cmds.push({ t: 'withdraw', to: pl.to, avoid: this.avoid });
+        break;
+      case 'attack': {
+        const a = this.selectedAttack(u);
+        const full = this.fullAttack && this.battle.canFullAttack(u) && this.battle.fullAttackHelps(u, a);
+        cmds.push({ t: 'attack', target: pl.target, weapon: u.attacks.indexOf(a), full });
+        break;
+      }
+      case 'cast':
+        cmds.push({ t: 'cast', spell: pl.spell, at: pl.at });
+        break;
+      case 'throw':
+        cmds.push({ t: 'throw', at: pl.at });
+        break;
+      case 'door':
+        cmds.push({ t: 'door', at: pl.at });
+        break;
+      case 'smash':
+        cmds.push({ t: 'smash', at: pl.at, weapon: u.attacks.findIndex((a) => a.mode === 'melee') });
+        break;
+      case 'standUp':
+        cmds.push({ t: 'standUp' });
+        break;
+      case 'breakFree':
+        cmds.push({ t: 'breakFree' });
+        break;
+    }
+    void this.run(cmds);
+  }
+
+  private async run(cmds: Command[]): Promise<void> {
+    const u = this.battle.current();
+    for (const c of cmds) {
+      if (u.down || u.paralyzedRounds > 0 || this.battle.outcome()) break;
+      if (c.t === 'move' && !this.battle.moveOptions(u, this.avoid).has(key(c.to))) break; // the first move stopped short
+      try {
+        this.battle.exec(c);
+      } catch (err) {
+        this.note = (err as Error).message;
+        break;
+      }
+    }
+    if (this.mode !== 'move' && this.mode !== 'step') this.mode = 'move';
+    if (this.mode === 'step' && !this.battle.canStep(u)) this.mode = 'move';
+    await this.afterAction();
+  }
+
+  private undo(): void {
+    if (!this.battle.canUndo()) return;
+    this.plan = null;
+    this.note = '';
+    this.queue = [];
+    this.attach(this.battle.undo());
+    this.syncAll();
+    this.refreshOptions();
+    this.drawOverlay();
+    this.refreshHud();
+  }
+
+  /** Put every tile, token and field back in line with the battle (after undo). */
+  private syncAll(): void {
+    const b = this.battle;
+    for (const p of b.map.squares()) this.tiles.get(key(p))!.setTexture(`t-${b.map.terrainId(p)}`);
+    for (const u of b.units) {
+      const t = this.tokens.get(u.id)!;
+      this.tweens.killTweensOf(t.c);
+      t.c.setPosition(u.pos.x * TILE + TILE / 2, u.pos.y * TILE + TILE / 2).setAlpha(u.down ? 0 : 1).setScale(1).setDepth(10 + u.pos.y);
+      this.drawHp(u);
+    }
+    this.drawFields();
   }
 
   private endPlayerTurn(): void {
-    this.pending = null;
-    this.battle.endTurn();
+    this.plan = null;
+    this.note = '';
+    this.mode = 'move';
+    this.battle.exec({ t: 'end' });
     void this.runUntilPlayer();
   }
 
   private autoTurn(): void {
-    this.pending = null;
+    this.plan = null;
+    this.mode = 'move';
     takeAiTurn(this.battle);
     void this.runUntilPlayer();
   }
 
-  private async afterAction(endsTurn: boolean): Promise<void> {
+  private refreshOptions(): void {
+    const b = this.battle;
+    const u = this.hero() ?? (b.outcome() ? null : b.current());
+    if (!u || b.outcome()) {
+      this.moves = new Map();
+      this.doubles = new Map();
+      this.steps = [];
+      this.withdraws = new Map();
+      return;
+    }
+    this.moves = b.moveOptions(u, this.avoid);
+    this.doubles = b.doubleMoveOptions(u, this.avoid);
+    this.steps = b.stepOptions(u);
+    this.withdraws = b.withdrawOptions(u, this.avoid);
+  }
+
+  private async afterAction(): Promise<void> {
     this.busy = true;
     this.drawOverlay();
     this.refreshHud();
     await this.play();
     this.busy = false;
-    if (endsTurn && !this.battle.outcome()) {
-      await this.wait(500);
-      this.battle.endTurn();
+    const b = this.battle;
+    const u = b.current();
+    const spent = !b.canMove(u) && !b.canStep(u) && !b.canStandard(u) && !(u.prone || u.stuck);
+    if (!b.outcome() && (u.down || u.paralyzedRounds > 0 || spent)) {
+      await this.wait(450);
+      b.exec({ t: 'end' });
       await this.runUntilPlayer();
       return;
     }
-    this.moves = this.battle.moveOptions(this.battle.current());
+    this.refreshOptions();
     this.drawOverlay();
     this.refreshHud();
   }
@@ -381,14 +976,17 @@ export class BattleScene extends Phaser.Scene {
     await this.play();
     while (!this.battle.outcome()) {
       const u = this.battle.current();
-      if (u.side === 'haterades' && u.paralyzedRounds === 0) break;
+      if (u.side === 'haterades' && u.paralyzedRounds === 0 && !u.down) break;
       this.refreshHud();
-      await this.wait(350);
+      await this.wait(300);
       takeAiTurn(this.battle);
       await this.play();
     }
     this.busy = false;
-    this.moves = this.battle.outcome() ? new Map() : this.battle.moveOptions(this.battle.current());
+    this.mode = 'move';
+    this.fullAttack = true;
+    this.refreshOptions();
+    if (!this.battle.outcome()) this.frameTurn(this.battle.current());
     this.drawOverlay();
     this.refreshHud();
   }
@@ -398,9 +996,50 @@ export class BattleScene extends Phaser.Scene {
   private async play(): Promise<void> {
     while (this.queue.length) {
       const e = this.queue.shift()!;
-      if (e.kind === 'move') await this.animMove(e.unit, e.path);
-      else if (e.kind === 'attack') await this.animAttack(e.result);
-      else this.refreshHud();
+      switch (e.kind) {
+        case 'step':
+          await this.animStep(e.unit, e.to);
+          break;
+        case 'attack':
+          await this.animAttack(e.result);
+          break;
+        case 'damage': {
+          const t = this.tokens.get(e.unit)!;
+          this.floater(t.c.x, t.c.y - 4, `-${e.amount}`, e.cause.startsWith('fire') ? C.warn : '#c4b5fd', 17);
+          const u = this.battle.unit(e.unit);
+          this.drawHp(u);
+          await this.wait(260);
+          if (u.down) await this.tween({ targets: t.c, alpha: 0, scale: 0.4, duration: 240 });
+          break;
+        }
+        case 'status': {
+          const t = this.tokens.get(e.unit)!;
+          this.floater(t.c.x, t.c.y + 14, e.text, C.gold, 14);
+          this.drawHp(this.battle.unit(e.unit));
+          await this.wait(220);
+          break;
+        }
+        case 'terrain':
+          this.tiles.get(key(e.at))!.setTexture(`t-${this.battle.map.terrainId(e.at)}`);
+          break;
+        case 'fields':
+          this.drawFields();
+          break;
+        case 'spell': {
+          const t = this.tokens.get(e.unit)!;
+          this.floater(t.c.x, t.c.y - 24, e.lost ? 'Spell lost' : SPELLS[e.spell].name, e.lost ? C.bad : C.gold, 15);
+          const g = this.add.graphics().setDepth(45);
+          for (const p of e.squares) g.fillStyle(0xfff3b0, 0.6).fillRect(p.x * TILE, p.y * TILE, TILE, TILE);
+          this.tweens.add({ targets: g, alpha: 0, duration: 600, onComplete: () => g.destroy() });
+          await this.wait(350);
+          break;
+        }
+        case 'turn':
+          this.refreshHud();
+          break;
+        default:
+          break;
+      }
     }
     for (const u of this.battle.units) this.drawHp(u);
   }
@@ -413,13 +1052,11 @@ export class BattleScene extends Phaser.Scene {
     return new Promise((r) => this.tweens.add({ ...cfg, onComplete: () => r() }));
   }
 
-  private async animMove(id: string, path: Pos[]): Promise<void> {
+  private async animStep(id: string, to: Pos): Promise<void> {
     const t = this.tokens.get(id)!;
-    for (const p of path.slice(1)) {
-      t.c.setDepth(10 + Math.max(p.y, Math.round((t.c.y - TILE / 2) / TILE)));
-      await this.tween({ targets: t.c, x: p.x * TILE + TILE / 2, y: p.y * TILE + TILE / 2, duration: 90 });
-      t.c.setDepth(10 + p.y);
-    }
+    t.c.setDepth(10 + Math.max(to.y, Math.round((t.c.y - TILE / 2) / TILE)));
+    await this.tween({ targets: t.c, x: to.x * TILE + TILE / 2, y: to.y * TILE + TILE / 2, duration: 90 });
+    t.c.setDepth(10 + to.y);
   }
 
   private async animAttack(r: AttackResult): Promise<void> {
@@ -427,6 +1064,7 @@ export class BattleScene extends Phaser.Scene {
     const tu = this.battle.unit(r.target);
     const t = this.tokens.get(r.target)!;
     const dx = (t.c.x - a.c.x) * 0.25, dy = (t.c.y - a.c.y) * 0.25;
+    if (r.aoo) this.floater(a.c.x, a.c.y - 26, 'Attack of opportunity!', C.warn, 13);
     await this.tween({ targets: a.c, x: a.c.x + dx, y: a.c.y + dy, duration: 90, yoyo: true });
     let text = 'Miss';
     let color = '#d8d8d8';
@@ -453,7 +1091,7 @@ export class BattleScene extends Phaser.Scene {
 
   private toClient(x: number, y: number): { x: number; y: number } {
     const rect = this.game.canvas.getBoundingClientRect();
-    return { x: rect.left + (x / GAME_W) * rect.width, y: rect.top + (y / GAME_H) * rect.height };
+    return { x: rect.left + (x / this.L.w) * rect.width, y: rect.top + (y / this.L.h) * rect.height };
   }
 }
 
@@ -461,4 +1099,4 @@ export class BattleScene extends Phaser.Scene {
 const artUrl = (name: string): string => (window as unknown as { __ART?: Record<string, string> }).__ART?.[name] ?? `art/${name}`;
 
 const sgn = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
-const dmgText = (a: Attack) => `${a.dice.count}d${a.dice.sides}${a.dmgMod ? sgn(a.dmgMod) : ''}`;
+const short = (name: string) => name.replace(' (thrown)', '').replace('Light ', '');

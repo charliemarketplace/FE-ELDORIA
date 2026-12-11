@@ -101,6 +101,17 @@ describe('3.5e action budget', () => {
     expect([b.canMove(u), b.canStandard(u)]).toEqual([false, false]);
   });
 
+  it('given a full turn, then a double move reaches twice the speed in one plan', () => {
+    const b = rigged(['..........'], [{ def: brannoc, pos: at(0, 0) }, { def: beetle, pos: at(9, 0) }]);
+    const u = b.unit('brannoc');
+    const far = b.doubleMoveOptions(u).get('8,0')!;
+    expect(far.mid).toEqual(at(4, 0));
+    expect(b.doubleMoveOptions(u).has('3,0')).toBe(false); // one move already reaches it
+    b.exec({ t: 'move', to: far.mid });
+    b.exec({ t: 'move', to: at(8, 0) });
+    expect(u.pos).toEqual(at(8, 0));
+  });
+
   it('given a full attack, then the ghoul bites and claws twice and may still take a 5-foot step', () => {
     const b = rigged(OPEN, [{ def: ghoul, pos: at(1, 1) }, { def: brannoc, pos: at(2, 1) }], [1, 1, 1]);
     b.exec({ t: 'attack', target: 'brannoc', weapon: 0, full: true });
@@ -193,12 +204,33 @@ describe('attacks of opportunity', () => {
     expect(aooLines(b)).toEqual([]);
   });
 
-  it('given two routes, then the planner takes the one that provokes nothing', () => {
-    const b = rigged(OPEN, [{ def: wren, pos: at(0, 2) }, { def: beetle, pos: at(2, 1) }]);
+  it('given the avoid option is off, when the shortest route passes through threat, then the move is allowed and flagged', () => {
+    const b = rigged(OPEN, [{ def: wren, pos: at(0, 2) }, { def: beetle, pos: at(2, 1) }], [5]);
     const r = b.moveOptions(b.unit('wren')).get('4,2')!;
+    expect(r.cost).toBe(4);
+    expect(r.path.map((p) => `${p.x},${p.y}`)).toEqual(['0,2', '1,2', '2,2', '3,2', '4,2']);
+    expect(r.provokers).toEqual(['b']);
+    b.exec({ t: 'move', to: at(4, 2) });
+    expect(b.unit('wren').pos).toEqual(at(4, 2));
+    expect(aooLines(b)).toHaveLength(1);
+  });
+
+  it('given the avoid option is on, when a route around the threat exists, then the planner takes it and provokes nothing', () => {
+    const b = rigged(OPEN, [{ def: wren, pos: at(0, 2) }, { def: beetle, pos: at(2, 1) }]);
+    const r = b.moveOptions(b.unit('wren'), true).get('4,2')!;
     expect(r.provokers).toEqual([]);
     expect(r.cost).toBe(5);
     expect(r.path.some((p) => p.y === 1 || (p.y === 2 && p.x >= 1 && p.x <= 3))).toBe(false);
+    b.exec({ t: 'move', to: at(4, 2), avoid: true });
+    expect(b.unit('wren').pos).toEqual(at(4, 2));
+    expect(aooLines(b)).toEqual([]);
+  });
+
+  it('given the avoid option is on, when every route provokes, then the move is still allowed and flagged', () => {
+    const b = rigged(['.....', '.....', '#####'], [{ def: wren, pos: at(0, 0) }, { def: beetle, pos: at(2, 1) }]);
+    const r = b.moveOptions(b.unit('wren'), true).get('4,0')!;
+    expect(r).toBeDefined();
+    expect(r.provokers).toEqual(['b']);
   });
 
   it('given a shot from a threatened square, then the shooter provokes first', () => {

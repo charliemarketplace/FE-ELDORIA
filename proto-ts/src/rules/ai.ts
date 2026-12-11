@@ -97,7 +97,7 @@ function fight(b: Battle, u: Unit): void {
   }
 
   // Move next to a foe and attack, provoking as few attacks of opportunity as it can.
-  const options = [...b.moveOptions(u).values()].filter((o) => o.cost > 0);
+  const options = [...b.moveOptions(u, true).values()].filter((o) => o.cost > 0);
   if (melee >= 0 && !u.prefersRanged) {
     let best: { pos: Pos; score: number } | null = null;
     for (const o of options) {
@@ -109,7 +109,7 @@ function fight(b: Battle, u: Unit): void {
       }
     }
     if (best && best.score > -20) {
-      b.exec({ t: 'move', to: best.pos });
+      b.exec({ t: 'move', to: best.pos, avoid: true });
       if (u.down || u.paralyzedRounds > 0) return;
       const a = u.attacks[melee];
       const t = pickTarget(b, u, foesOf(b, u).filter((f) => b.canAttack(u, f, a)), a);
@@ -126,7 +126,7 @@ function fight(b: Battle, u: Unit): void {
     });
     spots.sort((x, y) => pathPenalty(x) - pathPenalty(y) || x.cost - y.cost);
     if (spots.length) {
-      b.exec({ t: 'move', to: spots[0].path[spots[0].path.length - 1] });
+      b.exec({ t: 'move', to: spots[0].path[spots[0].path.length - 1], avoid: true });
       if (u.down || u.paralyzedRounds > 0) return;
       shoot(b, u, ranged);
       return;
@@ -140,7 +140,7 @@ function fight(b: Battle, u: Unit): void {
       openDoor(b, u);
       break;
     }
-    b.exec({ t: 'move', to: dest });
+    b.exec({ t: 'move', to: dest, avoid: true });
     if (engagedAt(b, u, u.pos)) {
       if (melee >= 0 && b.canStandard(u)) {
         const a = u.attacks[melee];
@@ -192,7 +192,7 @@ function closer(b: Battle, u: Unit): Pos | null {
   const far = (p: Pos) => field.get(key(p)) ?? Infinity;
   const now = far(u.pos);
   let best: { pos: Pos; score: number } | null = null;
-  for (const o of b.moveOptions(u).values()) {
+  for (const o of b.moveOptions(u, true).values()) {
     if (o.cost === 0) continue;
     const p = o.path[o.path.length - 1];
     if (!(far(p) < now)) continue;

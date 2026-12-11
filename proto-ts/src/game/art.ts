@@ -82,6 +82,51 @@ export function makeTerrainTextures(scene: Phaser.Scene): void {
       for (let x = row % 2 ? 0 : 12; x < TILE; x += 24) g.lineBetween(x, y, x, y + 12);
     }
   });
+  const planks = (g: Phaser.GameObjects.Graphics, color: number, dark: number) => {
+    g.fillStyle(color).fillRect(0, 0, TILE, TILE);
+    g.lineStyle(2, dark);
+    for (let x = 0; x <= TILE; x += 8) g.lineBetween(x, 0, x, TILE);
+  };
+  draw('woodwall', (g) => {
+    grassBase(g);
+    g.fillStyle(0x7a4f27);
+    for (let x = 3; x < TILE; x += 9) {
+      g.fillRect(x, 6, 7, TILE - 8);
+      g.fillTriangle(x, 6, x + 7, 6, x + 3.5, 0);
+    }
+    g.lineStyle(2, 0x4a2e14);
+    for (let x = 3; x < TILE; x += 9) g.strokeRect(x, 6, 7, TILE - 8);
+    g.fillStyle(0x4a2e14).fillRect(0, 16, TILE, 4).fillRect(0, 34, TILE, 4);
+  });
+  draw('doorClosed', (g) => {
+    planks(g, 0x8a5a2b, 0x5e3b1a);
+    g.lineStyle(4, 0x3b2410).strokeRect(2, 2, TILE - 4, TILE - 4);
+    g.fillStyle(0x3b2410).fillRect(0, 12, TILE, 4).fillRect(0, 32, TILE, 4);
+    g.fillStyle(0xd8b24a).fillCircle(36, 25, 3);
+  });
+  draw('doorOpen', (g) => {
+    g.fillStyle(0xb99a68).fillRect(0, 0, TILE, TILE);
+    g.fillStyle(0x8a5a2b).fillRect(0, 0, 10, TILE);
+    g.lineStyle(2, 0x3b2410).strokeRect(0, 0, 10, TILE).lineBetween(10, 0, 10, TILE);
+  });
+  draw('doorway', (g) => {
+    g.fillStyle(0xb99a68).fillRect(0, 0, TILE, TILE);
+    g.fillStyle(0x6e4a25);
+    for (let i = 0; i < 5; i++) g.fillRect(4 + noise(i + 90) * 36, 6 + noise(i + 95) * 34, 9, 3);
+  });
+  draw('ash', (g) => {
+    g.fillStyle(0x3b3733).fillRect(0, 0, TILE, TILE);
+    g.fillStyle(0x56504a);
+    for (let i = 0; i < 9; i++) g.fillCircle(4 + noise(i + 120) * 40, 4 + noise(i + 140) * 40, 2 + noise(i) * 2);
+    g.fillStyle(0x1f1c1a).fillRect(14, 20, 3, 12).fillRect(30, 12, 3, 10);
+  });
+  draw('charredBridge', (g) => {
+    g.fillStyle(0x2f6fa8).fillRect(0, 0, TILE, TILE);
+    g.fillStyle(0x3a2a1e).fillRect(0, 4, TILE, TILE - 8);
+    g.lineStyle(2, 0x1a120c);
+    for (let x = 6; x < TILE; x += 9) g.lineBetween(x, 4, x, TILE - 4);
+    g.fillStyle(0x2f6fa8).fillRect(18, 18, 8, 10);
+  });
   g.destroy();
 }
 

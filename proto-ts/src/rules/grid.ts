@@ -108,6 +108,12 @@ export interface MoveRules {
   hazard?: (p: Pos) => number;
   /** Withdraw: leaving the start square provokes no attack of opportunity. */
   exemptStart?: boolean;
+  /**
+   * Which route to keep for each square. 'safe' (default): fewest attacks of opportunity, then
+   * fewest hazards, then cheapest. 'short': cheapest, then fewest attacks of opportunity, then
+   * fewest hazards. Both reach the same squares; only the route differs.
+   */
+  prefer?: 'safe' | 'short';
 }
 
 /**
@@ -131,6 +137,9 @@ export function reachable(map: GridMap, start: Pos, budgetSquares: number, rules
     const p = (l.prov ?? l.provokers)!.length;
     return p * 10000 + l.hazards * 100 + l.cost;
   };
+  const keep = r.prefer === 'short'
+    ? (l: { provokers: string[]; hazards: number; cost: number }) => l.cost * 10000 + l.provokers.length * 100 + l.hazards
+    : rank;
   const dominated = (l: Label, others: Label[]) =>
     others.some((o) => o.cost <= l.cost && o.hazards <= l.hazards && o.prov.every((id) => l.prov.includes(id)));
   const queue: Label[] = [{ pos: start, parity: 0, cost: 0, prov: [], hazards: 0, path: [start] }];
@@ -143,7 +152,7 @@ export function reachable(map: GridMap, start: Pos, budgetSquares: number, rules
     if (atStart || r.blocked(node.pos) === null) {
       const prev = out.get(k);
       const cand: Reach = { cost: node.cost, path: node.path, provokers: node.prov, hazards: node.hazards };
-      if (!prev || rank(cand) < rank(prev)) out.set(k, cand);
+      if (!prev || keep(cand) < keep(prev)) out.set(k, cand);
     }
     const leaving = atStart && r.exemptStart ? [] : provokers(node.pos);
     const prov = [...node.prov, ...leaving.filter((id) => !node.prov.includes(id))];

@@ -18,6 +18,8 @@ UNITS = {
     'pell-underbough': 'npcs/major',
     'wren-calloway': 'npcs/major',
     'durgan-ashfall': 'npcs/major',
+    'tamsin-reyl': 'npcs/major',
+    'ilsabet-marrow': 'npcs/major',
     'ghoul': 'npcs/enemies',
 }
 SPRITE_H = 168  # 3x a 56-px standee on a 48-px tile
