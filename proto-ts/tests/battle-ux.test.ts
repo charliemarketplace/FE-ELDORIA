@@ -35,12 +35,13 @@ describe('layoutFor', () => {
     }
   });
 
-  it('keeps the wide desktop layout', () => {
+  it('draws a 1280x800 desktop at full size: one game pixel is one css pixel, HUD to the right of the whole map', () => {
     const L = layoutFor(1280, 800);
     expect(L.phone).toBe(false);
     expect(L.kind).toBe('desktop');
-    expect(L.w).toBe(16 * TILE);
-    expect(L.map.h).toBe(12 * TILE);
+    expect([L.w, L.h]).toEqual([1280, 800]);
+    expect(L.hud.x).toBe(L.map.w);
+    expect(Math.min(L.map.w / (16 * TILE), L.map.h / (12 * TILE))).toBeGreaterThanOrEqual(1);
   });
 
   it('phone HUD: text at least 13 css px and every button at least 44 css px tall', () => {

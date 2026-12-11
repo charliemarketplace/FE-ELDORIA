@@ -4,7 +4,7 @@ import { AttackResult, Battle, BattleEvent, Command, Outcome, SPELLS } from '../
 import { distanceFeet, key, lineOfSight, Pos, Reach, samePos } from '../rules/grid';
 import { Attack, SpellId, Unit } from '../rules/units';
 import { HATERADE_GREEN, makeHeroTexture, makeTerrainTextures, makeUnitTexture } from './art';
-import { clampScroll as clampAxis, COMMANDS, flagSquares, frameUnits, phoneHud, type PhoneHud } from './battleUx';
+import { clampScroll as clampAxis, COMMANDS, deskHud, flagSquares, frameUnits, phoneHud, type PhoneHud } from './battleUx';
 import { Layout, MAP_H, MAP_W, TILE } from './layout';
 import { FIGHTS, FightId, newBattle, nextFight } from '../scenario';
 
@@ -16,8 +16,9 @@ const HUD_Y = 10000;
 /** Phone zoom buttons live further down; a third camera shows them over the map's bottom-right corner. */
 const OVER_Y = 20000;
 
-/** Where each HUD part sits on the desktop and landscape layouts. All y values are from the top of the HUD panel. */
+/** Where the HUD's portrait, HP bar and button grid sit, on every layout. All y values are from the top of the HUD panel. */
 interface HudGeo {
+  pX: number;
   pSize: number;
   pTop: number;
   nx: number;
@@ -125,8 +126,9 @@ export class BattleScene extends Phaser.Scene {
 
   init(data: BattleInit): void {
     this.looks = data.looks ?? {};
-    // Portrait phones get the phone HUD (real css px); desktop and landscape phones use the HudGeo layout.
-    this.G = data.layout.kind === 'portrait' ? phoneHud(data.layout) : null;
+    // Portrait phones and desktops get a planned HUD (battleUx: real css px); landscape phones keep the compact HUD below.
+    const kind = data.layout.kind;
+    this.G = kind === 'portrait' ? phoneHud(data.layout) : kind === 'desktop' ? deskHud(data.layout) : null;
     this.overRect = null;
     this.floaters = new Set();
     this.battle = data.battle;
@@ -484,9 +486,8 @@ export class BattleScene extends Phaser.Scene {
     const L = this.L;
     const y0 = HUD_Y;
     const HW = L.hud.w, HH = L.hud.h;
-    const kind = L.kind;
     this.add.rectangle(HW / 2, y0 + HH / 2, HW, HH, C.panel);
-    if (kind === 'landscape') this.add.rectangle(1, y0 + HH / 2, 3, HH, HATERADE_GREEN);
+    if (L.hud.x > 0) this.add.rectangle(1, y0 + HH / 2, 3, HH, HATERADE_GREEN);
     else this.add.rectangle(HW / 2, y0 + 1, HW, 3, HATERADE_GREEN);
     const t = (k: string, x: number, y: number, size: number, color: string = C.text, style = '', width = HW - 24) => {
       this.ui[k] = this.add.text(x, y0 + y, '', { fontFamily: FONT, fontSize: `${size}px`, color, fontStyle: style, wordWrap: { width }, lineSpacing: 1 });
@@ -509,63 +510,47 @@ export class BattleScene extends Phaser.Scene {
       zoomIn: () => this.zoomBy(1.25),
       zoomFit: () => this.zoomBy(0.01),
     };
-    const small = kind === 'landscape';
-    const pSize = this.G ? this.G.portrait.size : small ? 52 : 84;
-    const pTop = this.G ? this.G.portrait.y : small ? 34 : 40;
-    const nx = 12 + pSize + 12;
-    this.portrait = this.add.image(12 + pSize / 2, y0 + pTop + pSize / 2, '__DEFAULT').setDisplaySize(pSize, pSize);
+    const pX = this.G ? this.G.portrait.x : 12;
+    const pSize = this.G ? this.G.portrait.size : 52;
+    const pTop = this.G ? this.G.portrait.y : 34;
+    const nx = pX + pSize + 12;
+    this.portrait = this.add.image(pX + pSize / 2, y0 + pTop + pSize / 2, '__DEFAULT').setDisplaySize(pSize, pSize);
     this.portraitDisc = this.add.graphics();
-    this.portraitInitials = this.add.text(12 + pSize / 2, y0 + pTop + pSize / 2, '', {
+    this.portraitInitials = this.add.text(pX + pSize / 2, y0 + pTop + pSize / 2, '', {
       fontFamily: FONT, fontSize: `${Math.round(pSize * 0.36)}px`, fontStyle: 'bold', color: '#ffffff', stroke: '#11121a', strokeThickness: 4,
     }).setOrigin(0.5);
     this.portraitFrame = this.add.graphics();
     this.hpBar = this.add.graphics();
     if (this.G) {
-      // Portrait phone: the phone HUD from battleUx (real css px, 13 px text, 44 px buttons).
+      // Portrait phone and desktop: the planned HUD from battleUx (phone: 13 px text, 44 px buttons; desktop: 14+ px text, 40+ px buttons).
       const G = this.G;
-      const cmdTop = Math.min(...G.buttons.filter((b) => b.name !== 'avoid').map((b) => b.y - b.h / 2));
-      this.geo = { pSize, pTop, nx: G.hpBar.x, hpBarY: G.hpBar.y, btnTop: cmdTop };
-      this.buildPhoneHud(G, t, act);
+      const commands = new Set(COMMANDS.map(([n]) => n));
+      const cmdTop = Math.min(...G.buttons.filter((b) => commands.has(b.name)).map((b) => b.y - b.h / 2));
+      this.geo = { pX, pSize, pTop, nx: G.hpBar.x, hpBarY: G.hpBar.y, btnTop: cmdTop };
+      this.buildPlannedHud(G, t, act);
       return;
     }
 
-    // Desktop: two columns under the whole map. Landscape phone: one column to the right of the map.
-    const textW = (kind === 'desktop' ? HW / 2 : HW) - nx - 12;
-    t('banner', 12, small ? 8 : 10, small ? 16 : 19, C.gold, 'bold', HW - 150);
-    if (small) {
-      t('name', nx, 32, 15, C.text, 'bold', textW);
-      t('label', nx, 50, 12, C.dim, '', textW);
-      t('hp', nx, 65, 13, C.text, '', textW);
-      t('status', nx, 88, 12, C.warn, 'bold', textW);
-    } else {
-      t('name', nx, 38, 17, C.text, 'bold', textW);
-      t('label', nx, 60, 13, C.dim, '', textW);
-      t('hp', nx, 78, 14, C.text, '', textW);
-      t('status', nx, 106, 13, C.warn, 'bold', textW);
-    }
+    // Landscape phone: one compact column to the right of the map, drawn near 1:1.
+    const textW = HW - nx - 12;
+    t('banner', 12, 8, 16, C.gold, 'bold', HW - 150);
+    t('name', nx, 32, 15, C.text, 'bold', textW);
+    t('label', nx, 50, 12, C.dim, '', textW);
+    t('hp', nx, 65, 13, C.text, '', textW);
+    t('status', nx, 88, 12, C.warn, 'bold', textW);
     // Button grid: its top bounds the forecast panel above it.
-    const cols = kind === 'desktop' ? 6 : 4;
-    const gap = small ? 5 : 8;
-    const bh = kind === 'desktop' ? 36 : 32;
+    const cols = 4, gap = 5, bh = 32;
     const rows = Math.ceil(COMMANDS.length / cols);
-    const btnTop = kind === 'desktop' ? 178 : HH - 6 - rows * bh - (rows - 1) * gap;
-    this.geo = { pSize, pTop, nx, hpBarY: small ? 82 : 96, btnTop };
+    const btnTop = HH - 6 - rows * bh - (rows - 1) * gap;
+    this.geo = { pX, pSize, pTop, nx, hpBarY: 82, btnTop };
 
-    let fx: number, fy: number, fw: number;
-    if (kind === 'desktop') {
-      t('budget', 12, pTop + pSize + 6, 13, C.dim, '', HW / 2 - 24);
-      this.button('avoid', 12 + 90, y0 + pTop + pSize + 34, 180, 26, 'Avoid AoO: off', act.avoid);
-      fx = HW / 2 + 8; fy = 38; fw = HW / 2 - 20;
-      t('terrain', fx, 12, 12, C.dim, '', HW / 2 - 150);
-    } else {
-      t('budget', 12, 104, 12, C.dim, '', HW - 180);
-      this.button('avoid', HW - 84, y0 + 110, 150, 24, 'Avoid AoO: off', act.avoid);
-      fx = 12; fy = 142; fw = HW - 24;
-      t('terrain', fx, 125, 12, C.dim, '', fw);
-    }
-    t('fcTitle', fx, fy, small ? 14 : 15, C.text, 'bold', fw);
+    t('budget', 12, 104, 12, C.dim, '', HW - 180);
+    this.button('avoid', HW - 84, y0 + 110, 150, 24, 'Avoid AoO: off', act.avoid);
+    const fx = 12, fy = 142, fw = HW - 24;
+    t('terrain', fx, 125, 12, C.dim, '', fw);
+    t('fcTitle', fx, fy, 14, C.text, 'bold', fw);
     t('warn', fx, fy + 20, 13, C.warn, 'bold', fw);
-    t('fc', fx, fy + 20, small ? 12 : 13, C.text, '', fw);
+    t('fc', fx, fy + 20, 12, C.text, '', fw);
 
     const bw = (HW - 24 - gap * (cols - 1)) / cols;
     COMMANDS.forEach(([n, label], i) => {
@@ -573,7 +558,7 @@ export class BattleScene extends Phaser.Scene {
       this.button(n, 12 + bw / 2 + col * (bw + gap), y0 + btnTop + bh / 2 + row * (bh + gap), bw, bh, label, act[n]);
     });
     const zx = HW - 12;
-    const zh = small ? 26 : 30, zy = y0 + (small ? 16 : 20);
+    const zh = 26, zy = y0 + 16;
     this.button('zoomOut', zx - 120, zy, 40, zh, '−', act.zoomOut);
     this.button('zoomIn', zx - 74, zy, 40, zh, '+', act.zoomIn);
     this.button('zoomFit', zx - 26, zy, 48, zh, 'Fit', act.zoomFit);
@@ -582,15 +567,28 @@ export class BattleScene extends Phaser.Scene {
     this.ui.log.setData('lines', Math.max(0, Math.floor((HH - logY - 4) / 15)));
   }
 
-  /** Phone HUD: real css pixels (layoutFor), text at least 13 px, every button at least 44 px. Zoom buttons sit over the map. */
-  private buildPhoneHud(G: PhoneHud, t: (k: string, x: number, y: number, size: number, color?: string, style?: string, width?: number) => void, act: Record<string, () => void>): void {
+  /**
+   * Planned HUD (battleUx.phoneHud / deskHud): real css pixels (layoutFor). Phone: text at least 13 px, buttons 44 px,
+   * zoom buttons over the map. Desktop: text at least 14 px, buttons at least 40 px, zoom buttons in the HUD.
+   */
+  private buildPlannedHud(G: PhoneHud, t: (k: string, x: number, y: number, size: number, color?: string, style?: string, width?: number) => void, act: Record<string, () => void>): void {
     const color: Record<string, string> = { banner: C.gold, label: C.dim, status: C.warn, warn: C.warn, terrain: C.dim, budget: C.dim };
     const bold = new Set(['banner', 'name', 'fcTitle', 'status', 'warn']);
     for (const [k, at] of Object.entries(G.at)) t(k, at.x, at.y, G.text[k], color[k] ?? C.text, bold.has(k) ? 'bold' : '', at.w);
     this.ui.fc.setLineSpacing(0);
     this.ui.warn.setLineSpacing(0);
     for (const b of G.buttons) this.button(b.name, b.x, HUD_Y + b.y, b.w, b.h, b.label, act[b.name]);
-    // The zoom buttons: a third camera shows them over the map's bottom-right corner.
+    if (G.overlay.length) this.buildOverlay(G, act);
+    this.ui.log = this.add.text(G.at.budget.x, HUD_Y + G.logY, '', {
+      fontFamily: FONT, fontSize: `${G.text.log}px`, color: C.dim, lineSpacing: 0, wordWrap: { width: G.at.budget.w },
+    });
+    this.ui.log.setData('lines', G.logLines);
+    // Desktop: long entries wrap, so the log also keeps to its height (refreshHud drops the oldest entries).
+    if (this.L.kind === 'desktop') this.ui.log.setData('maxH', G.logLines * G.logLineH);
+  }
+
+  /** The phone zoom buttons: a third camera shows them over the map's bottom-right corner. */
+  private buildOverlay(G: PhoneHud, act: Record<string, () => void>): void {
     const x0 = Math.min(...G.overlay.map((b) => b.x - b.w / 2));
     const y0 = Math.min(...G.overlay.map((b) => b.y - b.h / 2));
     const x1 = Math.max(...G.overlay.map((b) => b.x + b.w / 2));
@@ -599,13 +597,9 @@ export class BattleScene extends Phaser.Scene {
     for (const b of G.overlay) this.button(b.name, b.x, OVER_Y + b.y, b.w, b.h, b.label, act[b.name]);
     for (const b of G.overlay) this.buttons[b.name].bg.setAlpha(0.88);
     this.cameras.add(x0, y0, x1 - x0, y1 - y0).setScroll(x0, OVER_Y + y0);
-    this.ui.log = this.add.text(G.at.budget.x, HUD_Y + G.logY, '', {
-      fontFamily: FONT, fontSize: `${G.text.log}px`, color: C.dim, lineSpacing: 0, wordWrap: { width: G.at.budget.w },
-    });
-    this.ui.log.setData('lines', G.logLines);
   }
 
-  /** The hover line: terrain under the finger. On a phone it shares one line with the status, cut to fit. */
+  /** The hover line: terrain under the pointer, cut to one line. On a portrait phone it shares its line with the status. */
   private showTerrain(): void {
     const tx = this.ui.terrain;
     if (!this.G) {
@@ -613,7 +607,8 @@ export class BattleScene extends Phaser.Scene {
       return;
     }
     const st = this.ui.status;
-    const x = st.text ? st.x + st.width + 10 : this.G.at.terrain.x;
+    const shared = this.G.at.terrain.y === this.G.at.status.y;
+    const x = shared && st.text ? st.x + st.width + 10 : this.G.at.terrain.x;
     const room = this.G.at.terrain.x + this.G.at.terrain.w - x;
     const max = Math.max(0, Math.floor(room / (this.G.text.terrain * 0.5)));
     const text = this.hoverText.length > max ? `${this.hoverText.slice(0, Math.max(0, max - 1))}…` : this.hoverText;
@@ -642,15 +637,14 @@ export class BattleScene extends Phaser.Scene {
 
   /**
    * Set a button's text and fit it: long labels ("Full attack: off", spell names) shrink a little, never below
-   * the HUD minimum (13 px on a portrait phone), then wrap to two lines where the button is tall enough;
+   * the HUD minimum (13 px on a portrait phone, 14 px on a desktop), then wrap to two lines where the button is tall enough;
    * anything still too big is scaled down to fit (the small landscape buttons).
    */
   private fitLabel(bt: Button, text: string): void {
-    const kind = this.L.kind;
     const max = bt.w - 8;
     const room = bt.bg.height - 4;
-    const min = kind === 'portrait' ? 13 : 12;
-    let size = kind === 'portrait' ? 15 : kind === 'landscape' ? 13 : 14;
+    const min = this.G ? this.G.buttonMin : 12;
+    let size = this.G ? this.G.text.button : 13;
     bt.label.setScale(1).setWordWrapWidth(null).setLineSpacing(0).setFontSize(size).setText(text);
     while (bt.label.width > max && size > min) bt.label.setFontSize(--size);
     if (bt.label.width > max && room >= 2 * size + 4) bt.label.setWordWrapWidth(max).setLineSpacing(-2);
@@ -673,7 +667,7 @@ export class BattleScene extends Phaser.Scene {
     this.ui.hp.setText(`HP ${Math.max(0, shown.hp)}/${shown.maxHp}  AC ${shown.ac}  Speed ${shown.speedFt} ft.`);
     this.hpBar.clear();
     const { nx, hpBarY } = this.geo;
-    const barW = this.G ? this.G.hpBar.w : Math.min(200, (this.L.kind === 'desktop' ? this.L.hud.w / 2 : this.L.hud.w) - nx - 16);
+    const barW = this.G ? this.G.hpBar.w : Math.min(200, this.L.hud.w - nx - 16);
     const frac = Math.max(0, shown.hp) / shown.maxHp;
     this.hpBar.fillStyle(0x000000).fillRect(nx, HUD_Y + hpBarY, barW, 8);
     this.hpBar.fillStyle(frac > 0.5 ? 0x63d471 : frac > 0.25 ? 0xf4d35e : 0xe5533d).fillRect(nx + 1, HUD_Y + hpBarY + 1, (barW - 2) * frac, 6);
@@ -724,11 +718,16 @@ export class BattleScene extends Phaser.Scene {
     const n = (this.ui.log.getData('lines') as number) ?? 4;
     const tail = b.log.filter((l) => !l.text.startsWith('Round ')).slice(-n).map((l) => l.text);
     this.ui.log.setText(tail.join('\n'));
+    const maxH = this.ui.log.getData('maxH') as number | undefined;
+    while (maxH && tail.length > 1 && this.ui.log.height > maxH) {
+      tail.shift();
+      this.ui.log.setText(tail.join('\n'));
+    }
   }
 
   /** HUD portrait: the art when there is some; a hero without art gets a disc in their token colour with initials. */
   private drawPortrait(u: Unit): void {
-    const p = { x: 12, y: this.geo.pTop, size: this.geo.pSize };
+    const p = { x: this.geo.pX, y: this.geo.pTop, size: this.geo.pSize };
     const cx = p.x + p.size / 2, cy = HUD_Y + p.y + p.size / 2;
     const art = u.art && this.textures.exists(`por-${u.art}`) ? `por-${u.art}` : null;
     const disc = !art && u.side === 'haterades';
