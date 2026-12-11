@@ -51,15 +51,16 @@ export function openStagedCutscene(host: Host, session: Session, world: World, s
   const chip = h('div.dlg-chip', {}, name);
   const text = h('p.dlg-text');
   const choices = h('div.dlg-options', { 'data-testid': 'cutscene-options', role: 'group' });
-  /** When the answers appeared: a tap that was meant to go on, landing as they appear, does not pick one. Keys still pick. */
-  let choiceAt = 0;
-  choices.addEventListener('click', (e) => {
-    if (e.detail > 0 && performance.now() - choiceAt < 450) {
-      e.stopPropagation();
-      e.preventDefault();
-    }
-  }, true);
-  const panel = h('div.dlg-panel.stage-panel', {}, h('div.dlg-box', { onclick: () => onTap() }, chip, text), choices);
+  const panelBox = h('div.dlg-box', { onclick: () => onTap() }, chip, text);
+  const panel = h('div.dlg-panel.stage-panel', {}, panelBox, choices);
+  /**
+   * The tap target carries the cutscene-box test id, as the box does in the plain cutscene. While a choice shows,
+   * the panel's own box carries it instead, so a tap meant to go on lands on the line and never on an answer.
+   */
+  const boxId = (onPanel: boolean): void => {
+    (onPanel ? tap : panelBox).removeAttribute('data-testid');
+    (onPanel ? panelBox : tap).setAttribute('data-testid', 'cutscene-box');
+  };
   const skip = h(
     'button.stage-skip',
     { 'data-testid': 'cutscene-skip', onclick: (e: Event) => (e.stopPropagation(), skipAll()) },
@@ -172,8 +173,8 @@ export function openStagedCutscene(host: Host, session: Session, world: World, s
       chip.replaceChildren(name);
       text.textContent = c.prompt;
       choices.append(...c.buttons);
-      choiceAt = performance.now();
       panel.classList.add('shown', 'choosing');
+      boxId(true);
       return true;
     }
     if ('move' in line) {
@@ -201,6 +202,7 @@ export function openStagedCutscene(host: Host, session: Session, world: World, s
     busy = true;
     waiting = false;
     panel.classList.remove('choosing');
+    boxId(false);
     clear();
     while (i < scene.lines.length && !closed) {
       const line = scene.lines[i++];
