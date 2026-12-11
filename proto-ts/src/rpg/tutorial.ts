@@ -93,21 +93,36 @@ export const TUTORIAL_DONE: Hint = {
   codex: 'control.codex',
 };
 
-/** One-time tips, shown the first time an event happens when Settings.tips is on. */
+/**
+ * One-time tips, shown the first time an event happens when Settings.tips is on. A battle tip belongs to the battle
+ * and a field tip to the field: the view closes a tip when the screen leaves its mode (hintGoneIn).
+ */
 export const TIPS: Partial<Record<TutorialEvent, Hint>> = {
-  'battle:started': { id: 'tip-zoom', text: 'Pinch or use + and - to zoom. Tap a hero or foe to see its details.', codex: 'control.zoom' },
-  'battle:aoo-warned': { id: 'tip-aoo', text: 'Orange flags: this move gives a foe a free attack. A 5-foot step never does.', codex: 'rule.aoo' },
-  'battle:flanking': { id: 'tip-flank', text: 'Flanking! An ally on the far side of this foe gives you +2 to hit.', codex: 'rule.flanking' },
-  'battle:crit-threat': { id: 'tip-crit', text: 'A threat! A second roll decides if this is a critical hit.', codex: 'rule.critical-hit' },
-  'battle:concealment-miss': { id: 'tip-conceal', text: 'The leaves hid the target: undergrowth gives a 20% miss chance.', codex: 'rule.concealment' },
-  'battle:paralyzed': { id: 'tip-paralyzed', text: 'Paralyzed heroes cannot act and are easy to hit. Guard them until it wears off.', codex: 'condition.paralyzed' },
-  'battle:prone': { id: 'tip-prone', text: 'A prone hero must stand up (a move action) before moving, and standing provokes.', codex: 'condition.prone' },
-  'battle:fire': { id: 'tip-fire', text: 'Fire spreads to dry squares next to it. Do not stand in the flames.', codex: 'house.fire' },
-  'battle:double-move': { id: 'tip-double', text: 'Light blue squares are a double move: you go farther but cannot attack.', codex: 'action.double-move' },
-  'battle:undo': { id: 'tip-undo', text: 'Undo works until a die is rolled.', codex: 'control.undo' },
-  'world:shop-opened': { id: 'tip-shop', text: 'Prices depend on who likes you. Friends of the merchant pay less.', codex: 'place.market' },
-  'world:saved': { id: 'tip-save', text: 'Loading a save continues the same dice, so a reload will not change a roll.', codex: 'control.saving' },
+  'battle:started': { id: 'tip-zoom', where: 'battle', text: 'Pinch or use + and - to zoom. Tap a hero or foe to see its details.', codex: 'control.zoom' },
+  'battle:aoo-warned': { id: 'tip-aoo', where: 'battle', text: 'Orange flags: this move gives a foe a free attack. A 5-foot step never does.', codex: 'rule.aoo' },
+  'battle:flanking': { id: 'tip-flank', where: 'battle', text: 'Flanking! An ally on the far side of this foe gives you +2 to hit.', codex: 'rule.flanking' },
+  'battle:crit-threat': { id: 'tip-crit', where: 'battle', text: 'A threat! A second roll decides if this is a critical hit.', codex: 'rule.critical-hit' },
+  'battle:concealment-miss': { id: 'tip-conceal', where: 'battle', text: 'The leaves hid the target: undergrowth gives a 20% miss chance.', codex: 'rule.concealment' },
+  'battle:paralyzed': { id: 'tip-paralyzed', where: 'battle', text: 'Paralyzed heroes cannot act and are easy to hit. Guard them until it wears off.', codex: 'condition.paralyzed' },
+  'battle:prone': { id: 'tip-prone', where: 'battle', text: 'A prone hero must stand up (a move action) before moving, and standing provokes.', codex: 'condition.prone' },
+  'battle:fire': { id: 'tip-fire', where: 'battle', text: 'Fire spreads to dry squares next to it. Do not stand in the flames.', codex: 'house.fire' },
+  'battle:double-move': { id: 'tip-double', where: 'battle', text: 'Light blue squares are a double move: you go farther but cannot attack.', codex: 'action.double-move' },
+  'battle:undo': { id: 'tip-undo', where: 'battle', text: 'Undo works until a die is rolled.', codex: 'control.undo' },
+  'world:shop-opened': { id: 'tip-shop', where: 'field', text: 'Prices depend on who likes you. Friends of the merchant pay less.', codex: 'place.market' },
+  'world:saved': { id: 'tip-save', where: 'field', text: 'Loading a save continues the same dice, so a reload will not change a roll.', codex: 'control.saving' },
 };
+
+/** The screen modes main.ts switches between (#ui[data-mode]). */
+export type ScreenMode = 'title' | 'field' | 'battle';
+
+/**
+ * Should a shown tip close now that the screen is in this mode? A tip marked for a mode closes when the screen
+ * leaves it (a battle tip must not sit over the field map or the end screen). Every tip closes on the title screen.
+ */
+export function hintGoneIn(hint: Pick<Hint, 'where'>, mode: ScreenMode): boolean {
+  if (mode === 'title') return true;
+  return hint.where !== undefined && hint.where !== mode;
+}
 
 const stepHint = (i: number): Hint => {
   const s = TUTORIAL_STEPS[i];

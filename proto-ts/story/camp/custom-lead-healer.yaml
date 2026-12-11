@@ -1,0 +1,22 @@
+# The front-liner and the healer.
+id: lead_healer
+party: custom
+pair: [lead, healer]
+C:
+  - healer: "You took four hits at the ford. I counted."
+  - lead: "Only four? I felt at least nine."
+  - healer: "Could you try to take three next time? My arms are tired."
+  - lead: "I will ask the ghouls to be gentle."
+B:
+  - lead: "You always know when I am about to fall. How?"
+  - healer: "Your shoulders drop. Just before you go down, they drop."
+  - lead: "I had no idea."
+  - healer: "Now you do. So when they drop, step back to me."
+  - lead: "Step back? That is not really my style."
+  - healer: "Make it your style, {lead}."
+A:
+  - lead: "In the crypt, my shoulders dropped. I stepped back, like you said."
+  - healer: "I saw. I have never been so pleased to see someone retreat."
+  - lead: "It felt wrong. Then you healed me, and I went back in, and it felt right."
+  - healer: "That is what we are. You go forward. I bring you back."
+  - lead: "Then I will always come back. You have my word."

@@ -1,0 +1,24 @@
+# The front-liner and the scout. C after the ford, B and A after the crypt.
+id: lead_scout
+party: custom
+pair: [lead, scout]
+C:
+  - lead: "You keep vanishing in a fight, {scout}. One blink and you are gone."
+  - scout: "That is the job. You stand where they can see you. I stand where they cannot."
+  - lead: "At the ford a ghoul went for my back, and then it just fell over."
+  - scout: "Funny how that happens."
+  - lead: "Thank you."
+  - scout: "Say it louder next time. Ideally in front of a tavern."
+B:
+  - scout: "Can I ask you something? Do you ever get scared, out in front?"
+  - lead: "Every time. My hands shake until the first blow lands."
+  - scout: "Huh. They never look like they shake."
+  - lead: "That is why I hold a weapon in them."
+  - scout: "Then I will keep watching your back. Shaky hands and all."
+A:
+  - lead: "In the crypt, when that thing stared at us, I could not move. You pulled me back."
+  - scout: "You would have done the same."
+  - lead: "I would. But I never thought someone would do it for me."
+  - scout: "Get used to it, {lead}. You are stuck with me."
+  - lead: "Then here is the deal. I stand in front. You stand behind. Neither of us falls."
+  - scout: "Deal. And you buy the first round."

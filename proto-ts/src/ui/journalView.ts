@@ -50,10 +50,11 @@ export function openJournal(host: Host, session: Session, opts: JournalOpts = {}
       ...mains.map((q) => {
         const line = questLine(q, session.state);
         const open = line.status === 'active' || line.status === 'available';
+        const done = line.status === 'done';
         return h(
-          'article.quest.q-main',
-          { 'data-testid': `quest-${q.id}` },
-          h('h4', {}, h('span.q-icon', { 'aria-hidden': 'true' }, '★'), ' ', line.title),
+          `article.quest.q-main.q-${line.status}`,
+          { 'data-testid': `quest-${q.id}`, 'data-status': line.status },
+          h('h4', {}, h('span.q-icon', { 'aria-hidden': 'true' }, done ? STATUS_ICON.done : '★'), ' ', line.title, done ? ` (${STATUS_HEAD.done})` : ''),
           line.goal ? h('p.q-goal', { 'data-testid': 'main-goal' }, h('strong', {}, 'Goal: '), line.goal) : null,
           h('p.q-summary', {}, line.summary),
           line.notes.length && open ? h('ul.q-notes', {}, ...line.notes.map((n) => h('li', {}, n))) : null,

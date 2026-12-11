@@ -708,6 +708,11 @@ export class Battle {
     const mods: Bonus[] = [bonus(a.name, a.bonus)];
     const melee = a.mode === 'melee';
     if (melee && this.flanked(u, target, from)) mods.push(bonus('Flanking', 2, 'flanking'));
+    if (u.supports) {
+      const sup = u.supports;
+      const best = Math.max(0, ...this.living(u.side).filter((ally) => ally.id !== u.id && adjacent(ally.pos, from)).map((ally) => sup[ally.id] ?? 0));
+      if (best > 0) mods.push(bonus('Support', best, 'morale'));
+    }
     if (melee && this.map.terrain(from).high && !this.map.terrain(target.pos).high) mods.push(bonus('Higher ground', 1));
     if (melee && target.paralyzedRounds > 0) mods.push(bonus('Helpless target', 4));
     if (melee && u.prone) mods.push(bonus('Prone', -4));

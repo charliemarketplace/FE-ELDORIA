@@ -6,7 +6,8 @@
  * it for later. The end screen comes after the last fight the player chooses to take: once when the crypt is left for
  * later, and once more if the party wins the crypt after all.
  */
-import type { Value } from '../story/types';
+import { apply } from '../story/engine';
+import type { Story, Value } from '../story/types';
 import type { GameState } from './types';
 
 /** Which end the screen marks: the ford cleared (crypt left for later), or the crypt cleared too. */
@@ -25,6 +26,22 @@ export function endScreenDue(flags: Record<string, Value>): EndKey | null {
   if (flags.ford_cleared === true && flags.crypt_door === 'later') return shown === 'none' ? 'ford' : null;
   return null;
 }
+
+/**
+ * The end screen for `key` is showing: remember it in end_shown, so it shows once, and mark the main story done,
+ * so the Journal reads Done. The main quest stays done when the crypt's end screen comes later.
+ * Changes the state it is given: call it inside Session.update().
+ */
+export function endReached(story: Story, state: GameState, key: EndKey, d20: () => number = noDice): void {
+  state.story.flags.end_shown = key;
+  const done = Object.fromEntries(story.quests.filter((q) => q.main).map((q) => [q.id, 'done' as const]));
+  // A quest effect also runs the quest's on_done effects, if the story gives it any.
+  apply(story, state.story, [{ quest: done }], d20);
+}
+
+const noDice = (): number => {
+  throw new Error('the main quest ending rolled a die: pass the session d20 to endReached');
+};
 
 export type Beat = { kind: 'cutscene'; id: string } | { kind: 'end'; key: EndKey };
 

@@ -8,6 +8,7 @@
  *  1. release the held battle, copy hit points and used items back
  *  2. on a win: count the victory, give XP to every hero in the party, fallen ones too (decision D-180;
  *     it replaces D-018). On a loss nobody gets XP.
+ *     Heroes who fought together grow closer (camp supports, src/rpg/camp.ts).
  *  3. downed heroes wake with 1 hit point (decision D-014)
  *  4. the battle's story events (battle_won or battle_lost)
  *  5. on a win: the battle's gold, the field trigger's on_win effects, the level-up line
@@ -19,6 +20,7 @@ import type { Story } from '../story/types';
 import { afterBattle } from '../world/field';
 import type { World } from '../world/types';
 import { battleResultLines, FIELD_BATTLES, releaseBattle, storyEventsFor } from './battles';
+import { bondAfterWin } from './camp';
 import { applyBattleResult, canLevelUp } from './character';
 import { Session } from './session';
 import type { GameState } from './types';
@@ -41,6 +43,7 @@ export function battleAftermath(state: GameState, story: Story, world: World | n
   if (!def) throw new Error(`no field battle "${battleId}"`);
   const won = outcome === 'haterades';
   // Work on a copy, through a Session with no listeners, so story effects and dice behave as in play.
+  let bonds: string[] = [];
   const s = new Session(JSON.parse(JSON.stringify(state)) as GameState, story);
   s.update((st) => {
     releaseBattle(st);
@@ -48,11 +51,16 @@ export function battleAftermath(state: GameState, story: Story, world: World | n
     if (won) {
       st.victories[battleId] = (st.victories[battleId] ?? 0) + 1;
       for (const m of st.party.members) m.xp += def.xpEach;
+      // Camp supports: heroes who fought side by side grow closer (src/rpg/camp.ts).
+      const changes = bondAfterWin(st, battle.units.filter((u) => u.side === 'haterades').map((u) => u.id));
+      // A big party can rank up many pairs at once: one line then, so the result window stays short (D-183).
+      bonds = changes.length <= 2 ? changes.map((b) => b.text) : [`${changes.length} pairs of heroes grew closer. See Camp in the menu.`];
     }
     for (const m of st.party.members) m.hp = Math.max(1, m.hp);
     for (const e of storyEventsFor(battleId, won)) fire(story, st.story, e.map, e.on, () => s.d20());
   });
   const lines = battleResultLines(battleId, battle, won);
+  if (won) lines.push(...bonds);
   let levelUp: string[] = [];
   if (won) {
     if (def.gold > 0) s.addGold(def.gold, `${def.title} victory`);

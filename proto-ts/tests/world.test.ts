@@ -21,7 +21,7 @@ const story = withWorldFlags(baseStory, world);
 const session = (mode: PartyMode = 'custom'): Session =>
   new Session(newGameState(story, { seed: 7, party: { mode, members: [], bag: {} } }), story);
 
-const MAPS = ['eldoria_market', 'north_road', 'gravewatch_approach'];
+const MAPS = ['eldoria_market', 'north_road', 'gravewatch_approach', 'owl_roost'];
 
 describe('world data', () => {
   it('has the three field maps and a registry', () => {

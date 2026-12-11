@@ -194,14 +194,22 @@ export const houseRuleEntryId = (hr: string): string => `house.${slug(hr.replace
 export const spellEntryId = (s: SpellId | string): string => `spell.${slug(s)}`;
 /** Monster race name from the roster ('Giant Fire Beetle') to entry id (monster.giant-fire-beetle). */
 export const monsterEntryId = (race: string): string => `monster.${slug(race)}`;
-/** Story cast id (alco_holic) to entry id (person.alco-holic). */
-export const npcEntryId = (npc: string): string => `person.${slug(npc)}`;
+/** World NPC ids that are places you talk to (a search spot, a door), not people. */
+const NPC_PLACES: Record<string, string> = {
+  forge_cellar: 'place.theodogre-forge',
+  crypt_door: 'place.gravewatch-crypt',
+  owl_nest: 'place.owl-roost',
+};
+/** Story cast id (alco_holic) to entry id (person.alco-holic). A spot you talk to (forge_cellar) gives its place entry. */
+export const npcEntryId = (npc: string): string => NPC_PLACES[npc] ?? `person.${slug(npc)}`;
 
 /** Story and world place ids that share one entry. */
 const PLACE_ALIASES: Record<string, string> = {
   shopping_district: 'market',
   eldoria_market: 'market',
   market_duel: 'market',
+  // The field map around the ford.
+  gravewatch_approach: 'gravewatch-ford',
 };
 /** Story location or world map id (guild_hall, shopping_district) to entry id (place.guild-hall, place.market). */
 export const placeEntryId = (place: string): string => `place.${slug(PLACE_ALIASES[place] ?? place)}`;

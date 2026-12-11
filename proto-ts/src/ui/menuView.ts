@@ -12,6 +12,7 @@ export interface MenuActions {
   party(): void;
   codex(): void;
   journal(): void;
+  camp(): void;
   log(): void;
   settings(): void;
   save(): void;
@@ -28,6 +29,7 @@ type TileId = keyof MenuActions;
 const TILES: { id: TileId; icon: string; label: string; hint: string }[] = [
   { id: 'party', icon: '♞', label: 'Party', hint: 'Heroes, gear and spells' },
   { id: 'journal', icon: '✎', label: 'Journal', hint: 'Quests, choices, people' },
+  { id: 'camp', icon: '♨', label: 'Camp', hint: 'Bonds and talks' },
   { id: 'codex', icon: '❖', label: 'Encyclopedia', hint: 'Rules and lore' },
   { id: 'log', icon: '☰', label: 'Log', hint: 'Rolls and events' },
   { id: 'save', icon: '⇩', label: 'Save', hint: 'Write a save slot' },

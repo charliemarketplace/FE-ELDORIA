@@ -1,0 +1,110 @@
+# The Giant Owl Egg (story/quests.yaml giant_owl_egg). Hesper Quill, the guild's beast-keeper, stands by the notice
+# board in the market. She posts the job once Gravewatch Ford is clear, sells bait for the lure, and pays for the egg:
+# the quest's on_done gives the 120 gp fee; the hand-over option adds the bonus, which pays only if the hen lives
+# (half of it after a split with Tamsin). Root nodes are tried in order; the first whose when holds starts the talk.
+id: hesper
+npc: hesper
+nodes:
+  - id: paid
+    root: true
+    when: { quest: giant_owl_egg, is: done }
+    lines:
+      - "The owl egg sits in a crate of warm straw by Hesper's boots."
+      - { text: "\"It will hatch by spring. A guild owl, raised from the shell. Thank you.\"", when: { flag: owl_hen, not: slain } }
+      - { text: "\"It will hatch by spring. I only wish its mother were still flying.\"", when: { flag: owl_hen, is: slain } }
+    options:
+      - { text: "Goodbye.", end: true }
+
+  - id: deliver
+    root: true
+    when: { all: [ { quest: giant_owl_egg, is: active }, { flag: owl_egg, is: carried } ] }
+    lines:
+      - "Hesper's eyes go wide. \"You brought it! Still warm, too.\""
+      - { text: "\"And the hen lives? Then you earned the bonus as well.\"", when: { all: [ { flag: owl_hen, not: slain }, { flag: owl_tamsin, not: split } ] } }
+      - { text: "\"And the hen lives. Good. Tamsin already came by for her half of the bonus.\"", when: { all: [ { flag: owl_hen, not: slain }, { flag: owl_tamsin, is: split } ] } }
+      - { text: "\"The hen is dead? Then the guild pays the fee and no bonus. That was the deal.\"", when: { flag: owl_hen, is: slain } }
+    options:
+      - text: "Hand over the egg (120 gp and the 80 gp bonus)."
+        when: { all: [ { flag: owl_hen, not: slain }, { flag: owl_tamsin, not: split } ] }
+        effects:
+          - set: { owl_egg: delivered }
+          - add: { gold: 80 }
+          - quest: { giant_owl_egg: done }
+        goto: thanks
+      - text: "Hand over the egg (120 gp and half the bonus, 40 gp)."
+        when: { all: [ { flag: owl_hen, not: slain }, { flag: owl_tamsin, is: split } ] }
+        effects:
+          - set: { owl_egg: delivered }
+          - add: { gold: 40 }
+          - quest: { giant_owl_egg: done }
+        goto: thanks
+      - text: "Hand over the egg (120 gp, no bonus)."
+        when: { flag: owl_hen, is: slain }
+        effects:
+          - set: { owl_egg: delivered }
+          - quest: { giant_owl_egg: done }
+        goto: thanks
+      - { text: "Not yet.", end: true }
+
+  - id: thanks
+    lines:
+      - "Hesper counts the coins into your hand and tucks the egg into the straw."
+      - "\"Come back when the guild has another job for you.\""
+    options:
+      - { text: "Goodbye.", end: true }
+
+  - id: job
+    root: true
+    when: { quest: giant_owl_egg, is: active }
+    lines:
+      - "\"The roost is east off the north road, past the stream bridge. Bring me one egg.\""
+      - { text: "\"The hen sleeps by day. Quiet feet can take an egg from under her. Or tempt her off the nest with meat.\"", when: { flag: owl_hen, is: asleep } }
+      - { text: "\"She's awake now? Then it's a fight, I'm afraid. Rest first, and try not to kill her.\"", when: { flag: owl_hen, is: alert } }
+    options:
+      - text: "Buy a side of mutton for the lure (15 gp)."
+        when:
+          all:
+            - { flag: owl_bait, is: false }
+            - { flag: owl_hen, is: asleep }
+            - { flag: owl_egg, is: none }
+            - { flag: gold, gte: 15 }
+        effects:
+          - add: { gold: -15 }
+          - set: { owl_bait: true }
+        goto: bait
+      - { text: "We're on our way.", end: true }
+
+  - id: bait
+    lines:
+      - "Hesper wraps a fat side of mutton in sacking. \"Owls love it. Drop it where she can see it, hide, and wait.\""
+    options:
+      - { text: "Thanks.", end: true }
+
+  - id: offer
+    root: true
+    when: { quest: giant_owl_egg, is: available }
+    lines:
+      - "A woman with straw in her hair pins a new notice to the board: WANTED, ONE GIANT OWL EGG."
+      - "\"Hesper Quill, beast-keeper to the guild. The guild wants a giant owl to raise as a scout. That means an egg.\""
+      - "\"A hen nests on a cliff east off the north road. I pay 120 gp for one egg, and 80 gp more if she lives. Wild owls keep the forest roads safe.\""
+    options:
+      - text: "We'll take the job."
+        effects: [ { quest: { giant_owl_egg: active } } ]
+        goto: job
+      - { text: "Not now.", end: true }
+
+  - id: early
+    root: true
+    when: { quest: giant_owl_egg, is: hidden }
+    lines:
+      - "Hesper Quill, the guild's beast-keeper, sorts straw into crates."
+      - "\"I have a job up the north road, but the guild won't post it while ghouls hold Gravewatch Ford. Clear the ford first.\""
+    options:
+      - { text: "Goodbye.", end: true }
+
+  - id: hello
+    root: true
+    lines:
+      - "\"Mind the straw.\""
+    options:
+      - { text: "Goodbye.", end: true }

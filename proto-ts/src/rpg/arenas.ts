@@ -8,8 +8,9 @@
  */
 import { DUEL_FOE_SQUARE, DUEL_HERO_SQUARE, marketSquare, theodogre } from '../data/arenas';
 import { Battle, Outcome, Setup } from '../rules/battle';
-import { GridMap } from '../rules/grid';
-import type { Side } from '../rules/units';
+import { parseCrit, parseDice } from '../rules/dice';
+import { GridMap, type Pos } from '../rules/grid';
+import type { Side, UnitDef } from '../rules/units';
 import { partyUnitDefs } from './character';
 import type { Party, Settings } from './types';
 
@@ -99,4 +100,86 @@ export function duelResultLines(b: DuelBattle, won: boolean): string[] {
   }
   lines.push(won ? `The axe from ${foe.name}'s forge is yours to keep or sell.` : `${foe.name} keeps his axe and walks away.`);
   return lines;
+}
+
+// ---- The owl roost (field battle owl_roost, quest The Giant Owl Egg) ----
+
+/**
+ * The cliff ledge below the giant owl's nest. Original small arena, 10 x 8:
+ *   # cliff rock   ^ the nest ledge and rocky slope (high ground)   T brush (cover)   r fallen rock   = the trail
+ * The hen starts on her nest at the top (5,1). The party comes up the trail in the south-west.
+ */
+const OWL_ROWS = [
+  '####^^^###',
+  '##.^^^^^##',
+  '#T....^^.#',
+  '#..r.....#',
+  'TT...r..T#',
+  'T.......TT',
+  '==....T..T',
+  '===..TTTTT',
+];
+
+export const OWL_ROOST = new GridMap('Owl Roost', OWL_ROWS);
+export const OWL_NEST_SQUARE: Pos = { x: 5, y: 1 };
+/** Where the heroes stand, best first. */
+export const OWL_HERO_SQUARES: Pos[] = [
+  { x: 3, y: 6 }, { x: 2, y: 6 }, { x: 4, y: 6 }, { x: 3, y: 7 }, { x: 1, y: 6 }, { x: 4, y: 7 }, { x: 2, y: 7 },
+];
+
+/**
+ * The giant owl hen, from the SRD giant owl (CR 3): a Large magical beast, 4 Hit Dice (26 hit points).
+ * Str 18, Dex 17, Con 12. AC 15 (-1 size, +3 Dex, +3 natural), touch 12, flat-footed 12. Init +3.
+ * Fort +5, Ref +7, Will +3. Feats: Alertness, Wingover. Two claws +7 (1d6+4) and a bite +2 (1d8+2).
+ * The rules have no flying or Large creatures yet: she fills one square and moves her fly speed (70 ft) over the ground.
+ * She guards her nest until a hero comes within 3 squares or she is hurt.
+ * Difficulty: Story 18 hp and -2 to hit; Hard 34 hp and +1 to hit.
+ */
+export function giantOwl(difficulty: Settings['difficulty']): UnitDef {
+  const hp = difficulty === 'story' ? 18 : difficulty === 'hard' ? 34 : 26;
+  const plus = difficulty === 'story' ? -2 : difficulty === 'hard' ? 1 : 0;
+  const claw = { name: 'Claw', bonus: 7 + plus, dice: parseDice('1d6'), dmgMod: 4, crit: parseCrit('x2'), mode: 'melee' as const };
+  const bite = { name: 'Bite', bonus: 2 + plus, dice: parseDice('1d8'), dmgMod: 2, crit: parseCrit('x2'), mode: 'melee' as const };
+  return {
+    id: 'owl_hen',
+    name: 'Giant Owl',
+    short: 'Owl',
+    side: 'monsters',
+    type: 'vermin', // a magical beast in the SRD; the rules only tell undead apart, and an owl can be critically hit
+    race: 'Giant Owl',
+    label: 'Giant Owl, CR 3',
+    hp,
+    ac: 15,
+    touchAc: 12,
+    flatFootedAc: 12,
+    dexMod: 3,
+    strMod: 4,
+    init: 3,
+    speedFt: 70,
+    fort: 5,
+    ref: 7,
+    will: 3,
+    feats: ['Alertness', 'Wingover'],
+    guardsWithin: 3,
+    attacks: [claw],
+    fullAttack: [claw, { ...claw }, bite],
+  };
+}
+
+/** The standing heroes on the trail, the hen on her nest. Throws when every hero is down. */
+export function owlRoostSetup(party: Party, difficulty: Settings['difficulty']): Setup[] {
+  const heroes = partyUnitDefs(party).filter((_, i) => party.members[i].hp > 0);
+  if (!heroes.length) throw new Error('every hero is down: rest at a camp first');
+  const setup: Setup[] = heroes.slice(0, OWL_HERO_SQUARES.length).map((def, i) => ({ def, pos: OWL_HERO_SQUARES[i] }));
+  setup.push({ def: giantOwl(difficulty), pos: OWL_NEST_SQUARE });
+  return setup;
+}
+
+/** Camp supports (src/rpg/camp.ts supportTable): give each hero its table of ally bonuses. */
+export function withSupports(setup: Setup[], supports: Record<string, Record<string, number>> = {}): Setup[] {
+  return setup.map((s) => (supports[s.def.id] ? { ...s, def: { ...s.def, supports: supports[s.def.id] } } : s));
+}
+
+export function startOwlRoost(party: Party, difficulty: Settings['difficulty'], seed: number, supports: Record<string, Record<string, number>> = {}): Battle {
+  return new Battle(OWL_ROOST, withSupports(owlRoostSetup(party, difficulty), supports), seed);
 }

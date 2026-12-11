@@ -50,8 +50,8 @@ triggers:
   - id: duel_won
     on: battle_won
     do:
+      # No story xp here: heroes get the duel's XP from src/rpg/battles.ts FIELD_BATTLES.market_duel.xpEach.
       - set: { duel_result: won, blessing_coordination: true, theodogre_axe: held }
-      - add: { xp: 300 }
   - id: duel_won_wager_100
     on: battle_won
     when: { flag: duel_wager, is: 100 }

@@ -62,3 +62,16 @@ npcs:
     home: gravewatch_approach
     bio: "A stone door in the graveyard across Gravewatch Ford. It swung open when the ghouls fell."
     codex: place.gravewatch-ford
+  # The Giant Owl Egg: the guild's beast-keeper posts the job in the market; the nest is a place you talk to.
+  - id: hesper
+    name: Hesper Quill
+    look: { color: "#c9a26b", shape: circle }
+    home: eldoria_market
+    bio: "The guild's beast-keeper. Straw in her hair, feathers on her coat. She raises the animals the guild uses as scouts."
+    codex: person.hesper
+  - id: owl_nest
+    name: "Owl nest"
+    look: { color: "#8a6a3a", shape: hex }
+    home: owl_roost
+    bio: "A nest of sticks and bones on a cliff ledge east of the north road. A giant owl hen sleeps on it by day."
+    codex: place.owl-roost

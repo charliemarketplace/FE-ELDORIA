@@ -2,7 +2,7 @@
  * "End of this build" window: shown after the last fight the player chooses to take past Gravewatch Ford
  * (src/rpg/ending.ts decides when). A short summary from the story flags, each hero's level, and two buttons.
  */
-import { endSummary, type EndKey } from '../rpg/ending';
+import { endReached, endSummary, type EndKey } from '../rpg/ending';
 import type { Session } from '../rpg/session';
 import { h, openWindow, type Host } from './dom';
 import './end.css';
@@ -17,9 +17,7 @@ export interface EndOpts {
 }
 
 export function openEnd(host: Host, session: Session, opts: EndOpts): () => void {
-  session.update((s) => {
-    s.story.flags.end_shown = opts.key;
-  });
+  session.update((s) => endReached(session.story, s, opts.key, () => session.d20()));
   session.logLine(`End of this build reached (${opts.key}).`);
   const sum = endSummary(session.state);
   // A battle tip toast (tutorialView, 9 s) can outlive a quick fight and sit over this window's header.

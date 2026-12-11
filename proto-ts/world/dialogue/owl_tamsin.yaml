@@ -1,0 +1,47 @@
+# The Giant Owl Egg (story/quests.yaml giant_owl_egg): Tamsin at the owl roost (world/maps/owl_roost.yaml).
+# She is there only for a custom party while the Haterades are rivals, and blocks the steps up to the nest until the
+# party answers: split Hesper's bonus, or race up the cliff (Climb check). Losing the race wakes the hen.
+id: owl_tamsin
+npc: tamsin
+nodes:
+  - id: deal
+    root: true
+    when: { flag: owl_tamsin, is: none }
+    lines:
+      - "Tamsin sits on the steps cut in the rock, coiling a rope. The Haterades got here first."
+      - "\"Hesper posted one job, and two parties read it. Cute.\""
+      - "\"Here's the deal. Split the bonus with us, and we stay out of your way. Or race us up the cliff. First on the ledge takes the egg.\""
+    options:
+      - text: "Split the bonus."
+        standing: 1
+        effects: [ { set: { owl_tamsin: split } } ]
+        goto: split
+      - text: "Race her up the cliff (Climb check, DC 14)."
+        effects:
+          - check:
+              skill: climb
+              dc: 14
+              on_success: [ { set: { owl_tamsin: party_first } } ]
+              on_fail: [ { set: { owl_tamsin: tamsin_first, owl_hen: alert } } ]
+        goto: raced
+
+  - id: split
+    lines:
+      - "\"Half the bonus. Smart.\" She steps off the stairs. \"Don't wake her. If she dies, there's no bonus for anyone.\""
+    options:
+      - { text: "Deal.", end: true }
+
+  - id: raced
+    lines:
+      - { text: "You haul yourselves onto the ledge first. Tamsin swears and climbs back down. \"Fine. Keep your egg.\"", when: { flag: owl_tamsin, is: party_first } }
+      - { text: "Tamsin's crew climbs faster, and louder. Stones fall. The hen wakes with a shriek and drives them off the cliff.", when: { flag: owl_tamsin, is: tamsin_first } }
+      - { text: "\"Your fault!\" Tamsin shouts as they run. The hen is awake and angry now.", when: { flag: owl_tamsin, is: tamsin_first } }
+    options:
+      - { text: "Go.", end: true }
+
+  - id: hello
+    root: true
+    lines:
+      - "\"The egg won't wait for you. Go.\""
+    options:
+      - { text: "Goodbye.", end: true }

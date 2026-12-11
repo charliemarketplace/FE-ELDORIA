@@ -138,13 +138,34 @@ quests:
       - "warned_haterades is true: one Haterade owes the party and stays out of the fight."
 
   - id: giant_owl_egg
-    later: true   # not in this build yet: the journal never offers it (src/story/types.ts Quest.later)
     title: "The Giant Owl Egg"
     source: "Diary 2026-11-01 (open quest); quests/quest-ideas.md"
-    unlock_when: { flag: guild_rank, in: [F, E, D, C, B, A, S] }
-    summary: "Open on the guild board from the start. Take a giant owl egg from a live roost. A bonus pays out if the hen lives. The trip takes a day."
+    # Played through world/dialogue/hesper.yaml (the job and the pay), world/maps/owl_roost.yaml, owl_nest.yaml and
+    # owl_tamsin.yaml, and the owl_roost field battle (src/rpg/battles.ts). The owl_* flags are field flags (world/flags.yaml).
+    # The guild posts the job once the party has proved itself: Gravewatch Ford cleared, or rank D from the trials.
+    unlock_when: { any: [ { flag: ford_cleared, is: true }, { flag: guild_rank, in: [D, C, B, A, S] } ] }
+    summary: "Hesper Quill, the guild's beast-keeper, wants a giant owl egg from the roost east off the north road. She pays 120 gp, and 80 gp more if the hen lives. The trip takes a day."
+    goals:
+      - id: see_hesper
+        text: "Hesper Quill posted a job by the notice board in the market. Talk to her."
+      - id: to_roost
+        when: { quest: giant_owl_egg, is: active }
+        text: "Take the north road east to the owl roost and bring back one egg. Sneak in, lure the hen off with bait from Hesper, or fight her. The bonus pays only if the hen lives."
+      - id: hen_awake
+        when: { all: [ { quest: giant_owl_egg, is: active }, { flag: owl_hen, is: alert } ] }
+        text: "The hen is awake and guards her nest. Only a fight will get the egg now. Rest at the campfire first if you are hurt."
+      - id: bring_egg
+        when: { all: [ { quest: giant_owl_egg, is: active }, { flag: owl_egg, is: carried } ] }
+        text: "You have the egg. Bring it to Hesper in the market."
+      - id: paid
+        when: { quest: giant_owl_egg, is: done }
+        text: "Hesper has the egg, and the guild paid the party."
+    branches:
+      - "owl_tamsin is split: You agreed to split the bonus with Tamsin."
+      - "owl_hen is lured: The hen flew down to the bait and never saw you."
+      - "owl_hen is slain: The hen is dead. Hesper pays the fee, but no bonus."
     on_done:
-      - add: { mother_clock: 1 }
+      - add: { gold: 120, mother_clock: 1, guild_standing: 1 }
 
   - id: return_to_saldana
     title: "Return to Saldana"

@@ -5,7 +5,8 @@
 import { FIRE_BEETLE, GHOUL, MUMMY, monster, SCENARIO_UNITS } from '../data/roster';
 import { GRAVEWATCH_FORD } from '../data/maps';
 import { Battle, Setup } from '../rules/battle';
-import { DuelBattle, duelResultLines, duelSetup, startDuel } from './arenas';
+import { DuelBattle, duelResultLines, duelSetup, owlRoostSetup, startDuel, startOwlRoost, withSupports } from './arenas';
+import { supportTable } from './camp';
 import { partyUnitDefs } from './character';
 import type { Session } from './session';
 import type { GameState, Party, Settings } from './types';
@@ -48,10 +49,25 @@ export const FIELD_BATTLES: Record<string, FieldBattle> = {
     foundWhere: 'among the crypt offerings',
     lostLines: ['The party drags its fallen out of the crypt and wakes on the riverbank, hurt but alive.', 'The crypt door stays open. Rest at a camp before you go back in.'],
   },
+  // The Giant Owl Egg: the hen fights for her nest (src/rpg/arenas.ts giantOwl). Started from the nest dialogue or the
+  // ledge trigger on world/maps/owl_roost.yaml, whose on_win gives the egg. A giant owl keeps no treasure, so no gold;
+  // Hesper's fee pays for the egg. XP by hand like the others: about two thirds of the crypt, for a CR 3 beast.
+  owl_roost: {
+    id: 'owl_roost',
+    title: 'Owl Roost',
+    xpEach: 1000,
+    gold: 0,
+    lostLines: ['The hen drives the party off the ledge. Everyone wakes at the foot of the cliff, hurt but alive.', 'She is still awake. Rest at the camp before you climb back up.'],
+  },
 };
+
+/** Result window lines after a won fight at the owl roost, after the XP line. */
+const OWL_WON = ['The hen falls from her nest. One egg is yours to take to Hesper, but her bonus is lost.'];
 
 /** Extra input for a field battle: the story map actions queued by its battle_start event. */
 export interface FieldBattleOpts {
+  /** Camp supports per hero (src/rpg/camp.ts supportTable). */
+  supports?: Record<string, Record<string, number>>;
   mapActions?: readonly string[];
 }
 
@@ -101,6 +117,7 @@ export function foeCount(partySize: number, difficulty: Settings['difficulty']):
 export function battleSetup(battleId: string, party: Party, difficulty: Settings['difficulty']): Setup[] {
   if (!FIELD_BATTLES[battleId]) throw new Error(`no field battle "${battleId}"`);
   if (battleId === 'market_duel') return duelSetup(party, difficulty);
+  if (battleId === 'owl_roost') return owlRoostSetup(party, difficulty);
   const heroes = partyUnitDefs(party).filter((_, i) => party.members[i].hp > 0);
   if (!heroes.length) throw new Error('every hero is down: rest at a camp first');
   const setup: Setup[] = heroes.slice(0, HERO_SQUARES.length).map((def, i) => ({ def, pos: HERO_SQUARES[i] }));
@@ -117,7 +134,8 @@ export function startFieldBattle(
   opts: FieldBattleOpts = {},
 ): Battle {
   if (battleId === 'market_duel') return startDuel(party, difficulty, seed, opts.mapActions);
-  return new Battle(GRAVEWATCH_FORD, battleSetup(battleId, party, difficulty), seed);
+  if (battleId === 'owl_roost') return startOwlRoost(party, difficulty, seed, opts.supports);
+  return new Battle(GRAVEWATCH_FORD, withSupports(battleSetup(battleId, party, difficulty), opts.supports), seed);
 }
 
 /**
@@ -135,6 +153,7 @@ export function battleResultLines(battleId: string, b: Battle, won: boolean): st
   const def = FIELD_BATTLES[battleId];
   const xpLine = `Each hero gains ${def.xpEach} XP, fallen heroes too.`;
   if (b instanceof DuelBattle) return [...duelResultLines(b, won), ...(won ? [xpLine] : [])];
+  if (battleId === 'owl_roost') return won ? [xpLine, ...OWL_WON] : [...(def.lostLines ?? FORD_LOST)];
   return won
     ? [xpLine, `The party finds ${def.gold} gp ${def.foundWhere ?? 'on the riverbank'}.`]
     : [...(def.lostLines ?? FORD_LOST)];
@@ -172,5 +191,6 @@ export function openFieldBattle(session: Session, battleId: string): Battle {
   });
   return startFieldBattle(battleId, session.state.party, session.state.settings.difficulty, session.battleSeed(), {
     mapActions: session.state.story.mapActions.slice(before),
+    supports: supportTable(session.state.party, session.state),
   });
 }

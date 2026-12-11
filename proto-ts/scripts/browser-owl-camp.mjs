@@ -1,0 +1,146 @@
+// The Giant Owl Egg and the Camp, in the built game.
+// Phone: lure path (buy bait from Hesper, lure the hen, hand over the egg, 120 + 80 gp).
+// Desktop: fight path (attack the hen, win, hand over the egg, 120 gp, no bonus), then the camp talk the win opened.
+// The story is moved forward by the page's test hooks (talk, battle, finishBattle, rest) and one flag (ford_cleared, with
+// the quest set to available as the story engine's quest refresh would),
+// so this checks the new content, not the walk to it (scripts/browser-walk.mjs does the walk).
+// Usage: node scripts/browser-owl-camp.mjs <url> <outdir>   (CHROMIUM_PATH optional, as in the other scripts)
+import { chromium } from 'playwright';
+import fs from 'node:fs';
+const [url = 'http://localhost:4173/', out = 'shots/owl'] = process.argv.slice(2);
+fs.mkdirSync(out, { recursive: true });
+const browser = await chromium.launch({ headless: true, ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH, args: (process.env.CHROMIUM_ARGS ?? '--no-sandbox --no-zygote --disable-setuid-sandbox --in-process-gpu --use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader --headless=shell').split(' ') } : {}) });
+const report = [];
+for (const sz of [{ name: 'phone', w: 390, h: 844, mobile: true, path: 'lure' }, { name: 'desktop', w: 1280, h: 800, mobile: false, path: 'fight' }]) {
+  const ctx = await browser.newContext({ viewport: { width: sz.w, height: sz.h }, isMobile: sz.mobile, hasTouch: sz.mobile, deviceScaleFactor: sz.mobile ? 2 : 1 });
+  const page = await ctx.newPage();
+  const errs = [];
+  page.on('pageerror', (e) => errs.push(`pageerror: ${e.message}`));
+  page.on('console', (m) => { if (m.type() === 'error') errs.push(`console: ${m.text()}`); });
+  const steps = [];
+  let failed = false;
+  const shot = (n) => page.screenshot({ path: `${out}/owl-${sz.name}-${n}.png` });
+  const tap = (id) => page.locator(`[data-testid="${id}"]`).first().click({ timeout: 4000 });
+  const see = (id, timeout = 5000) => page.locator(`[data-testid="${id}"]`).first().waitFor({ timeout });
+  const ev = (js) => page.evaluate(js);
+  const gold = () => ev('window.__eldoria.session.gold');
+  const flag = (f) => ev(`window.__eldoria.session.state.story.flags[${JSON.stringify(f)}]`);
+  const quest = () => ev('window.__eldoria.session.state.story.quests.giant_owl_egg');
+  const step = async (n, fn) => {
+    if (failed) { steps.push(`skip ${n}`); return; }
+    try { await fn(); steps.push(`ok   ${n}`); } catch (e) { failed = true; steps.push(`FAIL ${n}: ${String(e.message).split('\n')[0]}`); await shot(`fail-${n.replace(/\W+/g, '-')}`).catch(() => {}); }
+  };
+  const say = async (start) => {
+    await see('dialogue');
+    for (let i = 0; i < 20; i++) {
+      const b = page.locator('[data-testid="dialogue-options"] button', { hasText: start });
+      if (await b.count()) { await b.first().click({ timeout: 4000 }); await page.waitForTimeout(250); return; }
+      await page.locator('[data-testid="dialogue-box"]').last().click(); await page.waitForTimeout(150);
+    }
+    throw new Error('no option ' + start + ': ' + await page.locator('[data-testid="dialogue"]').last().innerText());
+  };
+  const closeDialogue = async () => {
+    for (let i = 0; i < 10 && await page.locator('[data-testid="dialogue"]').count(); i++) {
+      const o = page.locator('[data-testid="dialogue-options"] button');
+      if (await o.count()) await o.last().click(); else await page.locator('[data-testid="dialogue-box"]').last().click();
+      await page.waitForTimeout(200);
+    }
+  };
+  const closeWindows = async () => { while (await page.locator('.win-close').count()) { await page.locator('.win-close').last().click(); await page.waitForTimeout(100); } };
+
+  await step('new game, ford already cleared', async () => {
+    await page.goto(`${url}?seed=7`); await see('title');
+    await tap('title-new'); await tap('newparty-custom'); await tap('newparty-suggested'); await tap('newparty-start'); await tap('tutorial-no');
+    await page.waitForTimeout(600);
+    await ev(`(() => { const s = window.__eldoria.session; s.update((st) => { st.story.flags.ford_cleared = true; if (st.story.quests.giant_owl_egg === 'hidden') st.story.quests.giant_owl_egg = 'available'; }); })()`);
+  });
+  await step('Hesper offers the job; the Journal lists it', async () => {
+    await ev('window.__eldoria.talk("hesper")'); await see('dialogue'); await page.waitForTimeout(300); await shot('01-hesper');
+    await say("We'll take the job"); await closeDialogue();
+    if ((await quest()) !== 'active') throw new Error('quest ' + (await quest()));
+    await ev('window.__eldoria.menu()'); await tap('menu-journal'); await page.waitForTimeout(400);
+    const txt = await page.locator('[data-testid="journal"]').first().innerText().catch(() => page.locator('.win').last().innerText());
+    if (!/Giant Owl Egg/i.test(txt)) throw new Error('journal: ' + txt.slice(0, 200));
+    await shot('02-journal'); await closeWindows();
+  });
+  const startGold = await gold().catch(() => 0);
+  if (sz.path === 'lure') {
+    await step('buy the mutton (15 gp)', async () => {
+      const g0 = await gold();
+      await ev('window.__eldoria.talk("hesper")'); await say('Buy a side of mutton'); await closeDialogue();
+      if ((await flag('owl_bait')) !== true) throw new Error('no bait');
+      if ((await gold()) !== g0 - 15) throw new Error(`gold ${g0} -> ${await gold()}`);
+    });
+  }
+  await step('go to the roost (save, then continue)', async () => {
+    await ev(`(() => { const s = window.__eldoria.session; s.state.world = { map: 'owl_roost', x: 1, y: 5, facing: 'right' }; })()`);
+    await ev('window.__eldoria.rest()'); await tap('camp-ok');
+    await ev('window.__eldoria.menu()'); await tap('menu-quit'); await page.waitForTimeout(300);
+    const y = page.locator('[data-testid$="-yes"]'); if (await y.count()) await y.first().click();
+    await tap('title-continue'); await page.waitForTimeout(1200);
+    const m = await ev('window.__eldoria.session.state.world.map'); if (m !== 'owl_roost') throw new Error('map ' + m);
+    await shot('03-roost');
+  });
+  if (sz.path === 'lure') {
+    await step('lure the hen off and take the egg', async () => {
+      await ev('window.__eldoria.talk("owl_nest")'); await see('dialogue'); await page.waitForTimeout(300); await shot('04-nest');
+      await say('Lure her off'); await closeDialogue();
+      if ((await flag('owl_egg')) !== 'carried') throw new Error('egg ' + (await flag('owl_egg')));
+      if ((await flag('owl_hen')) === 'slain') throw new Error('hen slain');
+    });
+  } else {
+    await step('attack the hen and win', async () => {
+      await ev('window.__eldoria.talk("owl_nest")'); await say('Attack the hen'); await page.waitForTimeout(1500);
+      if ((await ev('window.__eldoria.mode')) !== 'battle') throw new Error('mode ' + (await ev('window.__eldoria.mode')));
+      await shot('04-owl-battle');
+      for (let t = 0; t < 8; t++) {
+        const o = await ev('window.__eldoria.finishBattle()'); await see('battle-result');
+        if (o === 'haterades') break;
+        await tap('result-ok'); await page.waitForTimeout(300); await ev('window.__eldoria.rest()'); await tap('camp-ok');
+        await ev('window.__eldoria.talk("owl_nest")'); await say('Fight her'); await page.waitForTimeout(1200);
+      }
+      const lines = await page.locator('[data-testid="battle-result"]').innerText();
+      steps.push('     result: ' + lines.replace(/\n+/g, ' | ').slice(0, 300));
+      if (!/fallen heroes too/.test(lines)) throw new Error('no XP line');
+      if (!/grew closer/.test(lines)) throw new Error('no camp line');
+      await shot('05-owl-result'); await tap('result-ok'); await page.waitForTimeout(600); await closeDialogue();
+      if ((await flag('owl_egg')) !== 'carried') {
+        // After the fight the egg is on the nest: take it.
+        await ev('window.__eldoria.talk("owl_nest")'); await see('dialogue'); await shot('05b-nest-after');
+        const take = page.locator('[data-testid="dialogue-options"] button', { hasText: /egg/i });
+        if (await take.count()) await take.first().click();
+        await closeDialogue();
+      }
+      if ((await flag('owl_egg')) !== 'carried') throw new Error('egg ' + (await flag('owl_egg')));
+    });
+  }
+  await step('hand the egg to Hesper; the quest is done and paid', async () => {
+    const g0 = await gold();
+    await ev(`(() => { const s = window.__eldoria.session; s.state.world = { map: 'eldoria_market', x: 11, y: 6, facing: 'up' }; })()`);
+    await ev('window.__eldoria.talk("hesper")'); await see('dialogue'); await page.waitForTimeout(300); await shot('06-deliver');
+    await say('Hand over the egg'); await closeDialogue();
+    const pay = (await gold()) - g0;
+    steps.push(`     paid ${pay} gp (start ${startGold})`);
+    if ((await quest()) !== 'done') throw new Error('quest ' + (await quest()));
+    if (pay !== (sz.path === 'lure' ? 200 : 120)) throw new Error('pay ' + pay);
+  });
+  await step('Camp opens from the menu', async () => {
+    await ev('window.__eldoria.menu()'); await tap('menu-camp'); await see('camp-list'); await page.waitForTimeout(300); await shot('07-camp');
+    const talk = page.locator('[data-testid^="camp-talk-"]');
+    steps.push(`     talks ready: ${await talk.count()}`);
+    if (sz.path === 'fight') {
+      if (!(await talk.count())) throw new Error('no talk after a shared win');
+      await talk.first().click(); await see('camp-dialogue');
+      for (let i = 0; i < 20 && !(await page.locator('[data-testid="camp-end"]').count()); i++) { await tap('camp-next'); await page.waitForTimeout(120); }
+      await see('camp-end'); await shot('08-camp-talk');
+      steps.push('     ' + (await page.locator('[data-testid="camp-end"]').innerText()));
+      await tap('camp-back');
+    }
+    await closeWindows();
+  });
+  await ctx.close();
+  report.push(`== ${sz.name} ${sz.w}x${sz.h} (${sz.path})`, ...steps, ...(errs.length ? errs.map((e) => `ERR  ${e}`) : ['no page errors']));
+}
+await browser.close();
+console.log(report.join('\n'));
+if (report.some((l) => l.startsWith('FAIL') || l.startsWith('ERR') || l.startsWith('skip'))) process.exitCode = 1;

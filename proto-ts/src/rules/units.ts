@@ -35,6 +35,8 @@ export interface SpellKnown {
 }
 
 export interface UnitDef {
+  /** Camp supports (src/rpg/camp.ts supportTable): ally unit id -> attack bonus while that ally stands adjacent. The best one counts. */
+  supports?: Record<string, number>;
   id: string;
   name: string;
   short: string;

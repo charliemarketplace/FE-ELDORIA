@@ -1,0 +1,21 @@
+# The spellcaster and the healer.
+id: caster_healer
+party: custom
+pair: [caster, healer]
+C:
+  - healer: "Hold still. You have a burn on your hand."
+  - caster: "That was my own spell. Please do not tell anyone."
+  - healer: "Your secret is safe. Mostly because I am laughing too hard to speak."
+  - caster: "Thank you, {healer}. I think."
+B:
+  - caster: "You pray before every fight. Does anyone answer?"
+  - healer: "Sometimes. Sometimes it is just quiet. The quiet helps too."
+  - caster: "I study the same pages over and over. I suppose that is my quiet."
+  - healer: "Then we are not so different. We both get ready, and then we hope."
+A:
+  - healer: "Down in the crypt you stood in front of me. You never stand in front of anyone."
+  - caster: "You were out of healing and I was not out of spells. It was simple sums."
+  - healer: "It was brave, {caster}."
+  - caster: "...It was a little brave."
+  - healer: "Next time I stand in front. You do the sums from behind me."
+  - caster: "Agreed. My sums are much better from back there."

@@ -33,6 +33,33 @@ export const MONSTER_ENTRIES: CodexEntry[] = [
     see: ['rule.armor-class'],
     srd: 'Monsters: giant fire beetle',
   }),
+  monster({
+    id: 'monster.mummy',
+    title: 'Mummy',
+    summary: 'Undead guardian wrapped in rags, CR 5. Slow, very tough, and afraid of fire.',
+    body: [
+      'A mummy is a dead body kept by old magic to guard a tomb. It is undead: immune to critical hits and sneak attacks.',
+      'Each hero who sees it makes one DC 16 Will save. Fail, and the hero freezes in despair: paralyzed for 1d4 rounds. Pass or fail, that hero does not face this mummy\'s despair again in the fight.',
+      'Its slam hits hard (1d6+10). Damage reduction 5 takes 5 off every weapon hit. Fire deals half again as much damage to it (+50%).',
+      'It walks only 20 feet a turn and guards its chamber rather than chasing. Fight it from range, or with fire.',
+    ],
+    keywords: ['mummies', 'despair'],
+    see: ['rule.undead', 'condition.paralyzed', 'rule.saving-throw', 'item.alchemists-fire', 'place.gravewatch-crypt'],
+    srd: 'Monsters: mummy',
+  }),
+  monster({
+    id: 'monster.giant-owl',
+    title: 'Giant Owl',
+    summary: 'A huge, clever owl. Sharp claws, sharper hearing.',
+    body: [
+      'Giant owls nest on cliffs and hunt at night. They hear almost everything, even asleep, so sneaking past one is hard.',
+      'A giant owl claws twice (1d6+4) and bites (1d8+2) in a full attack. AC 15, 26 hit points. It flies 70 feet.',
+      'A hen guards her nest and holds her ground until someone comes close or hurts her.',
+    ],
+    keywords: ['giant owl', 'owl', 'owls', 'hen'],
+    see: ['place.owl-roost', 'person.hesper'],
+    srd: 'Monsters: owl, giant',
+  }),
 ];
 
 /** People from the story (story/cutscenes, story/choices.yaml). They open when the party meets them. */
@@ -124,6 +151,39 @@ export const PEOPLE_ENTRIES: CodexEntry[] = [
     keywords: ['Alco', 'Arcane Eye', 'sponsor', 'broadcast'],
     see: ['place.sanctioned-depths', 'place.guild-hall'],
   }),
+  person({
+    id: 'person.lost-boy',
+    title: 'The lost boy',
+    summary: 'A small boy who walks the market looking for his mother.',
+    body: [
+      'The boy says his mother has long yellow hair and kind eyes, and that she went to the old fortress. Goblins live there now.',
+      'He remembers who helped him. That story goes on in a later build.',
+    ],
+    keywords: ['lost boy'],
+    see: ['place.market'],
+  }),
+  person({
+    id: 'person.oswin',
+    title: 'Brother Oswin',
+    summary: 'A travelling pilgrim who prays for the dead at Gravewatch Ford.',
+    body: [
+      'Brother Oswin walks the North Road to pray at the graves by the ford. He knows the dead there have been restless.',
+      'Talk to him on the road before and after the ford.',
+    ],
+    keywords: ['Oswin', 'pilgrim'],
+    see: ['place.north-road', 'place.gravewatch-ford'],
+  }),
+  person({
+    id: 'person.hesper',
+    title: 'Hesper Quill',
+    summary: "The guild's beast-keeper. She raises the animals the guild uses as scouts.",
+    body: [
+      'Hesper keeps crates of straw by the market notice board and always smells of feathers.',
+      'She wants a giant owl egg to raise a guild owl, and pays a bonus only if the mother lives.',
+    ],
+    keywords: ['Hesper', 'beast-keeper'],
+    see: ['place.owl-roost', 'monster.giant-owl'],
+  }),
 ];
 
 /** Places. They open when the party first goes there. */
@@ -182,5 +242,49 @@ export const PLACE_ENTRIES: CodexEntry[] = [
     ],
     keywords: ['Gravewatch', 'the ford'],
     see: ['terrain.bridge', 'terrain.grave-mound', 'monster.ghoul', 'monster.giant-fire-beetle'],
+  }),
+  place({
+    id: 'place.north-road',
+    title: 'The North Road',
+    summary: 'The road from Eldoria\'s south gate to Gravewatch Ford.',
+    body: [
+      'Saldana\'s guild opens the market\'s south gate for parties on guild business. The road beyond it leads to Gravewatch Ford.',
+      'Pilgrims walk it to pray for the dead at the ford.',
+    ],
+    keywords: ['north road', 'south gate'],
+    see: ['place.gravewatch-ford', 'person.oswin', 'place.market'],
+  }),
+  place({
+    id: 'place.theodogre-forge',
+    title: "Theodogre's forge",
+    summary: 'The smith\'s workshop, with a chained cellar hatch under the bellows.',
+    body: [
+      'While Theodogre works his stall, the party can search his forge for proof. There is time for one careful search before sundown.',
+      'The search is a Search check (DC 12). Pass it and you find what hides in the cellar. Fail it and the smith comes home.',
+    ],
+    keywords: ['forge cellar', 'cellar hatch', 'Forge Below the Forge'],
+    see: ['person.theodogre', 'person.saldana', 'place.market'],
+  }),
+  place({
+    id: 'place.gravewatch-crypt',
+    title: 'The Gravewatch crypt',
+    summary: 'A stone crypt in the graveyard across Gravewatch Ford, opened when the ghouls fell.',
+    body: [
+      'Cold air rolls out of the open door. Something old and wrapped in rags walks the dark below.',
+      'You can face it at once or leave it for later. The door stays open, and the fight starts when you step inside.',
+    ],
+    keywords: ['crypt', 'crypt door', 'Gravewatch crypt'],
+    see: ['monster.mummy', 'place.gravewatch-ford'],
+  }),
+  place({
+    id: 'place.owl-roost',
+    title: 'Owl Roost',
+    summary: 'A cliff east off the north road, where a giant owl hen nests.',
+    body: [
+      'A trail runs east from the north road to a rock face. Steps cut in the rock lead to a narrow ledge and the nest.',
+      'There is a campfire at the foot of the cliff. Keep your voice down.',
+    ],
+    keywords: ['roost', 'owl roost', 'the cliff'],
+    see: ['monster.giant-owl', 'person.hesper'],
   }),
 ];

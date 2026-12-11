@@ -336,4 +336,27 @@ export const RULES: CodexEntry[] = [
     see: ['house.down', 'house.fire', 'house.grease', 'house.web', 'house.wall', 'house.splash'],
     srd: 'System Reference Document',
   }),
+  rule({
+    id: 'rule.supports',
+    title: 'Supports',
+    summary: 'Heroes who fight and talk together grow closer, and help each other in battle.',
+    body: [
+      'Each battle two heroes win together adds 1 to their bond. Each camp talk they share adds 1 more.',
+      'At bond 1 they reach support rank C, at 3 rank B, at 4 rank A.',
+      'In battle, a hero gets +1 on attack rolls while a friend of rank C or B stands next to them, and +2 at rank A. Only the best friend nearby counts. It is a morale bonus, so it does not add to other morale bonuses.',
+    ],
+    keywords: ['support', 'supports', 'bond', 'bonds', 'support rank'],
+    see: ['rule.camp', 'rule.attack-roll'],
+  }),
+  rule({
+    id: 'rule.camp',
+    title: 'Camp',
+    summary: 'See how close each pair of heroes is, and hear their talks.',
+    body: [
+      'Open Camp from the menu to see how close each pair of heroes is.',
+      'A gold card means a talk is ready: tap Talk, then tap or press Next to hear it. Each rank opens one talk, and each talk plays once. Tap Later to save it for another time.',
+    ],
+    keywords: ['camp', 'camp talk', 'talks', 'campfire'],
+    see: ['rule.supports'],
+  }),
 ];

@@ -205,5 +205,5 @@ export const KNOWN = {
   shops: ['veras_wares'],
   respec: ['shrine'],
   /** Field battles. Story maps (story/maps) are known too. */
-  battles: ['gravewatch_ford'],
+  battles: ['gravewatch_ford', 'owl_roost'],
 };
