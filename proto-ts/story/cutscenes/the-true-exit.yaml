@@ -1,0 +1,33 @@
+id: the_true_exit
+title: "The True Exit"
+source: "Diary 2026-12-06"
+location: guild_hall
+cast: [saldana, alco_holic, tamsin]
+lines:
+  - stage: "Sand falls from the scout's cloak onto the Guild Hall floor. The trial barrier fades behind them."
+    when: { flag: crypt_strategy, is: true_exit }
+  - say:
+      who: party.scout
+      text: "Gate A, then C, then B. The exit was behind the sarcophagi the whole time."
+    when: { flag: crypt_strategy, is: true_exit }
+  - stage: "The party walks out of the crypt gate. Behind them, the mummies lie in the sand, and the ghouls stand still with no orders."
+    when: { flag: crypt_strategy, not: true_exit }
+  - say: { who: alco_holic, text: "Floor five is done! Pour one out for the ghouls, Eldoria." }
+    when: { flag: arcane_eye, is: true }
+  - say: { who: saldana, text: "Five floors in one sprint. You are no longer rank F." }
+  - say:
+      who: saldana
+      text: "You left a commander and nine ghouls in my crypt. The trappers will thank you for the savings."
+    when: { flag: crypt_strategy, is: true_exit }
+  - say:
+      who: saldana
+      text: "You broke a commander my trappers paid good money for. That is the point of the Depths."
+    when: { flag: crypt_strategy, not: true_exit }
+  - stage: "Across the hall, the Haterades check their gear at the crypt gate."
+  - say: { who: saldana, text: "The Haterades run next." }
+  - say:
+      who: tamsin
+      text: "Was it hard? Do not answer. We will find out."
+    when: { flag: haterades_attitude, not: hostile }
+  - choice: warn_haterades
+    when: { flag: crypt_strategy, is: true_exit }

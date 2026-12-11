@@ -1,0 +1,86 @@
+id: fungal_mire
+title: "Sanctioned Depths floor 2: Fungal Mire"
+source: "Diary 2026-11-15 and 2026-11-22"
+art_ref: "maps/one-time/sanctioned-depths/sanctioned-depths-fungal-mire (campaign repo)"
+size: [22, 16]
+weather: "Thick green glowing fog and drifting spores."
+features:
+  - id: mud_flats
+    terrain: mud
+    behaviour: "Difficult terrain."
+  - id: mud_pits
+    terrain: mud_pit
+    behaviour: "Deep mud. A crocodile hides here with only its eyes showing (Hide +15). A grappled unit is dragged toward the nearest pit."
+  - id: spore_fog
+    terrain: fog
+    behaviour: "20% concealment."
+  - id: mushrooms
+    terrain: mushroom
+    behaviour: "Cover. A mushroom hit by fire bursts and spreads spore fog to the 8 squares around it."
+    homebrew: true
+  - id: walkways
+    terrain: walkway
+    behaviour: "Rotted wood. It breaks under a unit in heavy armor, and the square becomes mud."
+    homebrew: true
+  - id: croc_gas
+    terrain: gas_cloud
+    behaviour: "The crocodile's stinking cloud. Fire into the cloud makes a burst: 3d6 fire to every creature in it, Reflex DC 13 half, and the cloud is gone."
+    homebrew: true
+foes:
+  - { id: croc_1, count: "1", notes: "Giant crocodile with stinking cloud 1/day (campaign homebrew)." }
+  - { id: croc_2, count: "1", notes: "Stays hidden until croc_1 dies or a unit comes within 3 squares. The battle layer reports croc_2_in_bounty in place of croc_2 when the kill lands inside the bounty window." }
+objectives:
+  win: ["Defeat croc_1, then either defeat croc_2 or reach the exit."]
+  bonus: ["Defeat croc_2 for 250 XP (diary total for the floor: 1000 XP).", "Fan bounty: defeat croc_2 within 2 rounds."]
+triggers:
+  - id: pamphlet_marks_exit
+    on: battle_start
+    when: { flag: pamphlet_found, is: true }
+    do:
+      - map: reveal_exit
+  - id: broadcast_callin
+    on: battle_start
+    when: { flag: arcane_eye, is: true }
+    do:
+      - cutscene: arcane_eye_callin
+  - id: second_croc_offer
+    on: foe_defeated
+    target: croc_1
+    when: { flag: croc_two, is: alive }
+    do:
+      - offer: second_croc
+  - id: croc_two_first
+    on: foe_defeated
+    target: croc_2
+    when: { flag: croc_two, is: alive }
+    do:
+      - set: { croc_two: killed }
+      - add: { xp: 250 }
+  - id: croc_two_down
+    on: foe_defeated
+    target: croc_2
+    when: { flag: croc_two, is: fighting }
+    do:
+      - set: { croc_two: killed }
+      - add: { xp: 250 }
+  - id: croc_two_bounty
+    on: foe_defeated
+    target: croc_2_in_bounty
+    when: { flag: croc_two, is: fighting }
+    do:
+      - set: { croc_two: killed_fast }
+      - add: { xp: 250, gold: 100, fame: 1 }
+  - id: floor_cleared
+    on: battle_won
+    do:
+      - add: { trials_done: 1, xp: 750 }
+  - id: floor_cleared_fame
+    on: battle_won
+    when: { flag: arcane_eye, is: true }
+    do:
+      - add: { fame: 1 }
+  - id: fans_boo
+    on: battle_won
+    when: { all: [ { flag: croc_two, is: left }, { flag: arcane_eye, is: true } ] }
+    do:
+      - add: { fame: -1 }

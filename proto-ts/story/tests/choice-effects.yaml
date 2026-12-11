@@ -1,0 +1,309 @@
+# Given / when / then tests for choice effects. npm run story:check runs them.
+#
+# given: start state. Leave a part out to use the new-game default.
+#   flags:   flag values to change from the default
+#   quests:  quest statuses to change from hidden
+#   party:   party tags, for example language:gnollish
+#   skills:  skill bonuses, for example { appraise: 4 }
+#   rolls:   the d20 results the test uses, in order
+# when: a list of steps, in order. Each step is one of:
+#   choose:  choice_id.option_id
+#   event:   { map: map_id, on: battle_won, round: 2, target: croc_1 }
+#   quest:   { quest_id: status }   (as if the game set it, with its on_done effects)
+# then: what must be true after the steps.
+#   flags, quests: exact values
+#   offered: choice ids that must be on offer
+#   not_offered: choice ids that must not be on offer
+#   options: { choice_id: [option ids on offer, in file order] }
+#   cutscenes, offers, battles, map_actions: the exact queued lists
+#   error: the steps must fail with a message that contains this text
+
+tests:
+
+  - name: "A second witness opens the zone of truth"
+    when:
+      - choose: market_dispute.second_witness
+    then:
+      flags: { theodogre_case: witnessed, saldana_favor: 1 }
+      cutscenes: [zone_of_truth]
+      offered: [duel_terms]
+
+  - name: "Walking away leaves the devil forge running, and The Hellforge opens after floor 3"
+    when:
+      - choose: market_dispute.stay_out
+      - event: { map: storm_cavern, on: battle_won }
+      - event: { map: fungal_mire, on: battle_won }
+    then:
+      flags: { theodogre_case: walked_free, devil_forge_active: true, veras_relation: -1, trials_done: 2 }
+      quests: { hellforge: hidden }
+      not_offered: [duel_terms]
+
+  - name: "The Hellforge opens once floor 3 is done"
+    given: { flags: { devil_forge_active: true, trials_done: 2 } }
+    when:
+      - event: { map: frozen_hall, on: battle_won }
+    then:
+      quests: { hellforge: available }
+
+  - name: "Evidence from the forge raises favor by 2 and removes the forge cart"
+    when:
+      - choose: market_dispute.investigate
+      - quest: { theodogre_forge: done }
+      - choose: market_dispute.present_evidence
+      - choose: duel_terms.match_wager
+      - event: { map: market_duel, on: battle_start }
+    then:
+      flags: { theodogre_evidence: true, saldana_favor: 2, mother_clock: 1, duel_wager: 100 }
+      battles: [market_duel]
+      map_actions: [remove_forge_cart]
+
+  - name: "Without evidence, present_evidence is not an option"
+    when:
+      - choose: market_dispute.investigate
+    then:
+      options: { market_dispute: [second_witness, stay_out] }
+
+  - name: "Winning the duel at 100 gp pays 100 gp, the blessing and the axe"
+    given: { flags: { theodogre_case: witnessed } }
+    when:
+      - choose: duel_terms.match_wager
+      - event: { map: market_duel, on: battle_won }
+    then:
+      flags: { gold: 250, duel_result: won, blessing_coordination: true, theodogre_axe: held, xp: 300 }
+      offered: [axe_sale, saldana_job]
+
+  - name: "Losing an all-in 150 gp duel costs 150 gp and gives no axe"
+    given: { flags: { theodogre_case: witnessed } }
+    when:
+      - choose: duel_terms.raise_wager
+      - event: { map: market_duel, on: battle_lost }
+    then:
+      flags: { gold: 0, fame: 1, duel_result: lost, theodogre_axe: none }
+      not_offered: [axe_sale]
+
+  - name: "Refusing the death exemption makes the Haterades enemies"
+    given: { flags: { theodogre_case: witnessed } }
+    when:
+      - choose: duel_terms.refuse_exemption
+    then:
+      flags: { duel_lethal: true, haterades_attitude: hostile, saldana_favor: -1 }
+
+  - name: "A good appraisal sells the axe for 200 gp and upsets Veras"
+    given: { flags: { theodogre_axe: held }, skills: { appraise: 4 }, rolls: [11] }
+    when:
+      - choose: axe_sale.appraise
+    then:
+      flags: { theodogre_axe: sold, gold: 350, veras_relation: -1 }
+
+  - name: "A bad appraisal sells the axe for 125 gp and pleases Veras"
+    given: { flags: { theodogre_axe: held }, skills: { appraise: 4 }, rolls: [10] }
+    when:
+      - choose: axe_sale.appraise
+    then:
+      flags: { gold: 275, veras_relation: 1 }
+
+  - name: "Keeping the axe opens The Pact in the Steel"
+    given: { flags: { theodogre_axe: held } }
+    when:
+      - choose: axe_sale.keep_axe
+    then:
+      quests: { pact_in_the_steel: available }
+
+  - name: "Rushing to the fortress costs guild trust and starts the quest at once"
+    when:
+      - choose: lost_boy.rush
+    then:
+      flags: { guild_standing: -2, saldana_favor: -1 }
+      quests: { stolen_fortress: active }
+
+  - name: "A helped boy's quest waits for rank D"
+    when:
+      - choose: lost_boy.help
+    then:
+      quests: { stolen_fortress: hidden }
+
+  - name: "Rank D from floor 5 opens The Stolen Fortress and the owl egg"
+    given: { flags: { lost_boy: helped, crypt_strategy: commander } }
+    when:
+      - event: { map: sandstorm_crypt, on: battle_won }
+    then:
+      flags: { guild_rank: D, trials_done: 5, xp: 2000, haterades_trial: passed }
+      quests: { stolen_fortress: available, giant_owl_egg: available }
+      cutscenes: [the_true_exit]
+
+  - name: "The owl egg trip costs the boy's mother a day"
+    given: { flags: { mother_clock: 1 }, quests: { giant_owl_egg: active } }
+    when:
+      - quest: { giant_owl_egg: done }
+    then:
+      flags: { mother_clock: 2 }
+
+  - name: "With the Arcane Eye, the mummy commander knows the party's positions"
+    when:
+      - choose: sponsorship.take_eye
+      - event: { map: sandstorm_crypt, on: battle_start }
+    then:
+      flags: { arcane_eye: true, enemy_sees_broadcast: true, rest_coins: 1, anchor_coins: 1 }
+      map_actions: [enemy_full_info]
+
+  - name: "With the quiet deal, the commander does not see the party, and a Gnollish speaker hears the plan"
+    given: { party: ["language:gnollish"] }
+    when:
+      - choose: sponsorship.take_quiet
+      - event: { map: sandstorm_crypt, on: battle_start }
+    then:
+      map_actions: [show_enemy_intent]
+
+  - name: "The fan bounty needs the Arcane Eye"
+    then:
+      options: { second_croc: [fight, leave] }
+
+  - name: "The bounty kill pays gold and fame"
+    given: { flags: { arcane_eye: true } }
+    when:
+      - event: { map: fungal_mire, on: foe_defeated, target: croc_1 }
+      - choose: second_croc.fight_for_bounty
+      - event: { map: fungal_mire, on: foe_defeated, target: croc_2_in_bounty }
+    then:
+      offers: [second_croc]
+      map_actions: [start_bounty_two_rounds]
+      flags: { croc_two: killed_fast, gold: 250, fame: 1, xp: 250 }
+
+  - name: "Leaving the second crocodile while on the broadcast cancels the floor's fame"
+    given: { flags: { arcane_eye: true, fame: 2 } }
+    when:
+      - choose: second_croc.leave
+      - event: { map: fungal_mire, on: battle_won }
+    then:
+      flags: { croc_two: left, fame: 2, xp: 750 }
+
+  - name: "Warning the Haterades after the True Exit makes them friends"
+    when:
+      - event: { map: sandstorm_crypt, on: unit_enters_zone, target: true_exit }
+      - choose: warn_haterades.warn
+    then:
+      flags: { crypt_strategy: true_exit, haterades_attitude: friendly, haterades_trial: passed }
+      map_actions: [end_trial_early]
+      quests: { rivals_no_more: available }
+
+  - name: "After a death duel the Haterades cannot become friends"
+    given: { flags: { duel_lethal: true, haterades_attitude: hostile, crypt_strategy: true_exit } }
+    then:
+      options: { warn_haterades: [warn_cold, stay_quiet] }
+
+  - name: "Staying quiet opens Bad Blood after floor 5"
+    given: { flags: { crypt_strategy: true_exit, trials_done: 5 } }
+    when:
+      - choose: warn_haterades.stay_quiet
+    then:
+      flags: { haterades_trial: failed, haterades_attitude: hostile, fame: 1 }
+      quests: { bad_blood: available }
+
+  - name: "Saldana's job is offered after the market, even if the party walked away"
+    given: { flags: { theodogre_case: walked_free } }
+    then:
+      offered: [saldana_job]
+
+  - name: "Asking for more time keeps the gate shut and can be done only once"
+    given: { flags: { duel_result: won } }
+    when:
+      - choose: saldana_job.wait
+    then:
+      flags: { saldana_job: waiting, gate_open: false, mother_clock: 1 }
+      options: { saldana_job: [agree_vanguard, agree_alone, refuse] }
+
+  - name: "Refusing the job opens the gate and the way back"
+    given: { flags: { duel_result: won } }
+    when:
+      - choose: saldana_job.refuse
+    then:
+      flags: { gate_open: true, saldana_favor: -1 }
+      quests: { return_to_saldana: available }
+
+  - name: "A choice that is not on offer is refused"
+    when:
+      - choose: axe_sale.first_offer
+    then:
+      error: "is not offered now"
+
+  - name: "The archive pamphlet shows the floor 1 exit at the start"
+    given: { flags: { sponsor: alco_quiet }, skills: { knowledge: 3 }, rolls: [9] }
+    when:
+      - choose: evening_before_trials.archive
+      - event: { map: storm_cavern, on: battle_start }
+    then:
+      flags: { pamphlet_found: true }
+      map_actions: [reveal_exit]
+      not_offered: [evening_before_trials]
+
+  - name: "The professor calls in at the start of floor 2 when the Arcane Eye is on"
+    given: { flags: { arcane_eye: true } }
+    when:
+      - event: { map: fungal_mire, on: battle_start }
+    then:
+      cutscenes: [arcane_eye_callin]
+
+  - name: "A crocodile killed before the first one still pays, and the choice is not offered"
+    when:
+      - event: { map: fungal_mire, on: foe_defeated, target: croc_2 }
+      - event: { map: fungal_mire, on: foe_defeated, target: croc_1 }
+    then:
+      flags: { croc_two: killed, xp: 250 }
+      offers: []
+      not_offered: [second_croc]
+
+  - name: "The free evening is used once, whatever the party does"
+    given: { flags: { sponsor: alco_eye } }
+    when:
+      - choose: evening_before_trials.tavern
+    then:
+      flags: { fame: 1, evening_spent: true }
+      not_offered: [evening_before_trials]
+
+  - name: "A party with too little gold cannot make the 100 gp bet"
+    given: { flags: { theodogre_case: witnessed, gold: 40 } }
+    then:
+      options: { duel_terms: [refuse_exemption] }
+
+  - name: "A death duel tells the battle layer that 0 HP is death"
+    given: { flags: { theodogre_case: witnessed } }
+    when:
+      - choose: duel_terms.refuse_exemption
+      - event: { map: market_duel, on: battle_start }
+    then:
+      map_actions: [lethal_duel]
+
+  - name: "The scout plan changes to a commander win if the commander falls first"
+    when:
+      - event: { map: sandstorm_crypt, on: unit_enters_zone, target: wrong_gate }
+      - choose: crypt_strategy.send_scout
+      - event: { map: sandstorm_crypt, on: foe_defeated, target: mummy_commander }
+      - event: { map: sandstorm_crypt, on: battle_won }
+    then:
+      offers: [crypt_strategy]
+      map_actions: [wake_mummy, spawn_ghoul_battalion]
+      flags: { crypt_strategy: commander, xp: 2000, haterades_trial: passed }
+      not_offered: [warn_haterades]
+
+  - name: "Return to Saldana puts the job back on offer"
+    given: { flags: { duel_result: won } }
+    when:
+      - choose: saldana_job.refuse
+      - quest: { return_to_saldana: done }
+    then:
+      flags: { saldana_job: waiting }
+      options: { saldana_job: [agree_vanguard, agree_alone, refuse] }
+
+  - name: "A full run with the Arcane Eye reaches 2 fame and opens The Admirer"
+    when:
+      - choose: market_dispute.second_witness
+      - choose: duel_terms.match_wager
+      - event: { map: market_duel, on: battle_won }
+      - choose: sponsorship.take_eye
+      - choose: evening_before_trials.archive
+      - event: { map: storm_cavern, on: battle_won }
+      - event: { map: fungal_mire, on: battle_won }
+    given: { skills: { knowledge: 0 }, rolls: [5] }
+    then:
+      flags: { fame: 2, gold: 250, xp: 1550, trials_done: 2, pamphlet_found: false }
+      quests: { the_admirer: available }

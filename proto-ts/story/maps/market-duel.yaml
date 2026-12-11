@@ -1,0 +1,78 @@
+id: market_duel
+title: "Market Square honor duel"
+source: "Diary 2026-11-01"
+art_ref: "maps/general/shopping-district (campaign repo)"
+size: [18, 14]
+weather: "Clear afternoon. A crowd rings the square."
+features:
+  - id: stalls
+    terrain: stall
+    behaviour: "Cover (+4 AC). A unit can push a stall over as a standard action; the square becomes rubble."
+  - id: awnings
+    terrain: awning
+    behaviour: "Climb DC 10 to stand on top. High ground: +1 on melee attacks against lower foes."
+  - id: fountain
+    terrain: water
+    behaviour: "Deep water. Puts out burning units that enter it."
+  - id: forge_cart
+    terrain: forge_cart
+    behaviour: "A unit next to it can kick it over: the 3 squares in front fill with hot coals (1d6 fire on entry)."
+  - id: straw
+    terrain: straw
+    behaviour: "Catches fire from coals or fire spells. Fire spreads to next straw or awning squares each round."
+    homebrew: true
+  - id: crowd_ring
+    terrain: crowd
+    behaviour: "The map edge. A unit pushed into the crowd is out of the duel."
+foes:
+  - { id: theodogre, count: "1", notes: "Devil-pact smith with a greataxe. Statblock to build with npc-builder." }
+  - { id: haterades, count: "4 to 5", notes: "Tamsin, Brannoc, Gorza, Pell, Wren. Level 2 stats exist in the campaign repo." }
+objectives:
+  win:
+    - "Every foe yields. With the death exemption, 0 HP means yielded, not dead. Without it (duel_lethal), 0 HP is death."
+    - "After round 6 Saldana ends the duel. The side with more units standing wins."
+triggers:
+  - id: to_the_death
+    on: battle_start
+    when: { flag: duel_lethal, is: true }
+    do:
+      - map: lethal_duel
+  - id: no_cart_with_evidence
+    on: battle_start
+    when: { flag: theodogre_evidence, is: true }
+    do:
+      - map: remove_forge_cart
+  - id: saldana_stops_it
+    on: round_start
+    round: 6
+    do:
+      - map: saldana_ends_duel
+  - id: duel_won
+    on: battle_won
+    do:
+      - set: { duel_result: won, blessing_coordination: true, theodogre_axe: held }
+      - add: { xp: 300 }
+  - id: duel_won_wager_100
+    on: battle_won
+    when: { flag: duel_wager, is: 100 }
+    do:
+      - add: { gold: 100 }
+  - id: duel_won_wager_150
+    on: battle_won
+    when: { flag: duel_wager, is: 150 }
+    do:
+      - add: { gold: 150 }
+  - id: duel_lost
+    on: battle_lost
+    do:
+      - set: { duel_result: lost }
+  - id: duel_lost_wager_100
+    on: battle_lost
+    when: { flag: duel_wager, is: 100 }
+    do:
+      - add: { gold: -100 }
+  - id: duel_lost_wager_150
+    on: battle_lost
+    when: { flag: duel_wager, is: 150 }
+    do:
+      - add: { gold: -150 }

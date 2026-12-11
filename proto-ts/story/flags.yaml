@@ -1,0 +1,49 @@
+# Every story flag. A choice, quest, cutscene or map may use only the flags in this list.
+# type: bool (true/false), int (whole number) or enum (one word from values).
+# default: the value at a new game.
+
+flags:
+  # Party resources
+  gold:            { type: int, default: 150, about: "Party gold in gp. A new party starts with 150 gp." }
+  xp:              { type: int, default: 0, about: "Story XP given to each party member." }
+  fame:            { type: int, default: 0, about: "How well the people of Eldoria know the party. The Arcane Eye broadcast raises it." }
+  rest_coins:      { type: int, default: 0, about: "Rest coins. One coin makes a unit fully rested and resets its spells." }
+  anchor_coins:    { type: int, default: 0, about: "Anchor coins. One coin sends the party back to the Guild Hall." }
+
+  # Guild and city
+  guild_rank:      { type: enum, values: [F, E, D, C, B, A, S], default: F, about: "Guild rank. Rank D opens rank C quests." }
+  guild_standing:  { type: int, default: 0, about: "How much the guild trusts the party to follow its rules." }
+  saldana_favor:   { type: int, default: 0, about: "How Saldana judges the party." }
+  trials_done:     { type: int, default: 0, about: "Sanctioned Depths floors cleared, 0 to 5." }
+  pamphlet_found:  { type: bool, default: false, about: "The party found the trial pamphlet in the Crystalline Archive." }
+  evening_spent:   { type: bool, default: false, about: "The party used its free evening before the trials." }
+  saldana_job:     { type: enum, values: [open, agreed, waiting, refused], default: open, about: "The party's answer to Saldana's job offer." }
+  alliance:        { type: enum, values: [none, ironfist_vanguard], default: none, about: "The guild alliance the party joined." }
+  gate_open:       { type: bool, default: false, about: "The city gate to the world map is open." }
+
+  # Law and Justice in the market
+  theodogre_case:     { type: enum, values: [open, witnessed, investigating, walked_free], default: open, about: "What the party did about the dispute between Veras and Theodogre." }
+  theodogre_evidence: { type: bool, default: false, about: "The party found the devil-pact contract in Theodogre's forge." }
+  devil_forge_active: { type: bool, default: false, about: "Theodogre's devil-pact forge still makes weapons." }
+  duel_wager:         { type: int, default: 0, about: "Gold the party bet on the honor duel." }
+  duel_lethal:        { type: bool, default: false, about: "The party refused the Haterades' death exemption." }
+  duel_result:        { type: enum, values: [none, won, lost], default: none, about: "Result of the honor duel." }
+  blessing_coordination: { type: bool, default: false, about: "Saldana's Blessing of Eldorian Coordination. The party sees and places all units together before a fight." }
+  theodogre_axe:      { type: enum, values: [none, held, sold, kept, given], default: none, about: "What the party did with Theodogre's axe." }
+  veras_relation:     { type: int, default: 0, about: "How Veras the merchant feels about the party. 1 or more gives a shop discount." }
+
+  # The rivals
+  haterades_attitude: { type: enum, values: [rival, hostile, friendly], default: rival, about: "How the Haterades treat the party." }
+  haterades_trial:    { type: enum, values: [pending, passed, failed], default: pending, about: "How the Haterades did on trial floor 5." }
+
+  # The lost boy
+  lost_boy:        { type: enum, values: [not_met, helped, ignored, rushed], default: not_met, about: "What the party did for the boy whose mother is missing." }
+  mother_clock:    { type: int, default: 0, about: "Days the party spends on other business. The game reads it when The Stolen Fortress starts: 2 or more means the goblins moved the boy's mother into the inner keep." }
+
+  # Sponsorship and the trials
+  sponsor:         { type: enum, values: [none, alco_eye, alco_quiet, declined], default: none, about: "The party's sponsorship deal with Alco Holic." }
+  arcane_eye:      { type: bool, default: false, about: "The Arcane Eye broadcasts the party's fights. Fans call in with hints, gifts and bounties." }
+  enemy_sees_broadcast: { type: bool, default: false, about: "Clever foes watch the broadcast and know where the party stands." }
+  croc_two:        { type: enum, values: [alive, fighting, killed_fast, killed, left], default: alive, about: "What happened to the second giant crocodile on floor 2." }
+  crypt_strategy:  { type: enum, values: [none, commander, true_exit], default: none, about: "How the party ended trial floor 5." }
+  warned_haterades: { type: bool, default: false, about: "The party told the Haterades about the ghoul battalion before their run." }
