@@ -2,7 +2,8 @@ name: TypeScript game (proto-ts)
 
 # Type check, unit tests and build for the TypeScript game in proto-ts/,
 # then the browser scripts (phone and desktop smoke run, market duel,
-# reload during the duel, story to the end screen) in headless Chromium.
+# reload during the duel, story to the end screen, the main route walked by
+# real taps and keys) in headless Chromium.
 
 on:
   push:
@@ -100,6 +101,9 @@ jobs:
 
       - name: Story to the end screen
         run: node scripts/browser-story-end.mjs http://localhost:4173/ shots/story
+
+      - name: Walk the main route by real input
+        run: node scripts/browser-walk.mjs http://localhost:4173/ shots/walk
 
       - name: Upload screenshots
         if: always()

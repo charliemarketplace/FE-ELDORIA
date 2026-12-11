@@ -293,6 +293,24 @@ describe('casting in melee', () => {
     b.exec({ t: 'cast', spell: 'magicMissile', at: at(1, 0) });
     expect(b.log.filter((l) => l.text.includes('force (Magic Missile)'))).toHaveLength(2);
   });
+
+  it('given a hit while casting, then the Concentration DC is 10 + damage + spell level', () => {
+    const dcFor = (level: number) => {
+      const b = rigged(OPEN, [{ def: ilsabet, pos: at(0, 0) }, { def: beetle, pos: at(1, 0) }], [19, 1]);
+      b.unit('ilsabet').spells![0].level = level;
+      const hpBefore = b.unit('ilsabet').hp;
+      b.exec({ t: 'cast', spell: 'magicMissile', at: at(1, 0) });
+      const dmg = hpBefore - b.unit('ilsabet').hp;
+      const line = b.log.find((l) => l.text.includes('Concentration'));
+      const dc = Number(/vs DC (\d+)/.exec(line?.text ?? '')?.[1]);
+      return { dmg, dc };
+    };
+    const low = dcFor(0);
+    const high = dcFor(4);
+    expect(low.dmg).toBeGreaterThan(0);
+    expect(low.dc).toBe(10 + low.dmg);
+    expect(high.dc).toBe(10 + high.dmg + 4);
+  });
 });
 
 describe('attack rolls', () => {
