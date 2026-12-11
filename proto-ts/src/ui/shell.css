@@ -75,7 +75,7 @@ body.reduced-motion .ember { display: none; }
 .ts-logo { text-align: center; margin-top: 4vh; }
 .ts-name {
   margin: 0; font-family: Georgia, "Times New Roman", serif; font-weight: 700; letter-spacing: .05em; line-height: 1;
-  font-size: clamp(38px, 11vw, 92px);
+  font-size: clamp(34px, min(11vw, 16vh), 64px); white-space: nowrap;
   background: linear-gradient(180deg, #fff8dc 0%, #f4d35e 48%, #c27a22 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
   filter: drop-shadow(0 3px 0 #2a1406) drop-shadow(0 0 18px rgba(255, 190, 90, .35));
 }

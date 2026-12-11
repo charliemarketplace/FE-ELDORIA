@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { takeAiTurn } from '../rules/ai';
-import { AttackResult, Battle, BattleEvent, Command, SPELLS } from '../rules/battle';
+import { AttackResult, Battle, BattleEvent, Command, Outcome, SPELLS } from '../rules/battle';
 import { distanceFeet, key, lineOfSight, Pos, Reach, samePos } from '../rules/grid';
 import { Attack, SpellId, Unit } from '../rules/units';
 import { HATERADE_GREEN, makeTerrainTextures, makeUnitTexture, TILE } from './art';
@@ -53,8 +53,19 @@ interface Button {
   enabled: boolean;
 }
 
+/** Optional links from a battle to the RPG layer (src/main.ts). The battle runs the same without them. */
+export interface BattleHooks {
+  /** A moment in the fight, for tutorial hints: battle:previewed, battle:moved, battle:aoo-warned, battle:attacked, battle:turn-ended. */
+  event?(name: string): void;
+  /** The fight ended. Called once, a moment after the outcome shows. */
+  end?(outcome: Outcome, battle: Battle): void;
+}
+
 export class BattleScene extends Phaser.Scene {
   battle!: Battle;
+  private hooks: BattleHooks = {};
+  private sideName = 'The Haterades';
+  private ended = false;
   private L!: Layout;
   private tokens = new Map<string, Token>();
   private tiles = new Map<string, Phaser.GameObjects.Image>();
@@ -88,9 +99,18 @@ export class BattleScene extends Phaser.Scene {
     super('battle');
   }
 
-  init(data: { battle: Battle; layout: Layout }): void {
+  init(data: { battle: Battle; layout: Layout; hooks?: BattleHooks; avoidAoO?: boolean; sideName?: string }): void {
     this.battle = data.battle;
     this.L = data.layout;
+    this.hooks = data.hooks ?? {};
+    this.avoid = data.avoidAoO ?? false;
+    this.sideName = data.sideName ?? 'The Haterades';
+    this.ended = false;
+  }
+
+  /** Tell the RPG layer about a moment in the fight (tutorial hints, tips, unlocks). */
+  private emit(event: string): void {
+    this.hooks.event?.(event);
   }
 
   preload(): void {
@@ -470,7 +490,12 @@ export class BattleScene extends Phaser.Scene {
     const b = this.battle;
     const u = b.current();
     const out = b.outcome();
-    this.ui.banner.setText(out ? (out === 'haterades' ? 'The Haterades win' : 'The Haterades fall') : `Round ${b.round} · ${u.short}'s turn`);
+    this.ui.banner.setText(out ? (out === 'haterades' ? `${this.sideName} win` : `${this.sideName} fall`) : `Round ${b.round} · ${u.short}'s turn`);
+    if (out && !this.ended) {
+      this.ended = true;
+      this.emit(out === 'haterades' ? 'battle:won' : 'battle:lost');
+      if (this.hooks.end) this.time.delayedCall(1400, () => this.hooks.end?.(out, b));
+    }
     this.ui.terrain.setText(this.hoverText);
     const shown = this.plan?.kind === 'attack' ? b.unit(this.plan.target) : u;
     this.ui.name.setText(shown.name).setColor(shown.side === 'haterades' ? C.good : C.bad);
@@ -535,7 +560,7 @@ export class BattleScene extends Phaser.Scene {
     const names = (ids: string[]) => ids.map((id) => b.unit(id).short).join(', ');
     const pl = this.plan;
     if (!u) {
-      title = b.outcome() ? 'Battle over. Reload for a new seed.' : 'Enemy turn';
+      title = b.outcome() ? (this.hooks.end ? 'Battle over.' : 'Battle over. Reload for a new seed.') : 'Enemy turn';
     } else if (pl?.kind === 'attack') {
       const t = b.unit(pl.target);
       const a = this.selectedAttack(u);
@@ -707,6 +732,10 @@ export class BattleScene extends Phaser.Scene {
       return;
     }
     this.plan = next;
+    if (next) {
+      this.emit('battle:previewed');
+      if ('provokers' in next && next.provokers.length) this.emit('battle:aoo-warned');
+    }
     if (!next) {
       const there = this.battle.unitAt(t);
       if (there && there.side !== u.side) this.note = `${there.short} is out of reach with ${this.selectedAttack(u).name}`;
@@ -873,6 +902,7 @@ export class BattleScene extends Phaser.Scene {
         cmds.push({ t: 'breakFree' });
         break;
     }
+    this.emit(pl.kind === 'attack' ? 'battle:attacked' : 'path' in pl ? 'battle:moved' : `battle:${pl.kind}`);
     void this.run(cmds);
   }
 
@@ -923,6 +953,7 @@ export class BattleScene extends Phaser.Scene {
     this.note = '';
     this.mode = 'move';
     this.battle.exec({ t: 'end' });
+    this.emit('battle:turn-ended');
     void this.runUntilPlayer();
   }
 

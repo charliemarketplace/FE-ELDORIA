@@ -715,7 +715,7 @@ export function toUnitDef(c: Character, gear: UnitGear = {}): UnitDef {
     if (def) {
       const spells = [...(def.spells ?? []).map((s) => ({ ...s })), ...scrolls];
       const fire = (def.alchemistsFire ?? 0) + (gear.alchemistsFire ?? 0);
-      return { ...def, hp, spells: spells.length ? spells : undefined, alchemistsFire: fire || undefined };
+      return { ...def, hp: Math.min(hp, def.hp), maxHp: def.hp, spells: spells.length ? spells : undefined, alchemistsFire: fire || undefined };
     }
   }
   const s = derive(c);
@@ -733,7 +733,8 @@ export function toUnitDef(c: Character, gear: UnitGear = {}): UnitDef {
     type: 'humanoid',
     race: s.race.name,
     label: labelOf(c),
-    hp,
+    hp: Math.min(hp, s.hpMax),
+    maxHp: s.hpMax,
     ac: s.ac.total,
     touchAc: s.touch.total,
     flatFootedAc: s.flatFooted.total,

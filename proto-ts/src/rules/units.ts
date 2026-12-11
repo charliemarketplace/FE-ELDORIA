@@ -66,6 +66,8 @@ export interface UnitDef {
   art?: string;
   /** AI hint: stand and shoot when it can. */
   prefersRanged?: boolean;
+  /** Full hit points when the creature starts hurt (a hero carrying wounds from an earlier fight). Defaults to hp. */
+  maxHp?: number;
 }
 
 export interface Unit extends UnitDef {
@@ -91,7 +93,7 @@ export function makeUnit(def: UnitDef, pos: Pos): Unit {
     ...def,
     spells: def.spells?.map((s) => ({ ...s })),
     pos: { ...pos },
-    maxHp: def.hp,
+    maxHp: def.maxHp ?? def.hp,
     paralyzedRounds: 0,
     down: false,
     flatFooted: true,
