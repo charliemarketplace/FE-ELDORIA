@@ -39,7 +39,7 @@ nodes:
       - { text: "You got lucky in the market. Luck runs out at the ford.", when: { flag: duel_result, is: won } }
       - { text: "Your duel is still waiting in the market. Cold feet?", when: { all: [ { flag: duel_result, is: none }, { flag: theodogre_case, is: witnessed } ] } }
       - { text: "No duel, no nerve. Go home before the ghouls find you.", when: { all: [ { flag: duel_result, is: none }, { flag: theodogre_case, not: witnessed } ] } }
-      - "The ford is ours, if the ghouls leave anything."
+      - { text: "The ford is ours, if the ghouls leave anything.", when: { flag: ford_cleared, is: false } }
     options:
       - { text: "Race you there.", standing: 1, end: true }
       - { text: "Whatever you say.", end: true }
@@ -57,6 +57,9 @@ nodes:
     when: { flag: duel_result, is: won }
     lines:
       - "Lucky swing in the market. Next time we won't go easy."
+      # The owl roost (owl_tamsin.yaml): she split Hesper's bonus with the party, or lost the race up the cliff.
+      - { text: "Half a bonus, and no climbing. Best deal I made all month.", when: { all: [ { flag: owl_tamsin, is: split }, { flag: owl_hen, not: slain }, { quest: giant_owl_egg, is: done } ] } }
+      - { text: "You beat me up that cliff. Once. Don't get used to it.", when: { flag: owl_tamsin, is: party_first } }
     options:
       - { text: "Sure you won't.", end: true }
 
@@ -64,5 +67,7 @@ nodes:
     root: true
     lines:
       - "You again. Don't you have a quest?"
+      - { text: "Half a bonus, and no climbing. Best deal I made all month.", when: { all: [ { flag: owl_tamsin, is: split }, { flag: owl_hen, not: slain }, { quest: giant_owl_egg, is: done } ] } }
+      - { text: "You beat me up that cliff. Once. Don't get used to it.", when: { flag: owl_tamsin, is: party_first } }
     options:
       - { text: "Goodbye.", end: true }

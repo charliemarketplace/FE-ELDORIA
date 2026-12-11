@@ -36,12 +36,22 @@ quests:
             - any: [ { flag: duel_result, not: none }, { flag: theodogre_case, is: walked_free } ]
             - { flag: ford_cleared, is: false }
         text: "Take the north road to Gravewatch Ford. Clear the ghouls at the bridge."
+      # After the ford, the goals also point to Hesper's job (giant_owl_egg) until it is done. Each *_after_owl
+      # goal is the same step once the egg is delivered; it comes right after its pair, so it wins when both hold.
       - id: answer_saldana
         when:
           all:
             - any: [ { flag: duel_result, not: none }, { flag: theodogre_case, is: walked_free } ]
             - { flag: ford_cleared, is: true }
             - { flag: saldana_job, in: [open, waiting] }
+        text: "Gravewatch Ford is clear. Go back to Saldana in the market and answer her job offer. Hesper Quill, by the notice board, has paid work too."
+      - id: answer_saldana_after_owl
+        when:
+          all:
+            - any: [ { flag: duel_result, not: none }, { flag: theodogre_case, is: walked_free } ]
+            - { flag: ford_cleared, is: true }
+            - { flag: saldana_job, in: [open, waiting] }
+            - { quest: giant_owl_egg, is: done }
         text: "Gravewatch Ford is clear. Go back to Saldana in the market and answer her job offer."
       - id: chapter_done
         when:
@@ -49,12 +59,27 @@ quests:
             - any: [ { flag: duel_result, not: none }, { flag: theodogre_case, is: walked_free } ]
             - { flag: ford_cleared, is: true }
             - { flag: saldana_job, in: [agreed, refused] }
+        text: "Gravewatch Ford is clear, and Saldana has your answer. Hesper Quill, by the notice board in the market, has paid work for you. A crypt door stands open across the ford, if you dare. This is the end of the story so far."
+      - id: chapter_done_after_owl
+        when:
+          all:
+            - any: [ { flag: duel_result, not: none }, { flag: theodogre_case, is: walked_free } ]
+            - { flag: ford_cleared, is: true }
+            - { flag: saldana_job, in: [agreed, refused] }
+            - { quest: giant_owl_egg, is: done }
         text: "Gravewatch Ford is clear, and Saldana has your answer. A crypt door stands open across the ford, if you dare. This is the end of the story so far."
       - id: crypt_done
         when:
           all:
             - { flag: crypt_cleared, is: true }
             - { flag: saldana_job, in: [agreed, refused] }
+        text: "Gravewatch Ford is clear, the crypt is quiet, and Saldana has your answer. Hesper Quill, by the notice board in the market, still has paid work for you. This is the end of the story so far."
+      - id: crypt_done_after_owl
+        when:
+          all:
+            - { flag: crypt_cleared, is: true }
+            - { flag: saldana_job, in: [agreed, refused] }
+            - { quest: giant_owl_egg, is: done }
         text: "Gravewatch Ford is clear, the crypt is quiet, and Saldana has your answer. This is the end of the story so far."
     branches:
       - "duel_result is won: You won the honor duel. Theodogre's axe is yours, and so is Saldana's blessing."

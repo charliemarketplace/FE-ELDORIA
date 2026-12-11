@@ -6,7 +6,7 @@ tiles:
   - "TT....==...sTT"
   - "T.....==.....T"
   - "T..s..==..T..T"
-  - "T.....==......"
+  - "T.....========"
   - "TT....==....TT"
   - "T...,,==,,...T"
   - "T...,,==,,...T"
@@ -31,7 +31,8 @@ exits:
   - { id: owl_roost, x: 13, y: 4, to: owl_roost, spawn: from_north_road }
 npcs:
   - { id: oswin, npc: oswin, x: 9, y: 4, facing: left, wander: 2 }
-  - { id: tamsin, npc: tamsin, x: 9, y: 7, facing: left, when: { party_has: "mode:custom" } }
+  # While she waits for the party at the owl roost (owl_roost.yaml), Tamsin is not here too.
+  - { id: tamsin, npc: tamsin, x: 9, y: 7, facing: left, when: { all: [ { party_has: "mode:custom" }, { none: [ { all: [ { flag: haterades_attitude, is: rival }, { quest: giant_owl_egg, is: active }, { flag: owl_tamsin, is: none }, { flag: owl_egg, is: none }, { flag: owl_hen, is: asleep } ] } ] } ] } }
 objects:
   - id: camp
     kind: camp
@@ -50,5 +51,5 @@ objects:
     name: "Signpost"
     x: 8
     y: 13
-    text: "NORTH: Gravewatch Ford. SOUTH: Eldoria. The stream bridge is sound."
+    text: "NORTH: Gravewatch Ford. SOUTH: Eldoria. EAST: a hunter's trail to the owl roost. The stream bridge is sound."
 triggers: []

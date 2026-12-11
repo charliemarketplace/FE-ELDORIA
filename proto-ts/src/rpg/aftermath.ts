@@ -70,7 +70,7 @@ export function battleAftermath(state: GameState, story: Story, world: World | n
   }
   s.logLine(`${def.title}: ${won ? 'victory' : 'defeat'} in round ${battle.round}.`);
   const duel = def.storyMap === 'market_duel';
-  const headline = duel ? (won ? 'You win the duel.' : 'You lose the duel.') : won ? `${def.title} is clear.` : `The fight at ${def.title} is lost.`;
+  const headline = duel ? (won ? 'You win the duel.' : 'You lose the duel.') : won ? (def.winHeadline ?? `${def.title} is clear.`) : `The fight at ${def.title} is lost.`;
   return { state: s.state, won, headline, lines, levelUp };
 }
 

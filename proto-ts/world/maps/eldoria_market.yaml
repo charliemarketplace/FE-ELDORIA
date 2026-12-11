@@ -38,7 +38,8 @@ npcs:
   - { id: theodogre, npc: theodogre, x: 4, y: 7, facing: right }
   - { id: saldana, npc: saldana, x: 5, y: 4, facing: down }
   - { id: lost_boy, npc: lost_boy, x: 7, y: 10, facing: down }
-  - { id: tamsin, npc: tamsin, x: 12, y: 10, facing: left, when: { party_has: "mode:custom" } }
+  # While she waits for the party at the owl roost (owl_roost.yaml), Tamsin is not here too.
+  - { id: tamsin, npc: tamsin, x: 12, y: 10, facing: left, when: { all: [ { party_has: "mode:custom" }, { none: [ { all: [ { flag: haterades_attitude, is: rival }, { quest: giant_owl_egg, is: active }, { flag: owl_tamsin, is: none }, { flag: owl_egg, is: none }, { flag: owl_hen, is: asleep } ] } ] } ] } }
   - { id: gorza, npc: gorza, x: 13, y: 10, facing: left, when: { party_has: "mode:custom" } }
   # Oriel keeps the Stillwater Font (the respec shrine, src/rpg/respec.ts SHRINE) and stands just south of it.
   - { id: oriel, npc: oriel, x: 18, y: 10, facing: up }
@@ -58,7 +59,15 @@ objects:
     name: "Notice board"
     x: 12
     y: 4
+    when: { flag: ford_cleared, is: false }
     text: "GUILD NOTICES. Gravewatch Ford: ghouls on the north road. Rank F parties welcome. Report to Saldana first."
+  - id: notice_board_owl
+    kind: sign
+    name: "Notice board"
+    x: 12
+    y: 4
+    when: { flag: ford_cleared, is: true }
+    text: "GUILD NOTICES. Gravewatch Ford: cleared. WANTED: one giant owl egg, alive hen preferred. See Hesper Quill by this board."
   - id: stillwater_font
     kind: shrine
     name: "the Stillwater Font"

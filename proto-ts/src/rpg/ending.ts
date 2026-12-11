@@ -8,6 +8,7 @@
  */
 import { apply } from '../story/engine';
 import type { Story, Value } from '../story/types';
+import { campOf, pairKey, rankFor, shortName, type SupportRank } from './camp';
 import type { GameState } from './types';
 
 /** Which end the screen marks: the ford cleared (crypt left for later), or the crypt cleared too. */
@@ -111,10 +112,57 @@ export function endSummary(state: GameState): EndSummary {
   if (f.ford_cleared === true) lines.push('You cleared the ghouls from Gravewatch Ford.');
   if (f.crypt_cleared === true) lines.push('You put the mummy in the Gravewatch crypt to rest.');
   else if (f.crypt_door === 'later') lines.push('You left the crypt across the ford for later. It is still open.');
+  const owl = owlLine(state);
+  if (owl) lines.push(owl);
+  const pair = closestPair(state);
+  if (pair) lines.push(`${pair.a} and ${pair.b} grew closest at camp: support ${pair.rank}.`);
   return {
     title: f.crypt_cleared === true ? 'The dead of Gravewatch rest' : 'Gravewatch Ford is clear',
     lines,
     heroes: state.party.members.map((m) => ({ name: m.name, level: m.level, xp: m.xp })),
     gold: Number(f.gold ?? 0),
   };
+}
+
+/**
+ * The Giant Owl Egg (story/quests.yaml giant_owl_egg) in one line: never taken, still open, or how the egg was won
+ * and what Hesper paid. Null while the job is not posted yet. The sums match world/dialogue/hesper.yaml.
+ */
+export function owlLine(state: GameState): string | null {
+  const f = state.story.flags;
+  const status = state.story.quests.giant_owl_egg ?? 'hidden';
+  if (status === 'available') return "You have not taken Hesper's owl egg job yet.";
+  if (status === 'active') {
+    return f.owl_egg === 'carried' ? 'You carry the owl egg, but Hesper does not have it yet.' : "You took Hesper's owl egg job, but the egg is still on the cliff.";
+  }
+  if (status !== 'done') return null;
+  const race = f.owl_tamsin === 'party_first' ? ' You beat Tamsin up the cliff.' : '';
+  if (f.owl_hen === 'slain') {
+    const split = f.owl_tamsin === 'split' ? ', for you or for Tamsin' : '';
+    return `You killed the owl hen for her egg. Hesper paid the 120 gp fee, but no bonus${split}.${race}`;
+  }
+  const how =
+    f.owl_hen === 'lured' ? 'You lured the owl hen off her nest with bait and brought her egg to Hesper.'
+    : f.owl_hen === 'asleep' ? 'You took an egg from under the sleeping owl hen and brought it to Hesper.'
+    : 'You brought Hesper the giant owl egg, and the hen still lives.';
+  const pay = f.owl_tamsin === 'split' ? ' She paid the 120 gp fee, and you split the bonus with Tamsin.' : ' She paid the 120 gp fee and the full bonus.';
+  return how + pay + race;
+}
+
+/**
+ * The pair of heroes with the highest bond at camp, if any pair reached a support rank (src/rpg/camp.ts).
+ * A tie goes to the pair that comes first in party order.
+ */
+export function closestPair(state: GameState): { a: string; b: string; rank: SupportRank; bond: number } | null {
+  const bonds = campOf(state).bonds;
+  const m = state.party.members;
+  let best: { a: string; b: string; rank: SupportRank; bond: number } | null = null;
+  for (let i = 0; i < m.length; i++) {
+    for (let j = i + 1; j < m.length; j++) {
+      const bond = bonds[pairKey(m[i].id, m[j].id)] ?? 0;
+      const rank = rankFor(bond);
+      if (rank && (!best || bond > best.bond)) best = { a: shortName(m[i]), b: shortName(m[j]), rank, bond };
+    }
+  }
+  return best;
 }

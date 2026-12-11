@@ -18,7 +18,7 @@ import { apply, currentGoal } from '../src/story/engine';
 import { buildStory } from '../src/story/load';
 import type { Effect } from '../src/story/types';
 import { startDialogue, type DialogueRun } from '../src/world/dialogue';
-import { activeNpcs, exitAt, exitTarget, triggerAt } from '../src/world/field';
+import { activeNpcs, activeObjects, exitAt, exitTarget, triggerAt } from '../src/world/field';
 import { buildWorld, withWorldFlags } from '../src/world/load';
 import { battlesReachable, mapsFrom, questDeadEnds, reachableContent } from '../src/world/reach';
 import { KNOWN, type Exit, type NpcPlacement, type Spawn, type World } from '../src/world/types';
@@ -327,6 +327,11 @@ describe('the fight and the pay', () => {
     expect(r.lines.join(' ')).not.toMatch(/finds 0 gp/);
   });
 
+  it('the result window says the hen is down, not that the roost is clear (D-221)', () => {
+    expect(fought(true).r.headline).toBe('The hen is down.');
+    expect(fought(false).r.headline).toBe('The fight at Owl Roost is lost.');
+  });
+
   it('a loss leaves the hen alive and alert, and the egg in the nest', () => {
     const { r } = fought(false);
     expect(r.state.story.flags.owl_hen).toBe('alert');
@@ -445,5 +450,33 @@ describe('the owl_roost battle', () => {
     expect(won.join(' ')).toMatch(/egg/);
     const lost = battleResultLines('owl_roost', b, false);
     expect(lost.join(' ')).toMatch(/camp/);
+  });
+});
+
+describe('the world around the owl job (playtest fixes, D-220)', () => {
+  const tamsins = (s: Session) => ['eldoria_market', 'north_road', 'owl_roost'].filter((m) => activeNpcs(world.maps[m], s.state.story).some((n) => n.npc === 'tamsin'));
+
+  it('given Tamsin waits at the roost, then she is not also in the market or on the north road', () => {
+    const s = session('custom');
+    expect(tamsins(s)).toEqual(['eldoria_market', 'north_road']);
+    set(s, { ford_cleared: true, haterades_attitude: 'rival' });
+    s.update((st) => apply(story, st.story, [{ quest: { giant_owl_egg: 'active' } }], () => 10));
+    expect(tamsins(s)).toEqual(['owl_roost']);
+    set(s, { owl_tamsin: 'split' });
+    expect(tamsins(s)).toEqual(['eldoria_market', 'north_road']);
+  });
+
+  it('given the ford is clear, then the notice board posts the owl job; before, it posts the ford', () => {
+    const s = session('custom');
+    const board = () => activeObjects(world.maps.eldoria_market, s.state.story).filter((o) => o.x === 12 && o.y === 4).map((o) => o.text ?? '');
+    expect(board()).toHaveLength(1);
+    expect(board()[0]).toMatch(/ghouls on the north road/);
+    set(s, { ford_cleared: true });
+    expect(board()).toHaveLength(1);
+    expect(board()[0]).toMatch(/giant owl egg/);
+  });
+
+  it('the north road shows a trail east to the roost exit', () => {
+    expect(fileWorld.maps.north_road.tiles[4].slice(6)).toBe('========');
   });
 });

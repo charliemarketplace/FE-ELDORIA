@@ -18,6 +18,7 @@ nodes:
     when: { all: [ { here: north_road }, { flag: ford_cleared, is: true } ] }
     lines:
       - "The ford is quiet. I slept a whole night without hearing scratching."
+      - { text: "Crows circle the owl cliff now. I said a prayer for the hen, too.", when: { flag: owl_hen, is: slain } }
       - { text: "We last spoke at {lastPlace}. You kept your word to the dead.", when: { memory: lastPlace, is: gravewatch_approach } }
     options:
       - { text: "Goodbye, Brother.", end: true }

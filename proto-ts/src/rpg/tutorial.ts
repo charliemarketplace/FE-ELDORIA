@@ -37,6 +37,8 @@ export interface TutorialStep {
   waitFor: TutorialEvent;
   /** What the hint banner says while the game waits for the event. One or two sentences. */
   text: string;
+  /** The same hint for a mouse (a desktop): "click" in place of "tap". No value: `text` fits both. */
+  desktopText?: string;
   /** Codex entry for the "Learn more" button. */
   codex?: string;
   /** The player may never trigger this one: the next step's event also passes it. */
@@ -50,6 +52,8 @@ export interface TutorialStep {
 export interface Hint {
   id: string;
   text: string;
+  /** Mouse wording ("click"); see TutorialStep.desktopText. */
+  desktopText?: string;
   codex?: string;
   /** Show only in this mode. No value: anywhere. */
   where?: 'field' | 'battle';
@@ -64,13 +68,13 @@ export interface Hint {
 type TState = TutorialState & { resume?: number; fought?: boolean };
 
 export const TUTORIAL_STEPS: TutorialStep[] = [
-  { id: 'walk', where: 'field', waitFor: 'world:moved', text: 'Tap a spot on the ground to walk there.' },
-  { id: 'talk', where: 'field', waitFor: 'world:talked', text: 'Walk up to someone and tap them to talk.' },
+  { id: 'walk', where: 'field', waitFor: 'world:moved', text: 'Tap a spot on the ground to walk there.', desktopText: 'Click a spot on the ground to walk there.' },
+  { id: 'talk', where: 'field', waitFor: 'world:talked', text: 'Walk up to someone and tap them to talk.', desktopText: 'Walk up to someone and click them to talk.' },
   { id: 'menu', where: 'field', waitFor: 'menu:opened', text: 'Open the menu. Your party, bag, settings and saves are there.', codex: 'control.menu' },
   { id: 'codex', where: 'field', waitFor: 'codex:opened', text: 'Open the Encyclopedia from the menu. It explains every rule in plain words.', codex: 'control.codex' },
   { id: 'to-battle', where: 'field', waitFor: 'battle:started', text: 'That is the town. Follow the story or take a guild job to reach your first fight.' },
-  { id: 'preview', where: 'battle', waitFor: 'battle:previewed', text: 'Blue squares show where your hero can move. Tap one to preview the move.', codex: 'control.preview' },
-  { id: 'move', where: 'battle', waitFor: 'battle:moved', text: 'Nothing has moved yet. Tap the same square again, or press Confirm, to go.', codex: 'control.preview' },
+  { id: 'preview', where: 'battle', waitFor: 'battle:previewed', text: 'Blue squares show where your hero can move. Tap one to preview the move.', desktopText: 'Blue squares show where your hero can move. Click one to preview the move.', codex: 'control.preview' },
+  { id: 'move', where: 'battle', waitFor: 'battle:moved', text: 'Nothing has moved yet. Tap the same square again, or press Confirm, to go.', desktopText: 'Nothing has moved yet. Click the same square again, or press Confirm, to go.', codex: 'control.preview' },
   {
     id: 'aoo',
     where: 'battle',
@@ -79,7 +83,7 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
     text: 'A red edge marks a square a foe threatens. Leave it and the foe gets a free swing, so watch for orange flags on your preview.',
     codex: 'rule.aoo',
   },
-  { id: 'attack', where: 'battle', waitFor: 'battle:attacked', text: 'Tap a red foe to see your chance to hit, then tap again or press Confirm to attack.', codex: 'rule.attack-roll' },
+  { id: 'attack', where: 'battle', waitFor: 'battle:attacked', text: 'Tap a red foe to see your chance to hit, then tap again or press Confirm to attack.', desktopText: 'Click a red foe to see your chance to hit, then click again or press Confirm to attack.', codex: 'rule.attack-roll' },
   { id: 'end-turn', where: 'battle', waitFor: 'battle:turn-ended', text: 'Each turn has a move action and a standard action. Press End turn when you are done.', codex: 'action.turn' },
   {
     id: 'win', where: 'battle', waitFor: 'battle:won', fadeMs: 8000,
@@ -98,7 +102,7 @@ export const TUTORIAL_DONE: Hint = {
  * and a field tip to the field: the view closes a tip when the screen leaves its mode (hintGoneIn).
  */
 export const TIPS: Partial<Record<TutorialEvent, Hint>> = {
-  'battle:started': { id: 'tip-zoom', where: 'battle', text: 'Pinch or use + and - to zoom. Tap a hero or foe to see its details.', codex: 'control.zoom' },
+  'battle:started': { id: 'tip-zoom', where: 'battle', text: 'Pinch or use + and - to zoom. Tap a hero or foe to see its details.', desktopText: 'Use the mouse wheel or + and - to zoom. Click a hero or foe to see its details.', codex: 'control.zoom' },
   'battle:aoo-warned': { id: 'tip-aoo', where: 'battle', text: 'Orange flags: this move gives a foe a free attack. A 5-foot step never does.', codex: 'rule.aoo' },
   'battle:flanking': { id: 'tip-flank', where: 'battle', text: 'Flanking! An ally on the far side of this foe gives you +2 to hit.', codex: 'rule.flanking' },
   'battle:crit-threat': { id: 'tip-crit', where: 'battle', text: 'A threat! A second roll decides if this is a critical hit.', codex: 'rule.critical-hit' },
@@ -126,7 +130,7 @@ export function hintGoneIn(hint: Pick<Hint, 'where'>, mode: ScreenMode): boolean
 
 const stepHint = (i: number): Hint => {
   const s = TUTORIAL_STEPS[i];
-  return { id: s.id, text: s.text, codex: s.codex, where: s.where, fadeMs: s.fadeMs };
+  return { id: s.id, text: s.text, desktopText: s.desktopText, codex: s.codex, where: s.where, fadeMs: s.fadeMs };
 };
 
 /** "Find your first fight": the last field step. Steps after it are the battle lesson. */
@@ -240,4 +244,9 @@ export function tipFor(game: { tutorial: TutorialState; settings: Pick<Settings,
   if (!game.settings.tips) return null;
   t.tipsShown.push(tip.id);
   return tip;
+}
+
+/** The words to show for a hint: the mouse wording when `finePointer` (a desktop) and the hint has one. */
+export function hintText(hint: Pick<Hint, 'text' | 'desktopText'>, finePointer: boolean): string {
+  return finePointer && hint.desktopText ? hint.desktopText : hint.text;
 }

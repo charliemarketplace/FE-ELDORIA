@@ -30,6 +30,8 @@ export interface FieldBattle {
   foundWhere?: string;
   /** Result window lines after a loss. */
   lostLines?: string[];
+  /** First line of the result window after a win. No value: "<title> is clear." */
+  winHeadline?: string;
 }
 
 const FORD_LOST = ['The party pulls back across the river and wakes on the bank, hurt but alive.', 'Rest at a camp before you try again.'];
@@ -55,6 +57,7 @@ export const FIELD_BATTLES: Record<string, FieldBattle> = {
   owl_roost: {
     id: 'owl_roost',
     title: 'Owl Roost',
+    winHeadline: 'The hen is down.',
     xpEach: 1000,
     gold: 0,
     lostLines: ['The hen drives the party off the ledge. Everyone wakes at the foot of the cliff, hurt but alive.', 'She is still awake. Rest at the camp before you climb back up.'],

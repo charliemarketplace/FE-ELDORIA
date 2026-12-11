@@ -85,6 +85,8 @@ export function openJournal(host: Host, session: Session, opts: JournalOpts = {}
                 `article.quest.q-${st}`,
                 { 'data-testid': `quest-${q.id}` },
                 h('h4', {}, h('span.q-icon', { 'aria-hidden': 'true' }, STATUS_ICON[st]), ' ', line.title),
+                // The quest's current goal (its next step, or how it ended), as the main story shows it.
+                line.goal && st !== 'later' ? h('p.q-goal', { 'data-testid': `quest-goal-${q.id}` }, h('strong', {}, st === 'done' || st === 'failed' ? 'Outcome: ' : 'Goal: '), line.goal) : null,
                 h('p', {}, line.summary),
                 st === 'later' ? h('p.dim', { 'data-testid': `quest-later-${q.id}` }, 'This story is not in this build yet. The journal keeps your promise for later.') : null,
                 line.notes.length && st !== 'done' && st !== 'failed' ? h('ul.q-notes', {}, ...line.notes.map((n) => h('li', {}, n))) : null,

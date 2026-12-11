@@ -12,6 +12,7 @@ import { ABILITY_NAMES, FEATS } from '../rpg/srd';
 import { ABILITIES, type Ability, type Character, type Equipment } from '../rpg/types';
 import { SPELLS } from '../rules/battle';
 import { clear, h, openWindow, toast, type Host } from './dom';
+import { levelUpLabel } from './uiText';
 import { openRespec } from './respecView';
 import { changeLine } from './shopView';
 
@@ -151,7 +152,7 @@ export function openParty(host: Host, session: Session): () => void {
           },
         }, `Drink potion (${potions})`),
         h(`button${canLevelUp(c) ? '.primary' : ''}`, { 'data-testid': 'party-levelup', disabled: !canLevelUp(c), onclick: () => { panel = 'level'; render(); } },
-          canLevelUp(c) ? `Level up to ${c.level + 1}` : `Level up (${c.xp} XP)`),
+          levelUpLabel(c).text),
         h('button', {
           'data-testid': 'party-respec', onclick: () => {
             if (atShrine(session)) openRespec(host, session, { heroId: c.id });

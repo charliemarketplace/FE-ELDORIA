@@ -3,10 +3,14 @@
  * with the party's gold, play time and place on top. The menu stays open under the window a
  * tile opens, so closing that window comes back here. Quit asks first.
  */
+import { campPairs } from '../rpg/camp';
+import { canLevelUp } from '../rpg/character';
 import { formatPlayTime, placeName } from '../rpg/save';
 import type { Session } from '../rpg/session';
 import { h, openWindow, type Host } from './dom';
+import { campTalks } from './campView';
 import { askConfirm } from './saveView';
+import { menuBadges } from './uiText';
 
 export interface MenuActions {
   party(): void;
@@ -87,16 +91,21 @@ export function openMenu(host: Host, session: Session, actions: MenuActions, opt
     actions[id]();
   };
 
+  // Badges: a hero can level up, or a camp talk is ready. Both are easy to miss after the battle result closes.
+  const badges: Partial<Record<TileId, string>> = menuBadges({
+    levelUps: session.state.party.members.filter((m) => canLevelUp(m)).length,
+    talksReady: campPairs(session.state, campTalks()).filter((p) => p.ready).length,
+  });
   const grid = h(
     'div.tiles',
     { 'data-testid': 'menu-tiles' },
     ...TILES.map((t) =>
       h(
         `button.tile.t-${t.id}`,
-        { 'data-testid': `menu-${t.id}`, onclick: () => run(t.id), 'aria-label': `${t.label}: ${t.hint}` },
+        { 'data-testid': `menu-${t.id}`, onclick: () => run(t.id), 'aria-label': `${t.label}: ${badges[t.id] ? `${badges[t.id]}. ` : ''}${t.hint}` },
         h('span.tile-gem', { 'aria-hidden': 'true' }, h('span.tile-icon', {}, t.icon)),
         h('span.tile-label', {}, t.label),
-        h('span.tile-hint', {}, t.hint),
+        badges[t.id] ? h('span.tile-badge', { 'data-testid': `menu-badge-${t.id}`, 'aria-hidden': 'true' }, badges[t.id]) : h('span.tile-hint', {}, t.hint),
       ),
     ),
   );

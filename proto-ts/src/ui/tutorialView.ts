@@ -4,7 +4,7 @@
  */
 import { entry, isOpen } from '../rpg/codex';
 import type { Session } from '../rpg/session';
-import { declineTutorial, Hint, hintFor, hintGoneIn, onEvent, ScreenMode, skipTutorial, startTutorial, tipFor, TUTORIAL_DONE, TutorialEvent } from '../rpg/tutorial';
+import { declineTutorial, Hint, hintFor, hintGoneIn, hintText, onEvent, ScreenMode, skipTutorial, startTutorial, tipFor, TUTORIAL_DONE, TutorialEvent } from '../rpg/tutorial';
 import { h, Host, openWindow } from './dom';
 import { openCodex } from './codexView';
 
@@ -154,8 +154,11 @@ function learnMore(host: Host, id: string, opts: { session?: Session; onLearnMor
   return () => openCodex(host, s, id);
 }
 
+/** True on a desktop with a mouse: hints then say "click", not "tap". */
+const finePointer = (): boolean => typeof matchMedia === 'function' && matchMedia('(pointer: fine)').matches;
+
 function showHintFor(host: Host, session: Session, hint: Hint): void {
-  showHint(host, hint.text, {
+  showHint(host, hintText(hint, finePointer()), {
     codexId: hint.codex,
     session,
     final: hint.id === TUTORIAL_DONE.id,
@@ -186,7 +189,7 @@ export function tutorialEvent(host: Host, session: Session, event: TutorialEvent
   if (hint) showHintFor(host, session, hint);
   // A hint that fades by itself ("defeat every foe") also goes when the next turn ends.
   else if (event === 'battle:turn-ended') host.root.querySelector(`[data-testid="${HINT_ID}"][data-fade]`)?.remove();
-  if (tip) showTip(host, tip.text, { codexId: tip.codex, session, where: tip.where });
+  if (tip) showTip(host, hintText(tip, finePointer()), { codexId: tip.codex, session, where: tip.where });
 }
 
 /** After loading a save: show the hint the tutorial is waiting on in this mode, if it is running. */

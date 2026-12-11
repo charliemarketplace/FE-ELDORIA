@@ -3,8 +3,8 @@ id: brannoc_gorza
 party: haterades
 pair: [brannoc, gorza]
 C:
-  - gorza: "Brannoc! I dropped three ghouls at the ford. How many did you drop?"
-  - brannoc: "Two. But I kept them off Durgan the whole time."
+  - gorza: "Brannoc! I landed nine blows out there. How many did you land?"
+  - brannoc: "Fewer. But nothing got past me to Durgan."
   - gorza: "So I win."
   - brannoc: "It is not a contest, Gorza."
   - gorza: "Everything is a contest. That is why I win so much."
@@ -16,7 +16,7 @@ B:
   - brannoc: "One breath of waiting. I will count it for you."
   - gorza: "Fine. But if you count slowly, I swing anyway."
 A:
-  - gorza: "In the crypt, you counted. I swung. That thing went down hard."
+  - gorza: "Last fight, you counted. I swung. It went down hard."
   - brannoc: "We make a good wall, you and I."
   - gorza: "A wall with an axe on top."
   - brannoc: "The best kind of wall."

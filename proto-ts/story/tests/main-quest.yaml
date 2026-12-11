@@ -83,3 +83,18 @@ tests:
       - choose: saldana_job.refuse
     then:
       goals: { main_story: chapter_done }
+
+  - name: "With the owl egg delivered, Saldana's job goal no longer names Hesper"
+    given: { flags: { theodogre_case: walked_free, ford_cleared: true }, quests: { giant_owl_egg: done } }
+    then:
+      goals: { main_story: answer_saldana_after_owl }
+
+  - name: "With the owl egg delivered and Saldana answered, the chapter is done"
+    given: { flags: { duel_result: won, theodogre_case: witnessed, ford_cleared: true, saldana_job: agreed }, quests: { giant_owl_egg: done } }
+    then:
+      goals: { main_story: chapter_done_after_owl }
+
+  - name: "With the crypt cleared, the owl egg delivered and Saldana answered, the main story is done"
+    given: { flags: { theodogre_case: walked_free, ford_cleared: true, crypt_cleared: true, saldana_job: refused }, quests: { giant_owl_egg: done } }
+    then:
+      goals: { main_story: crypt_done_after_owl }
