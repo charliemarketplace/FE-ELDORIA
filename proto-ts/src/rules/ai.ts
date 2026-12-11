@@ -1,72 +1,226 @@
 import { Battle } from './battle';
-import { adjacent, distanceSquares, Pos } from './grid';
+import { adjacent, DIRS, key, Pos, Reach, samePos } from './grid';
 import { Attack, Unit } from './units';
 
-/** Simple deterministic tactics for one creature's turn. Same state and seed, same choices. */
+/**
+ * Simple deterministic tactics for one creature's turn, issued as commands.
+ * Same state and seed, same choices.
+ */
 export function takeAiTurn(b: Battle): void {
   const u = b.current();
-  if (u.paralyzedRounds > 0 || u.down || b.outcome()) {
-    b.endTurn();
+  if (u.down || u.paralyzedRounds > 0 || b.outcome()) {
+    b.exec({ t: 'end' });
     return;
   }
-  const foes = b.living(u.side === 'haterades' ? 'monsters' : 'haterades');
-  const melee = u.attacks.find((a) => a.mode === 'melee');
-  const ranged = u.attacks.filter((a) => a.mode !== 'melee');
-  const engaged = foes.some((f) => adjacent(f.pos, u.pos));
-
-  // 1. Already next to a foe: stay and make a full attack.
-  if (melee && engaged) {
-    const t = pickTarget(b, u, foes.filter((f) => adjacent(f.pos, u.pos)), melee);
-    b.attack(u, t, melee);
-    b.endTurn();
+  if (u.stuck) {
+    // Stuck in a web: attack a foe in reach, else try to break loose.
+    const melee = u.attacks.findIndex((a) => a.mode === 'melee');
+    const t = melee >= 0 ? pickTarget(b, u, foesOf(b, u).filter((f) => b.canAttack(u, f, u.attacks[melee])), u.attacks[melee]) : undefined;
+    if (t) b.exec({ t: 'attack', target: t.id, weapon: melee, full: b.fullAttackHelps(u, u.attacks[melee]) });
+    else if (b.canFullAttack(u)) b.exec({ t: 'breakFree' });
+    b.exec({ t: 'end' });
     return;
   }
+  if (u.prone) {
+    b.exec({ t: 'standUp' });
+    if (u.down || u.paralyzedRounds > 0 || b.outcome()) {
+      b.exec({ t: 'end' });
+      return;
+    }
+  }
+  if (!castSpell(b, u)) fight(b, u);
+  b.exec({ t: 'end' });
+}
 
-  // 2. An archer with a clear shot stands and shoots (full attack).
-  if (u.prefersRanged && ranged.length && !engaged) {
-    const shot = bestShot(b, u, foes, ranged);
-    if (shot) {
-      b.attack(u, shot.t, shot.a);
-      b.endTurn();
+const foesOf = (b: Battle, u: Unit): Unit[] => b.foesOf(u);
+const engagedAt = (b: Battle, u: Unit, p: Pos): boolean => foesOf(b, u).some((f) => adjacent(f.pos, p));
+
+/** Ilsabet and Tamsin: Web or Grease on a cluster of foes with no allies in it, else Magic Missile. */
+function castSpell(b: Battle, u: Unit): boolean {
+  if (!b.canStandard(u) || !u.spells?.length) return false;
+  const foes = foesOf(b, u);
+  for (const id of ['web', 'grease'] as const) {
+    if (!b.spell(u, id)) continue;
+    let best: { at: Pos; hits: number } | null = null;
+    for (const p of b.map.squares()) {
+      const area = b.spellArea(u, id, p);
+      if (!area) continue;
+      const hits = foes.filter((f) => area.some((q) => samePos(q, f.pos))).length;
+      const allies = b.living(u.side).some((a) => area.some((q) => samePos(q, a.pos)));
+      if (allies || hits < (id === 'web' ? 3 : 2)) continue;
+      if (!best || hits > best.hits) best = { at: p, hits };
+    }
+    if (best) {
+      stepOutOfReach(b, u);
+      if (!b.spellArea(u, id, best.at)) return false;
+      b.exec({ t: 'cast', spell: id, at: best.at });
+      return true;
+    }
+  }
+  if (b.spell(u, 'magicMissile')) {
+    stepOutOfReach(b, u);
+    const t = [...foes].sort((x, y) => x.hp - y.hp || x.id.localeCompare(y.id)).find((f) => b.spellArea(u, 'magicMissile', f.pos));
+    if (t) {
+      b.exec({ t: 'cast', spell: 'magicMissile', at: t.pos });
+      return true;
+    }
+  }
+  return false;
+}
+
+/** A 5-foot step to a square no foe threatens, before shooting or casting. */
+function stepOutOfReach(b: Battle, u: Unit): void {
+  if (!b.provokersHere(u).length) return;
+  const safe = b.stepOptions(u).find((p) => !engagedAt(b, u, p));
+  if (safe) b.exec({ t: 'step', to: safe });
+}
+
+function fight(b: Battle, u: Unit): void {
+  const melee = u.attacks.findIndex((a) => a.mode === 'melee');
+  const ranged = u.attacks.map((a, i) => ({ a, i })).filter((x) => x.a.mode !== 'melee');
+  const foes = foesOf(b, u);
+
+  // Archers step out of reach, then shoot.
+  if (u.prefersRanged && ranged.length) {
+    stepOutOfReach(b, u);
+    if (!engagedAt(b, u, u.pos) && shoot(b, u, ranged)) return;
+  }
+
+  // Next to a foe: full attack when it gives more attacks, else one attack.
+  if (melee >= 0 && engagedAt(b, u, u.pos)) {
+    const a = u.attacks[melee];
+    const t = pickTarget(b, u, foes.filter((f) => b.canAttack(u, f, a)), a);
+    if (t) {
+      b.exec({ t: 'attack', target: t.id, weapon: melee, full: b.canFullAttack(u) && b.fullAttackHelps(u, a) });
       return;
     }
   }
 
-  // 3. Move to the best square next to a foe, then attack.
-  const options = [...b.moveOptions(u).values()];
-  if (melee) {
-    let best: { pos: Pos; t: Unit; score: number } | null = null;
+  // Move next to a foe and attack, provoking as few attacks of opportunity as it can.
+  const options = [...b.moveOptions(u).values()].filter((o) => o.cost > 0);
+  if (melee >= 0 && !u.prefersRanged) {
+    let best: { pos: Pos; score: number } | null = null;
     for (const o of options) {
       const p = o.path[o.path.length - 1];
       for (const f of foes) {
         if (!adjacent(p, f.pos)) continue;
-        const score = squareScore(b, u, p, f) - o.cost * 0.1;
-        if (!best || score > best.score) best = { pos: p, t: f, score };
+        const score = squareScore(b, u, p, f) - pathPenalty(o);
+        if (!best || score > best.score) best = { pos: p, score };
       }
     }
-    if (best) {
-      b.move(u, best.pos);
-      b.attack(u, best.t, melee);
-      b.endTurn();
+    if (best && best.score > -20) {
+      b.exec({ t: 'move', to: best.pos });
+      if (u.down || u.paralyzedRounds > 0) return;
+      const a = u.attacks[melee];
+      const t = pickTarget(b, u, foesOf(b, u).filter((f) => b.canAttack(u, f, a)), a);
+      if (t && b.canStandard(u)) b.exec({ t: 'attack', target: t.id, weapon: melee, full: false });
       return;
     }
   }
 
-  // 4. Close in on the nearest foe; throw or shoot if that is all it can do.
-  let dest: Pos = u.pos;
-  let bestD = Infinity;
-  for (const o of options) {
-    const p = o.path[o.path.length - 1];
-    const d = Math.min(...foes.map((f) => distanceSquares(p, f.pos)));
-    if (d < bestD) {
-      bestD = d;
-      dest = p;
+  // Archers and throwers: move to a square with a shot, then shoot.
+  if (ranged.length && (u.prefersRanged || melee < 0)) {
+    const spots = options.filter((o) => {
+      const p = o.path[o.path.length - 1];
+      return !engagedAt(b, u, p) && !o.provokers.length && foes.some((f) => ranged.some(({ a }) => b.canAttack(u, f, a, p)));
+    });
+    spots.sort((x, y) => pathPenalty(x) - pathPenalty(y) || x.cost - y.cost);
+    if (spots.length) {
+      b.exec({ t: 'move', to: spots[0].path[spots[0].path.length - 1] });
+      if (u.down || u.paralyzedRounds > 0) return;
+      shoot(b, u, ranged);
+      return;
     }
   }
-  if (dest !== u.pos) b.move(u, dest);
-  const shot = ranged.length ? bestShot(b, u, foes, ranged) : null;
-  if (shot) b.attack(u, shot.t, shot.a);
-  b.endTurn();
+
+  // Close in: up to two move actions toward the nearest foe.
+  for (let i = 0; i < 2 && b.canMove(u) && !u.down && u.paralyzedRounds === 0; i++) {
+    const dest = closer(b, u);
+    if (!dest) {
+      openDoor(b, u);
+      break;
+    }
+    b.exec({ t: 'move', to: dest });
+    if (engagedAt(b, u, u.pos)) {
+      if (melee >= 0 && b.canStandard(u)) {
+        const a = u.attacks[melee];
+        const t = pickTarget(b, u, foesOf(b, u).filter((f) => b.canAttack(u, f, a)), a);
+        if (t) b.exec({ t: 'attack', target: t.id, weapon: melee, full: false });
+      }
+      return;
+    }
+  }
+  if (b.canStandard(u) && ranged.length && !u.down) shoot(b, u, ranged);
+}
+
+/**
+ * Movement cost from every square to the nearest square next to a foe, around walls, water and webs.
+ * Creatures are ignored, so a crowd does not hide a route.
+ */
+function approachField(b: Battle, u: Unit): Map<string, number> {
+  const dist = new Map<string, number>();
+  const queue: Array<{ p: Pos; d: number }> = [];
+  for (const f of foesOf(b, u)) {
+    for (const [dx, dy] of DIRS) {
+      const p = { x: f.pos.x + dx, y: f.pos.y + dy };
+      if (!b.map.passable(p) || dist.has(key(p))) continue;
+      dist.set(key(p), 0);
+      queue.push({ p, d: 0 });
+    }
+  }
+  while (queue.length) {
+    queue.sort((a, c) => a.d - c.d);
+    const { p, d } = queue.shift()!;
+    if (d > (dist.get(key(p)) ?? Infinity)) continue;
+    for (const [dx, dy] of DIRS) {
+      const n = { x: p.x + dx, y: p.y + dy };
+      if (!b.map.passable(n)) continue;
+      const step = b.enterCost(p) * (dx && dy ? 1.5 : 1);
+      const nd = d + step;
+      if (nd < (dist.get(key(n)) ?? Infinity)) {
+        dist.set(key(n), nd);
+        queue.push({ p: n, d: nd });
+      }
+    }
+  }
+  return dist;
+}
+
+/** Squares of the best move toward the nearest foe, or null when no move gets closer. */
+function closer(b: Battle, u: Unit): Pos | null {
+  const field = approachField(b, u);
+  const far = (p: Pos) => field.get(key(p)) ?? Infinity;
+  const now = far(u.pos);
+  let best: { pos: Pos; score: number } | null = null;
+  for (const o of b.moveOptions(u).values()) {
+    if (o.cost === 0) continue;
+    const p = o.path[o.path.length - 1];
+    if (!(far(p) < now)) continue;
+    const sticky = b.field(p).web || b.field(p).grease ? 3 : 0;
+    const score = far(p) + pathPenalty(o) * 0.25 + sticky;
+    if (!best || score < best.score || (score === best.score && key(p) < key(best.pos))) best = { pos: p, score };
+  }
+  return best?.pos ?? null;
+}
+
+/** No move gets closer: open a closed door next to the creature. */
+function openDoor(b: Battle, u: Unit): void {
+  if (b.budget.fullRound || (!b.budget.move && !b.budget.standard)) return;
+  const door = [...b.map.squares()].find((p) => b.map.terrain(p).door === 'closed' && b.doorAt(u, p));
+  if (door) b.exec({ t: 'door', at: door });
+}
+
+const pathPenalty = (o: Reach): number => o.provokers.length * 8 + o.hazards * 5 + o.cost * 0.1;
+
+function shoot(b: Battle, u: Unit, ranged: Array<{ a: Attack; i: number }>): boolean {
+  if (!b.canStandard(u)) return false;
+  for (const { a, i } of ranged) {
+    const t = pickTarget(b, u, foesOf(b, u).filter((f) => b.canAttack(u, f, a)), a);
+    if (!t) continue;
+    b.exec({ t: 'attack', target: t.id, weapon: i, full: b.canFullAttack(u) && b.fullAttackHelps(u, a) });
+    return true;
+  }
+  return false;
 }
 
 function squareScore(b: Battle, u: Unit, p: Pos, f: Unit): number {
@@ -77,26 +231,23 @@ function squareScore(b: Battle, u: Unit, p: Pos, f: Unit): number {
   if (flank) s += u.sneakAttack ? 20 : 10;
   if (b.map.terrain(p).high) s += 3;
   if (b.map.terrain(p).concealment) s += 2;
+  if (b.field(p).grease || b.field(p).web) s -= 15;
   s -= f.hp * 0.2; // finish off the weakest
   return s;
 }
 
-function pickTarget(b: Battle, u: Unit, foes: Unit[], a: Attack): Unit {
-  return [...foes].sort((x, y) => x.hp - y.hp || b.targetAc(x) - b.targetAc(y) || x.id.localeCompare(y.id))
-    .find((f) => b.canAttack(u, f, a))!;
-}
-
-function bestShot(b: Battle, u: Unit, foes: Unit[], ranged: Attack[]): { t: Unit; a: Attack } | null {
-  for (const a of ranged) {
-    const ts = foes.filter((f) => b.canAttack(u, f, a));
-    if (ts.length) return { t: pickTarget(b, u, ts, a), a };
-  }
-  return null;
+/** Best expected damage first, then lowest hit points. */
+function pickTarget(b: Battle, u: Unit, foes: Unit[], a: Attack): Unit | undefined {
+  const value = (f: Unit) => {
+    const fc = b.forecast(u, f, a, false);
+    return (fc.hitPct * (fc.min + fc.max)) / 2;
+  };
+  return [...foes].sort((x, y) => x.hp - y.hp || value(y) - value(x) || x.id.localeCompare(y.id))[0];
 }
 
 /** Play the fight to the end with both sides on the AI. Returns the outcome. */
 export function autoBattle(b: Battle, maxRounds = 30): string {
   let guard = 0;
-  while (!b.outcome() && b.round <= maxRounds && guard++ < 2000) takeAiTurn(b);
+  while (!b.outcome() && b.round <= maxRounds && guard++ < 3000) takeAiTurn(b);
   return b.outcome() ?? 'draw';
 }

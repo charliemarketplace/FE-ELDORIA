@@ -1,20 +1,32 @@
 import exported from './haterades-l3.json';
+import casters from './haterades-l3-casters.json';
 import { parseCrit, parseDice } from '../rules/dice';
 import { ExportedNpc, fromExport, UnitDef } from '../rules/units';
 
 const byName = (name: string): ExportedNpc => {
-  const n = (exported.units as ExportedNpc[]).find((u) => u.name === name);
+  const n = ([...exported.units, ...casters.units] as ExportedNpc[]).find((u) => u.name === name);
   if (!n) throw new Error(`no exported NPC named ${name}`);
   return n;
 };
 
-/** Five of the eight level-3 Haterades. The sorcerers and the bard need spells, which the prototype lacks. */
+/**
+ * Seven of the eight level-3 Haterades. Spells are cut down to the ones the prototype runs:
+ * Tamsin has Grease (bard 1st level, 2 uses), Ilsabet has Magic Missile and one scroll of Web.
+ * Pell carries 2 flasks of alchemist's fire (prototype gear).
+ */
 export const HATERADES: UnitDef[] = [
   fromExport(byName('Brannoc Hale'), { art: 'brannoc-hale' }),
   fromExport(byName('Gorza Redtusk'), { art: 'gorza-redtusk' }),
-  fromExport(byName('Pell Underbough'), { art: 'pell-underbough' }),
+  fromExport(byName('Pell Underbough'), { art: 'pell-underbough', alchemistsFire: 2 }),
   fromExport(byName('Wren Calloway'), { prefersRanged: true, art: 'wren-calloway' }),
   fromExport(byName('Brother Durgan Ashfall'), { art: 'durgan-ashfall' }),
+  // Bard 3, Cha 15: save DC 10 + 1 + 2 = 13. Concentration: 6 ranks + Con 1.
+  fromExport(byName('Tamsin Reyl'), { art: 'tamsin-reyl', concentration: 7, spells: [{ id: 'grease', uses: 2, dc: 13, level: 1 }] }),
+  // Sorcerer 3: Magic Missile 6/day; Web from a scroll (caster level 3, DC 13). Concentration 6 + Con 1, Combat Casting not used.
+  fromExport(byName('Ilsabet Marrow'), {
+    art: 'ilsabet-marrow', prefersRanged: true, concentration: 7,
+    spells: [{ id: 'magicMissile', uses: 6, dc: 0, level: 1 }, { id: 'web', uses: 1, dc: 13, level: 2, scroll: true }],
+  }),
 ];
 
 const paralysis = { dc: 12, duration: parseDice('1d4+1'), immuneRace: 'Elf' };
@@ -28,10 +40,14 @@ export const GHOUL: Omit<UnitDef, 'id' | 'name' | 'short'> = {
   art: 'ghoul',
   hp: 13,
   ac: 14,
+  touchAc: 12,
+  flatFootedAc: 12,
   dexMod: 2,
+  strMod: 1,
   init: 2,
   speedFt: 30,
   fort: 0,
+  ref: 2,
   feats: ['Multiattack'],
   attacks: [{ name: 'Bite', bonus: 2, dice: parseDice('1d6'), dmgMod: 1, crit: parseCrit('x2'), mode: 'melee', paralysis }],
   fullAttack: [
@@ -49,10 +65,14 @@ export const FIRE_BEETLE: Omit<UnitDef, 'id' | 'name' | 'short'> = {
   label: 'Giant Fire Beetle, CR 1/3',
   hp: 4,
   ac: 16,
+  touchAc: 11,
+  flatFootedAc: 16,
   dexMod: 0,
+  strMod: 0,
   init: 0,
   speedFt: 30,
   fort: 3,
+  ref: 0,
   feats: [],
   attacks: [{ name: 'Bite', bonus: 1, dice: parseDice('2d4'), dmgMod: 0, crit: parseCrit('x2'), mode: 'melee' }],
 };
@@ -65,6 +85,8 @@ export const SCENARIO_UNITS: Array<{ def: UnitDef; pos: { x: number; y: number }
   { def: HATERADES[2], pos: { x: 5, y: 4 } },
   { def: HATERADES[3], pos: { x: 3, y: 3 } },
   { def: HATERADES[4], pos: { x: 2, y: 5 } },
+  { def: HATERADES[5], pos: { x: 4, y: 7 } },
+  { def: HATERADES[6], pos: { x: 2, y: 3 } },
   { def: monster(GHOUL, 'ghoul1', 'Ghoul', 'G1'), pos: { x: 12, y: 3 } },
   { def: monster(GHOUL, 'ghoul2', 'Ghoul', 'G2'), pos: { x: 13, y: 6 } },
   { def: monster(GHOUL, 'ghoul3', 'Ghoul', 'G3'), pos: { x: 12, y: 9 } },

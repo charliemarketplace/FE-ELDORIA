@@ -6,13 +6,19 @@ export interface Pos {
 }
 
 export const key = (p: Pos): string => `${p.x},${p.y}`;
+export const fromKey = (k: string): Pos => {
+  const [x, y] = k.split(',').map(Number);
+  return { x, y };
+};
+export const samePos = (a: Pos, b: Pos): boolean => a.x === b.x && a.y === b.y;
 
+/** A square grid of terrain. Battles copy it, so fire and broken walls never change the source map. */
 export class GridMap {
   readonly width: number;
   readonly height: number;
   private readonly cells: TerrainId[];
 
-  constructor(readonly name: string, rows: string[]) {
+  constructor(readonly name: string, readonly rows: string[]) {
     this.height = rows.length;
     this.width = rows[0]?.length ?? 0;
     this.cells = [];
@@ -26,6 +32,10 @@ export class GridMap {
     });
   }
 
+  clone(): GridMap {
+    return new GridMap(this.name, this.rows);
+  }
+
   inBounds(p: Pos): boolean {
     return p.x >= 0 && p.y >= 0 && p.x < this.width && p.y < this.height;
   }
@@ -35,12 +45,21 @@ export class GridMap {
     return this.cells[p.y * this.width + p.x];
   }
 
+  setTerrain(p: Pos, id: TerrainId): void {
+    if (!this.inBounds(p)) throw new Error(`square ${key(p)} is off the map`);
+    this.cells[p.y * this.width + p.x] = id;
+  }
+
   terrain(p: Pos): Terrain {
     return TERRAIN[this.terrainId(p)];
   }
 
   passable(p: Pos): boolean {
     return this.inBounds(p) && this.terrain(p).passable;
+  }
+
+  blocksSight(p: Pos): boolean {
+    return this.inBounds(p) && this.terrain(p).blocksSight;
   }
 
   /** Every square, row by row. */
@@ -61,74 +80,176 @@ export const distanceFeet = (a: Pos, b: Pos): number => distanceSquares(a, b) * 
 export const adjacent = (a: Pos, b: Pos): boolean =>
   Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)) === 1;
 
-const DIRS: Array<[number, number]> = [
+export const DIRS: Array<[number, number]> = [
   [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1],
 ];
 
+export const neighbors = (p: Pos): Pos[] => DIRS.map(([dx, dy]) => ({ x: p.x + dx, y: p.y + dy }));
+export const orthogonal = (p: Pos): Pos[] => DIRS.slice(0, 4).map(([dx, dy]) => ({ x: p.x + dx, y: p.y + dy }));
+
 export interface Reach {
+  /** Squares of movement spent. */
   cost: number;
   path: Pos[];
+  /** Foes that get an attack of opportunity on this path, in path order. */
+  provokers: string[];
+  /** Hazard squares (fire) entered on the path. */
+  hazards: number;
+}
+
+export interface MoveRules {
+  /** Who stands on a square. Allies can be passed, enemies block. */
+  blocked: (p: Pos) => 'enemy' | 'ally' | null;
+  /** Squares of movement to enter p orthogonally (terrain and spell effects). Infinity: cannot enter. */
+  enterCost?: (p: Pos) => number;
+  /** Foes whose attack of opportunity a creature provokes by leaving p. */
+  provokers?: (p: Pos) => string[];
+  /** 1 for a square that hurts on entry (fire). */
+  hazard?: (p: Pos) => number;
+  /** Withdraw: leaving the start square provokes no attack of opportunity. */
+  exemptStart?: boolean;
 }
 
 /**
- * Squares a creature can reach with one move action.
+ * Squares a creature can reach with one move.
  * SRD rules used: diagonals cost 1, 2, 1, 2...; difficult terrain costs 2 (3 on a diagonal);
  * no diagonal past the corner of an impassable square; allies can be moved through but not
  * ended on; enemies block.
+ * Among paths that fit the budget, it keeps the one that provokes the fewest attacks of
+ * opportunity, then enters the fewest hazards, then costs least. A foe counts once per path
+ * (SRD: leaving several squares threatened by the same foe is one opportunity).
  */
-export function reachable(
-  map: GridMap,
-  start: Pos,
-  budgetSquares: number,
-  blocked: (p: Pos) => 'enemy' | 'ally' | null,
-): Map<string, Reach> {
-  interface Node { pos: Pos; parity: 0 | 1; cost: number; path: Pos[] }
-  const best = new Map<string, number>(); // key|parity -> cost
+export function reachable(map: GridMap, start: Pos, budgetSquares: number, rules: MoveRules | ((p: Pos) => 'enemy' | 'ally' | null)): Map<string, Reach> {
+  const r: MoveRules = typeof rules === 'function' ? { blocked: rules } : rules;
+  const enterCost = r.enterCost ?? ((p: Pos) => map.terrain(p).cost);
+  const provokers = r.provokers ?? (() => []);
+  const hazard = r.hazard ?? (() => 0);
+  interface Label { pos: Pos; parity: 0 | 1; cost: number; prov: string[]; hazards: number; path: Pos[] }
+  const labels = new Map<string, Label[]>();
   const out = new Map<string, Reach>();
-  const queue: Node[] = [{ pos: start, parity: 0, cost: 0, path: [start] }];
-  best.set(`${key(start)}|0`, 0);
+  const rank = (l: { prov?: string[]; provokers?: string[]; hazards: number; cost: number }) => {
+    const p = (l.prov ?? l.provokers)!.length;
+    return p * 10000 + l.hazards * 100 + l.cost;
+  };
+  const dominated = (l: Label, others: Label[]) =>
+    others.some((o) => o.cost <= l.cost && o.hazards <= l.hazards && o.prov.every((id) => l.prov.includes(id)));
+  const queue: Label[] = [{ pos: start, parity: 0, cost: 0, prov: [], hazards: 0, path: [start] }];
+  labels.set(`${key(start)}|0`, [queue[0]]);
   while (queue.length) {
-    queue.sort((a, b) => a.cost - b.cost || a.pos.y - b.pos.y || a.pos.x - b.pos.x);
+    queue.sort((a, b) => rank(a) - rank(b) || a.pos.y - b.pos.y || a.pos.x - b.pos.x);
     const node = queue.shift()!;
     const k = key(node.pos);
-    const occ = blocked(node.pos);
-    if (occ === null || k === key(start)) {
+    const atStart = samePos(node.pos, start);
+    if (atStart || r.blocked(node.pos) === null) {
       const prev = out.get(k);
-      if (!prev || node.cost < prev.cost) out.set(k, { cost: node.cost, path: node.path });
+      const cand: Reach = { cost: node.cost, path: node.path, provokers: node.prov, hazards: node.hazards };
+      if (!prev || rank(cand) < rank(prev)) out.set(k, cand);
     }
+    const leaving = atStart && r.exemptStart ? [] : provokers(node.pos);
+    const prov = [...node.prov, ...leaving.filter((id) => !node.prov.includes(id))];
     for (const [dx, dy] of DIRS) {
       const next = { x: node.pos.x + dx, y: node.pos.y + dy };
-      if (!map.passable(next) || blocked(next) === 'enemy') continue;
+      if (!map.inBounds(next) || !map.passable(next) || r.blocked(next) === 'enemy') continue;
+      const m = enterCost(next);
+      if (!Number.isFinite(m)) continue;
       const diagonal = dx !== 0 && dy !== 0;
       if (diagonal && (!map.passable({ x: node.pos.x + dx, y: node.pos.y }) || !map.passable({ x: node.pos.x, y: node.pos.y + dy }))) continue;
-      const t = map.terrain(next);
       let step: number;
       let parity = node.parity;
       if (diagonal) {
-        step = t.cost > 1 ? 3 : node.parity ? 2 : 1;
+        step = m > 1 ? Math.ceil(m * 1.5) : node.parity ? 2 : 1;
         parity = node.parity ? 0 : 1;
       } else {
-        step = t.cost;
+        step = m;
       }
       const cost = node.cost + step;
       if (cost > budgetSquares) continue;
+      const lab: Label = { pos: next, parity, cost, prov, hazards: node.hazards + hazard(next), path: [...node.path, next] };
       const bk = `${key(next)}|${parity}`;
-      if ((best.get(bk) ?? Infinity) <= cost) continue;
-      best.set(bk, cost);
-      queue.push({ pos: next, parity, cost, path: [...node.path, next] });
+      const list = labels.get(bk) ?? [];
+      if (dominated(lab, list)) continue;
+      labels.set(bk, [...list.filter((o) => !(lab.cost <= o.cost && lab.hazards <= o.hazards && lab.prov.every((id) => o.prov.includes(id)))), lab]);
+      queue.push(lab);
     }
   }
   return out;
 }
 
-/** Line of sight between square centers. Walls block; creatures and undergrowth do not. */
-export function lineOfSight(map: GridMap, a: Pos, b: Pos): boolean {
-  const steps = Math.max(Math.abs(b.x - a.x), Math.abs(b.y - a.y)) * 8;
-  for (let i = 1; i < steps; i++) {
-    const t = i / steps;
-    const p = { x: Math.round(a.x + (b.x - a.x) * t), y: Math.round(a.y + (b.y - a.y) * t) };
-    if ((p.x === a.x && p.y === a.y) || (p.x === b.x && p.y === b.y)) continue;
-    if (map.terrain(p).blocksSight) return false;
+/**
+ * Does the segment p0-p1 pass through the unit square at (sx, sy)?
+ * Open: through its inside only. Closed: through its inside or along its border (SRD cover counts
+ * borders), but not when it only touches one corner point.
+ */
+function segmentHitsSquare(x0: number, y0: number, x1: number, y1: number, sx: number, sy: number, closed = false): boolean {
+  const e = closed ? 0 : 1e-6;
+  const minX = sx + e, maxX = sx + 1 - e, minY = sy + e, maxY = sy + 1 - e;
+  let t0 = 0, t1 = 1;
+  const dx = x1 - x0, dy = y1 - y0;
+  const clip = (p: number, q: number): boolean => {
+    if (p === 0) return q >= 0;
+    const t = q / p;
+    if (p < 0) {
+      if (t > t1) return false;
+      if (t > t0) t0 = t;
+    } else {
+      if (t < t0) return false;
+      if (t < t1) t1 = t;
+    }
+    return true;
+  };
+  const hit = clip(-dx, x0 - minX) && clip(dx, maxX - x0) && clip(-dy, y0 - minY) && clip(dy, maxY - y0);
+  return hit && (t1 - t0) * Math.hypot(dx, dy) > 1e-6;
+}
+
+/** Squares other than a and b that the segment between two points passes through. */
+function squaresOnLine(map: GridMap, x0: number, y0: number, x1: number, y1: number, a: Pos, b: Pos, closed = false): Pos[] {
+  const out: Pos[] = [];
+  const lx = Math.floor(Math.min(x0, x1)), hx = Math.ceil(Math.max(x0, x1));
+  const ly = Math.floor(Math.min(y0, y1)), hy = Math.ceil(Math.max(y0, y1));
+  for (let y = ly; y <= hy; y++) {
+    for (let x = lx; x <= hx; x++) {
+      const p = { x, y };
+      if (!map.inBounds(p) || samePos(p, a) || samePos(p, b)) continue;
+      if (segmentHitsSquare(x0, y0, x1, y1, x, y, closed)) out.push(p);
+    }
   }
-  return true;
+  return out;
+}
+
+/** Line of sight and line of effect between square centers. Walls and closed doors block; creatures and undergrowth do not. */
+export function lineOfSight(map: GridMap, a: Pos, b: Pos, blocks: (p: Pos) => boolean = (p) => map.blocksSight(p)): boolean {
+  return !squaresOnLine(map, a.x + 0.5, a.y + 0.5, b.x + 0.5, b.y + 0.5, a, b).some(blocks);
+}
+
+const CORNERS: Array<[number, number]> = [[0, 0], [1, 0], [0, 1], [1, 1]];
+
+/**
+ * SRD cover from a ranged attack: the attacker picks a corner of its square. If any line from that
+ * corner to any corner of the target's square passes through or along the border of a blocking square, the target has cover.
+ * The attacker uses its best corner, so the target has cover only when every corner sees a blocked line.
+ * For adjacent melee: cover only when a wall lies between the squares (the corner of a diagonal).
+ */
+export function hasCover(map: GridMap, a: Pos, b: Pos, blocks: (p: Pos) => boolean, melee = false): boolean {
+  if (melee && adjacent(a, b)) {
+    const dx = b.x - a.x, dy = b.y - a.y;
+    if (dx === 0 || dy === 0) return false;
+    return blocks({ x: a.x + dx, y: a.y }) || blocks({ x: a.x, y: a.y + dy });
+  }
+  return CORNERS.every(([ax, ay]) =>
+    CORNERS.some(([bx, by]) => squaresOnLine(map, a.x + ax, a.y + ay, b.x + bx, b.y + by, a, b, true).some(blocks)));
+}
+
+/**
+ * Squares inside a radius spread from the grid intersection at the top-left corner of `origin`.
+ * Counts SRD distance from the intersection to the far edge of each square.
+ */
+export function spreadSquares(map: GridMap, origin: Pos, radiusFeet: number): Pos[] {
+  const r = radiusFeet / 5;
+  const out: Pos[] = [];
+  for (const p of map.squares()) {
+    const dx = p.x >= origin.x ? p.x - origin.x + 1 : origin.x - p.x;
+    const dy = p.y >= origin.y ? p.y - origin.y + 1 : origin.y - p.y;
+    if (Math.max(dx, dy) + Math.floor(Math.min(dx, dy) / 2) <= r) out.push(p);
+  }
+  return out;
 }

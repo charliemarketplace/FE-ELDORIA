@@ -8,7 +8,7 @@ import { DEFAULT_SEED, newBattle } from '../src/scenario';
  * If a rules change moves this hash on purpose, run `npx vite-node scripts/simulate.ts`,
  * read the new log, and update the values here.
  */
-const GOLDEN = { outcome: 'haterades', rounds: 7, hash: '02576819' };
+const GOLDEN = { outcome: 'haterades', rounds: 13, hash: 'f2e34ec3' };
 
 describe('golden replay', () => {
   it(`seed ${DEFAULT_SEED} ends in the recorded state`, () => {
@@ -22,5 +22,17 @@ describe('golden replay', () => {
     autoBattle(a);
     autoBattle(b);
     expect(b.log).toEqual(a.log);
+  });
+
+  it('never leaves two creatures on one square, over 15 seeded fights', () => {
+    for (let seed = 1; seed <= 15; seed++) {
+      const b = newBattle(seed);
+      b.onEvent = (e) => {
+        if (e.kind !== 'turn') return; // a creature may pass through an ally's square mid-move
+        const taken = b.living().map((u) => `${u.pos.x},${u.pos.y}`);
+        expect(new Set(taken).size, `seed ${seed} round ${b.round}`).toBe(taken.length);
+      };
+      autoBattle(b);
+    }
   });
 });

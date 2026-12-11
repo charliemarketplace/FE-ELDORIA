@@ -1,21 +1,48 @@
 import { describe, expect, it } from 'vitest';
-import { GRAVEWATCH_FORD } from '../src/data/maps';
+import { GRAVEWATCH_FORD, MAPS } from '../src/data/maps';
 import { SCENARIO_UNITS } from '../src/data/roster';
-import { GridMap, key } from '../src/rules/grid';
+import { GridMap, key, neighbors, Pos } from '../src/rules/grid';
 import { TERRAIN } from '../src/rules/terrain';
 
-describe('Gravewatch Ford map', () => {
-  it('is 16 x 12 squares', () => {
-    expect([GRAVEWATCH_FORD.width, GRAVEWATCH_FORD.height]).toEqual([16, 12]);
-  });
+/** Squares reachable on foot from a start square, with every door open. */
+function flood(map: GridMap, start: Pos): Set<string> {
+  const open = (p: Pos) => map.inBounds(p) && (map.passable(p) || !!map.terrain(p).door);
+  const seen = new Set([key(start)]);
+  const stack = [start];
+  while (stack.length) {
+    const p = stack.pop()!;
+    for (const n of neighbors(p)) if (open(n) && !seen.has(key(n))) {
+      seen.add(key(n));
+      stack.push(n);
+    }
+  }
+  return seen;
+}
 
-  it('gives every square a known terrain', () => {
+describe.each(MAPS.map((m) => [m.name, m] as const))('map %s', (_name, map) => {
+  it('gives every square a known terrain with sane costs', () => {
     let count = 0;
-    for (const p of GRAVEWATCH_FORD.squares()) {
-      expect(TERRAIN[GRAVEWATCH_FORD.terrainId(p)], key(p)).toBeDefined();
+    for (const p of map.squares()) {
+      const t = TERRAIN[map.terrainId(p)];
+      expect(t, key(p)).toBeDefined();
+      expect(t.passable ? t.cost >= 1 && Number.isFinite(t.cost) : t.cost === Infinity, `${key(p)} ${t.id}`).toBe(true);
+      if (t.object) expect(TERRAIN[t.object.breaksTo].passable, `${t.id} breaks into open ground`).toBe(true);
+      if (t.burnsTo) expect(TERRAIN[t.burnsTo].passable, `${t.id} burns into open ground`).toBe(true);
       count++;
     }
-    expect(count).toBe(16 * 12);
+    expect(count).toBe(map.width * map.height);
+  });
+
+  it('lets every open square be reached from every other one (doors opened)', () => {
+    const open = [...map.squares()].filter((p) => map.passable(p) || map.terrain(p).door);
+    const reach = flood(map, open[0]);
+    for (const p of open) expect(reach.has(key(p)), key(p)).toBe(true);
+  });
+});
+
+describe('Gravewatch Ford', () => {
+  it('is 16 x 12 squares', () => {
+    expect([GRAVEWATCH_FORD.width, GRAVEWATCH_FORD.height]).toEqual([16, 12]);
   });
 
   it('refuses a map with an unknown or missing square', () => {
@@ -38,5 +65,10 @@ describe('Gravewatch Ford map', () => {
       if (GRAVEWATCH_FORD.passable({ x: 7, y }) && GRAVEWATCH_FORD.passable({ x: 8, y })) crossings.push(y);
     }
     expect(crossings).toEqual([5]);
+  });
+
+  it('has a palisade with a closed door around the graveyard', () => {
+    expect([0, 2, 4].map((y) => GRAVEWATCH_FORD.terrainId({ x: 11, y }))).toEqual(['woodwall', 'woodwall', 'woodwall']);
+    expect(GRAVEWATCH_FORD.terrainId({ x: 11, y: 3 })).toBe('doorClosed');
   });
 });
