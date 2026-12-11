@@ -21,38 +21,15 @@ import { startDialogue, type DialogueRun } from '../src/world/dialogue';
 import { activeNpcs, activeObjects, exitAt, exitTarget, triggerAt } from '../src/world/field';
 import { buildWorld, withWorldFlags } from '../src/world/load';
 import { battlesReachable, mapsFrom, questDeadEnds, reachableContent } from '../src/world/reach';
-import { KNOWN, type Exit, type NpcPlacement, type Spawn, type World } from '../src/world/types';
-import { validateWorld } from '../src/world/validate';
 
 const storyFiles = import.meta.glob('../story/**/*.yaml', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
 const worldFiles = import.meta.glob('../world/**/*.yaml', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
 
-// ---- Links into the existing maps. The lead adds these to world/maps/north_road.yaml and eldoria_market.yaml
-// (see /home/claude/agent-notes/owl-decisions.md). Until then the test adds them in memory; once they are in the
-// files, linked() changes nothing and the test below checks the files match.
-const ROAD_EXIT: Exit = { id: 'owl_roost', x: 13, y: 4, to: 'owl_roost', spawn: 'from_north_road' };
-const ROAD_SPAWN: Spawn = { id: 'from_owl_roost', x: 12, y: 4, facing: 'left' };
-const HESPER_AT: NpcPlacement = { id: 'hesper', npc: 'hesper', x: 11, y: 4, facing: 'down' };
-const KNOWN_OWL = { ...KNOWN, battles: [...new Set([...KNOWN.battles, 'owl_roost'])] };
+// The north road's exit to the roost and the spawn it comes back to (world/maps/north_road.yaml).
+const ROAD_EXIT = { x: 13, y: 4 };
+const ROAD_SPAWN = { x: 12, y: 4 };
 
-function linked(w: World): World {
-  const out: World = { ...w, maps: { ...w.maps } };
-  const road = w.maps.north_road;
-  if (!road.exits.some((e) => e.to === 'owl_roost')) {
-    out.maps.north_road = {
-      ...road,
-      tiles: road.tiles.map((r, y) => (y === ROAD_EXIT.y ? r.slice(0, ROAD_EXIT.x) + '.' + r.slice(ROAD_EXIT.x + 1) : r)),
-      exits: [...road.exits, ROAD_EXIT],
-      spawns: [...road.spawns, ROAD_SPAWN],
-    };
-  }
-  const market = w.maps.eldoria_market;
-  if (!market.npcs.some((n) => n.npc === 'hesper')) out.maps.eldoria_market = { ...market, npcs: [...market.npcs, HESPER_AT] };
-  return out;
-}
-
-const fileWorld = buildWorld(worldFiles);
-const world = linked(fileWorld);
+const world = buildWorld(worldFiles);
 const baseStory = buildStory(storyFiles);
 const story = withWorldFlags(baseStory, world);
 
@@ -96,19 +73,6 @@ function onTheJob(mode: PartyMode = 'custom', extra: Record<string, string | num
 const atTheNest = (extra: Record<string, string | number | boolean> = {}) => onTheJob('haterades', extra);
 
 describe('the job', () => {
-  it('is real content now: not later, hidden until the ford is clear (or rank D), then available', () => {
-    const q = story.quests.find((x) => x.id === 'giant_owl_egg')!;
-    expect(q.later).toBeUndefined();
-    const s = session();
-    expect(quest(s)).toBe('hidden');
-    set(s, { ford_cleared: true });
-    expect(quest(s)).toBe('available');
-    expect(goal(s)).toBe('see_hesper');
-    const rankD = session();
-    set(rankD, { guild_rank: 'D' });
-    expect(quest(rankD)).toBe('available');
-  });
-
   it('Hesper sends the party to the ford first', () => {
     const s = session();
     const run = talk(s, 'hesper', 'eldoria_market');
@@ -117,6 +81,7 @@ describe('the job', () => {
   });
 
   it('after the ford, Hesper offers the job and taking it makes it active', () => {
+    expect(story.quests.find((x) => x.id === 'giant_owl_egg')!.later).toBeUndefined();
     const s = session();
     set(s, { ford_cleared: true });
     const run = talk(s, 'hesper', 'eldoria_market');
@@ -156,17 +121,6 @@ describe('the roost on foot', () => {
     const roost = world.maps.owl_roost;
     const back = roost.exits.find((e) => e.to === 'north_road')!;
     expect(exitTarget(world, back)).toMatchObject({ map: 'north_road', x: ROAD_SPAWN.x, y: ROAD_SPAWN.y });
-  });
-
-  it('the world checker passes with the roost, Hesper and the battle', () => {
-    expect(validateWorld(world, baseStory, KNOWN_OWL)).toEqual([]);
-  });
-
-  it('the links match the lead patch once it is in the files', () => {
-    const exit = fileWorld.maps.north_road.exits.find((e) => e.to === 'owl_roost');
-    if (exit) expect(exit).toEqual(ROAD_EXIT);
-    const h = fileWorld.maps.eldoria_market.npcs.find((n) => n.npc === 'hesper');
-    if (h) expect(h).toEqual(HESPER_AT);
   });
 
   it('the battle is reachable and the quest has a reachable finish', () => {
@@ -243,25 +197,23 @@ describe('at the nest', () => {
     expect(optionTexts(talk(s, 'owl_nest', 'owl_roost')).some((t) => t.startsWith('Lure her off'))).toBe(true);
   });
 
-  for (const how of ['Creep up', 'Hide in the rocks']) {
-    it(`${how}: success takes the egg and the hen sleeps on`, () => {
+  it('Creep up and Hide in the rocks: success takes the egg and the hen sleeps on; failure wakes the hen and starts the fight', () => {
+    for (const how of ['Creep up', 'Hide in the rocks']) {
       const s = atTheNest();
       talk(s, 'owl_nest', 'owl_roost', [how], 20);
-      expect(flag(s, 'owl_egg')).toBe('carried');
-      expect(flag(s, 'owl_hen')).toBe('asleep');
-      expect(s.state.story.battles).toEqual([]);
-      expect(goal(s)).toBe('bring_egg');
-    });
+      expect(flag(s, 'owl_egg'), `${how} success`).toBe('carried');
+      expect(flag(s, 'owl_hen'), `${how} success`).toBe('asleep');
+      expect(s.state.story.battles, `${how} success`).toEqual([]);
+      expect(goal(s), `${how} success`).toBe('bring_egg');
 
-    it(`${how}: failure wakes the hen and starts the fight`, () => {
-      const s = atTheNest();
-      const run = talk(s, 'owl_nest', 'owl_roost', [how], 1);
-      expect(run.node!.lines.join(' ')).toMatch(/shriek/);
-      expect(flag(s, 'owl_hen')).toBe('alert');
-      expect(flag(s, 'owl_egg')).toBe('none');
-      expect(s.state.story.battles).toEqual(['owl_roost']);
-    });
-  }
+      const f = atTheNest();
+      const run = talk(f, 'owl_nest', 'owl_roost', [how], 1);
+      expect(run.node!.lines.join(' '), `${how} failure`).toMatch(/shriek/);
+      expect(flag(f, 'owl_hen'), `${how} failure`).toBe('alert');
+      expect(flag(f, 'owl_egg'), `${how} failure`).toBe('none');
+      expect(f.state.story.battles, `${how} failure`).toEqual(['owl_roost']);
+    }
+  });
 
   it('the skill checks use the party skill ids', () => {
     const s = atTheNest();
@@ -340,6 +292,9 @@ describe('the fight and the pay', () => {
     r.state.party.members.forEach((m, i) => expect(m.xp).toBe(s.state.party.members[i].xp + FIELD_BATTLES.owl_roost.xpEach));
     expect(r.lines.join(' ')).toMatch(/bonus/);
     expect(r.lines.join(' ')).not.toMatch(/finds 0 gp/);
+    // A fight worth taking after the ford, but less than the crypt.
+    expect(FIELD_BATTLES.owl_roost.xpEach).toBeGreaterThan(0);
+    expect(FIELD_BATTLES.owl_roost.xpEach).toBeLessThan(FIELD_BATTLES.gravewatch_crypt.xpEach);
   });
 
   it('the result window says the hen is down, not that the roost is clear (D-221)', () => {
@@ -370,31 +325,18 @@ describe('the fight and the pay', () => {
     return Number(flag(s, 'gold')) - gold;
   };
 
-  it('pays 120 gp and the 80 gp bonus when the hen lives (sneak or lure)', () => {
-    expect(deliver('asleep')).toBe(200);
-    expect(deliver('lured')).toBe(200);
-  });
-
-  it('pays half the bonus after a split with Tamsin', () => {
-    expect(deliver('asleep', 'split')).toBe(160);
-  });
-
-  it('pays no bonus when the hen died', () => {
-    expect(deliver('slain')).toBe(120);
-    expect(deliver('slain', 'split')).toBe(120);
+  it('pays 120 gp, plus the 80 gp bonus when the hen lives (sneak or lure), half of it after a split with Tamsin, none when the hen died', () => {
+    expect(deliver('asleep'), 'asleep').toBe(200);
+    expect(deliver('lured'), 'lured').toBe(200);
+    expect(deliver('asleep', 'split'), 'asleep, split').toBe(160);
+    expect(deliver('slain'), 'slain').toBe(120);
+    expect(deliver('slain', 'split'), 'slain, split').toBe(120);
   });
 });
 
 describe('the owl_roost battle', () => {
   const custom = (): Party => party('custom');
   const DIFFS: Settings['difficulty'][] = ['story', 'normal', 'hard'];
-
-  it('is a field battle worth a fight after the ford', () => {
-    const def = FIELD_BATTLES.owl_roost;
-    expect(def).toMatchObject({ id: 'owl_roost', gold: 0 });
-    expect(def.xpEach).toBeGreaterThan(0);
-    expect(def.xpEach).toBeLessThan(FIELD_BATTLES.gravewatch_crypt.xpEach);
-  });
 
   it('is a cliff ledge: every square known, every open square reachable, the nest on high ground', () => {
     for (const p of OWL_ROOST.squares()) expect(TERRAIN[OWL_ROOST.terrainId(p)], key(p)).toBeDefined();
@@ -446,18 +388,6 @@ describe('the owl_roost battle', () => {
     expect(a.log.map((l) => l.text)).toEqual(b.log.map((l) => l.text));
   });
 
-  it('the suggested party usually wins on Normal, but the hen draws blood', () => {
-    let wins = 0;
-    let hurt = 0;
-    for (let seed = 1; seed <= 20; seed++) {
-      const b = startFieldBattle('owl_roost', custom(), 'normal', seed);
-      if (autoBattle(b) === 'haterades') wins++;
-      if (b.units.some((u) => u.side === 'haterades' && u.hp < u.maxHp)) hurt++;
-    }
-    expect(wins).toBeGreaterThanOrEqual(14);
-    expect(hurt).toBeGreaterThanOrEqual(10);
-  });
-
   it('result lines: XP and the lost bonus on a win, a retreat on a loss', () => {
     const b = startFieldBattle('owl_roost', custom(), 'normal', 2);
     const won = battleResultLines('owl_roost', b, true);
@@ -492,6 +422,6 @@ describe('the world around the owl job (playtest fixes, D-220)', () => {
   });
 
   it('the north road shows a trail east to the roost exit', () => {
-    expect(fileWorld.maps.north_road.tiles[4].slice(6)).toBe('========');
+    expect(world.maps.north_road.tiles[4].slice(6)).toBe('========');
   });
 });

@@ -2,6 +2,7 @@
 // Usage: node scripts/browser-story-end.mjs <url> <outdir>
 // Set CHROMIUM_PATH to use a Chromium binary instead of Playwright's own download.
 import { chromium } from 'playwright';
+import { prepareContext } from './browser-ci.mjs';
 import fs from 'node:fs';
 const [url = 'http://localhost:4173/', out = 'shots'] = process.argv.slice(2);
 fs.mkdirSync(out, { recursive: true });
@@ -9,6 +10,7 @@ const browser = await chromium.launch({ headless: true, ...(process.env.CHROMIUM
 const report = [];
 for (const sz of [{ name: 'phone', w: 390, h: 844, mobile: true, later: false }, { name: 'desktop', w: 1280, h: 800, mobile: false, later: true }]) {
   const ctx = await browser.newContext({ viewport: { width: sz.w, height: sz.h }, isMobile: sz.mobile, hasTouch: sz.mobile, deviceScaleFactor: sz.mobile ? 2 : 1 });
+  await prepareContext(ctx);
   const page = await ctx.newPage();
   const errs = [];
   page.on('pageerror', (e) => errs.push(`pageerror: ${e.message}`));

@@ -34,11 +34,9 @@ describe('menuBadges', () => {
 });
 
 describe('keyEchoes', () => {
-  it('ignores a keyboard press that lands within the guard time after opening', () => {
+  it('ignores a keyboard press that lands within the guard time after opening, and lets later presses through', () => {
     expect(keyEchoes(1000, 1100)).toBe(true);
     expect(keyEchoes(1000, 1249)).toBe(true);
-  });
-  it('lets later presses through', () => {
     expect(keyEchoes(1000, 1250)).toBe(false);
     expect(keyEchoes(1000, 5000)).toBe(false);
   });

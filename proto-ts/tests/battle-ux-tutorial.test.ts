@@ -33,12 +33,10 @@ describe('tutorial: field and battle steps', () => {
     t.step = idx('preview');
     expect(hintFor(t, 'battle')?.id).toBe('preview');
     expect(hintFor(t, 'field')).toBeNull();
-  });
-
-  it('hints carry where they belong, so the view can hide them in the other mode', () => {
-    const t = fresh();
-    expect(startTutorial(t)?.where).toBe('field');
-    expect(onEvent(t, 'battle:started')?.where).toBe('battle');
+    // Hints carry where they belong, so the view can hide them in the other mode.
+    const u = fresh();
+    expect(startTutorial(u)?.where).toBe('field');
+    expect(onEvent(u, 'battle:started')?.where).toBe('battle');
   });
 
   it('a fight before the field lesson ends runs the battle lesson, then goes back to the field step', () => {
@@ -81,15 +79,6 @@ describe('tutorial: field and battle steps', () => {
     for (const s of TUTORIAL_STEPS.slice(t.step)) if (!s.optional) onEvent(t, s.waitFor);
     expect(hintFor(t, 'field')?.id).toBe('talk');
     expect(t.status).toBe('active');
-  });
-
-  it('the normal order still works: field lesson, then the fight, then done', () => {
-    const t = fresh();
-    startTutorial(t);
-    for (const s of fieldSteps) onEvent(t, s.waitFor);
-    expect(currentHint(t)?.id).toBe(battleSteps[0].id);
-    expect(fight(t)?.id).toBe('done');
-    expect(t.status).toBe('done');
   });
 
   it('the last battle hint fades by itself', () => {

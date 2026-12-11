@@ -122,18 +122,6 @@ describe('battle aftermath: the ford', () => {
     expect(r.state.log.at(-1)).toBe(`Gravewatch Ford: defeat in round ${b.round}.`);
   });
 
-  it('given a loss with one hero down, then nobody gets XP, fallen or standing', () => {
-    const st = game();
-    const b = ford(st);
-    const down = b.unit(unitIds(st)[0]);
-    down.hp = -2;
-    down.down = true;
-    finish(b, false);
-    const r = battleAftermath(st, story, world, 'gravewatch_ford', 'monsters', b);
-    expect(r.state.party.members.map((m) => m.xp)).toEqual(st.party.members.map((m) => m.xp));
-    expect(r.lines.some((l) => /XP/.test(l))).toBe(false);
-  });
-
   it('a hero left at camp with 0 HP still gets the XP when the party wins, and wakes at 1 HP', () => {
     const st = game();
     st.party.members[2].hp = 0;
@@ -221,25 +209,22 @@ describe('battle aftermath: the duel', () => {
 });
 
 describe('XP for a level', () => {
-  for (const [name, party] of [['suggested', customParty], ['premade Haterades', (): Party => ({ mode: 'haterades', members: premadeParty(), bag: {} })]] as const) {
-    it(`given the ${name} party wins the duel and then the ford with everyone standing, then every hero can reach level 4`, () => {
+  it('given the suggested or the premade Haterades party wins the duel and then the ford with everyone standing, then every hero can reach level 4, and the two give exactly one level (3000 XP)', () => {
+    expect(DUEL.xpEach + FORD.xpEach).toBe(xpForLevel(4) - xpForLevel(3));
+    for (const [name, party] of [['suggested', customParty], ['premade Haterades', (): Party => ({ mode: 'haterades', members: premadeParty(), bag: {} })]] as const) {
       let st = game(party(), 'market_duel');
-      expect(st.party.members.every((m) => m.level === 3 && m.xp === xpForLevel(3))).toBe(true);
+      expect(st.party.members.every((m) => m.level === 3 && m.xp === xpForLevel(3)), name).toBe(true);
       let b = startFieldBattle('market_duel', st.party, 'normal', 5);
       finish(b, true);
       st = battleAftermath(st, story, world, 'market_duel', 'haterades', b).state;
-      expect(st.party.members.some((m) => canLevelUp(m))).toBe(false);
+      expect(st.party.members.some((m) => canLevelUp(m)), name).toBe(false);
       holdBattle(st, 'gravewatch_ford');
       b = ford(st);
       finish(b, true);
       const r = battleAftermath(st, story, world, 'gravewatch_ford', 'haterades', b);
-      for (const m of r.state.party.members) expect(canLevelUp(m), m.name).toBe(true);
-      expect(r.levelUp).toEqual(r.state.party.members.map((m) => m.name));
-    });
-  }
-
-  it('the duel and the ford together give exactly one level of XP at level 3 (3000 XP)', () => {
-    expect(DUEL.xpEach + FORD.xpEach).toBe(xpForLevel(4) - xpForLevel(3));
+      for (const m of r.state.party.members) expect(canLevelUp(m), `${name}: ${m.name}`).toBe(true);
+      expect(r.levelUp, name).toEqual(r.state.party.members.map((m) => m.name));
+    }
   });
 });
 

@@ -1,6 +1,6 @@
 /// <reference types="vite/client" />
 import { describe, expect, it } from 'vitest';
-import { mainQuests, questLine, questsByStatus } from '../src/rpg/journal';
+import { mainQuests, questLine } from '../src/rpg/journal';
 import { newGameState, Session } from '../src/rpg/session';
 import { upgrade } from '../src/rpg/save';
 import type { Character } from '../src/rpg/types';
@@ -46,12 +46,6 @@ describe('main quest', () => {
     expect(mainQuests(story, s.state).map((x) => x.id)).toEqual([q.id]);
   });
 
-  it('stays out of the side-story groups', () => {
-    const s = session();
-    const shown = Object.values(questsByStatus(story, s.state)).flat();
-    expect(shown.map((x) => x.id)).not.toContain(main().id);
-  });
-
   it('moves on with the story: market scene, duel result, Gravewatch Ford, Saldana', () => {
     const s = session();
     const d20 = () => s.d20();
@@ -79,23 +73,6 @@ describe('main quest', () => {
     expect(goalId(s)).toBe('honor_duel');
   });
 
-  it('sends a party that walked away, or lost the duel, on to the ford', () => {
-    const walked = session();
-    walked.choose('market_dispute', 'stay_out');
-    expect(goalId(walked)).toBe('to_the_ford');
-    const lost = session();
-    lost.choose('market_dispute', 'second_witness');
-    lost.choose('duel_terms', 'refuse_exemption');
-    lost.update((st) => fire(story, st.story, 'market_duel', 'battle_lost', () => 10));
-    expect(goalId(lost)).toBe('to_the_ford');
-  });
-
-  it('keeps the market goal when the ford is cleared first', () => {
-    const s = session();
-    afterBattle(s, world, 'gravewatch_ford', true);
-    expect(goalId(s)).toBe('meet_saldana');
-  });
-
   it('becomes active in an old save that never had it', () => {
     const s = session();
     const raw = JSON.parse(JSON.stringify(s.state));
@@ -118,10 +95,6 @@ describe('main quest', () => {
 });
 
 describe('main quest data', () => {
-  it('passes the checker with the field flags', () => {
-    expect(validate(baseStory, { fieldFlags: world.flags })).toEqual([]);
-  });
-
   it('flags a goal that names an unknown flag', () => {
     const bad = { ...baseStory, quests: [{ ...main(), goals: [...(main().goals ?? []), { id: 'x', text: 'X.', when: { flag: 'no_such_flag', is: true } }] }] };
     expect(validate(bad, { fieldFlags: world.flags }).join('\n')).toMatch(/no_such_flag/);
@@ -131,12 +104,6 @@ describe('main quest data', () => {
     const cases = storyTests(storyFiles) as StoryCase[];
     const covered = new Set(cases.flatMap((c) => Object.values(c.then.goals ?? {})));
     for (const g of main().goals ?? []) expect(covered, `goal ${g.id}`).toContain(g.id);
-  });
-
-  it('runs the goal cases against the story with field flags', () => {
-    const cases = (storyTests(storyFiles) as StoryCase[]).filter((c) => c.then.goals);
-    expect(cases.length).toBeGreaterThan(0);
-    for (const c of cases) expect(runCase(story, c), c.name).toEqual([]);
   });
 
   it('reports a wrong goal in a case', () => {

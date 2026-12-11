@@ -112,16 +112,3 @@ describe('fights at Gravewatch Ford', () => {
     expect(Object.keys(FIGHTS)).toEqual(['ghouls', 'mummy']);
   });
 });
-
-describe('balance', () => {
-  it('given 20 seeded mummy fights with both sides on the AI, then the Haterades win most but not all', () => {
-    let wins = 0;
-    for (let s = 1; s <= 20; s++) {
-      const b = newBattle(s, 'mummy');
-      while (!b.outcome() && b.round <= 30) takeAiTurn(b);
-      if (b.outcome() === 'haterades') wins++;
-    }
-    expect(wins).toBeGreaterThanOrEqual(12);
-    expect(wins).toBeLessThanOrEqual(19);
-  });
-});

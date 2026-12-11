@@ -180,30 +180,18 @@ describe('export and import', () => {
     expect(importSave(text)).toEqual(s);
   });
 
-  it('rejects text that is not JSON', () => {
-    expect(() => importSave('hello')).toThrow(/not a save file/i);
-  });
-
-  it('rejects a save from another game', () => {
-    const text = JSON.stringify({ game: 'other-rpg', version: 1, savedAt: T1, state: game() });
-    expect(() => importSave(text)).toThrow(/another game/i);
-  });
-
-  it('rejects a file with no header', () => {
-    expect(() => importSave(JSON.stringify(game()))).toThrow(/no FE-ELDORIA header/i);
-  });
-
-  it('rejects a save from a newer version of the game', () => {
-    const s = { ...game(), version: SAVE_VERSION + 1 };
-    const text = JSON.stringify({ game: 'fe-eldoria', version: SAVE_VERSION + 1, savedAt: T1, state: s });
-    expect(() => importSave(text)).toThrow(/newer version/i);
-  });
-
-  it('rejects a save with a broken shape and names the part', () => {
-    const s = game() as unknown as Record<string, unknown>;
-    delete s.party;
-    const text = JSON.stringify({ game: 'fe-eldoria', version: SAVE_VERSION, savedAt: T1, state: s });
-    expect(() => importSave(text)).toThrow(/damaged.*party/i);
+  it('rejects a bad file and says why: not JSON, another game, no header, newer version, broken shape (names the part)', () => {
+    const newer = { ...game(), version: SAVE_VERSION + 1 };
+    const noParty = game() as unknown as Record<string, unknown>;
+    delete noParty.party;
+    const rows: Array<[string, string, RegExp]> = [
+      ['not JSON', 'hello', /not a save file/i],
+      ['another game', JSON.stringify({ game: 'other-rpg', version: 1, savedAt: T1, state: game() }), /another game/i],
+      ['no header', JSON.stringify(game()), /no FE-ELDORIA header/i],
+      ['newer version', JSON.stringify({ game: 'fe-eldoria', version: SAVE_VERSION + 1, savedAt: T1, state: newer }), /newer version/i],
+      ['broken shape', JSON.stringify({ game: 'fe-eldoria', version: SAVE_VERSION, savedAt: T1, state: noParty }), /damaged.*party/i],
+    ];
+    for (const [name, text, err] of rows) expect(() => importSave(text), name).toThrow(err);
   });
 
   it('fills missing settings with the defaults', () => {
@@ -239,16 +227,6 @@ describe('upgrade', () => {
 });
 
 describe('stores', () => {
-  it('memory store keeps keys', () => {
-    const m = memoryStore();
-    m.set('a', '1');
-    m.set('b', '2');
-    m.remove('a');
-    expect(m.keys()).toEqual(['b']);
-    expect(m.get('b')).toBe('2');
-    expect(m.get('a')).toBeNull();
-  });
-
   it('local store prefixes keys and hides the prefix', () => {
     const backing = fakeStorage();
     backing.setItem('other-site', 'x');

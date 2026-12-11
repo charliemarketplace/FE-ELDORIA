@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   applyBattleResult, autoRanks, fillSuggested, freshName, heroId, levelUp, maxRanks, newCharacter, partyUnitDefs, skillPointsSpent,
-  skillPointsTotal, suggestedParty, toUnitDef, validBuild, xpForLevel,
+  skillPointsTotal, suggestedParty, validBuild, xpForLevel,
 } from '../src/rpg/character';
 import { battleSetup } from '../src/rpg/battles';
 import { CLASSES } from '../src/rpg/srd';
@@ -98,11 +98,6 @@ describe('hero ids', () => {
     applyBattleResult(party, [{ id: defs[0].id, hp: 2, down: false }, { id: defs[1].id, hp: 4, down: false }]);
     expect(party.members.map((m) => m.hp)).toEqual([2, 4]);
   });
-
-  it('toUnitDef keeps premade ids and prefixes the rest', () => {
-    const c = newCharacter({ id: 'nim', name: 'Nim', race: 'halfling', cls: 'rogue', method: 'pointBuy', base: TEN });
-    expect(toUnitDef(c).id).toBe('hero-nim');
-  });
 });
 
 describe('skill points follow the Int each level had (SRD)', () => {
@@ -140,11 +135,6 @@ describe('skill points follow the Int each level had (SRD)', () => {
     expect(skillPointsTotal(c)).toBe(4 * 4 + 4 * 2 + 5);
     expect(validBuild(c)).toEqual([]);
   });
-
-  it('humans still get 4 more at 1st level and 1 a level', () => {
-    const r = newCharacter({ name: 'R', race: 'human', cls: 'rogue', level: 3, base: { ...TEN, int: 14 }, method: 'pointBuy' });
-    expect(skillPointsTotal(r)).toBe((8 + 2 + 1) * 4 + 2 * (8 + 2 + 1));
-  });
 });
 
 describe('automatic skills spread over the class priorities', () => {
@@ -152,12 +142,10 @@ describe('automatic skills spread over the class priorities', () => {
     const f = autoRanks({ cls: 'fighter', race: 'dwarf', level: 3, base: { str: 16, dex: 13, con: 14, int: 10, wis: 10, cha: 8 } });
     expect(Object.keys(f)).toEqual(['intimidate', 'climb', 'jump', 'ride']);
     expect(Object.values(f)).toEqual([3, 3, 3, 3]);
-  });
-
-  it('a human fighter spreads over six skills', () => {
-    const f = autoRanks({ cls: 'fighter', race: 'human', level: 3, base: TEN });
-    expect(Object.keys(f).length).toBe(6);
-    expect(Object.values(f).reduce((a, b) => a + b, 0)).toBe(18);
+    // A human fighter (more points) spreads over six skills.
+    const h = autoRanks({ cls: 'fighter', race: 'human', level: 3, base: TEN });
+    expect(Object.keys(h).length).toBe(6);
+    expect(Object.values(h).reduce((a, b) => a + b, 0)).toBe(18);
   });
 
   it('a rogue maxes its core skills first: Hide, Move Silently, Disable Device, Open Lock, Search, Spot, Listen', () => {

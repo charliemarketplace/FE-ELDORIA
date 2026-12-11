@@ -1,5 +1,5 @@
 import { existsSync, readdirSync } from 'node:fs';
-import { defineConfig } from 'vitest/config';
+import { configDefaults, defineConfig } from 'vitest/config';
 
 // Character art is not committed (it comes from the private campaign repo). List what this build
 // has, so the game loads only art that exists and logs no errors for the rest.
@@ -13,5 +13,9 @@ export default defineConfig({
   base: './',
   define: { __ART_FILES__: JSON.stringify(artFiles), __SPRITE_FILES__: JSON.stringify(spriteFiles) },
   build: { outDir: 'dist', chunkSizeWarningLimit: 2000 },
-  test: { include: ['tests/**/*.test.ts'] },
+  // Win-rate runs (many seeded auto-battles) live in tests/*.balance.test.ts and stay out of the default run.
+  // `npm run test:balance` runs only them; CI runs them when rules, roster or battle data change, and on main.
+  test: process.env.BALANCE
+    ? { include: ['tests/**/*.balance.test.ts'] }
+    : { include: ['tests/**/*.test.ts'], exclude: [...configDefaults.exclude, 'tests/**/*.balance.test.ts'] },
 });

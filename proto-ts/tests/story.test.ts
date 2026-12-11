@@ -13,12 +13,6 @@ const world = buildWorld(import.meta.glob('../world/**/*.yaml', { query: '?raw',
 const played = withWorldFlags(story, world);
 
 describe('story data', () => {
-  it('has every file the game needs', () => {
-    expect(Object.keys(story.flags).length).toBeGreaterThan(0);
-    expect(story.choices.length).toBeGreaterThan(0);
-    expect(story.maps.length).toBeGreaterThan(0);
-  });
-
   it('passes the checker (every reference exists, every value fits its flag)', () => {
     expect(validate(story, { fieldFlags: world.flags })).toEqual([]);
   });

@@ -1,22 +1,75 @@
 name: TypeScript game (proto-ts)
 
-# Type check, unit tests and build for the TypeScript game in proto-ts/,
-# then the browser scripts (phone and desktop smoke run, new-game opening, market duel,
-# reload during the duel, story to the end screen, the main route walked by
-# real taps and keys) in headless Chromium.
+# Type check, unit tests and build for the TypeScript game in proto-ts/, then the browser
+# scripts in headless Chromium, each in its own job so they run side by side.
+#
+# What runs depends on what changed (the "changes" job reads the changed files):
+# - Pull request that touches no file under proto-ts/ (or only *.md there): nothing but the result job.
+# - Unit tests and type check: any other change under proto-ts/.
+# - Build and browser scripts: changes to game code, story or world data, assets, build config
+#   or the scripts themselves. A change to tests/ alone does not run them.
+# - Desktop walk on a pull request: only when input, screen, field or rules code changes.
+# - Win-rate runs (tests/*.balance.test.ts): only when rules, roster, battle or arena code changes.
+# Push to main and a manual run (workflow_dispatch) run everything at Normal battle speed.
+# Pull requests play fights at Instant battle speed (BATTLE_SPEED, see scripts/browser-ci.mjs).
+#
+# The "proto-ts result" job always runs and fails if any job that ran failed, so it can be the
+# one required check for this workflow.
 
 on:
   push:
+    branches: [main]
     paths:
       - 'proto-ts/**'
       - '.github/workflows/proto-ts.yml'
   pull_request:
-    paths:
-      - 'proto-ts/**'
-      - '.github/workflows/proto-ts.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: proto-ts-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      unit: ${{ steps.pick.outputs.unit }}
+      browser: ${{ steps.pick.outputs.browser }}
+      desktop: ${{ steps.pick.outputs.desktop }}
+      balance: ${{ steps.pick.outputs.balance }}
+      speed: ${{ steps.pick.outputs.speed }}
+    steps:
+      - name: Pick the checks this change needs
+        id: pick
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          if [ "$EVENT" != "pull_request" ]; then
+            echo "Full run ($EVENT)."
+            { echo unit=true; echo browser=true; echo desktop=true; echo balance=true; echo speed=normal; } >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          gh api "repos/$REPO/pulls/$PR/files?per_page=100" --paginate --jq '.[].filename' > files.txt
+          echo "Changed files:"; cat files.txt
+          has() { grep -Eq "$1" files.txt && echo true || echo false; }
+          WF='^\.github/workflows/proto-ts\.yml$'
+          unit=$(grep -E '^proto-ts/' files.txt | grep -Ev '\.md$' | grep -q . && echo true || echo false)
+          [ "$(has "$WF")" = true ] && unit=true
+          browser=$(has "$WF|^proto-ts/(src|story|world|public)/|^proto-ts/(index\.html|vite\.config\.ts|tsconfig\.json|package(-lock)?\.json)$|^proto-ts/scripts/browser-")
+          desktop=$(has "$WF|^proto-ts/src/(game|ui|world|rules)/|^proto-ts/src/main\.ts$|^proto-ts/(index\.html|vite\.config\.ts|package(-lock)?\.json)$|^proto-ts/public/|^proto-ts/scripts/browser-(walk|ci)\.mjs$")
+          balance=$(has "$WF|^proto-ts/src/(rules|data)/|^proto-ts/src/rpg/(battles|arenas|character|srd|items)\.ts$|^proto-ts/tests/.*\.balance\.test\.ts$|^proto-ts/vite\.config\.ts$")
+          [ "$browser" = true ] || desktop=false
+          { echo "unit=$unit"; echo "browser=$browser"; echo "desktop=$desktop"; echo "balance=$balance"; echo speed=instant; } | tee -a "$GITHUB_OUTPUT"
+
   checks:
+    needs: changes
+    if: needs.changes.outputs.unit == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -43,10 +96,16 @@ jobs:
       - name: Unit tests
         run: npx vitest run
 
+      - name: Win-rate runs (rules, roster or battle data changed)
+        if: needs.changes.outputs.balance == 'true'
+        run: npm run test:balance
+
       - name: Build
+        if: needs.changes.outputs.browser == 'true'
         run: npx vite build
 
       - name: Upload build
+        if: needs.changes.outputs.browser == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: proto-ts-dist
@@ -54,17 +113,56 @@ jobs:
           retention-days: 7
 
   browser:
-    needs: checks
+    needs: [changes, checks]
+    if: needs.changes.outputs.browser == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: smoke, opening and reload
+            slug: smoke
+            desktop: false
+            run: |
+              node scripts/browser-smoke.mjs http://localhost:4173/ shots
+              node scripts/browser-prologue.mjs http://localhost:4173/ shots/prologue
+              node scripts/browser-duel-reload.mjs shots/reload http://localhost:4173/
+          - name: story to the end screen
+            slug: story-end
+            desktop: false
+            run: node scripts/browser-story-end.mjs http://localhost:4173/ shots/story
+          - name: owl egg quest and camp talk
+            slug: owl-camp
+            desktop: false
+            run: node scripts/browser-owl-camp.mjs http://localhost:4173/ shots/owl
+          - name: walk by real input (phone)
+            slug: walk-phone
+            desktop: false
+            run: WALK_ONLY=phone node scripts/browser-walk.mjs http://localhost:4173/ shots/walk
+          - name: walk by real input (desktop)
+            slug: walk-desktop
+            desktop: true
+            run: WALK_ONLY=desktop node scripts/browser-walk.mjs http://localhost:4173/ shots/walk
+    name: browser (${{ matrix.name }})
     defaults:
       run:
         working-directory: proto-ts
+    env:
+      BATTLE_SPEED: ${{ needs.changes.outputs.speed }}
+      GO: ${{ !matrix.desktop || needs.changes.outputs.desktop == 'true' }}
     steps:
+      - name: Skip (the phone walk covers the route for this change)
+        if: env.GO != 'true'
+        working-directory: .
+        run: echo "No input, screen, field or rules change, so the desktop walk waits for the main run."
+
       - name: Checkout
+        if: env.GO == 'true'
         uses: actions/checkout@v4
 
       - name: Set up Node
+        if: env.GO == 'true'
         uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -72,62 +170,52 @@ jobs:
           cache-dependency-path: proto-ts/package-lock.json
 
       - name: Install
+        if: env.GO == 'true'
         run: npm ci --no-audit --no-fund
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
 
       - name: Install Chromium for Playwright
+        if: env.GO == 'true'
         run: npx playwright install --with-deps chromium
 
       - name: Download build
+        if: env.GO == 'true'
         uses: actions/download-artifact@v4
         with:
           name: proto-ts-dist
           path: proto-ts/dist
 
       - name: Start preview server
+        if: env.GO == 'true'
         run: |
           npx vite preview --port 4173 --strictPort > /tmp/preview.log 2>&1 &
           for i in $(seq 1 30); do curl -sf http://localhost:4173/ > /dev/null && exit 0; sleep 1; done
           cat /tmp/preview.log; exit 1
 
-      - name: Smoke run (phone and desktop)
-        run: node scripts/browser-smoke.mjs http://localhost:4173/ shots
-
-      - name: New-game opening (figures, training, classes)
-        run: node scripts/browser-prologue.mjs http://localhost:4173/ shots/prologue
-
-      - name: Market duel
-        run: node scripts/browser-duel.mjs shots http://localhost:4173/
-
-      - name: Reload during the duel
-        run: node scripts/browser-duel-reload.mjs shots/reload http://localhost:4173/
-
-      - name: Story to the end screen
-        run: node scripts/browser-story-end.mjs http://localhost:4173/ shots/story
-
-      - name: Owl egg quest and camp talk
-        run: node scripts/browser-owl-camp.mjs http://localhost:4173/ shots/owl
+      - name: Run ${{ matrix.name }}
+        if: env.GO == 'true'
         timeout-minutes: 10
-
-      # One screen size per step: the two side by side were too slow on the CI runner.
-      - name: Walk the main route by real input (phone)
-        run: node scripts/browser-walk.mjs http://localhost:4173/ shots/walk
-        timeout-minutes: 10
-        env:
-          WALK_ONLY: phone
-
-      - name: Walk the main route by real input (desktop)
-        if: success() || failure()
-        run: node scripts/browser-walk.mjs http://localhost:4173/ shots/walk
-        timeout-minutes: 10
-        env:
-          WALK_ONLY: desktop
+        run: ${{ matrix.run }}
 
       - name: Upload screenshots
-        if: always()
+        if: always() && env.GO == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: proto-ts-screenshots
+          name: proto-ts-screenshots-${{ matrix.slug }}
           path: proto-ts/shots
           retention-days: 7
+          if-no-files-found: ignore
+
+  result:
+    name: proto-ts result
+    if: always()
+    needs: [changes, checks, browser]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fail if any job that ran failed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Job results: $RESULTS"
+          case " $RESULTS " in *" failure "*|*" cancelled "*) exit 1 ;; esac

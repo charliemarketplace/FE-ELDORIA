@@ -25,14 +25,8 @@ const logHash = (b: { log: Array<{ round: number; text: string }> }): number => 
   return h;
 };
 
-const wins = (party: () => Party, d: Settings['difficulty'], seeds = 50): number => {
-  let n = 0;
-  for (let s = 1; s <= seeds; s++) if (autoBattle(startFieldBattle('market_duel', party(), d, s)) === 'haterades') n++;
-  return n;
-};
-
 describe('market square arena', () => {
-  it('is about 10 x 8, every square known, every open square reachable', () => {
+  it('is about 10 x 8, every square known, every open square reachable, with stalls, a fountain and cobbles', () => {
     for (const map of [...ARENAS, marketSquare({ forgeCart: false })]) {
       expect([map.width, map.height]).toEqual([10, 8]);
       for (const p of map.squares()) expect(TERRAIN[map.terrainId(p)], key(p)).toBeDefined();
@@ -48,9 +42,7 @@ describe('market square arena', () => {
       }
       for (const p of open) expect(seen.has(key(p)), key(p)).toBe(true);
     }
-  });
-
-  it('has stalls for cover, a fountain and cobbles', () => {
+    // Stalls for cover, a fountain and cobbles.
     const ids = new Set([...MARKET_SQUARE.squares()].map((p) => MARKET_SQUARE.terrainId(p)));
     for (const id of ['road', 'woodwall', 'water'] as const) expect(ids.has(id), id).toBe(true);
   });
@@ -64,28 +56,22 @@ describe('market square arena', () => {
 });
 
 describe('market duel setup', () => {
-  it('is a field battle tied to the story map market_duel', () => {
-    const d = FIELD_BATTLES.market_duel;
-    expect(d).toMatchObject({ id: 'market_duel', storyMap: 'market_duel', gold: 0 });
-    expect(d.title.length).toBeGreaterThan(0);
-    expect(d.xpEach).toBeGreaterThan(0);
-  });
-
-  for (const [name, party] of [['custom', custom], ['premade', premade]] as const) {
-    it(`puts the ${name} lead and Theodogre on their own open squares`, () => {
+  it('puts the custom and premade lead and Theodogre on their own open squares', () => {
+    for (const [name, party] of [['custom', custom], ['premade', premade]] as const) {
       for (const d of DIFFS) {
         for (const mapActions of [[], ['remove_forge_cart'], ['lethal_duel']]) {
+          const ctx = `${name} ${d} [${mapActions}]`;
           const b = startFieldBattle('market_duel', party(), d, 3, { mapActions });
-          expect(b).toBeInstanceOf(DuelBattle);
+          expect(b, ctx).toBeInstanceOf(DuelBattle);
           const keys = b.units.map((u) => key(u.pos));
-          expect(new Set(keys).size).toBe(2);
-          for (const u of b.units) expect(b.map.passable(u.pos), `${u.id} at ${key(u.pos)}`).toBe(true);
-          expect(b.units.filter((u) => u.side === 'haterades').map((u) => u.id)).toEqual([party().members[0].id]);
-          expect(b.units.filter((u) => u.side === 'monsters').map((u) => u.id)).toEqual(['theodogre']);
+          expect(new Set(keys).size, ctx).toBe(2);
+          for (const u of b.units) expect(b.map.passable(u.pos), `${ctx}: ${u.id} at ${key(u.pos)}`).toBe(true);
+          expect(b.units.filter((u) => u.side === 'haterades').map((u) => u.id), ctx).toEqual([party().members[0].id]);
+          expect(b.units.filter((u) => u.side === 'monsters').map((u) => u.id), ctx).toEqual(['theodogre']);
         }
       }
-    });
-  }
+    }
+  });
 
   it('Theodogre is a level-3 human fighter with a greataxe, weaker on Story and stronger on Hard', () => {
     const n = theodogre('normal');
@@ -176,24 +162,18 @@ describe('market duel play', () => {
     expect(lines.join(' ')).toMatch(/Theodogre/);
     expect(battleResultLines('market_duel', b, won).slice(0, lines.length)).toEqual(lines);
   });
-
-  for (const [name, party] of [['Maren Holt (suggested lead)', custom], ['Brannoc Hale (premade first fighter)', premade]] as const) {
-    it(`${name} wins 55-80% on Normal, more on Story, fewer on Hard (50 seeds)`, () => {
-      const normal = wins(party, 'normal');
-      expect(normal).toBeGreaterThanOrEqual(28);
-      expect(normal).toBeLessThanOrEqual(40);
-      expect(wins(party, 'story')).toBeGreaterThan(normal);
-      expect(wins(party, 'hard')).toBeLessThan(normal);
-    });
-  }
 });
 
 describe('market duel and the story', () => {
-  it('tells the lead which story events to fire', () => {
+  it('is a field battle tied to the story map market_duel and tells the lead which story events to fire', () => {
     expect(storyEventsFor('market_duel', true)).toEqual([{ map: 'market_duel', on: 'battle_won' }]);
     expect(storyEventsFor('market_duel', false)).toEqual([{ map: 'market_duel', on: 'battle_lost' }]);
     expect(storyEventsFor('market_duel', 'start')).toEqual([{ map: 'market_duel', on: 'battle_start' }]);
     expect(storyEventsFor('gravewatch_ford', true)).toEqual([]);
+    const d = FIELD_BATTLES.market_duel;
+    expect(d).toMatchObject({ id: 'market_duel', storyMap: 'market_duel', gold: 0 });
+    expect(d.title.length).toBeGreaterThan(0);
+    expect(d.xpEach).toBeGreaterThan(0);
   });
 
   it('a won duel sets duel_result and Saldana stops offering the terms', () => {

@@ -9,6 +9,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
+    "test:balance": "BALANCE=1 vitest run",
     "typecheck": "tsc --noEmit",
     "screenshots": "node scripts/screenshots.mjs",
     "story:check": "vitest run tests/story.test.ts"

@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 // Round 2 fixes: the stat change before equipping, and undo for a purchase.
 import { describe, expect, it } from 'vitest';
-import { suggestedParty } from '../src/rpg/character';
+import { derive, suggestedParty } from '../src/rpg/character';
 import { Session, newGameState } from '../src/rpg/session';
 import { buy, equip, equipChanges, formatChange, undoBuy, VERAS_STALL } from '../src/rpg/shop';
 import type { Party } from '../src/rpg/types';
@@ -56,6 +56,10 @@ describe('stat change before equipping', () => {
     buy(s, 'padded', VERAS_STALL);
     equip(s, maren.id, 'padded');
     expect(ch.find((c) => c.stat === 'AC')!.after).toBe(14);
+    // The preview must equal the sheet after the real equip, not only the expected number.
+    const sheet = derive(s.state.party.members[0]);
+    expect(sheet.ac.total).toBe(ch.find((c) => c.stat === 'AC')!.after);
+    expect(sheet.speed).toBe(ch.find((c) => c.stat === 'Speed')!.after);
   });
 });
 

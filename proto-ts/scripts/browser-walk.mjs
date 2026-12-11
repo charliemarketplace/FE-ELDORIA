@@ -8,6 +8,7 @@
 // Each battle's seed, commands and log are written to <outdir>/walk-<size>-<battle>-log.txt to compare runs.
 // Usage: node scripts/browser-walk.mjs <url> <outdir>   (CHROMIUM_PATH optional, as in the other scripts)
 import { chromium } from 'playwright';
+import { prepareContext } from './browser-ci.mjs';
 import fs from 'node:fs';
 const [url = 'http://localhost:4173/', out = 'shots/walk'] = process.argv.slice(2);
 fs.mkdirSync(out, { recursive: true });
@@ -54,6 +55,7 @@ function bfs(st, goals) {
 
 async function run(sz) {
   const ctx = await browser.newContext({ viewport: { width: sz.w, height: sz.h }, isMobile: sz.mobile, hasTouch: sz.mobile, deviceScaleFactor: sz.mobile ? 2 : 1 });
+  await prepareContext(ctx);
   const page = await ctx.newPage();
   const cdp = sz.mobile ? await ctx.newCDPSession(page) : null;
   const errs = [];
