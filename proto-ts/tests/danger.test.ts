@@ -24,6 +24,11 @@ describe('danger area of a foe', () => {
     const d = b.dangerFrom(b.unit('g'));
     for (const k of d) expect(Number(k.split(',')[0])).toBeLessThan(4);
     expect(d.has(key(at(3, 1)))).toBe(true);
+    // Nor across a wall corner: a stuck ghoul cannot strike round the corner of the wall beside it.
+    const c = rigged(['...', '.#.', '...'], [{ def: brannoc, pos: at(2, 2) }, { def: ghoul, pos: at(0, 1) }]);
+    c.unit('g').stuck = true;
+    const dc = c.dangerFrom(c.unit('g'));
+    expect([dc.has(key(at(0, 0))), dc.has(key(at(1, 0)))]).toEqual([true, false]);
   });
 
   it('a downed or paralyzed foe is no danger', () => {

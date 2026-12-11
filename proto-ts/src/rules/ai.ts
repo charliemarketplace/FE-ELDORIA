@@ -1,6 +1,6 @@
 import { Battle } from './battle';
 import { adjacent, DIRS, distanceSquares, key, Pos, Reach, samePos } from './grid';
-import { Attack, Unit } from './units';
+import { Attack, SpellId, Unit } from './units';
 
 /**
  * Simple deterministic tactics for one creature's turn, issued as commands.
@@ -16,7 +16,7 @@ export function takeAiTurn(b: Battle): void {
     // Stuck in a web: attack a foe in reach, else try to break loose.
     const melee = u.attacks.findIndex((a) => a.mode === 'melee');
     const t = melee >= 0 ? pickTarget(b, u, foesOf(b, u).filter((f) => b.canAttack(u, f, u.attacks[melee])), u.attacks[melee]) : undefined;
-    if (t) b.exec({ t: 'attack', target: t.id, weapon: melee, full: b.fullAttackHelps(u, u.attacks[melee]) });
+    if (t) attack(b, u, t, melee, b.fullAttackHelps(u, u.attacks[melee]));
     else if (b.canFullAttack(u)) b.exec({ t: 'breakFree' });
     b.exec({ t: 'end' });
     return;
@@ -36,6 +36,15 @@ export function takeAiTurn(b: Battle): void {
 
 const foesOf = (b: Battle, u: Unit): Unit[] => b.foesOf(u);
 
+/** Every AI attack: Power Attack for the points that give the most damage on average (SRD feat, D-228). */
+function attack(b: Battle, u: Unit, t: Unit, weapon: number, full: boolean): void {
+  const power = b.bestPower(u, t, u.attacks[weapon], full);
+  b.exec({ t: 'attack', target: t.id, weapon, full, ...(power > 0 ? { power } : {}) });
+}
+
+/** Cast defensively when a foe threatens the caster and the Concentration check keeps the spell at least half the time (D-229). */
+const castsDefensively = (b: Battle, u: Unit, id: SpellId): boolean => b.provokersHere(u).length > 0 && b.defensiveCast(u, id).pct >= 50;
+
 /** A guard (the mummy) stays put until a foe comes close or something hurts it. */
 const holdsGround = (b: Battle, u: Unit): boolean =>
   u.guardsWithin !== undefined && u.hp === u.maxHp && !foesOf(b, u).some((f) => distanceSquares(f.pos, u.pos) <= u.guardsWithin!);
@@ -46,7 +55,7 @@ function attackInReach(b: Battle, u: Unit): void {
   if (melee < 0) return;
   const a = u.attacks[melee];
   const t = pickTarget(b, u, foesOf(b, u).filter((f) => b.canAttack(u, f, a)), a);
-  if (t) b.exec({ t: 'attack', target: t.id, weapon: melee, full: b.canFullAttack(u) && b.fullAttackHelps(u, a) });
+  if (t) attack(b, u, t, melee, b.canFullAttack(u) && b.fullAttackHelps(u, a));
 }
 const engagedAt = (b: Battle, u: Unit, p: Pos): boolean => foesOf(b, u).some((f) => adjacent(f.pos, p));
 
@@ -68,7 +77,7 @@ function castSpell(b: Battle, u: Unit): boolean {
     if (best) {
       stepOutOfReach(b, u);
       if (!b.spellArea(u, id, best.at)) return false;
-      b.exec({ t: 'cast', spell: id, at: best.at });
+      b.exec({ t: 'cast', spell: id, at: best.at, defensive: castsDefensively(b, u, id) });
       return true;
     }
   }
@@ -76,7 +85,7 @@ function castSpell(b: Battle, u: Unit): boolean {
     stepOutOfReach(b, u);
     const t = [...foes].sort((x, y) => x.hp - y.hp || x.id.localeCompare(y.id)).find((f) => b.spellArea(u, 'magicMissile', f.pos));
     if (t) {
-      b.exec({ t: 'cast', spell: 'magicMissile', at: t.pos });
+      b.exec({ t: 'cast', spell: 'magicMissile', at: t.pos, defensive: castsDefensively(b, u, 'magicMissile') });
       return true;
     }
   }
@@ -125,7 +134,7 @@ function fight(b: Battle, u: Unit): void {
     const a = u.attacks[melee];
     const t = pickTarget(b, u, foes.filter((f) => b.canAttack(u, f, a)), a);
     if (t) {
-      b.exec({ t: 'attack', target: t.id, weapon: melee, full: b.canFullAttack(u) && b.fullAttackHelps(u, a) });
+      attack(b, u, t, melee, b.canFullAttack(u) && b.fullAttackHelps(u, a));
       return;
     }
   }
@@ -147,7 +156,7 @@ function fight(b: Battle, u: Unit): void {
       if (u.down || u.paralyzedRounds > 0) return;
       const a = u.attacks[melee];
       const t = pickTarget(b, u, foesOf(b, u).filter((f) => b.canAttack(u, f, a)), a);
-      if (t && b.canStandard(u)) b.exec({ t: 'attack', target: t.id, weapon: melee, full: false });
+      if (t && b.canStandard(u)) attack(b, u, t, melee, false);
       return;
     }
   }
@@ -179,7 +188,7 @@ function fight(b: Battle, u: Unit): void {
       if (melee >= 0 && b.canStandard(u)) {
         const a = u.attacks[melee];
         const t = pickTarget(b, u, foesOf(b, u).filter((f) => b.canAttack(u, f, a)), a);
-        if (t) b.exec({ t: 'attack', target: t.id, weapon: melee, full: false });
+        if (t) attack(b, u, t, melee, false);
       }
       return;
     }
@@ -264,7 +273,7 @@ function shoot(b: Battle, u: Unit, ranged: Array<{ a: Attack; i: number }>): boo
   for (const { a, i } of ranged) {
     const t = pickTarget(b, u, foesOf(b, u).filter((f) => b.canAttack(u, f, a)), a);
     if (!t) continue;
-    b.exec({ t: 'attack', target: t.id, weapon: i, full: b.canFullAttack(u) && b.fullAttackHelps(u, a) });
+    attack(b, u, t, i, b.canFullAttack(u) && b.fullAttackHelps(u, a));
     return true;
   }
   return false;

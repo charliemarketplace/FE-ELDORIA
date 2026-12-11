@@ -6,6 +6,7 @@ import { MAP_ACTIONS, QUEST_STATUSES, type Condition, type Effect, type FlagDef,
 import { key, legendOf, parseField, reachable, walkable } from './field';
 import { KNOWN, OBJECT_KINDS, TERRAINS, type DialogueCondition, type DialogueTree, type Pos, type World } from './types';
 import { TEXT_VARS } from './dialogue';
+import { SKILLS } from '../rpg/srd';
 
 export { KNOWN };
 
@@ -249,6 +250,13 @@ export function validateWorld(world: World, story: Story, known: typeof KNOWN = 
         checkCond(ow, o.when, tree);
         checkEffects(ow, o.effects);
         checkOpens(ow, o.opens);
+        // The player reads the skill and DC in the option text: they must match the check it rolls.
+        for (const e of o.effects ?? []) {
+          if (!('check' in e)) continue;
+          const sk = SKILLS[e.check.skill];
+          if (!sk) err(ow, `check uses unknown skill "${e.check.skill}"`);
+          else if (!o.text?.includes(`(${sk.name} check, DC ${e.check.dc})`)) err(ow, `text must say "(${sk.name} check, DC ${e.check.dc})", the check it rolls`);
+        }
         if (o.standing !== undefined && !Number.isInteger(o.standing)) err(ow, 'standing needs a whole number');
       });
       for (const g of gotos(n)) if (!nodeIds.has(g)) err(w, `goto unknown node "${g}"`);

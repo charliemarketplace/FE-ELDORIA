@@ -4,7 +4,7 @@ import { bonus, stack, total } from '../src/rules/bonus';
 import { parseCrit, parseDice, rollDice } from '../src/rules/dice';
 import { distanceFeet, GridMap, hasCover, key, lineOfSight, reachable } from '../src/rules/grid';
 import { Rng } from '../src/rules/rng';
-import { aooLines, at, beetle, beetle2, brannoc, ghoul, ilsabet, OPEN, pell, rigged, tamsin, turnOf, wren } from './helpers';
+import { aooLines, at, beetle, beetle2, brannoc, ghoul, gorza, ilsabet, OPEN, pell, rigged, tamsin, turnOf, wren } from './helpers';
 
 describe('seeded dice', () => {
   it('given the same seed, when rolling, then the rolls repeat', () => {
@@ -270,12 +270,15 @@ describe('attacks of opportunity', () => {
     expect(b.provokersAt(b.unit('brannoc'), at(0, 0))).toEqual([]);
   });
 
-  it('given no Combat Reflexes, then a foe makes only one attack of opportunity a round', () => {
-    const b = rigged(OPEN, [{ def: brannoc, pos: at(1, 1) }, { def: beetle, pos: at(2, 1) }, { def: wren, pos: at(1, 2) }], [5]);
-    expect(b.provokersAt(b.unit('wren'), at(1, 2))).toEqual(['b']);
-    b.exec({ t: 'move', to: at(0, 4) });
-    expect(b.unit('b').aooUsed).toBe(1);
-    expect(b.provokersAt(b.unit('wren'), at(1, 2))).toEqual([]);
+  it('a foe makes one attack of opportunity a round; Combat Reflexes adds one per point of Dex bonus', () => {
+    const afterOne = (def: typeof beetle) => {
+      const b = rigged(OPEN, [{ def: brannoc, pos: at(1, 1) }, { def, pos: at(2, 1) }, { def: wren, pos: at(1, 2) }], [5]);
+      b.exec({ t: 'move', to: at(0, 4) });
+      expect(b.unit('b').aooUsed).toBe(1);
+      return b.provokersAt(b.unit('wren'), at(1, 2));
+    };
+    expect(afterOne(beetle)).toEqual([]);
+    expect(afterOne({ ...beetle, feats: ['Combat Reflexes'], dexMod: 1 })).toEqual(['b']);
   });
 });
 
@@ -431,6 +434,9 @@ describe('attack rolls', () => {
     expect(far.map((m) => m.label)).not.toContain('Point Blank Shot');
     const near = rigged(row, [{ def: wren, pos: at(0, 0) }, { def: beetle, pos: at(5, 0) }]);
     expect(near.attackBonuses(near.unit('wren'), near.unit('b'), near.unit('wren').attacks[0])).toContainEqual(expect.objectContaining({ label: 'Point Blank Shot', value: 1 }));
+    // Point Blank Shot damage: +1 within 30 ft. (6 squares), none beyond.
+    const minDmg = (x: number) => { const r = rigged(row, [{ def: wren, pos: at(0, 0) }, { def: beetle, pos: at(x, 0) }]); return r.forecast(r.unit('wren'), r.unit('b'), r.unit('wren').attacks[0], false).min; };
+    expect(minDmg(6) - minDmg(7)).toBe(1);
   });
 
   it('given Cleave, when Brannoc drops a beetle, then he swings at the next one', () => {
@@ -439,6 +445,43 @@ describe('attack rolls', () => {
     b.exec({ t: 'attack', target: 'b', weapon: 0, full: false });
     expect([b.unit('b').down, b.unit('b2').down]).toEqual([true, true]);
     expect(b.log.some((l) => l.text.includes('Longsword (Cleave)'))).toBe(true);
+  });
+});
+
+describe('Power Attack (D-228)', () => {
+  it('takes up to the base attack bonus off the roll and adds it to damage, twice with a two-handed weapon', () => {
+    const b = rigged(OPEN, [{ def: gorza, pos: at(0, 0) }, { def: brannoc, pos: at(1, 0) }, { def: beetle, pos: at(0, 1) }]);
+    const f = (id: string, p: number) => b.forecast(b.unit(id), b.unit('b'), b.unit(id).attacks[0], false, p);
+    expect([f('gorza', 2).bonus - f('gorza', 0).bonus, f('gorza', 2).max - f('gorza', 0).max]).toEqual([-2, 4]); // greataxe
+    expect([f('brannoc', 2).bonus - f('brannoc', 0).bonus, f('brannoc', 2).max - f('brannoc', 0).max]).toEqual([-2, 2]); // longsword
+    expect(b.powerAttackMax(b.unit('gorza'), b.unit('gorza').attacks[0])).toBe(3);
+    expect(b.powerAttackMax(b.unit('gorza'), b.unit('gorza').attacks[1])).toBe(0); // javelin: melee only
+    expect(b.powerAttackMax(b.unit('b'), b.unit('b').attacks[0])).toBe(0); // no feat
+    expect(() => b.exec({ t: 'attack', target: 'b', weapon: 0, full: false, power: 4 })).toThrow(/Power Attack/);
+  });
+
+  it('picks the trade with the most average damage: points against a soft foe, none against a hard one', () => {
+    const b = rigged(OPEN, [{ def: gorza, pos: at(0, 0) }, { def: beetle, pos: at(1, 0) }, { def: { ...beetle2, ac: 26 }, pos: at(0, 1) }]);
+    const g = b.unit('gorza');
+    expect(b.bestPower(g, b.unit('b'), g.attacks[0], false)).toBeGreaterThan(0);
+    expect(b.bestPower(g, b.unit('b2'), g.attacks[0], false)).toBe(0);
+  });
+});
+
+describe('casting defensively and Combat Casting (D-229)', () => {
+  it('provokes nothing, rolls Concentration against DC 15 + spell level, and Combat Casting adds +4', () => {
+    const cast = (d20: number, def = ilsabet) => {
+      const b = rigged(OPEN, [{ def, pos: at(0, 0) }, { def: ghoul, pos: at(1, 0) }], [d20]);
+      b.exec({ t: 'cast', spell: 'magicMissile', at: at(1, 0), defensive: true });
+      return b;
+    };
+    const kept = cast(5); // 5 + 7 Concentration + 4 Combat Casting = 16 vs DC 16
+    expect(aooLines(kept)).toEqual([]);
+    expect(kept.log.filter((l) => l.text.includes('force (Magic Missile)'))).toHaveLength(2);
+    const plain = cast(5, { ...ilsabet, feats: ilsabet.feats.filter((f) => f !== 'Combat Casting') }); // 12 vs DC 16
+    expect(plain.log.some((l) => l.text.includes('the spell is lost'))).toBe(true);
+    expect(plain.unit('ilsabet').spells![0].uses).toBe(5);
+    expect(aooLines(plain)).toEqual([]);
   });
 });
 

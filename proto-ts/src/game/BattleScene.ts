@@ -101,6 +101,8 @@ export class BattleScene extends Phaser.Scene {
   private steps: Pos[] = [];
   private withdraws = new Map<string, Reach>();
   private weapon = new Map<string, number>();
+  /** Heroes whose Weapon button is on the Power Attack choice (D-228). */
+  private powerOn = new Set<string>();
   private spellPick = new Map<string, number>();
   private fullAttack = true;
   /** Off by default: moves take the shortest route and only warn about attacks of opportunity. */
@@ -718,7 +720,9 @@ export class BattleScene extends Phaser.Scene {
     this.setButton('move', !!hero && b.canMove(hero), undefined, this.mode === 'move');
     this.setButton('step', !!hero && b.canStep(hero), undefined, this.mode === 'step');
     this.setButton('withdraw', !!hero && b.canWithdraw(hero), undefined, this.mode === 'withdraw');
-    this.setButton('weapon', !!hero && hero.attacks.length > 1, a ? `${short(a.name)} ▸` : 'Weapon');
+    const pa = !!hero && !!a && this.powerOn.has(hero.id) && b.powerAttackMax(hero, a) > 0;
+    const choices = hero ? hero.attacks.reduce((n, x) => n + (b.powerAttackMax(hero, x) > 0 ? 2 : 1), 0) : 0;
+    this.setButton('weapon', choices > 1, a ? `${short(a.name)}${pa ? ': Power' : ''} ▸` : 'Weapon', pa);
     const fullOk = !!hero && !!a && b.canFullAttack(hero) && b.fullAttackHelps(hero, a);
     this.setButton('full', fullOk, `Full attack: ${fullOk && this.fullAttack ? 'on' : 'off'}`, fullOk && this.fullAttack);
     const sp = spell && hero ? hero.spells!.find((s) => s.id === spell)! : undefined;
@@ -781,7 +785,8 @@ export class BattleScene extends Phaser.Scene {
     if (!pl) return false;
     if ('path' in pl) return pl.provokers.length > 0;
     if (pl.kind === 'attack') return this.selectedAttack(u).mode !== 'melee' && b.provokersHere(u).length > 0;
-    if (pl.kind === 'cast' || pl.kind === 'throw' || pl.kind === 'standUp') return b.provokersHere(u).length > 0;
+    if (pl.kind === 'cast') return !this.avoid && b.provokersHere(u).length > 0;
+    if (pl.kind === 'throw' || pl.kind === 'standUp') return b.provokersHere(u).length > 0;
     return false;
   }
 
@@ -805,9 +810,15 @@ export class BattleScene extends Phaser.Scene {
       const t = b.unit(pl.target);
       const a = this.selectedAttack(u);
       const full = this.fullAttack && b.canFullAttack(u) && b.fullAttackHelps(u, a);
-      const f = b.forecast(u, t, a, full);
+      const power = this.plannedPower(u, t, a, full);
+      const f = b.forecast(u, t, a, full, power);
       title = `${a.name}${full ? ` full attack x${f.attacks}` : ''} → ${t.short}`;
       lines.push(`${f.odds}${f.attacks > 1 ? ' each' : ''} · damage ${f.min}-${f.max}`);
+      if (this.powerOn.has(u.id) && b.powerAttackMax(u, a) > 0) {
+        lines.push(power > 0
+          ? `Power Attack ${power}: -${power} to hit, +${power * (a.twoHanded ? 2 : 1)} damage (the best trade against this foe)`
+          : 'Power Attack: no trade helps against this foe, so none is taken');
+      }
       lines.push(`d20 ${f.mods.map((m, i) => (i === 0 ? sgn(m.value) : `${sgn(m.value)} ${m.label.toLowerCase()}`)).join(' ')} vs AC ${f.ac}`);
       const acx = f.acMods.slice(1).map((m) => `${sgn(m.value)} ${m.label.toLowerCase()}`);
       if (acx.length) lines.push(`AC ${acx.join(', ')}`);
@@ -832,7 +843,11 @@ export class BattleScene extends Phaser.Scene {
       else lines.push(`Caught: ${hit.length ? hit.map((x) => x.short).join(', ') : 'nobody yet'}`);
       if (hit.some((x) => x.side === u.side)) warn.push('Your own allies are in the area');
       const pv = b.provokersHere(u);
-      if (pv.length) warn.push(`Casting provokes: ${names(pv)}. A hit forces a Concentration check.`);
+      if (pv.length && this.avoid) {
+        const d = b.defensiveCast(u, pl.spell);
+        lines.push(`Cast defensively: Concentration ${sgn(d.bonus)}${d.feat ? ' (Combat Casting +4)' : ''} vs DC ${d.dc}, ${d.pct}% to keep the spell`);
+        warn.push('A failed check loses the spell. No attacks of opportunity.');
+      } else if (pv.length) warn.push(`Casting provokes: ${names(pv)}. A hit forces a Concentration check. Avoid AoO on: cast defensively.`);
     } else if (pl?.kind === 'throw') {
       const t = b.unitAt(pl.at);
       title = `Alchemist's fire at ${t ? t.short : 'the square'}`;
@@ -1087,9 +1102,19 @@ export class BattleScene extends Phaser.Scene {
     return this.battle.foesOf(u).filter((f) => this.battle.canAttack(u, f, a));
   }
 
+  /** Power Attack points for a planned attack: the best trade when the hero chose Power Attack, else 0. */
+  private plannedPower(u: Unit, t: Unit, a: Attack, full: boolean): number {
+    return this.powerOn.has(u.id) ? this.battle.bestPower(u, t, a, full) : 0;
+  }
+
+  /** Weapon button: each weapon in turn, with a Power Attack choice after each melee weapon the hero can Power Attack with. */
   private cycleWeapon(): void {
     const u = this.battle.current();
-    this.weapon.set(u.id, ((this.weapon.get(u.id) ?? 0) + 1) % u.attacks.length);
+    if (!this.powerOn.has(u.id) && this.battle.powerAttackMax(u, this.selectedAttack(u)) > 0) this.powerOn.add(u.id);
+    else {
+      this.powerOn.delete(u.id);
+      this.weapon.set(u.id, ((this.weapon.get(u.id) ?? 0) + 1) % u.attacks.length);
+    }
     if (this.plan?.kind === 'attack' && !this.battle.canAttack(u, this.battle.unit(this.plan.target), this.selectedAttack(u))) this.plan = null;
     this.drawOverlay();
     this.refreshHud();
@@ -1146,11 +1171,12 @@ export class BattleScene extends Phaser.Scene {
       case 'attack': {
         const a = this.selectedAttack(u);
         const full = this.fullAttack && this.battle.canFullAttack(u) && this.battle.fullAttackHelps(u, a);
-        cmds.push({ t: 'attack', target: pl.target, weapon: u.attacks.indexOf(a), full });
+        const power = this.plannedPower(u, this.battle.unit(pl.target), a, full);
+        cmds.push({ t: 'attack', target: pl.target, weapon: u.attacks.indexOf(a), full, ...(power > 0 ? { power } : {}) });
         break;
       }
       case 'cast':
-        cmds.push({ t: 'cast', spell: pl.spell, at: pl.at });
+        cmds.push({ t: 'cast', spell: pl.spell, at: pl.at, ...(this.avoid && this.battle.provokersHere(u).length ? { defensive: true } : {}) });
         break;
       case 'throw':
         cmds.push({ t: 'throw', at: pl.at });

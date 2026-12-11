@@ -1,6 +1,8 @@
 # The Giant Owl Egg (story/quests.yaml giant_owl_egg): the nest on the cliff ledge (world/maps/owl_roost.yaml).
 # Three ways to the egg: sneak (Move Silently or Hide, SRD skills), lure the hen off with Hesper's mutton, or fight.
 # Sneak DCs: the hen's Listen is +17, -10 while she sleeps, taking 10: DC 17. Her Spot is +10, taking 10: DC 20.
+# A Spot check (DC 15, Alertness helps) finds the mossy side of the ledge: a favorable condition, +2 to Move Silently,
+# so the sneak there is DC 15 (D-231).
 # A failed sneak wakes her (owl_hen alert) and starts the owl_roost fight at once. A won fight sets the egg (the
 # owl_roost trigger's on_win). Root nodes are tried in order; the first whose when holds starts the talk.
 id: owl_nest
@@ -40,7 +42,26 @@ nodes:
       - "Under her you can see two eggs, each as big as a helmet. Even asleep, her ears turn at every sound."
       - { text: "Tamsin waits at the foot of the cliff for her share.", when: { flag: owl_tamsin, is: split } }
     options:
+      - text: "Study the ledge for a quiet way up (Spot check, DC 15)."
+        when: { flag: owl_ledge, is: unknown }
+        effects:
+          - check:
+              skill: spot
+              dc: 15
+              on_success: [ { set: { owl_ledge: found } } ]
+              on_fail: [ { set: { owl_ledge: missed } } ]
+        goto: ledge
+      - text: "Creep up the mossy side and take an egg (Move Silently check, DC 15)."
+        when: { flag: owl_ledge, is: found }
+        effects:
+          - check:
+              skill: moveSilently
+              dc: 15
+              on_success: [ { set: { owl_egg: carried } } ]
+              on_fail: [ { set: { owl_hen: alert } }, { battle: owl_roost } ]
+        goto: sneak
       - text: "Creep up and take an egg (Move Silently check, DC 17)."
+        when: { flag: owl_ledge, not: found }
         effects:
           - check:
               skill: moveSilently
@@ -74,6 +95,13 @@ nodes:
       - { text: "A pebble skitters off the ledge. The hen's eyes snap open, huge and gold, and she rises with a shriek.", when: { flag: owl_hen, is: alert } }
     options:
       - { text: "Go.", end: true }
+
+  - id: ledge
+    lines:
+      - { text: "Thick moss covers the far side of the ledge. Steps there will make almost no sound.", when: { flag: owl_ledge, is: found } }
+      - { text: "Every way up looks loose and noisy. You find nothing better than the straight climb.", when: { flag: owl_ledge, is: missed } }
+    options:
+      - { text: "Back to the nest.", goto: nest }
 
   - id: lured
     lines:

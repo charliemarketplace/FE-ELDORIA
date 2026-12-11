@@ -9,3 +9,4 @@ flags:
   owl_egg:     { type: enum, values: [none, carried, delivered], default: none, about: "The giant owl egg: still in the nest, carried by the party, or handed to Hesper." }
   owl_bait:    { type: bool, default: false, about: "The party carries the side of mutton Hesper sold them, to lure the hen off her nest." }
   owl_tamsin:  { type: enum, values: [none, split, party_first, tamsin_first], default: none, about: "Tamsin at the owl roost: agreed to split the bonus, lost the race up the cliff, or won it and woke the hen." }
+  owl_ledge:   { type: enum, values: [unknown, found, missed], default: unknown, about: "The quiet mossy way up to the owl nest: not looked for yet, spotted (Spot check), or looked for and missed." }

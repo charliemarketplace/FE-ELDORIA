@@ -298,7 +298,7 @@ export interface FeatDef {
 
 /** The feats a hero can pick here. Names match the battle's feat checks exactly. */
 export const FEATS: FeatDef[] = [
-  { name: 'Power Attack', text: 'Trade attack bonus for damage (the battle does not ask yet).', combat: true, req: { ability: 'str', min: 13 } },
+  { name: 'Power Attack', text: 'Trade up to your base attack bonus off melee attack rolls for the same on damage (twice with a two-handed weapon). In battle, pick it with the Weapon button.', combat: true, req: { ability: 'str', min: 13 }, inBattle: true },
   { name: 'Cleave', text: 'When you drop a foe in melee, make one free attack on another foe next to you.', combat: true, req: { feat: 'Power Attack' }, inBattle: true },
   { name: 'Dodge', text: '+1 AC.', combat: true, req: { ability: 'dex', min: 13 }, inBattle: true },
   { name: 'Improved Initiative', text: '+4 initiative.', combat: true, inBattle: true },
@@ -309,10 +309,10 @@ export const FEATS: FeatDef[] = [
   { name: 'Precise Shot', text: 'No -4 penalty for shooting into melee.', combat: true, req: { feat: 'Point Blank Shot' }, inBattle: true },
   { name: 'Rapid Shot', text: 'One extra arrow or bolt in a full attack; every shot at -2.', combat: true, req: { feat: 'Point Blank Shot', ability: 'dex', min: 13 }, inBattle: true },
   { name: 'Combat Reflexes', text: 'Make extra attacks of opportunity each round, one per point of Dex bonus.', combat: true, inBattle: true },
-  { name: 'Combat Casting', text: '+4 on Concentration checks to cast defensively (the battle does not use this yet).', req: { casterOnly: true } },
+  { name: 'Combat Casting', text: '+4 on Concentration checks to cast defensively (turn on Avoid AoO next to a foe).', req: { casterOnly: true }, inBattle: true },
   { name: 'Great Fortitude', text: '+2 Fortitude saves.', inBattle: true },
   { name: 'Lightning Reflexes', text: '+2 Reflex saves.', inBattle: true },
-  { name: 'Iron Will', text: '+2 Will saves.' },
+  { name: 'Iron Will', text: '+2 Will saves.', inBattle: true },
   { name: 'Alertness', text: '+2 Listen and Spot.' },
 ];
 

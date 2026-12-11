@@ -231,9 +231,10 @@ export const RULES: CodexEntry[] = [
     body: [
       'Casting a spell next to a foe provokes an attack of opportunity. If that attack hurts the caster, the caster rolls a Concentration check: d20 + Concentration bonus against DC 10 + the damage taken + the spell\'s level.',
       'On a failure the spell is lost, and the use is spent.',
+      'Or cast defensively: with Avoid AoO on, a caster next to a foe provokes nothing but rolls Concentration against DC 15 + the spell\'s level first. The Combat Casting feat adds +4 to that roll.',
       'Step away first, or let a fighter hold the foe, before you cast.',
     ],
-    keywords: ['concentration check', 'lose the spell', 'casting defensively', 'Concentration DC'],
+    keywords: ['concentration check', 'lose the spell', 'casting defensively', 'cast defensively', 'Combat Casting', 'Concentration DC'],
     see: ['rule.aoo', 'action.cast'],
     srd: 'Skills: Concentration',
   }),

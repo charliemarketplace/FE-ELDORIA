@@ -275,6 +275,21 @@ describe('at the nest', () => {
     expect(flag(h, 'owl_hen')).toBe('alert');
   });
 
+  it('a Spot check finds the mossy side: the sneak there is DC 15; a miss leaves only the DC 17 climb (D-231)', () => {
+    const s = atTheNest();
+    s.state.story.skills.spot = 5;
+    expect(talk(s, 'owl_nest', 'owl_roost', ['Study the ledge'], 10).node!.id).toBe('ledge'); // 10 + 5 = 15
+    expect(flag(s, 'owl_ledge')).toBe('found');
+    s.state.story.skills.moveSilently = 5;
+    talk(s, 'owl_nest', 'owl_roost', ['Creep up the mossy side'], 10); // 10 + 5 = 15
+    expect(flag(s, 'owl_egg')).toBe('carried');
+    const m = atTheNest();
+    m.state.story.skills.spot = 4;
+    talk(m, 'owl_nest', 'owl_roost', ['Study the ledge'], 10); // 14 < 15
+    const opts = optionTexts(talk(m, 'owl_nest', 'owl_roost'));
+    expect([opts.some((t) => t.startsWith('Study the ledge')), opts.some((t) => t.includes('DC 17')), opts.some((t) => t.includes('mossy'))]).toEqual([false, true, false]);
+  });
+
   it('lure: the bait is used, the hen lives and never sees the party', () => {
     const s = atTheNest({ owl_bait: true });
     const run = talk(s, 'owl_nest', 'owl_roost', ['Lure her off']);

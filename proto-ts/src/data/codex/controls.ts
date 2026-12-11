@@ -47,6 +47,7 @@ export const CONTROL_ENTRIES: CodexEntry[] = [
     body: [
       'Normally a move takes the shortest path and only warns you about attacks of opportunity. You decide.',
       'With Avoid AoO on, the game picks the path that provokes the fewest attacks, even if it is longer. If no safe path exists, you still get the warning.',
+      'It also covers spells: a caster next to a foe casts defensively instead of provoking (see Concentration).',
       'Find it in the battle menu or in Settings.',
     ],
     keywords: ['avoid attacks of opportunity', 'safe route', 'safe path'],

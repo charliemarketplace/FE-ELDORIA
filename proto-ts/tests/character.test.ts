@@ -257,6 +257,22 @@ describe('premade party', () => {
   });
 });
 
+describe('feats on the sheet (D-230)', () => {
+  // A human rogue 3 with Dex 16, Str 10 and a short sword (a light weapon): each feat alone against none.
+  const rogue = (feats: string[]) => derive(newCharacter({ name: 'R', race: 'human', cls: 'rogue', level: 3, base: { ...TEN, dex: 16 }, method: 'pointBuy', feats }));
+  const spot = (s: ReturnType<typeof derive>) => s.skills.find((k) => k.id === 'spot')!.total;
+  it.each([
+    ['Dodge', (s: ReturnType<typeof derive>) => s.ac.total + s.touch.total, 2],
+    ['Weapon Finesse', (s: ReturnType<typeof derive>) => s.attacks[0].bonus, 3],
+    ['Great Fortitude', (s: ReturnType<typeof derive>) => s.saves.fort.total, 2],
+    ['Lightning Reflexes', (s: ReturnType<typeof derive>) => s.saves.ref.total, 2],
+    ['Iron Will', (s: ReturnType<typeof derive>) => s.saves.will.total, 2],
+    ['Alertness', spot, 2],
+  ])('%s changes the number it should, by the SRD amount', (feat, read, gain) => {
+    expect(read(rogue([feat])) - read(rogue([]))).toBe(gain);
+  });
+});
+
 describe('levels', () => {
   it('uses the SRD XP table', () => {
     expect(XP_TABLE.slice(0, 10)).toEqual([0, 1000, 3000, 6000, 10000, 15000, 21000, 28000, 36000, 45000]);
