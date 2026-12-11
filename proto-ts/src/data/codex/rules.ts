@@ -217,7 +217,7 @@ export const RULES: CodexEntry[] = [
       'Some actions let a foe next to you make a free melee attack, out of turn: leaving a square it threatens, making a ranged attack, casting a spell, throwing a flask, or standing up from prone.',
       'Each creature gets one attack of opportunity per round (more with the feat Combat Reflexes). Flat-footed and paralyzed creatures get none.',
       'The game warns you before you commit. When you preview a move, orange flags mark the squares that provoke and the foes that would get a free attack. Moves take the shortest route and only warn you.',
-      'Turn on Avoid AoO (in the battle menu or Settings) to make moves route around threatened squares whenever such a route exists.',
+      'Turn on Avoid AoO (under More in battle, or in Settings) to make moves route around threatened squares whenever such a route exists.',
       'Safe ways out: a 5-foot step never provokes. Withdraw lets you leave your first square without provoking.',
     ],
     keywords: ['AoO', 'attacks of opportunity', 'opportunity attack', 'provoke', 'provokes', 'Avoid AoO', 'orange flag', 'Combat Reflexes', 'free attack'],

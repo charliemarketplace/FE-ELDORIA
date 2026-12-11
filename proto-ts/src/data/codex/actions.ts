@@ -74,7 +74,7 @@ export const ACTIONS: CodexEntry[] = [
     summary: 'A feat: swing harder in melee, taking points off the attack roll and adding them to damage.',
     body: [
       'A hero with the Power Attack feat can take up to their base attack bonus off a melee attack roll and add the same to damage. A two-handed weapon adds twice as much.',
-      'In battle, tap the Weapon button until it says Power. The game then takes the number of points that gives the most damage on average against the foe you target, and the forecast shows the trade. Tap Weapon again to swing normally.',
+      'In battle, press More, then tap the Weapon button until it says Power. The game then takes the number of points that gives the most damage on average against the foe you target, and the forecast shows the trade. Tap Weapon again to swing normally.',
       'It pays against foes with low Armor Class. Against a well-armored foe the game may take no points at all.',
     ],
     keywords: ['power attack', 'swing harder', 'trade attack for damage'],
@@ -101,6 +101,7 @@ export const ACTIONS: CodexEntry[] = [
       'Once per turn, if you do not otherwise move, you can step one square. A 5-foot step never provokes an attack of opportunity.',
       'You can step before or after a full attack or a spell. It is the safe way for a caster to slip away from a foe and cast.',
       'You cannot step into or out of difficult terrain, grease or web.',
+      'In battle, tap a square one step away (it has a cyan edge). Tap a foe one step out of reach and the game steps up to it, then attacks.',
     ],
     keywords: ['5 foot step', 'five-foot step', '5-ft step', '5-ft. step', 'step'],
     see: ['rule.aoo', 'action.withdraw', 'rule.difficult-terrain'],

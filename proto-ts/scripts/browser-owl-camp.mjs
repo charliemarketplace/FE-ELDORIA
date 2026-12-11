@@ -175,11 +175,15 @@ for (const sz of [{ name: 'phone', w: 390, h: 844, mobile: true, path: 'lure' },
       const who = () => ev(`(() => { const b = window.__proto.battle; const u = b.current(); return { hero: u.side === 'haterades', name: u.short, pa: u.side === 'haterades' && u.attacks.some((a) => b.powerAttackMax(u, a) > 0) }; })()`);
       let w = await who();
       for (let i = 0; i < 12 && !w.pa; i++) {
-        if (w.hero) { const at = await ev("window.__proto.buttonToClient('auto')"); await page.mouse.click(at.x, at.y); }
+        if (w.hero) {
+          if (!(await ev('window.__proto.sheetOpen()'))) { const m = await ev("window.__proto.buttonToClient('more')"); await page.mouse.click(m.x, m.y); await page.waitForTimeout(150); }
+          const at = await ev("window.__proto.buttonToClient('auto')"); await page.mouse.click(at.x, at.y);
+        }
         await page.waitForTimeout(400); await idle(); w = await who();
       }
       if (!w.pa) throw new Error('no hero with Power Attack came up');
       const label = () => ev('window.__proto.scene.buttons.weapon.label.text');
+      if (!(await ev('window.__proto.sheetOpen()'))) { const m = await ev("window.__proto.buttonToClient('more')"); await page.mouse.click(m.x, m.y); await page.waitForTimeout(150); }
       for (let i = 0; i < 4 && !/Power/.test(await label()); i++) {
         const at = await ev("window.__proto.buttonToClient('weapon')"); await page.mouse.click(at.x, at.y); await page.waitForTimeout(200);
       }
@@ -198,9 +202,9 @@ for (const sz of [{ name: 'phone', w: 390, h: 844, mobile: true, path: 'lure' },
       await ev('window.__eldoria.battle("gravewatch_ford")'); await page.waitForTimeout(1500);
       if ((await ev('window.__eldoria.mode')) !== 'battle') throw new Error('mode ' + (await ev('window.__eldoria.mode')));
       await page.waitForFunction(() => window.__proto && window.__proto.isIdle(), null, { timeout: 8000 });
-      const at = await ev(`(() => ({ kind: window.__proto.layout(), zoom: window.__proto.buttonToClient('zoomFit'), avoid: window.__proto.buttonToClient('avoid') }))()`);
-      steps.push(`     ${at.kind}: zoom Fit at x ${Math.round(at.zoom.x)}, Avoid AoO at x ${Math.round(at.avoid.x)}`);
-      if (at.kind === 'portrait' && !(at.zoom.x < sz.w / 2 && at.avoid.x < sz.w / 2)) throw new Error('buttons not on the left');
+      const at = await ev(`(() => ({ kind: window.__proto.layout(), zoom: window.__proto.buttonToClient('zoomFit'), confirm: window.__proto.buttonToClient('confirm') }))()`);
+      steps.push(`     ${at.kind}: zoom Fit at x ${Math.round(at.zoom.x)}, Confirm at x ${Math.round(at.confirm.x)}`);
+      if (at.kind === 'portrait' && !(at.zoom.x < sz.w / 2 && at.confirm.x < sz.w / 2)) throw new Error('buttons not on the left');
       await shot('10-left-hand');
     });
   }

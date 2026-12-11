@@ -194,21 +194,9 @@ describe('left-hand phone layout (D-227)', () => {
     }
   });
 
-  it('puts the zoom buttons and Avoid AoO under the left thumb', () => {
+  it('puts the zoom buttons under the left thumb', () => {
     const L = layoutFor(390, 844);
     const g = phoneHud(L, true);
-    const avoid = g.buttons.find((b) => b.name === 'avoid')!;
-    expect(avoid.x).toBeLessThan(L.hud.w / 2);
     for (const b of g.overlay) expect(b.x, b.name).toBeLessThan(L.map.w / 2);
-  });
-
-  it('keeps the turn banner clear of the Avoid AoO button', () => {
-    for (const [w, h] of sizes) {
-      const L = layoutFor(w, h);
-      const g = phoneHud(L, true);
-      const avoid = g.buttons.find((b) => b.name === 'avoid')!;
-      expect(g.at.banner.x).toBeGreaterThanOrEqual(avoid.x + avoid.w / 2);
-      expect(g.at.banner.x + g.at.banner.w).toBeLessThanOrEqual(L.hud.w);
-    }
   });
 });
