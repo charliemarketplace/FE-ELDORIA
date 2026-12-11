@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import type { Session } from '../rpg/session';
 import type { Facing, Look, WorldPos } from '../rpg/types';
+import { controlsLayout, fieldGameSize, fieldView, fitFont, type Box, type ButtonSpec, type ControlsLayout, type FieldView } from '../world/camera';
 import { hasNews } from '../world/dialogue';
 import {
   activeNpcs,
@@ -29,18 +30,26 @@ import {
   type Field,
   type Target,
 } from '../world/field';
+import { FieldGate } from '../world/gate';
+import { LABEL_GAP, placeLabels, type LabelItem } from '../world/labels';
 import { ensureWorldFlags, loadWorld } from '../world/load';
 import type { FieldObject, NpcPlacement, ObjectKind, Pos, Terrain, World, WorldMap } from '../world/types';
 import { HATERADE_GREEN, makeTerrainTextures, TILE } from './art';
 
-/** What the field asks the lead to do. Each call pauses the scene; call resume() when the view on top closes. */
+/**
+ * What the field asks the lead to do. talk, use, battle and menu pause the scene first; call resume()
+ * when the view on top closes. moved() does not pause and needs no resume.
+ */
 export interface WorldHooks {
   talk(npcId: string): void;
   /** kind: sign (ref = its text), chest (ref = what was found, '' when empty), shrine (respec view id), shop (shop id), camp. */
   use(objectId: string, kind: ObjectKind, ref: string): void;
   battle(battleId: string): void;
   menu(): void;
-  /** The leader moved or changed map (session.state.world is already saved). */
+  /**
+   * The leader finished a step, or arrived on a new map. session.state.world already holds the new
+   * position (and the new map, which is drawn and taking input). Does not pause the scene.
+   */
   moved(): void;
 }
 
@@ -49,11 +58,16 @@ export interface WorldInit {
   hooks: WorldHooks;
   /** Defaults to the YAML in proto-ts/world/. */
   world?: World;
+  /** Set by the scene itself when it restarts after taking an exit: call hooks.moved() once the new map is up. */
+  arrived?: boolean;
 }
 
 const FONT = '"Trebuchet MS", "Segoe UI", sans-serif';
 const STEP_MS = 170;
-const BTN = 68; // on-screen button size in game pixels (about 56 css px on a 390 px wide phone)
+/** Windows and dialogue boxes over the field (the lead's main.ts pauses the field while one is open). */
+const OVERLAY = '#ui > .scrim, #ui > .dlg';
+const LABEL_DEPTH = 900;
+const UI_DEPTH = 1000;
 
 const TEX: Record<Terrain, string> = {
   grass: 't-grass', road: 't-road', floor: 'f-floor', wall: 't-wall', water: 't-water',
@@ -63,17 +77,37 @@ const TEX: Record<Terrain, string> = {
 const color = (css: string): number => Phaser.Display.Color.HexStringToColor(css).color;
 const initials = (name: string): string =>
   name.split(/\s+/).filter(Boolean).map((w) => w[0]).join('').slice(0, 2).toUpperCase() || '?';
+const overlayOpen = (): boolean => typeof document !== 'undefined' && !!document.querySelector(OVERLAY);
+const capFirst = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1);
+
+/**
+ * The field changes the game canvas to the window's shape while it runs and puts the old size back
+ * when it sleeps (a battle starts) or is removed, because the battle layout keeps its own size.
+ */
+let sizeBefore: { w: number; h: number } | null = null;
+let sizeOwner: WorldScene | null = null;
 
 interface Token {
   c: Phaser.GameObjects.Container;
   nose: Phaser.GameObjects.Graphics;
 }
 
+/** A name label over an NPC or a landmark: its own object above every token, so nothing covers it. */
+interface Label {
+  c: Phaser.GameObjects.Container;
+  text: Phaser.GameObjects.Text;
+  badge: Phaser.GameObjects.Container | null;
+  news: boolean;
+  /** Offset from the anchor (token centre), set by layoutLabels. */
+  dx: number;
+  dy: number;
+}
+
 interface NpcToken extends Token {
   placement: NpcPlacement;
   at: Pos;
   facing: Facing;
-  bang: Phaser.GameObjects.Text;
+  label: Label;
   moving: boolean;
 }
 
@@ -90,9 +124,9 @@ export class WorldScene extends Phaser.Scene {
   private trail: Pos[] = [];
   private npcs = new Map<string, NpcToken>();
   private objects = new Map<string, Phaser.GameObjects.Container>();
+  private objectLabels = new Map<string, Label>();
   private ring!: Phaser.GameObjects.Graphics;
-  private moving = false;
-  private paused = false;
+  private gate = new FieldGate(false);
   private queue: Pos[] = [];
   /** Talk to / use this once the walk ends next to it. */
   private pending: Target | null = null;
@@ -102,6 +136,19 @@ export class WorldScene extends Phaser.Scene {
   private wanderTick = 0;
   private unsub: (() => void) | null = null;
   private quietUntil = 0;
+  /** performance.now() of the last pause or resume: key presses from before it belong to the view that closed. */
+  private inputFrom = 0;
+  private arrivedByExit = false;
+  private restarting = false;
+  private controls!: ControlsLayout;
+  private view!: FieldView;
+  /** The game size this layout was built for. */
+  private builtFor = { w: 0, h: 0 };
+  private onWindowResize: (() => void) | null = null;
+  /** Draws the on-screen controls at zoom 1; the main camera draws the zoomed world. */
+  private uiCam!: Phaser.Cameras.Scene2D.Camera;
+  private buildingUi = false;
+  private resizeTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor() {
     super('world');
@@ -113,20 +160,25 @@ export class WorldScene extends Phaser.Scene {
     this.world = data.world ?? loadWorld();
     this.npcs = new Map();
     this.objects = new Map();
+    this.objectLabels = new Map();
     this.followers = [];
     this.trail = [];
     this.queue = [];
     this.pending = null;
     this.held = null;
-    this.moving = false;
-    this.paused = false;
+    // After a map change under an open window (or a relayout), stay paused until the lead resumes.
+    this.gate = new FieldGate(overlayOpen());
     this.quietUntil = 0;
+    this.inputFrom = performance.now();
     this.ui = [];
+    this.arrivedByExit = !!data.arrived;
+    this.restarting = false;
   }
 
   create(): void {
     if (!this.textures.exists('t-grass')) makeTerrainTextures(this);
     this.makeFieldTextures();
+    this.applyFieldSize();
     const s = this.session.state;
     ensureWorldFlags(s.story, this.world);
     this.map = this.world.maps[s.world.map] ?? Object.values(this.world.maps)[0];
@@ -134,10 +186,30 @@ export class WorldScene extends Phaser.Scene {
     this.pos = walkable(this.field, s.world.x, s.world.y) && s.world.map === this.map.id ? { ...s.world } : spawnPos(this.map);
     s.world = { ...this.pos };
 
-    for (let y = 0; y < this.field.h; y++) {
-      for (let x = 0; x < this.field.w; x++) {
-        const t = terrainAt(this.field, x, y);
-        if (t) this.add.image(x * TILE + TILE / 2, y * TILE + TILE / 2, TEX[t]).setDepth(0);
+    const W = this.scale.width;
+    const H = this.scale.height;
+    this.builtFor = { w: W, h: H };
+    // Two cameras: the main one zooms the world, the UI one draws the buttons unzoomed.
+    // Every object added from here on is shown by exactly one of them.
+    this.uiCam = this.cameras.add(0, 0, W, H, false, 'ui');
+    this.buildingUi = false;
+    this.events.on(Phaser.Scenes.Events.ADDED_TO_SCENE, this.sortToCamera, this);
+    this.controls = controlsLayout(W, H, this.sys.game.device.input.touch);
+    const mapW = this.field.w * TILE;
+    const mapH = this.field.h * TILE;
+    this.view = fieldView({ canvasW: W, canvasH: H, mapW, mapH, top: this.controls.top, bottom: this.controls.bottom, tile: TILE });
+
+    // The map, and a border of its own edge squares (dimmed) so the view is never empty.
+    const m = this.view.margin;
+    for (let y = -m.top; y < this.field.h + m.bottom; y++) {
+      for (let x = -m.left; x < this.field.w + m.right; x++) {
+        const inside = x >= 0 && y >= 0 && x < this.field.w && y < this.field.h;
+        const cx = Math.min(this.field.w - 1, Math.max(0, x));
+        const cy = Math.min(this.field.h - 1, Math.max(0, y));
+        const t = terrainAt(this.field, cx, cy);
+        if (!t) continue;
+        const img = this.add.image(x * TILE + TILE / 2, y * TILE + TILE / 2, TEX[t]).setDepth(0);
+        if (!inside) img.setTint(0x8f8f9a);
       }
     }
     this.ring = this.add.graphics().setDepth(5);
@@ -149,19 +221,19 @@ export class WorldScene extends Phaser.Scene {
     const lead = members[0];
     this.leader = this.makeToken(lead?.look ?? { color: '#2b2d42', shape: 'circle' }, initials(lead?.name ?? 'You'), true);
     this.place(this.leader, this.pos, this.pos.facing);
-    for (const m of members.slice(1)) {
-      const t = this.makeToken(m.look, initials(m.name), true);
+    for (const mem of members.slice(1)) {
+      const t = this.makeToken(mem.look, initials(mem.name), true);
       this.place(t, this.pos, this.pos.facing);
       this.followers.push(t);
     }
     this.leader.c.setDepth(10.5 + this.pos.y);
 
     const cam = this.cameras.main;
-    const mw = this.field.w * TILE;
-    const mh = this.field.h * TILE;
-    cam.setBounds(Math.min(0, (mw - cam.width) / 2), Math.min(0, (mh - cam.height) / 2), Math.max(mw, cam.width), Math.max(mh, cam.height));
-    cam.startFollow(this.leader.c, true, 0.2, 0.2);
-    cam.centerOn(this.leader.c.x, this.leader.c.y);
+    const v = this.view;
+    cam.setZoom(v.zoom);
+    cam.setBounds(v.bounds.x, v.bounds.y, v.bounds.w, v.bounds.h);
+    cam.startFollow(this.leader.c, true, 0.2, 0.2, 0, v.followY);
+    cam.centerOn(this.leader.c.x, this.leader.c.y - v.followY);
     cam.fadeIn(200, 17, 18, 26);
 
     this.buildControls();
@@ -172,10 +244,35 @@ export class WorldScene extends Phaser.Scene {
     });
     this.time.addEvent({ delay: 1400, loop: true, callback: () => this.wander() });
     this.unsub = this.session.on(() => this.refresh());
-    this.events.once('shutdown', () => {
+    const stop = (): void => {
+      this.events.off(Phaser.Scenes.Events.ADDED_TO_SCENE, this.sortToCamera, this);
       this.unsub?.();
       this.unsub = null;
+      if (this.onWindowResize) window.removeEventListener('resize', this.onWindowResize);
+      this.onWindowResize = null;
+      if (this.resizeTimer) clearTimeout(this.resizeTimer);
+      this.resizeTimer = null;
+    };
+    // A restart emits SHUTDOWN; game.scene.remove (quit, load) emits only DESTROY in Phaser 3.90.
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      stop();
+      if (!this.restarting) this.restoreGameSize();
     });
+    this.events.once(Phaser.Scenes.Events.DESTROY, () => {
+      stop();
+      this.restoreGameSize();
+    });
+    this.events.off(Phaser.Scenes.Events.SLEEP, this.onSleep, this);
+    this.events.off(Phaser.Scenes.Events.WAKE, this.onWake, this);
+    this.events.on(Phaser.Scenes.Events.SLEEP, this.onSleep, this);
+    this.events.on(Phaser.Scenes.Events.WAKE, this.onWake, this);
+    this.onWindowResize = () => {
+      if (this.resizeTimer) clearTimeout(this.resizeTimer);
+      this.resizeTimer = setTimeout(() => this.relayoutIfNeeded(), 200);
+    };
+    window.addEventListener('resize', this.onWindowResize);
+    this.layoutLabels();
+    this.positionLabels();
     this.drawRing();
 
     const scene = this;
@@ -185,39 +282,102 @@ export class WorldScene extends Phaser.Scene {
         return scene.pos;
       },
       tileToClient: (x: number, y: number) => this.tileToClient(x, y),
-      isIdle: () => !this.moving && !this.queue.length,
+      isIdle: () => !this.gate.moving && !this.queue.length,
+      /** Test hook: walk to a square as if it was tapped (it need not be on screen). */
+      walkTo: (x: number, y: number) => this.walkTo({ x, y }),
+      layout: () => ({ zoom: this.view.zoom, controls: this.controls.kind, size: { ...this.builtFor } }),
     };
+
+    if (this.arrivedByExit) {
+      this.arrivedByExit = false;
+      // The new map is drawn and session.state.world holds it: now the lead may save and count the step.
+      this.hooks.moved();
+    }
+  }
+
+  private sortToCamera(go: Phaser.GameObjects.GameObject): void {
+    if (this.buildingUi) this.cameras.main.ignore(go);
+    else this.uiCam.ignore(go);
   }
 
   /** Stop taking input (a menu or dialogue is open over the field). */
   pause(): void {
-    this.paused = true;
+    this.gate.pause();
     this.held = null;
     this.queue = [];
     this.pending = null;
+    this.inputFrom = performance.now();
   }
 
-  /** Take input again and redraw NPCs and objects from the story state. */
+  /** Take input again and redraw NPCs and objects from the story state. Does nothing during a map change. */
   resume(): void {
-    this.paused = false;
+    if (this.gate.changing) return;
+    const after = this.gate.resume();
     // The key that closed the view on top (Enter, Esc) reaches Phaser a frame later; ignore it.
     this.quietUntil = this.time.now + 250;
+    this.inputFrom = performance.now();
     this.refresh();
+    if (after === 'arrive') this.runSquare();
   }
 
-  /** Input is live (not paused, and not in the moment right after a resume). */
-  private awake(): boolean {
-    return !this.paused && this.time.now >= this.quietUntil;
+  /** Input is live (not paused, no map change, and not in the moment right after a resume). */
+  private awake(e?: KeyboardEvent): boolean {
+    if (e && e.timeStamp && e.timeStamp < this.inputFrom) return false;
+    return this.gate.live && this.time.now >= this.quietUntil;
   }
 
   get isPaused(): boolean {
-    return this.paused;
+    return this.gate.paused;
+  }
+
+  // ------------------------------------------------------------------ canvas size
+
+  private applyFieldSize(): void {
+    const want = fieldGameSize(window.innerWidth, window.innerHeight);
+    const sc = this.scale;
+    if (!sizeBefore) sizeBefore = { w: sc.width, h: sc.height };
+    sizeOwner = this;
+    if (sc.width !== want.w || sc.height !== want.h) sc.setGameSize(want.w, want.h);
+  }
+
+  private restoreGameSize(): void {
+    if (sizeOwner !== this || !sizeBefore) return;
+    const b = sizeBefore;
+    sizeBefore = null;
+    sizeOwner = null;
+    if (this.scale.width !== b.w || this.scale.height !== b.h) this.scale.setGameSize(b.w, b.h);
+  }
+
+  private onSleep(): void {
+    this.restoreGameSize();
+  }
+
+  private onWake(): void {
+    this.applyFieldSize();
+    if (this.scale.width !== this.builtFor.w || this.scale.height !== this.builtFor.h) this.restartHere(false);
+  }
+
+  /** The window changed shape: rebuild the layout if the field's canvas size changes. */
+  private relayoutIfNeeded(): void {
+    if (!this.sys.isActive() || this.gate.changing) return;
+    const want = fieldGameSize(window.innerWidth, window.innerHeight);
+    if (want.w === this.builtFor.w && want.h === this.builtFor.h) return;
+    this.applyFieldSize();
+    this.restartHere(false);
+  }
+
+  private restartHere(arrived: boolean): void {
+    this.restarting = true;
+    this.scene.restart({ session: this.session, hooks: this.hooks, world: this.world, arrived } satisfies WorldInit);
   }
 
   // ------------------------------------------------------------------ loop
 
   update(): void {
-    if (this.paused || this.moving) return;
+    this.positionLabels();
+    if (!this.gate.live || this.gate.moving) return;
+    if (this.gate.takeMenu()) return this.openMenu();
+    if (!this.gate.canStep()) return;
     const dir = this.time.now >= this.quietUntil ? this.heldDir() : null;
     if (dir) {
       this.queue = [];
@@ -264,7 +424,7 @@ export class WorldScene extends Phaser.Scene {
     this.trail.length = Math.min(this.trail.length, this.followers.length);
     this.pos = next;
     this.save();
-    this.moving = true;
+    this.gate.startStep();
     this.ring.clear();
     const ms = this.session.state.settings.reducedMotion ? 60 : STEP_MS;
     this.setFacing(this.leader, dir);
@@ -289,16 +449,23 @@ export class WorldScene extends Phaser.Scene {
   }
 
   private arrived(): void {
-    this.moving = false;
-    this.hooks.moved();
+    // Paused mid-step (a window opened): the square's exit or trigger runs when the field resumes.
+    if (this.gate.arrive() === 'wait') return;
+    this.runSquare();
+  }
+
+  /** What the square under the leader does: exit, then the step report, battle trigger, a waiting menu, a walk-to target. */
+  private runSquare(): void {
     const exit = exitAt(this.map, this.pos.x, this.pos.y);
     if (exit) return this.changeMap(exitTarget(this.world, exit));
+    this.hooks.moved();
     const trig = triggerAt(this.map, this.session.state, this.pos.x, this.pos.y);
     if (trig) {
       this.pause();
       this.hooks.battle(trig.battle);
       return;
     }
+    if (this.gate.takeMenu()) return this.openMenu();
     if (this.pending && !this.queue.length) {
       const t = this.pending;
       this.pending = null;
@@ -315,17 +482,21 @@ export class WorldScene extends Phaser.Scene {
   }
 
   private save(): void {
+    if (!this.gate.canSave()) return;
     this.session.state.world = { ...this.pos, map: this.map.id };
   }
 
+  /**
+   * Take an exit: pause, store the new position, fade, restart on the new map. hooks.moved() runs only
+   * from the new map's create(), when it is drawn and saved, never during the fade.
+   */
   private changeMap(to: WorldPos): void {
     this.pause();
+    this.gate.beginChange();
     this.session.state.world = { ...to };
-    this.hooks.moved();
     this.cameras.main.fadeOut(180, 17, 18, 26);
-    this.cameras.main.once('camerafadeoutcomplete', () => {
-      this.scene.restart({ session: this.session, hooks: this.hooks, world: this.world } satisfies WorldInit);
-    });
+    this.uiCam.fadeOut(180, 17, 18, 26);
+    this.cameras.main.once('camerafadeoutcomplete', () => this.restartHere(true));
   }
 
   private npcAt(): Map<string, Pos> {
@@ -343,28 +514,36 @@ export class WorldScene extends Phaser.Scene {
       up: kb.addKey(K.UP, false), down: kb.addKey(K.DOWN, false), left: kb.addKey(K.LEFT, false), right: kb.addKey(K.RIGHT, false),
       w: kb.addKey(K.W, false), a: kb.addKey(K.A, false), s: kb.addKey(K.S, false), d: kb.addKey(K.D, false),
     };
-    const act = () => this.awake() && !this.moving && this.act();
+    const act = (e: KeyboardEvent) => this.awake(e) && !this.gate.moving && this.act();
     kb.on('keydown-SPACE', act);
     kb.on('keydown-ENTER', act);
     kb.on('keydown-E', act);
-    const menu = () => this.awake() && this.openMenu();
+    const menu = (e: KeyboardEvent) => this.awake(e) && this.requestMenu();
     kb.on('keydown-ESC', menu);
     kb.on('keydown-M', menu);
   }
 
   private onTap(p: Phaser.Input.Pointer): void {
-    if (this.paused) return;
-    const sq = { x: Math.floor(p.worldX / TILE), y: Math.floor(p.worldY / TILE) };
+    if (!this.gate.live) return;
+    const w = this.cameras.main.getWorldPoint(p.x, p.y);
+    const sq = { x: Math.floor(w.x / TILE), y: Math.floor(w.y / TILE) };
+    const target = targetAt(this.map, this.session.state.story, sq, this.npcAt());
+    if (target && adjacent(this.pos, target.at) && !this.gate.moving) {
+      this.pos.facing = facingToward(this.pos, target.at);
+      this.setFacing(this.leader, this.pos.facing);
+      this.save();
+      this.interact(target);
+      return;
+    }
+    this.walkTo(sq);
+  }
+
+  /** Walk to a square, or next to the NPC or object on it. */
+  private walkTo(sq: Pos): void {
+    if (!this.gate.live) return;
     const target = targetAt(this.map, this.session.state.story, sq, this.npcAt());
     const blockers = this.blockers();
     if (target) {
-      if (adjacent(this.pos, target.at) && !this.moving) {
-        this.pos.facing = facingToward(this.pos, target.at);
-        this.setFacing(this.leader, this.pos.facing);
-        this.save();
-        this.interact(target);
-        return;
-      }
       const route = pathNextTo(this.field, this.pos, target.at, blockers);
       if (route) {
         this.queue = route;
@@ -408,18 +587,30 @@ export class WorldScene extends Phaser.Scene {
     this.hooks.use(o.id, o.kind, ref);
   }
 
+  /** Menu key or button: open now, or stop at the next square and open it there. */
+  private requestMenu(): void {
+    const r = this.gate.requestMenu();
+    if (r === 'open') this.openMenu();
+    else if (r === 'later') {
+      this.queue = [];
+      this.pending = null;
+      this.held = null;
+    }
+  }
+
   private openMenu(): void {
     this.pause();
     this.hooks.menu();
   }
 
-  // ------------------------------------------------------------------ NPCs
+  // ------------------------------------------------------------------ NPCs and labels
 
   /** Redraw what depends on the story: which NPCs stand here, their "!" marks, chests. */
   refresh(): void {
-    if (!this.map) return;
+    if (!this.map || !this.ring) return;
     this.syncNpcs();
     for (const o of this.map.objects) this.redrawObject(o);
+    this.layoutLabels();
     this.drawRing();
   }
 
@@ -429,6 +620,7 @@ export class WorldScene extends Phaser.Scene {
     for (const [id, tok] of this.npcs) {
       if (!live.has(id)) {
         tok.c.destroy();
+        tok.label.c.destroy();
         this.npcs.delete(id);
       }
     }
@@ -436,34 +628,124 @@ export class WorldScene extends Phaser.Scene {
       if (!this.npcs.has(n.id)) {
         const def = this.world.npcs[n.npc];
         const tok = this.makeToken(def?.look ?? { color: '#888888', shape: 'circle' }, initials(def?.name ?? n.npc), false) as NpcToken;
-        const tag = this.add.text(0, -34, def?.name ?? n.npc, {
-          fontFamily: FONT, fontSize: '11px', fontStyle: 'bold', color: '#f2efe6', backgroundColor: '#1d1f2bcc', padding: { x: 4, y: 1 },
-        }).setOrigin(0.5);
-        const bang = this.add.text(16, -24, '!', {
-          fontFamily: FONT, fontSize: '16px', fontStyle: 'bold', color: '#1d1f2b', backgroundColor: '#f4d35e', padding: { x: 6, y: 0 },
-        }).setOrigin(0.5);
-        if (!this.session.state.settings.reducedMotion) this.tweens.add({ targets: bang, y: -28, duration: 500, yoyo: true, repeat: -1 });
-        tok.c.add([tag, bang]);
         tok.placement = n;
         tok.at = { x: n.x, y: n.y };
         tok.facing = n.facing ?? 'down';
-        tok.bang = bang;
+        tok.label = this.makeLabel(def?.name ?? n.npc);
         tok.moving = false;
         this.place(tok, tok.at, tok.facing);
         this.npcs.set(n.id, tok);
       }
     }
     for (const tok of this.npcs.values()) {
-      tok.bang.setVisible(hasNews(this.world, this.session.story, this.session.state, tok.placement.npc, this.map.id));
+      this.setNews(tok.label, hasNews(this.world, this.session.story, this.session.state, tok.placement.npc, this.map.id));
+    }
+  }
+
+  private makeLabel(name: string): Label {
+    const c = this.add.container(0, 0).setDepth(LABEL_DEPTH);
+    const text = this.add.text(0, 0, name, {
+      fontFamily: FONT, fontSize: '13px', fontStyle: 'bold', color: '#f2efe6', backgroundColor: '#1d1f2bdd', padding: { x: 5, y: 2 }, resolution: 2,
+    }).setOrigin(0.5);
+    c.add(text);
+    return { c, text, badge: null, news: false, dx: 0, dy: -LABEL_GAP };
+  }
+
+  /** The "!" sits at the left end of the name, inside the label, so it never covers the name. */
+  private setNews(l: Label, news: boolean): void {
+    if (l.news === news && (l.badge !== null) === news) return;
+    l.news = news;
+    l.badge?.destroy();
+    l.badge = null;
+    if (news) {
+      const g = this.add.graphics();
+      g.fillStyle(0xf4d35e).fillCircle(0, 0, 9);
+      g.lineStyle(2, 0x1d1f2b).strokeCircle(0, 0, 9);
+      const t = this.add.text(0, 0, '!', { fontFamily: FONT, fontSize: '14px', fontStyle: 'bold', color: '#1d1f2b', resolution: 2 }).setOrigin(0.5);
+      l.badge = this.add.container(0, 0, [g, t]);
+      l.c.add(l.badge);
+      if (!this.session.state.settings.reducedMotion) this.tweens.add({ targets: l.badge, y: -3, duration: 450, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    }
+    const w = this.labelWidth(l);
+    l.text.setX(news ? 10 : 0);
+    l.badge?.setX(-w / 2 + 9);
+  }
+
+  private labelWidth(l: Label): number {
+    return l.text.width + (l.news ? 20 : 0);
+  }
+
+  /** Landmarks with `label: true` (the Stillwater Font) show their name. */
+  private syncObjectLabels(): void {
+    const shown = new Set(activeObjects(this.map, this.session.state.story).filter((o) => o.label).map((o) => o.id));
+    for (const [id, l] of this.objectLabels) {
+      if (!shown.has(id)) {
+        l.c.destroy();
+        this.objectLabels.delete(id);
+      }
+    }
+    for (const o of this.map.objects) {
+      if (shown.has(o.id) && !this.objectLabels.has(o.id)) {
+        const l = this.makeLabel(capFirst(o.name));
+        l.text.setColor('#d9ccff');
+        this.objectLabels.set(o.id, l);
+      }
+    }
+  }
+
+  /** Choose above or below for every label so none overlap and none leave the map. */
+  private layoutLabels(): void {
+    if (!this.field) return;
+    this.syncObjectLabels();
+    const items: LabelItem[] = [];
+    const anchor = new Map<string, { x: number; y: number; l: Label }>();
+    const at = (p: Pos) => ({ x: p.x * TILE + TILE / 2, y: p.y * TILE + TILE / 2 });
+    for (const [id, tok] of this.npcs) {
+      const a = at(tok.at);
+      items.push({ id: `npc:${id}`, ax: a.x, ay: a.y, w: this.labelWidth(tok.label), h: tok.label.text.height });
+      anchor.set(`npc:${id}`, { ...a, l: tok.label });
+    }
+    const objs = activeObjects(this.map, this.session.state.story);
+    for (const [id, l] of this.objectLabels) {
+      const o = objs.find((x) => x.id === id);
+      if (!o) continue;
+      const a = at(o);
+      items.push({ id: `obj:${id}`, ax: a.x, ay: a.y, w: this.labelWidth(l), h: l.text.height });
+      anchor.set(`obj:${id}`, { ...a, l });
+    }
+    const tokens: Box[] = [...[...this.npcs.values()].map((t) => t.at), ...objs].map((p) => ({ x: p.x * TILE + 6, y: p.y * TILE + 6, w: TILE - 12, h: TILE - 12 }));
+    for (const p of placeLabels(items, { w: this.field.w * TILE, h: this.field.h * TILE }, tokens)) {
+      const a = anchor.get(p.id)!;
+      a.l.dx = p.x - a.x;
+      a.l.dy = p.y - a.y;
+    }
+  }
+
+  /** Labels follow their NPC while it walks, and slide back inside the view when their NPC is on screen. */
+  private positionLabels(): void {
+    const v = this.cameras.main.worldView;
+    const fit = (l: Label, ax: number, ay: number): void => {
+      // A label whose NPC is off screen hides (no stray letters at the edge); one whose NPC is on screen stays whole.
+      const onScreen = ax > v.x && ax < v.right && ay > v.y && ay < v.bottom;
+      l.c.setVisible(onScreen);
+      const half = this.labelWidth(l) / 2;
+      const x = onScreen ? Math.min(v.right - half - 2, Math.max(v.x + half + 2, ax + l.dx)) : ax + l.dx;
+      l.c.setPosition(x, ay + l.dy);
+    };
+    for (const tok of this.npcs.values()) fit(tok.label, tok.c.x, tok.c.y);
+    for (const [id, l] of this.objectLabels) {
+      const o = this.map.objects.find((x) => x.id === id);
+      if (o) fit(l, o.x * TILE + TILE / 2, o.y * TILE + TILE / 2);
     }
   }
 
   /** Wandering NPCs take one step now and then, within their radius, never next to the leader. */
   private wander(): void {
-    if (this.paused) return;
+    if (!this.gate.live) return;
     const busy = this.blockers();
     busy.add(key(this.pos.x, this.pos.y));
     for (const t of this.trail) busy.add(key(t.x, t.y));
+    let stepped = false;
     for (const tok of this.npcs.values()) {
       const r = tok.placement.wander ?? 0;
       if (!r || tok.moving || adjacent(tok.at, this.pos)) continue;
@@ -479,6 +761,7 @@ export class WorldScene extends Phaser.Scene {
       busy.add(key(to.x, to.y));
       tok.at = to;
       tok.moving = true;
+      stepped = true;
       this.setFacing(tok, dir);
       tok.c.setDepth(10 + to.y);
       this.tweens.add({
@@ -489,6 +772,7 @@ export class WorldScene extends Phaser.Scene {
         },
       });
     }
+    if (stepped) this.layoutLabels();
   }
 
   // ------------------------------------------------------------------ drawing
@@ -538,7 +822,7 @@ export class WorldScene extends Phaser.Scene {
       this.ring.lineStyle(3, 0x6fb7ff).strokeEllipse(dest.x * TILE + TILE / 2, dest.y * TILE + TILE / 2 + 8, 30, 12);
       return;
     }
-    if (this.paused) return;
+    if (!this.gate.live) return;
     const t = interactTarget(this.map, this.session.state.story, this.pos, this.npcAt());
     if (!t) return;
     const cx = t.at.x * TILE + TILE / 2;
@@ -666,42 +950,46 @@ export class WorldScene extends Phaser.Scene {
   private buildControls(): void {
     const W = this.scale.width;
     const H = this.scale.height;
-    const touch = this.sys.game.device.input.touch || W < 640;
-    const button = (x: number, y: number, label: string, size: number, onDown: () => void, onUp?: () => void, id?: string) => {
-      const bg = this.add.rectangle(x, y, size, size, 0x1d1f2b, 0.72).setStrokeStyle(2, 0x3a3e55).setScrollFactor(0).setDepth(1000).setInteractive({ useHandCursor: true });
-      const t = this.add.text(x, y, label, { fontFamily: FONT, fontSize: size > 60 ? '24px' : '16px', fontStyle: 'bold', color: '#f2efe6' })
-        .setOrigin(0.5).setScrollFactor(0).setDepth(1001);
-      bg.on('pointerdown', () => {
-        bg.setFillStyle(0x2b4d7a, 0.9);
-        onDown();
-      });
-      const up = () => {
-        bg.setFillStyle(0x1d1f2b, 0.72);
-        onUp?.();
-      };
-      bg.on('pointerup', up);
-      bg.on('pointerout', up);
-      if (id) bg.setName(id);
-      this.ui.push(bg, t);
-    };
-    const pad = 14;
-    if (touch) {
-      const cx = pad + BTN * 1.5;
-      const cy = H - pad - BTN * 1.5;
-      const dirs: Array<[Facing, number, number, string]> = [['up', 0, -1, '▲'], ['down', 0, 1, '▼'], ['left', -1, 0, '◀'], ['right', 1, 0, '▶']];
-      for (const [d, dx, dy, label] of dirs) {
-        button(cx + dx * BTN, cy + dy * BTN, label, BTN, () => {
-          if (this.paused) return;
-          this.held = d;
-        }, () => {
-          if (this.held === d) this.held = null;
-        }, `pad-${d}`);
-      }
-      button(W - pad - BTN / 2, H - pad - BTN * 1.2, 'A', BTN + 8, () => !this.paused && !this.moving && this.act(), undefined, 'btn-a');
-      button(W - pad - BTN * 1.9, H - pad - BTN / 2, 'Menu', BTN, () => !this.paused && this.openMenu(), undefined, 'btn-menu');
-    } else {
-      button(W - pad - 40, pad + 28, 'Menu', 64, () => !this.paused && this.openMenu(), undefined, 'btn-menu');
+    const c = this.controls;
+    this.buildingUi = true;
+    if (c.kind === 'deck') {
+      // The control deck: the map ends above it, so the D-pad never hides the party.
+      const deck = this.add.rectangle(W / 2, H - c.bottom / 2, W, c.bottom, 0x14151f, 1).setScrollFactor(0).setDepth(UI_DEPTH - 1).setInteractive();
+      const edge = this.add.rectangle(W / 2, H - c.bottom, W, 2, 0x3a3e55, 1).setScrollFactor(0).setDepth(UI_DEPTH - 1);
+      this.ui.push(deck, edge);
     }
+    for (const b of c.buttons) this.button(b);
+    this.buildingUi = false;
+  }
+
+  private button(b: ButtonSpec): void {
+    const fill = 0x1d1f2b;
+    const alpha = this.controls.kind === 'deck' ? 1 : 0.78;
+    const bg: Phaser.GameObjects.Shape = b.round
+      ? this.add.circle(b.x, b.y, b.w / 2, fill, alpha)
+      : this.add.rectangle(b.x, b.y, b.w, b.h, fill, alpha);
+    bg.setStrokeStyle(2, b.id === 'btn-a' ? 0x6fb7ff : 0x3a3e55).setScrollFactor(0).setDepth(UI_DEPTH).setInteractive({ useHandCursor: true }).setName(b.id);
+    const t = this.add.text(b.x, b.y, b.label, {
+      fontFamily: FONT, fontSize: `${fitFont(b.label, b.w, b.font)}px`, fontStyle: 'bold', color: '#f2efe6', resolution: 2,
+    }).setOrigin(0.5).setScrollFactor(0).setDepth(UI_DEPTH + 1);
+    const down = (): void => {
+      bg.setFillStyle(0x2b4d7a, 0.95);
+      if (!this.gate.live) return;
+      const dir = b.id.startsWith('pad-') ? (b.id.slice(4) as Facing) : null;
+      if (dir) this.held = dir;
+      else if (b.id === 'btn-a') {
+        if (!this.gate.moving) this.act();
+      } else if (b.id === 'btn-menu') this.requestMenu();
+    };
+    const up = (): void => {
+      bg.setFillStyle(fill, alpha);
+      const dir = b.id.startsWith('pad-') ? (b.id.slice(4) as Facing) : null;
+      if (dir && this.held === dir) this.held = null;
+    };
+    bg.on('pointerdown', down);
+    bg.on('pointerup', up);
+    bg.on('pointerout', up);
+    this.ui.push(bg, t);
   }
 
   /** Canvas-to-page coordinates of a tile centre (headless tests tap with this). */

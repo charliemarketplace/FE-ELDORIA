@@ -50,6 +50,17 @@ export const PEOPLE_ENTRIES: CodexEntry[] = [
     see: ['spell.zone-of-truth', 'place.guild-hall', 'place.sanctioned-depths'],
   }),
   person({
+    id: 'person.oriel',
+    title: 'Oriel the Reshaper',
+    summary: 'Keeper of the Stillwater Font, who rebuilds heroes for a fee.',
+    body: [
+      'Oriel tends a basin of perfectly still water at the east edge of the Eldoria market. A hero who looks into it wakes as the hero they might have been: a new race, class, scores, skills and feats, with the same memories and gear.',
+      'The first rebuild of each hero is free. After that Oriel asks 50 gold pieces for each level of the hero.',
+    ],
+    keywords: ['Oriel', 'Reshaper', 'Stillwater Font', 'respec', 'rebuild'],
+    see: ['place.market'],
+  }),
+  person({
     id: 'person.veras',
     title: 'Veras',
     summary: 'A market merchant who accused the smith Theodogre of cheating.',

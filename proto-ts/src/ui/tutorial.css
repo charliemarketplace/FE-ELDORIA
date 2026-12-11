@@ -32,3 +32,31 @@
   .tut-ask-buttons { flex-direction: row; }
   .tut-ask-buttons button { flex: 1 1 0; }
 }
+
+/* The expand arrow only matters in the compact battle hint. */
+.tut-expand { display: none; }
+
+/* A hint waits, hidden, outside its own mode: no field step in a battle, no battle step on the field. */
+#ui[data-mode="battle"] .tut-hint[data-where="field"],
+#ui[data-mode="field"] .tut-hint[data-where="battle"],
+#ui[data-mode="title"] .tut-hint[data-where] { display: none; }
+/* A dialogue box owns the screen while it is open. */
+#ui:has(> .dlg) .tut-hint { display: none; }
+
+/* Battle: one compact line at the top of the map (style.css puts it there); tap it to see the whole hint. */
+#ui[data-mode="battle"] .tut-hint {
+  flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px;
+  padding: 0 4px 0 12px; border-width: 1px; min-height: 46px;
+  background: rgba(29, 31, 43, .94);
+}
+#ui[data-mode="battle"] .tut-hint .tut-text {
+  flex: 1 1 0; min-width: 0; padding: 12px 0; cursor: pointer;
+  font-size: max(14px, .9em);
+}
+#ui[data-mode="battle"] .tut-hint:not(.open) .tut-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#ui[data-mode="battle"] .tut-expand,
+#ui[data-mode="battle"] .tut-hint .tut-hide { display: block; min-width: 44px; min-height: 44px; padding: 0; }
+#ui[data-mode="battle"] .tut-hint:not(.open) .tut-actions > :not(.tut-hide):not([data-testid="tut-ok"]) { display: none; }
+#ui[data-mode="battle"] .tut-hint .tut-actions { flex: 0 0 auto; }
+#ui[data-mode="battle"] .tut-hint.open .tut-actions { flex: 1 0 100%; padding-bottom: 6px; }
+#ui[data-mode="battle"] .tut-hint.open .tut-actions button { min-height: 44px; }

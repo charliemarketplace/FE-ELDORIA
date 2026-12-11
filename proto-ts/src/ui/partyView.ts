@@ -5,14 +5,15 @@
  */
 import { canLevelUp, derive, featPicks, featProblem, featsAtLevel, labelOf, levelUp, sgn, type Sheet, type Stat } from '../rpg/character';
 import { ITEMS } from '../rpg/items';
-import { atShrine, SHRINE } from '../rpg/respec';
+import { atShrine, priceText, PRICE_RULE, SHRINE } from '../rpg/respec';
 import type { Session } from '../rpg/session';
-import { drinkPotion, equip, equipProblem, slotFor, unequip } from '../rpg/shop';
+import { drinkPotion, equip, equipChanges, equipProblem, formatChange, slotFor, unequip } from '../rpg/shop';
 import { ABILITY_NAMES, FEATS } from '../rpg/srd';
 import { ABILITIES, type Ability, type Character, type Equipment } from '../rpg/types';
 import { SPELLS } from '../rules/battle';
 import { clear, h, openWindow, toast, type Host } from './dom';
 import { openRespec } from './respecView';
+import { changeLine } from './shopView';
 
 const artUrl = (name: string): string => (window as unknown as { __ART?: Record<string, string> }).__ART?.[name] ?? `art/${name}`;
 
@@ -135,7 +136,8 @@ export function openParty(host: Host, session: Session): () => void {
   const actions = (c: Character): HTMLElement => {
     const potions = session.state.party.bag.potionCureLight ?? 0;
     const max = derive(c).hpMax;
-    const where = h('p.dim.hidden', { 'data-testid': 'party-respec-where' }, `Rebuild heroes at ${SHRINE.name}: ${SHRINE.where}. Cost: 100 gp a level.`);
+    const where = h('p.dim.hidden', { 'data-testid': 'party-respec-where' },
+      `Rebuild heroes at ${SHRINE.name}: ${SHRINE.where}. ${PRICE_RULE} For ${c.name.split(' ')[0]}: ${priceText(c).toLowerCase()}.`);
     return h('div.col', {},
       h('div.row.ch-actions', {},
         h('button', { 'data-testid': 'party-equip', onclick: () => { panel = 'equip'; render(); } }, 'Equip'),
@@ -163,34 +165,47 @@ export function openParty(host: Host, session: Session): () => void {
 
   const equipPanel = (c: Character): HTMLElement => {
     const wrap = h('div.col', { 'data-testid': 'party-equip-panel' }, h('h3', {}, `Equip ${c.name}`));
-    const worn = h('div.col', {});
+    if (c.premadeId) wrap.append(h('p.ch-note', {}, `${c.name} uses a fixed campaign stat block, so the gear cannot change. Rebuild ${c.name.split(' ')[0]} at ${SHRINE.name} first.`));
+    const s = derive(c);
+    wrap.append(h('p.dim', { 'data-testid': 'party-equip-now' }, `Now: AC ${s.ac.total}, speed ${s.speed} ft., check penalty ${s.armorCheck}.`));
+    const worn = h('div.ch-equip-list', {});
     for (const slot of Object.keys(SLOT_NAMES) as Array<keyof Equipment>) {
       const id = c.equipment[slot];
-      worn.append(h('div.ch-slot', {}, h('span.dim', {}, SLOT_NAMES[slot]), h('b', {}, id ? ITEMS[id]?.name ?? id : 'Nothing'),
-        id ? h('button', { 'data-testid': `party-unequip-${slot}`, disabled: !!c.premadeId, onclick: () => {
-          try {
-            unequip(session, c.id, slot);
-          } catch (e) {
-            toast(host, (e as Error).message);
-          }
-        } }, 'Take off') : null));
+      worn.append(h('div.ch-equip-row', { 'data-testid': `party-slot-${slot}` },
+        h('div.ch-equip-text', {}, h('span.dim.ch-equip-slot', {}, SLOT_NAMES[slot]), h('b', {}, id ? ITEMS[id]?.name ?? id : 'Nothing')),
+        id
+          ? h('button', { 'data-testid': `party-unequip-${slot}`, disabled: !!c.premadeId, onclick: () => {
+            try {
+              unequip(session, c.id, slot);
+            } catch (e) {
+              toast(host, (e as Error).message);
+            }
+          } }, 'Take off')
+          : h('span.ch-equip-gap', { 'aria-hidden': 'true' })));
     }
     wrap.append(worn, h('h4', {}, 'From the bag'));
     const usable = Object.entries(session.state.party.bag).filter(([id, n]) => n > 0 && ITEMS[id] && slotFor(ITEMS[id]));
     if (!usable.length) wrap.append(h('p.dim', {}, 'Nothing to wear in the bag. Buy gear at a shop.'));
+    const bag = h('div.ch-equip-list', {});
     for (const [id] of usable) {
       const it = ITEMS[id];
       const problem = equipProblem(c, it);
-      wrap.append(h('div.ch-slot', {}, h('b', {}, it.name), problem ? h('span.bad.ch-why', {}, problem) : h('span.dim', {}, it.text),
+      const slot = slotFor(it)!;
+      const old = c.equipment[slot];
+      const changes = problem ? [] : equipChanges(c, id);
+      bag.append(h('div.ch-equip-row', { 'data-testid': `party-bag-${id}` },
+        h('div.ch-equip-text', {}, h('span.dim.ch-equip-slot', {}, `${SLOT_NAMES[slot]}${old && !problem ? `, replaces ${ITEMS[old]?.name ?? old}` : ''}`), h('b', {}, it.name),
+          problem ? h('span.bad.ch-why', {}, problem) : h('span.ch-why', { 'data-testid': `party-changes-${id}` }, changeLine(changes))),
         h('button', { 'data-testid': `party-equip-${id}`, disabled: !!problem, onclick: () => {
           try {
-            toast(host, equip(session, c.id, id));
+            const line = equip(session, c.id, id);
+            toast(host, changes.length ? `${line} ${changes.map(formatChange).join(', ')}.` : line, 3500);
           } catch (e) {
             toast(host, (e as Error).message);
           }
         } }, 'Equip')));
     }
-    wrap.append(h('button', { 'data-testid': 'party-equip-done', onclick: () => { panel = 'sheet'; render(); } }, 'Done'));
+    wrap.append(bag, h('button', { 'data-testid': 'party-equip-done', onclick: () => { panel = 'sheet'; render(); } }, 'Done'));
     return wrap;
   };
 

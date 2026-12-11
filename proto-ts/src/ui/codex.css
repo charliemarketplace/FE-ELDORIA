@@ -3,7 +3,7 @@
 .codex { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
 .codex-tabs, .codex-search, .codex-item { flex-shrink: 0; }
 
-.codex-tabs { display: flex; gap: 6px; overflow-x: auto; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; padding-bottom: 4px; scrollbar-width: thin; }
+.codex-tabs { display: flex; flex-wrap: wrap; gap: 6px; padding-bottom: 4px; }
 .codex-tab { flex: 0 0 auto; border-radius: 999px; padding: .4em .95em; white-space: nowrap; color: var(--dim); }
 .codex-tab.on { color: var(--text); border-color: var(--gold); background: #3a3420; }
 

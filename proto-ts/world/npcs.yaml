@@ -43,3 +43,9 @@ npcs:
     home: eldoria_market
     bio: "The Haterades' biggest fighter. Likes a brawl more than a meal, and likes meals a lot."
     codex: person.gorza
+  - id: oriel
+    name: Oriel the Reshaper
+    look: { color: "#3e9e9a", shape: hex }
+    home: eldoria_market
+    bio: "Keeper of the Stillwater Font. For gold, Oriel lets a hero wake up rebuilt: same memories, new training."
+    codex: person.oriel

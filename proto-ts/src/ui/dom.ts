@@ -44,10 +44,29 @@ export interface WindowOpts {
 
 /** A scrollable window with a title bar and a close button. Returns the body element and a close function. */
 export function openWindow(host: Host, opts: WindowOpts): { body: HTMLElement; close: () => void; win: HTMLElement } {
+  let closed = false;
   const close = (): void => {
+    if (closed) return;
+    closed = true;
+    document.removeEventListener('keydown', onKey, true);
     scrim.remove();
     opts.onClose?.();
   };
+  /** Escape closes the top window only (not a modal one, and not while a dialogue box is on top). */
+  const onKey = (e: KeyboardEvent): void => {
+    if (!scrim.isConnected) {
+      document.removeEventListener('keydown', onKey, true);
+      return;
+    }
+    if (e.key !== 'Escape' || opts.modal) return;
+    const top = host.root.lastElementChild;
+    const scrims = host.root.querySelectorAll(':scope > .scrim');
+    if (scrims[scrims.length - 1] !== scrim || (top && top !== scrim && top.matches('.dlg'))) return;
+    e.stopPropagation();
+    e.preventDefault();
+    close();
+  };
+  document.addEventListener('keydown', onKey, true);
   const body = h('div.win-body');
   const win = h(
     `section.win${opts.wide ? '.wide' : ''}`,

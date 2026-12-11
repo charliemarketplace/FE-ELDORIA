@@ -5,7 +5,7 @@
  */
 import type { GameState } from '../rpg/types';
 import { offered, optionsFor, test } from '../story/engine';
-import type { Choice, Condition, Effect, Story, Value } from '../story/types';
+import type { Choice, ChoiceOption, Condition, Effect, Story, Value } from '../story/types';
 import { ensureWorldFlags } from './load';
 import { changeStanding, ensureMemory, memoryOf, recordMeeting } from './npcs';
 import type { ChoiceFollow, DialogueCondition, DialogueNode, DialogueOption, DialogueTree, MemoryTest, Opens, World } from './types';
@@ -22,7 +22,27 @@ export interface OptionView {
   index: number;
   text: string;
   /** Set when the option is an option of a story choice (story/choices.yaml). */
-  choice?: { id: string; option: string; shortTerm: string; longTerm: string };
+  choice?: { id: string; option: string; shortTerm: string; longTerm: string; hint?: string };
+}
+
+const skillName = (id: string): string => id.split(/[_\s-]+/).filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1)).join(' ');
+
+/**
+ * A short hint for a story-choice option that gives nothing away: the skill check it rolls, whether it
+ * starts a fight, and what it costs. The consequences (short_term, long_term) stay hidden until the
+ * player asks for them.
+ */
+export function choiceHint(o: ChoiceOption): string | undefined {
+  const checks: string[] = [];
+  let fight = false;
+  let cost = 0;
+  for (const e of o.effects ?? []) {
+    if ('check' in e) checks.push(`${skillName(e.check.skill)} check, DC ${e.check.dc}`);
+    else if ('battle' in e) fight = true;
+    else if ('add' in e && typeof e.add.gold === 'number' && e.add.gold < 0) cost += -e.add.gold;
+  }
+  const parts = [...checks, ...(fight ? ['Starts a fight'] : []), ...(cost ? [`Costs ${cost} gp`] : [])];
+  return parts.length ? parts.join(' · ') : undefined;
 }
 
 export interface NodeView {
@@ -193,7 +213,7 @@ export class DialogueRun {
       if (choice && offered(choice, ctx.state.story)) {
         choiceTitle = choice.title;
         for (const o of optionsFor(choice, ctx.state.story)) {
-          options.push({ index: options.length, text: o.text, choice: { id: choice.id, option: o.id, shortTerm: o.short_term, longTerm: o.long_term } });
+          options.push({ index: options.length, text: o.text, choice: { id: choice.id, option: o.id, shortTerm: o.short_term, longTerm: o.long_term, hint: choiceHint(o) } });
           this.picks.push({ kind: 'choice', choice, option: o.id });
         }
       }

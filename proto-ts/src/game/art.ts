@@ -147,6 +147,13 @@ export function makeUnitTexture(scene: Phaser.Scene, key: string, side: 'haterad
     g.fillStyle(0xf4e04d).fillCircle(c - 7, c - 5, 3).fillCircle(c + 7, c - 5, 3);
     g.lineStyle(2, 0x3b2f4f).lineBetween(c - 8, c + 8, c + 8, c + 8);
     for (let x = -6; x <= 6; x += 4) g.lineBetween(c + x, c + 6, c + x, c + 10);
+  } else if (!/beetle/i.test(race)) {
+    // A humanoid foe (a duelist, a guard): a dark red disc with a helmet band and a raised blade.
+    g.fillStyle(0x7a2430).fillCircle(c, c, r);
+    g.lineStyle(3, 0x2a0a10).strokeCircle(c, c, r - 1);
+    g.fillStyle(0xd9c7a0).fillCircle(c, c - 3, 8);
+    g.lineStyle(3, 0x4a4a55).lineBetween(c - 9, c - 8, c + 9, c - 8);
+    g.lineStyle(3, 0xcfd6e0).lineBetween(c + 10, c + 14, c + 16, c - 12);
   } else {
     g.fillStyle(0xb5381f).fillEllipse(c, c + 2, 34, 30);
     g.lineStyle(2, 0x5a1a0e).lineBetween(c, c - 12, c, c + 16).strokeEllipse(c, c + 2, 34, 30);
@@ -154,6 +161,33 @@ export function makeUnitTexture(scene: Phaser.Scene, key: string, side: 'haterad
     g.lineStyle(2, 0x2a0d06);
     for (const s of [-1, 1]) for (const y of [-2, 6, 14]) g.lineBetween(c + s * 15, c + y, c + s * 22, c + y + 3);
   }
+  g.generateTexture(key, TILE, TILE);
+  g.destroy();
+}
+
+/** A hero token with no art: the party look (colour and shape) inside the crew's acid-green edge, with the sash. */
+export function makeHeroTexture(scene: Phaser.Scene, key: string, color: number, shape: string): void {
+  if (scene.textures.exists(key)) return;
+  const g = scene.make.graphics({ x: 0, y: 0 }, false);
+  const r = 19;
+  const c = TILE / 2;
+  g.fillStyle(0x000000, 0.35).fillEllipse(c, c + 16, 34, 10);
+  g.fillStyle(color).lineStyle(4, HATERADE_GREEN);
+  if (shape === 'square') {
+    g.fillRect(c - r + 2, c - r + 2, 2 * r - 4, 2 * r - 4).strokeRect(c - r + 2, c - r + 2, 2 * r - 4, 2 * r - 4);
+  } else if (shape === 'diamond' || shape === 'hex') {
+    const n = shape === 'diamond' ? 4 : 6;
+    const pts = Array.from({ length: n }, (_, i) => {
+      const a = (Math.PI * 2 * i) / n - Math.PI / 2;
+      return new Phaser.Math.Vector2(c + (r + 1) * Math.cos(a), c + (r + 1) * Math.sin(a));
+    });
+    g.fillPoints(pts, true).strokePoints(pts, true);
+  } else {
+    g.fillCircle(c, c, r).strokeCircle(c, c, r - 1);
+  }
+  // a dark centre so the white initials read on any colour
+  g.fillStyle(0x11121a, 0.45).fillCircle(c, c, 11);
+  g.lineStyle(5, HATERADE_GREEN).lineBetween(c - 17, c + 2, c - 3, c + 16);
   g.generateTexture(key, TILE, TILE);
   g.destroy();
 }

@@ -4,11 +4,11 @@
  * Styles in src/ui/characters.css.
  */
 import {
-  autoFeatPicks, autoRanks, premadeParty, startingBag, suggestedParty, defaultLook, defaultRole, derive, featDef, featPicks, featProblem, isClassSkill, labelOf, maxRanks, newCharacter,
-  pointBuyCost, proficiencyProblem, racialScores, rollAbilities, sessionD6, sgn, skillPointsSpent, skillPointsTotal, slug, suggestedScores, validBuild, abilityMod,
+  autoFeatPicks, autoRanks, premadeParty, startingBag, fillSuggested, freshName, heroId, HERO_NAMES, defaultLook, defaultRole, derive, featDef, featPicks, featProblem, isClassSkill, labelOf, maxRanks, newCharacter,
+  pointBuyCost, proficiencyProblem, racialScores, rollAbilities, sameName, sessionD6, sgn, skillPointsSpent, skillPointsTotal, slug, suggestedScores, validBuild, abilityMod,
 } from '../rpg/character';
 import { ITEMS, STARTING_KITS } from '../rpg/items';
-import type { Build } from '../rpg/respec';
+import { toBagLine, type Build } from '../rpg/respec';
 import type { Session } from '../rpg/session';
 import { ABILITY_NAMES, CLASSES, FEATS, POINT_BUY_BUDGET, POINT_BUY_COST, RACES, SKILLS, START_LEVEL, babFor } from '../rpg/srd';
 import { Rng } from '../rules/rng';
@@ -27,6 +27,8 @@ export interface CreatorOpts {
   level?: number;
   /** Ids already used in the party, so a new hero gets a fresh one. */
   takenIds?: string[];
+  /** Names already used in the party: the suggested name skips them and a repeat is refused. */
+  takenNames?: string[];
   /** Dice for "Roll 4d6" when there is no session yet. */
   d6?: () => number;
   onClose?: () => void;
@@ -49,16 +51,7 @@ const ROLE_TEXT: Record<PartyRole, { name: string; text: string; cls: ClassId }>
 export const roleClass = (r: PartyRole): ClassId => ROLE_TEXT[r].cls;
 export const roleName = (r: PartyRole): string => ROLE_TEXT[r].name;
 
-/** Original name ideas by race, for the "Suggest a name" button. */
-const NAMES: Record<RaceId, string[]> = {
-  human: ['Maren Holt', 'Corvin Ashe', 'Ilka Brand', 'Teodor Vale'],
-  dwarf: ['Hild Stonebrow', 'Barra Coalhand', 'Torvik Deepmantle', 'Gunna Ironvein'],
-  elf: ['Sorrel Vane', 'Aelith Moonreed', 'Thandril Leafwhisper', 'Ysolde Starbrook'],
-  gnome: ['Fizzwick Tallow', 'Bimble Copperpot', 'Nessa Gearwhistle', 'Orlo Fennick'],
-  halfElf: ['Liora Dunmere', 'Caspian Reed', 'Mirelle Thorne', 'Aren Halloway'],
-  halfOrc: ['Grusha Bonetooth', 'Krag Emberjaw', 'Varka Stonefist', 'Durk Ashmaw'],
-  halfling: ['Nim Ashbrook', 'Posy Underhill', 'Tobin Quickfoot', 'Merry Bramblewick'],
-};
+const NAMES = HERO_NAMES;
 
 const abilityShort = (a: Ability): string => a.toUpperCase();
 
@@ -88,7 +81,7 @@ export function openCreator(host: Host, session: Session | null, opts: CreatorOp
   const steps = Math.floor(level / 4);
   let nameIdx = 0;
   const d: Draft = {
-    name: ex?.name ?? NAMES[startRace][0],
+    name: ex?.name ?? freshName(startRace, opts.takenNames ?? []),
     race: startRace,
     cls: startCls,
     base: ex && ex.method === 'pointBuy' && level < 4 ? { ...ex.base } : suggestedScores(startCls),
@@ -126,21 +119,17 @@ export function openCreator(host: Host, session: Session | null, opts: CreatorOp
     for (const a of d.increases) b[a] += 1;
     return b;
   };
-  const shell = () => ({ cls: d.cls, race: d.race, level, base: finalBase(), equipment: equipment() });
+  const shell = () => ({ cls: d.cls, race: d.race, level, base: finalBase(), equipment: equipment(), increases: steps ? [...d.increases] : undefined });
   const ranks = (): Record<string, number> => d.ranks ?? autoRanks(shell());
   const feats = (): string[] => d.feats ?? autoFeatPicks(shell());
   const id = (): string => {
     if (ex) return ex.id;
-    const base = slug(d.name);
-    const taken = new Set(opts.takenIds ?? []);
-    let out = base;
-    for (let i = 2; taken.has(out); i++) out = `${base}-${i}`;
-    return out;
+    return heroId(d.name, opts.takenIds ?? []);
   };
   const draftChar = (): Character => {
     const c = newCharacter({
       id: id(), name: d.name.trim() || 'Hero', race: d.race, cls: d.cls, level, base: finalBase(), method: respecMode ? 'pointBuy' : d.method,
-      ranks: ranks(), feats: feats(), equipment: equipment(), look: d.look, role: d.role, xp: ex?.xp,
+      ranks: ranks(), feats: feats(), equipment: equipment(), look: d.look, role: d.role, xp: ex?.xp, increases: steps ? [...d.increases] : undefined,
     });
     if (ex) c.respecs = ex.respecs;
     return c;
@@ -151,6 +140,7 @@ export function openCreator(host: Host, session: Session | null, opts: CreatorOp
     const out = validBuild(level >= 4 && d.method === 'pointBuy' ? { ...c, method: 'premade' } : c);
     if (d.method === 'pointBuy' && pointBuyCost(d.base) > POINT_BUY_BUDGET) out.unshift(`The scores cost ${pointBuyCost(d.base)} points; the budget is ${POINT_BUY_BUDGET}.`);
     if (!d.name.trim()) out.unshift('The hero needs a name.');
+    else if (!ex && (opts.takenNames ?? []).some((n) => sameName(n, d.name))) out.unshift(`Another hero in the party is already called ${d.name.trim()}. Pick another name.`);
     return [...new Set(out)];
   };
   /** Race or class changed: skills and feats go back to automatic picks. */
@@ -170,9 +160,10 @@ export function openCreator(host: Host, session: Session | null, opts: CreatorOp
       const adj = ABILITIES.filter((a) => r.adj[a]).map((a) => `${sgn(r.adj[a]!)} ${abilityShort(a)}`).join(', ') || 'No ability changes';
       grid.append(card(d.race === r.id, `creator-race-${r.id}`, () => {
         d.race = r.id;
-        if (!ex && Object.values(NAMES).flat().includes(d.name)) d.name = NAMES[d.race][0];
+        if (!ex && Object.values(NAMES).flat().includes(d.name)) d.name = freshName(d.race, opts.takenNames ?? []);
         resetPicks();
         render();
+        showChosen();
       }, h('b', {}, r.name), h('span.tag', {}, `${adj} · ${r.size} · ${r.speed} ft.`), h('p', {}, r.summary), h('p.ch-battle', {}, `In battle: ${r.inBattle}`),
       d.race === r.id ? h('ul.ch-list', {}, ...r.traits.map((t) => h('li', {}, t)), h('li', {}, `Favored class: ${r.favoredClass === 'any' ? 'any' : CLASSES[r.favoredClass].name}`)) : null));
     }
@@ -189,6 +180,7 @@ export function openCreator(host: Host, session: Session | null, opts: CreatorOp
         d.cls = c.id;
         resetPicks();
         render();
+        showChosen();
       }, h('b', {}, c.name), h('span.tag', {}, `d${c.hitDie} HP · ${bab} attack · good ${saves}`), h('p', {}, c.summary), h('p.ch-battle', {}, `In battle: ${c.inBattle}`),
       d.cls === c.id ? h('ul.ch-list', {}, ...Object.entries(c.features).filter(([l]) => Number(l) <= level).flatMap(([l, fs]) => fs.map((f) => h('li', {}, `Level ${l}: ${f}`)))) : null));
     }
@@ -213,12 +205,14 @@ export function openCreator(host: Host, session: Session | null, opts: CreatorOp
         } }, 'Roll 4d6'),
       ));
     } else {
-      main.append(h('p.dim', {}, 'The shrine rebuilds with point buy: 25 points.'));
+      main.append(h('p.dim', {}, 'The Stillwater Font rebuilds with point buy: 25 points.'));
     }
     if (d.method === 'pointBuy') {
       const left = POINT_BUY_BUDGET - pointBuyCost(d.base);
-      main.append(h('p', { 'data-testid': 'creator-points' }, h('b', { class: left < 0 ? 'bad' : 'gold' }, `${left}`), ` of ${POINT_BUY_BUDGET} points left. Scores go from 8 to 18; high scores cost more.`),
-        h('button', { 'data-testid': 'creator-suggest-scores', onclick: () => { d.base = suggestedScores(d.cls); resetPicks(); render(); } }, `Suggested for a ${CLASSES[d.cls].name.toLowerCase()}`));
+      main.append(h('p', { 'data-testid': 'creator-points' }, h('b', { class: left < 0 ? 'bad' : 'gold' }, `${left}`), ` of ${POINT_BUY_BUDGET} points left. Scores go from 8 to 18; high scores cost more.`));
+      if (left === 0) main.append(h('p.ch-note', { 'data-testid': 'creator-points-spent' }, `All ${POINT_BUY_BUDGET} points are spent. Lower a score to free points, then raise another.`));
+      if (left < 0) main.append(h('p.bad', { 'data-testid': 'creator-points-over' }, `The scores cost ${-left} more points than you have. Lower a score.`));
+      main.append(h('button', { 'data-testid': 'creator-suggest-scores', onclick: () => { d.base = suggestedScores(d.cls); resetPicks(); render(); } }, `Suggested for a ${CLASSES[d.cls].name.toLowerCase()}`));
     } else {
       main.append(h('p', {}, `Rolled: ${d.pool?.join(', ')}. Each is the best three of four d6. Use the arrows to swap scores between abilities.`),
         h('div.row', {},
@@ -344,7 +338,11 @@ export function openCreator(host: Host, session: Session | null, opts: CreatorOp
     if (!respecMode) {
       main.append(h('button', { 'data-testid': 'creator-suggest-name', onclick: () => {
         const list = NAMES[d.race];
-        nameIdx = (nameIdx + 1) % list.length;
+        const taken = opts.takenNames ?? [];
+        for (let k = 0; k < list.length; k++) {
+          nameIdx = (nameIdx + 1) % list.length;
+          if (!taken.some((n) => sameName(n, list[nameIdx]))) break;
+        }
         d.name = list[nameIdx];
         render();
       } }, 'Suggest a name'));
@@ -377,23 +375,31 @@ export function openCreator(host: Host, session: Session | null, opts: CreatorOp
     main.append(sheetView(c, derive(c), info));
     main.append(h('p.dim', {}, `Base attack ${sgn(babFor(CLASSES[d.cls].bab, level))} at level ${level}. Gear: ${Object.values(c.equipment).filter(Boolean).map((i) => ITEMS[i!].name).join(', ') || 'none'}.`));
     const moved = toBag();
-    if (moved.length) main.append(h('p.ch-note', { 'data-testid': 'creator-to-bag' }, `A ${CLASSES[d.cls].name.toLowerCase()} cannot use ${moved.map((i) => ITEMS[i].name).join(', ')}: it goes in the bag.`));
+    if (moved.length) main.append(h('p.ch-note', { 'data-testid': 'creator-to-bag' }, `A ${CLASSES[d.cls].name.toLowerCase()} cannot use some of this gear. ${toBagLine(moved)}`));
   };
 
   // ---------------------------------------------------------------- frame
 
+  /** Scroll the chosen card (class or race) into view: Wizard is the last of nine tall cards. */
+  const showChosen = (): void => {
+    const on = main.querySelector<HTMLElement>('.ch-card.on');
+    if (on && typeof on.scrollIntoView === 'function') on.scrollIntoView({ block: 'nearest' });
+  };
+
   const render = (): void => {
     clear(nav);
+    nav.append(h('span.ch-stepcount', { 'data-testid': 'creator-step-count' }, `Step ${step + 1} of ${STEPS.length}`));
     STEPS.forEach((s, i) => nav.append(h(`button.ch-stepbtn${i === step ? '.on' : ''}`, { 'data-testid': `creator-step-${i}`, 'aria-current': i === step ? 'step' : undefined,
-      onclick: () => { step = i; render(); } }, `${i + 1}. ${s}`)));
+      'aria-label': `Step ${i + 1} of ${STEPS.length}: ${STEP_TITLES[s]}`, onclick: () => go(i) }, `${i + 1}. ${s}`)));
     clear(main);
     main.append(h('h3', {}, STEP_TITLES[STEPS[step]]), h('p.dim.ch-sum', { 'data-testid': 'creator-summary' }, `${d.name || 'Hero'}: ${labelOf({ race: d.race, cls: d.cls, level })}`));
     [raceStep, classStep, scoresStep, skillsStep, lookStep, roleStep, reviewStep][step]();
+    nav.querySelector<HTMLElement>('.ch-stepbtn.on')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
     clear(foot);
     const last = step === STEPS.length - 1;
     const bad = last ? problems() : [];
     foot.append(
-      h('button', { 'data-testid': 'creator-back', disabled: step === 0, onclick: () => { step -= 1; render(); body.scrollTop = 0; } }, 'Back'),
+      h('button', { 'data-testid': 'creator-back', disabled: step === 0, onclick: () => go(step - 1) }, 'Back'),
       last
         ? h('button.primary', { 'data-testid': 'creator-done', disabled: bad.length > 0, onclick: () => {
           const c = draftChar();
@@ -401,8 +407,15 @@ export function openCreator(host: Host, session: Session | null, opts: CreatorOp
           close();
           opts.onDone(c, b);
         } }, respecMode ? 'Rebuild' : 'Done')
-        : h('button.primary', { 'data-testid': 'creator-next', onclick: () => { step += 1; render(); body.scrollTop = 0; } }, 'Next'),
+        : h('button.primary', { 'data-testid': 'creator-next', onclick: () => go(step + 1) }, `Next: ${STEPS[step + 1]}`),
     );
+  };
+  /** Change step: start at the top, then bring the chosen card into view. */
+  const go = (i: number): void => {
+    step = Math.max(0, Math.min(STEPS.length - 1, i));
+    render();
+    body.scrollTop = 0;
+    showChosen();
   };
   render();
   return close;
@@ -421,7 +434,7 @@ const ROLES: PartyRole[] = ['lead', 'scout', 'caster', 'healer'];
 
 /**
  * Start a new party: the premade Haterades (level 3), or four custom heroes, one per story role.
- * "Suggested party" fills all four slots in one tap. Custom heroes start at level 3 to match the battle.
+ * "Suggested party" fills the empty slots in one tap (heroes already made stay). Custom heroes start at level 3 to match the battle.
  */
 export function openNewParty(host: Host, session: Session | null | undefined, opts: NewPartyOpts): () => void {
   const slots: Partial<Record<PartyRole, Character>> = {};
@@ -452,29 +465,32 @@ export function openNewParty(host: Host, session: Session | null | undefined, op
     const members = ROLES.map((r) => slots[r]).filter((c): c is Character => !!c);
     body.append(
       h('p', {}, 'Four heroes, one for each role the story calls on. They start at level 3.'),
+      h('p.dim', { 'data-testid': 'newparty-hint' }, members.length >= 4 ? 'All four slots are filled. Replace or clear a hero, or start.'
+        : members.length ? 'Fill empty slots adds suggested heroes only where a slot is empty. Your heroes stay.' : 'Suggested party fills every slot with a ready hero. You can replace any of them.'),
       h('div.row', {},
-        h('button', { 'data-testid': 'newparty-suggested', onclick: () => {
-          for (const c of suggestedParty()) slots[c.role!] = c;
+        h('button', { 'data-testid': 'newparty-suggested', disabled: members.length >= 4, onclick: () => {
+          Object.assign(slots, fillSuggested(slots));
           custom();
-        } }, 'Suggested party'),
+        } }, members.length ? 'Fill empty slots' : 'Suggested party'),
         h('button', { 'data-testid': 'newparty-back', onclick: choose }, 'Back')),
     );
     const list = h('div.col.list', { 'data-testid': 'newparty-slots' });
     for (const r of ROLES) {
       const c = slots[r];
-      const taken = ROLES.filter((x) => x !== r).map((x) => slots[x]?.id).filter((x): x is string => !!x);
+      const others = ROLES.filter((x) => x !== r).map((x) => slots[x]).filter((x): x is Character => !!x);
       const make = (): void => {
         openCreator(host, null, {
-          role: r, title: `New ${roleName(r).toLowerCase()}`, takenIds: taken, d6,
+          role: r, title: `New ${roleName(r).toLowerCase()}`, takenIds: others.map((x) => x.id), takenNames: others.map((x) => x.name), d6,
           onDone: (hero) => { slots[r] = { ...hero, role: r }; custom(); },
         });
       };
-      list.append(h('div.ch-slot', { 'data-testid': `newparty-slot-${r}` },
-        h('span.tag', {}, roleName(r)),
-        c ? token(c) : null,
-        c ? h('span.ch-member-text', {}, h('b', {}, c.name), h('span.dim', {}, labelOf(c))) : h('span.dim', {}, 'Empty'),
-        h('button', { 'data-testid': `newparty-make-${r}`, onclick: make }, c ? 'Replace' : 'Make hero'),
-        c ? h('button', { 'data-testid': `newparty-clear-${r}`, onclick: () => { delete slots[r]; custom(); } }, 'Clear') : null));
+      list.append(h('div.ch-party-slot', { 'data-testid': `newparty-slot-${r}` },
+        h('div.ch-party-slot-who', {},
+          c ? token(c) : h('span.ch-token.ch-empty', { 'aria-hidden': 'true' }),
+          h('span.ch-member-text', {}, h('span.tag', {}, roleName(r)), c ? h('b', {}, c.name) : h('b.dim', {}, 'Empty'), c ? h('span.dim', {}, labelOf(c)) : null)),
+        h('div.row.ch-party-slot-btns', {},
+          h(`button${c ? '' : '.primary'}`, { 'data-testid': `newparty-make-${r}`, onclick: make }, c ? 'Replace' : 'Make hero'),
+          c ? h('button', { 'data-testid': `newparty-clear-${r}`, onclick: () => { delete slots[r]; custom(); } }, 'Clear') : null)));
     }
     body.append(list, h('button.primary', {
       'data-testid': 'newparty-start', disabled: members.length < 4,

@@ -2,6 +2,7 @@
 # Grass, road, floor, door and bridge can be walked on. x counts columns from 0 (left), y rows from 0 (top).
 # npcs: npc is an id from world/npcs.yaml; when is a story condition (story/README.md).
 # objects: sign (text), chest (flag, loot), shrine (ref: respec view), shop (ref: shop id), camp.
+# label: true shows the object's name on the field.
 id: eldoria_market
 title: "Eldoria Market"
 tiles:
@@ -33,6 +34,8 @@ npcs:
   - { id: lost_boy, npc: lost_boy, x: 7, y: 10, facing: down }
   - { id: tamsin, npc: tamsin, x: 12, y: 10, facing: left, when: { party_has: "mode:custom" } }
   - { id: gorza, npc: gorza, x: 13, y: 10, facing: left, when: { party_has: "mode:custom" } }
+  # Oriel keeps the Stillwater Font (the respec shrine, src/rpg/respec.ts SHRINE) and stands just south of it.
+  - { id: oriel, npc: oriel, x: 18, y: 10, facing: up }
 objects:
   - id: veras_counter
     kind: shop
@@ -46,9 +49,10 @@ objects:
     x: 12
     y: 4
     text: "GUILD NOTICES. Gravewatch Ford: ghouls on the north road. Rank F parties welcome. Report to Saldana first."
-  - id: shrine
+  - id: stillwater_font
     kind: shrine
-    name: "Shrine of Second Paths"
+    name: "the Stillwater Font"
+    label: true
     x: 18
     y: 9
     ref: shrine

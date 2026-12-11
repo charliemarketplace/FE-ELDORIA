@@ -77,6 +77,8 @@ export interface FieldObject extends Pos {
   loot?: Loot;
   /** shrine: the respec view id. shop: the shop id. */
   ref?: string;
+  /** Show the name over the object on the field (landmarks such as the Stillwater Font). */
+  label?: boolean;
 }
 
 /** Stepping on this square starts a battle while `when` holds. */

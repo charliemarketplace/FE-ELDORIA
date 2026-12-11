@@ -33,7 +33,7 @@ function hero(id: string, name: string, level: number): Character {
 }
 
 function game(seed = 7): GameState {
-  return newGameState(story, { seed, party: { mode: 'custom', members: [hero('a', 'Ada', 3), hero('b', 'Bram', 5)], bag: { potion: 2 } } });
+  return newGameState(story, { seed, party: { mode: 'custom', members: [hero('a', 'Ada', 3), hero('b', 'Bram', 5)], bag: { potionCureLight: 2 } } });
 }
 
 const clock = (iso: string) => () => iso;
@@ -51,9 +51,9 @@ describe('save and load', () => {
     const a = load(store, 'slot1');
     expect(a.party.members[0].name).toBe('Ada');
     expect(a.story.flags.gold).toBe(150);
-    a.party.bag.potion = 0;
+    a.party.bag.potionCureLight = 0;
     const b = load(store, 'slot1');
-    expect(b.party.bag.potion).toBe(2);
+    expect(b.party.bag.potionCureLight).toBe(2);
     expect(b).not.toBe(a);
     const fresh = game();
     fresh.log.push('Choice: a → b');
@@ -248,3 +248,34 @@ function fakeStorage(): Storage {
     clear: () => m.clear(),
   };
 }
+
+describe('repair and checks on hand-edited saves', () => {
+  const raw = (fn: (s: Record<string, any>) => void): unknown => {
+    const s = JSON.parse(JSON.stringify(game())) as Record<string, any>;
+    fn(s);
+    return s;
+  };
+  it('fills missing story lists and tutorial fields', () => {
+    const s = upgrade(raw((x) => {
+      delete x.story.cutscenes;
+      delete x.story.battles;
+      delete x.tutorial.tipsShown;
+    }));
+    expect(s.story.cutscenes).toEqual([]);
+    expect(s.story.battles).toEqual([]);
+    expect(s.tutorial.tipsShown).toEqual([]);
+  });
+  it('replaces a hero colour that is not plain hex and drops unknown bag items', () => {
+    const s = upgrade(raw((x) => {
+      x.party.members[0].look.color = 'red;background:url(https://example.invalid/x)';
+      x.party.bag.notAThing = 3;
+    }));
+    expect(s.party.members[0].look.color).toBe('#888888');
+    expect(s.party.bag).not.toHaveProperty('notAThing');
+  });
+  it('names a hero with an unknown race or no hit points', () => {
+    expect(() => upgrade(raw((x) => (x.party.members[0].race = 'dragon')))).toThrow(/Ada has an unknown race/);
+    expect(() => upgrade(raw((x) => delete x.party.members[1].hp))).toThrow(/Bram has bad hit points/);
+    expect(() => upgrade(raw((x) => (x.party.members = [])))).toThrow(/no heroes/);
+  });
+});

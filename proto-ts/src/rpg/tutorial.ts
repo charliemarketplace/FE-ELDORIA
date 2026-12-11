@@ -41,32 +41,50 @@ export interface TutorialStep {
   codex?: string;
   /** The player may never trigger this one: the next step's event also passes it. */
   optional?: boolean;
+  /** Where the hint shows: on the field or in a battle. It waits, hidden, in the other mode. */
+  where: 'field' | 'battle';
+  /** The hint hides by itself after this many ms (it stays the current step). */
+  fadeMs?: number;
 }
 
 export interface Hint {
   id: string;
   text: string;
   codex?: string;
+  /** Show only in this mode. No value: anywhere. */
+  where?: 'field' | 'battle';
+  fadeMs?: number;
 }
 
+/**
+ * Tutorial state with the battle-lesson detour. A fight that starts before the field lesson ends runs the
+ * battle lesson at once; `resume` keeps the field step to go back to, and `fought` skips "find a fight" later.
+ * Both stay in the save as extra keys of GameState.tutorial (src/rpg/types.ts could declare them).
+ */
+type TState = TutorialState & { resume?: number; fought?: boolean };
+
 export const TUTORIAL_STEPS: TutorialStep[] = [
-  { id: 'walk', waitFor: 'world:moved', text: 'Tap a spot on the ground to walk there.' },
-  { id: 'talk', waitFor: 'world:talked', text: 'Walk up to someone and tap them to talk.' },
-  { id: 'menu', waitFor: 'menu:opened', text: 'Open the menu. Your party, bag, settings and saves are there.', codex: 'control.menu' },
-  { id: 'codex', waitFor: 'codex:opened', text: 'Open the Encyclopedia from the menu. It explains every rule in plain words.', codex: 'control.codex' },
-  { id: 'to-battle', waitFor: 'battle:started', text: 'That is the town. Follow the story or take a guild job to reach your first fight.' },
-  { id: 'preview', waitFor: 'battle:previewed', text: 'Blue squares show where your hero can move. Tap one to preview the move.', codex: 'control.preview' },
-  { id: 'move', waitFor: 'battle:moved', text: 'Nothing has moved yet. Tap the same square again, or press Confirm, to go.', codex: 'control.preview' },
+  { id: 'walk', where: 'field', waitFor: 'world:moved', text: 'Tap a spot on the ground to walk there.' },
+  { id: 'talk', where: 'field', waitFor: 'world:talked', text: 'Walk up to someone and tap them to talk.' },
+  { id: 'menu', where: 'field', waitFor: 'menu:opened', text: 'Open the menu. Your party, bag, settings and saves are there.', codex: 'control.menu' },
+  { id: 'codex', where: 'field', waitFor: 'codex:opened', text: 'Open the Encyclopedia from the menu. It explains every rule in plain words.', codex: 'control.codex' },
+  { id: 'to-battle', where: 'field', waitFor: 'battle:started', text: 'That is the town. Follow the story or take a guild job to reach your first fight.' },
+  { id: 'preview', where: 'battle', waitFor: 'battle:previewed', text: 'Blue squares show where your hero can move. Tap one to preview the move.', codex: 'control.preview' },
+  { id: 'move', where: 'battle', waitFor: 'battle:moved', text: 'Nothing has moved yet. Tap the same square again, or press Confirm, to go.', codex: 'control.preview' },
   {
     id: 'aoo',
+    where: 'battle',
     waitFor: 'battle:aoo-warned',
     optional: true,
     text: 'A red edge marks a square a foe threatens. Leave it and the foe gets a free swing, so watch for orange flags on your preview.',
     codex: 'rule.aoo',
   },
-  { id: 'attack', waitFor: 'battle:attacked', text: 'Tap a red foe to see your chance to hit, then tap again or press Confirm to attack.', codex: 'rule.attack-roll' },
-  { id: 'end-turn', waitFor: 'battle:turn-ended', text: 'Each turn has a move action and a standard action. Press End turn when you are done.', codex: 'action.turn' },
-  { id: 'win', waitFor: 'battle:won', text: 'Defeat every foe to win. Stand on opposite sides of a foe with an ally for +2 to hit.', codex: 'rule.flanking' },
+  { id: 'attack', where: 'battle', waitFor: 'battle:attacked', text: 'Tap a red foe to see your chance to hit, then tap again or press Confirm to attack.', codex: 'rule.attack-roll' },
+  { id: 'end-turn', where: 'battle', waitFor: 'battle:turn-ended', text: 'Each turn has a move action and a standard action. Press End turn when you are done.', codex: 'action.turn' },
+  {
+    id: 'win', where: 'battle', waitFor: 'battle:won', fadeMs: 8000,
+    text: 'Defeat every foe to win. Stand on opposite sides of a foe with an ally for +2 to hit.', codex: 'rule.flanking',
+  },
 ];
 
 export const TUTORIAL_DONE: Hint = {
@@ -93,8 +111,20 @@ export const TIPS: Partial<Record<TutorialEvent, Hint>> = {
 
 const stepHint = (i: number): Hint => {
   const s = TUTORIAL_STEPS[i];
-  return { id: s.id, text: s.text, codex: s.codex };
+  return { id: s.id, text: s.text, codex: s.codex, where: s.where, fadeMs: s.fadeMs };
 };
+
+/** "Find your first fight": the last field step. Steps after it are the battle lesson. */
+const TO_BATTLE = TUTORIAL_STEPS.findIndex((s) => s.waitFor === 'battle:started');
+const FIRST_BATTLE = TO_BATTLE + 1;
+
+/** The step after step i once `event` happens, or null when step i does not wait for it. */
+function advance(i: number, event: TutorialEvent): number | null {
+  if (TUTORIAL_STEPS[i]?.waitFor === event) return i + 1;
+  // An optional step is passed when the next step's event comes first.
+  if (TUTORIAL_STEPS[i]?.optional && TUTORIAL_STEPS[i + 1]?.waitFor === event) return i + 2;
+  return null;
+}
 
 /** The player chose "Show me". Returns the first hint, or null if the tutorial already ran or was skipped. */
 export function startTutorial(t: TutorialState): Hint | null {
@@ -122,18 +152,54 @@ export function currentHint(t: TutorialState): Hint | null {
 }
 
 /**
+ * The hint to show in this mode, or null. A field step never shows in a battle and a battle step never
+ * shows on the field. During the battle-lesson detour the field shows the field step that waits.
+ */
+export function hintFor(t0: TutorialState, where: 'field' | 'battle'): Hint | null {
+  const t = t0 as TState;
+  const cur = t.status === 'active' ? TUTORIAL_STEPS[t.step] : undefined;
+  if (!cur) return null;
+  if (cur.where === where) return stepHint(t.step);
+  if (where === 'field' && t.resume !== undefined) return stepHint(t.resume);
+  return null;
+}
+
+/**
  * Report a game event. When it is the event the current step waits for, the tutorial moves on and
  * the next hint comes back (TUTORIAL_DONE after the last step). Any other event returns null and changes nothing.
  */
-export function onEvent(t: TutorialState, event: TutorialEvent): Hint | null {
+export function onEvent(t0: TutorialState, event: TutorialEvent): Hint | null {
+  const t = t0 as TState;
   if (t.status !== 'active') return null;
-  let i = t.step;
-  if (TUTORIAL_STEPS[i]?.waitFor !== event) {
-    // An optional step is passed when the next step's event comes first.
-    if (TUTORIAL_STEPS[i]?.optional && TUTORIAL_STEPS[i + 1]?.waitFor === event) i += 1;
-    else return null;
+  const cur = TUTORIAL_STEPS[t.step];
+  if (event === 'battle:started') {
+    // A new fight while the battle lesson runs (the last one was lost): show its step again.
+    if (cur?.where === 'battle') return stepHint(t.step);
+    // A fight before the field lesson ends: teach the battle now, then go back to the field step.
+    if (t.step < TO_BATTLE && t.resume === undefined) {
+      t.resume = t.step;
+      t.step = FIRST_BATTLE;
+      return stepHint(t.step);
+    }
   }
-  t.step = i + 1;
+  if (t.resume !== undefined && cur?.where === 'battle' && !event.startsWith('battle:')) {
+    // Back on the field mid-lesson: field events move the field step that waits.
+    const n = advance(t.resume, event);
+    if (n === null) return null;
+    t.resume = Math.min(n, TO_BATTLE);
+    return stepHint(t.resume);
+  }
+  const n = advance(t.step, event);
+  if (n === null) return null;
+  t.step = n;
+  if (t.resume !== undefined && t.step >= TUTORIAL_STEPS.length) {
+    // The battle lesson is done: back to the field step that waited.
+    t.step = t.resume;
+    delete t.resume;
+    t.fought = true;
+  }
+  // The party has already fought, so "find your first fight" has nothing to teach.
+  if (t.fought && t.step === TO_BATTLE) t.step = TUTORIAL_STEPS.length;
   if (t.step >= TUTORIAL_STEPS.length) {
     t.status = 'done';
     return TUTORIAL_DONE;

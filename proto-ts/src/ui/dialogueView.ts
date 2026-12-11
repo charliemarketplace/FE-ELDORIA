@@ -126,19 +126,48 @@ export function openDialogue(host: Host, session: Session, npcId: string, hooks:
 
   const showOptions = (): void => {
     if (!node || opts$.childElementCount) return;
-    const informative = session.state.settings.uiMode === 'informative';
     if (node.choiceTitle) opts$.append(h('div.dlg-choice-title', {}, node.choiceTitle));
     for (const o of node.options) {
-      opts$.append(
-        h(
-          `button.dlg-opt${o.choice ? '.is-choice' : ''}`,
-          { 'data-testid': `dialogue-option-${o.index + 1}`, onclick: (e: Event) => { e.stopPropagation(); pick(o.index); } },
-          h('span.dlg-num', { 'aria-hidden': 'true' }, String(o.index + 1)),
-          h('span.dlg-opt-body', {}, h('span.dlg-opt-text', {}, o.text), o.choice && informative ? h('span.dlg-later', {}, `Later: ${o.choice.longTerm}`) : null),
-        ),
+      const optButton = h(
+        `button.dlg-opt${o.choice ? '.is-choice' : ''}`,
+        { 'data-testid': `dialogue-option-${o.index + 1}`, onclick: (e: Event) => { e.stopPropagation(); pick(o.index); } },
+        h('span.dlg-num', { 'aria-hidden': 'true' }, String(o.index + 1)),
+        h('span.dlg-opt-body', {}, h('span.dlg-opt-text', {}, o.text), o.choice?.hint ? h('span.dlg-hint', {}, o.choice.hint) : null),
       );
+      if (!o.choice) {
+        opts$.append(optButton);
+        continue;
+      }
+      // What a choice leads to stays hidden until the player asks, one choice at a time (no spoilers by default).
+      const c = o.choice;
+      const outcome = h(
+        'div.dlg-outcome.hidden',
+        { id: `dlg-outcome-${o.index + 1}`, 'data-testid': `dialogue-outcome-${o.index + 1}` },
+        c.shortTerm ? h('p', {}, h('b', {}, 'Right away: '), c.shortTerm) : null,
+        c.longTerm ? h('p', {}, h('b', {}, 'Later: '), c.longTerm) : null,
+      );
+      const toggle = h(
+        'button.dlg-lead',
+        {
+          type: 'button',
+          'aria-expanded': 'false',
+          'aria-controls': `dlg-outcome-${o.index + 1}`,
+          'aria-label': 'What could this lead to?',
+          title: 'What could this lead to?',
+          'data-testid': `dialogue-lead-${o.index + 1}`,
+          onclick: (e: Event) => {
+            e.stopPropagation();
+            const open = outcome.classList.toggle('hidden') === false;
+            toggle.setAttribute('aria-expanded', String(open));
+            toggle.classList.toggle('open', open);
+          },
+        },
+        h('span.dlg-lead-icon', { 'aria-hidden': 'true' }, '?'),
+        h('span.dlg-lead-text', {}, 'What could this lead to?'),
+      );
+      opts$.append(h('div.dlg-opt-wrap', {}, h('div.dlg-opt-row', {}, optButton, toggle), outcome));
     }
-    (opts$.querySelector('button') as HTMLButtonElement | null)?.focus({ preventScroll: true });
+    (opts$.querySelector('button.dlg-opt') as HTMLButtonElement | null)?.focus({ preventScroll: true });
   };
 
   const pick = (i: number): void => {
@@ -156,14 +185,21 @@ export function openDialogue(host: Host, session: Session, npcId: string, hooks:
       const opt = node?.options[n - 1];
       if (opt) {
         e.preventDefault();
+        e.stopPropagation();
         pick(opt.index);
       }
     } else if ((e.key === ' ' || e.key === 'Enter') && !opts$.childElementCount) {
       e.preventDefault();
+      e.stopPropagation();
       advance();
     } else if (e.key === 'Escape') {
+      // Stop here: the field listens on window, and Esc there opens the menu.
       e.preventDefault();
+      e.stopPropagation();
       close();
+    } else if (e.key === ' ' || e.key === 'Enter') {
+      // Enter or Space on a focused option clicks it; the field must not act on the same key.
+      e.stopPropagation();
     }
   };
   document.addEventListener('keydown', onKey);
@@ -200,6 +236,7 @@ export function openNote(host: Host, title: string, body: string, onClose?: () =
   const onKey = (e: KeyboardEvent): void => {
     if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ' || e.key === '1') {
       e.preventDefault();
+      e.stopPropagation();
       close();
     }
   };

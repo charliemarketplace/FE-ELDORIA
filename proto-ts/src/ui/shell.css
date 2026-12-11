@@ -26,7 +26,7 @@ body.reduced-motion .ember { display: none; }
 .ts-stars.far { opacity: .45; background-size: 190px 170px; background-position: 40px 60px; animation-duration: 9s; animation-delay: -3s; }
 @keyframes ts-twinkle { from { opacity: .95; } to { opacity: .55; } }
 .ts-moon {
-  position: absolute; top: 9%; right: 12%; width: clamp(48px, 9vmin, 96px); aspect-ratio: 1; border-radius: 50%;
+  position: absolute; top: 3%; right: 5%; width: clamp(48px, 9vmin, 96px); aspect-ratio: 1; border-radius: 50%;
   background: radial-gradient(circle at 38% 38%, #fffaf0, #f2e6c4 55%, #d9c79a);
   box-shadow: 0 0 40px 10px rgba(255, 240, 200, .25), 0 0 120px 40px rgba(255, 210, 160, .12);
 }

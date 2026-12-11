@@ -41,6 +41,13 @@
 .ch-bag { border-top: 2px solid var(--edge); margin-top: 6px; }
 .ch-slot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--edge); }
 .ch-slot > b { flex: 1 1 8em; }
+/* Equip panel: the text on the left, the button always in the same right column. */
+.ch-equip-list { display: flex; flex-direction: column; }
+.ch-equip-row { display: grid; grid-template-columns: minmax(0, 1fr) 7.5em; gap: 4px 10px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--edge); }
+.ch-equip-row > button { width: 100%; }
+.ch-equip-text { display: flex; flex-direction: column; min-width: 0; gap: 2px; }
+.ch-equip-slot { font-size: .85em; }
+.ch-equip-gap { display: block; min-height: 44px; }
 .ch-why { flex-basis: 100%; font-size: .9em; }
 @media (min-width: 760px) {
   .ch-party { grid-template-columns: minmax(240px, 1fr) 2fr; }
@@ -67,8 +74,11 @@
 .ch-skill .dim { grid-column: 1 / -1; font-size: .82em; }
 
 /* Creator */
-.ch-steps { display: flex; gap: 4px; overflow-x: auto; padding-bottom: 6px; -webkit-overflow-scrolling: touch; }
-.ch-stepbtn { flex: none; font-size: .85em; padding: .4em .6em; }
+/* Step bar: all seven steps wrap onto two rows on a phone, so none hide off-screen. */
+.ch-steps { display: flex; flex-wrap: wrap; gap: 4px; padding-bottom: 6px; align-items: center; }
+.ch-stepcount { flex: 1 0 100%; font-size: .85em; color: var(--dim); }
+.ch-stepbtn { flex: 1 0 auto; font-size: .85em; padding: .4em .5em; }
+@media (min-width: 760px) { .ch-stepbtn { flex: 0 0 auto; } }
 .ch-sum { margin-top: 0; }
 .ch-cards { display: grid; grid-template-columns: 1fr; gap: 8px; }
 @media (min-width: 760px) { .ch-cards { grid-template-columns: 1fr 1fr; } }
@@ -105,6 +115,14 @@
 .ch-foot { position: sticky; bottom: -12px; background: var(--panel); padding: 10px 0 4px; margin-top: 10px; border-top: 2px solid var(--edge); justify-content: space-between; }
 .ch-foot button { flex: 1 1 40%; }
 
+/* New party slots: who on top, the buttons side by side below (one row on desktop). */
+.ch-party-slot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 0; border-bottom: 1px solid var(--edge); }
+.ch-party-slot-who { display: flex; align-items: center; gap: 10px; flex: 1 1 14em; min-width: 0; }
+.ch-party-slot-who .tag { align-self: flex-start; }
+.ch-party-slot-btns { flex: 1 1 14em; }
+.ch-party-slot-btns button { flex: 1 1 0; }
+.ch-empty { background: transparent; border: 2px dashed var(--edge); border-radius: 8px; }
+
 /* Shop */
 .ch-shop-head { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: baseline; }
 .ch-shop-list { display: flex; flex-direction: column; gap: 6px; }
@@ -112,3 +130,14 @@
 .ch-shop-row .col { gap: 2px; flex: 1; min-width: 0; }
 .ch-shop-row button { flex: none; min-width: 84px; }
 .ch-users { font-size: .85em; }
+
+/* Stat changes before equipping (shop and equip panel): worse in red, better in green. */
+.ch-hero-changes { display: flex; flex-direction: column; gap: 1px; font-size: .85em; margin-top: 2px; }
+.ch-changes .bad, .ch-changes .good { white-space: nowrap; }
+.ch-shop-row { align-items: flex-start; }
+.ch-shop-row button { margin-top: 4px; }
+
+/* Undo toast after buying: at the bottom, in thumb reach. */
+.toast.ch-undo { top: auto; bottom: 16px; display: flex; gap: 12px; align-items: center; width: max-content; max-width: min(520px, calc(100vw - 32px)); box-sizing: border-box; z-index: 60; }
+.toast.ch-undo > span { flex: 1 1 auto; }
+.toast.ch-undo button { flex: none; }

@@ -2,7 +2,7 @@
  * Buying, selling and equipping. Gold is the story flag `gold` (decision D-005), changed only through session.addGold.
  * Pure TypeScript; the view is src/ui/shopView.ts.
  */
-import { derive, proficiencyProblem } from './character';
+import { derive, proficiencyProblem, sgn, type SheetAttack } from './character';
 import { item, ITEMS, type ItemDef } from './items';
 import { Rng } from '../rules/rng';
 import type { Session } from './session';
@@ -58,6 +58,21 @@ export function buy(session: Session, itemId: string, shop?: Shop): number {
   return price;
 }
 
+/**
+ * Take back a purchase: one of the item leaves the bag and the full price comes back. For the Undo button that
+ * shows briefly after buying. Throws (and changes nothing) when the item is no longer in the bag.
+ */
+export function undoBuy(session: Session, itemId: string, price: number): void {
+  const it = item(itemId);
+  if ((session.state.party.bag[itemId] ?? 0) < 1) throw new Error(`The ${it.name.toLowerCase()} is no longer in the bag, so the purchase cannot be undone.`);
+  session.update((s) => {
+    const n = (s.party.bag[itemId] ?? 0) - 1;
+    if (n > 0) s.party.bag[itemId] = n;
+    else delete s.party.bag[itemId];
+  });
+  session.addGold(price, `returned ${it.name}`);
+}
+
 /** Sell one item from the bag (not a worn one) for half price. */
 export function sell(session: Session, itemId: string): number {
   const it = item(itemId);
@@ -88,7 +103,7 @@ export function slotFor(it: ItemDef): keyof Equipment | null {
 
 /** Why this hero cannot equip the item now, or null. */
 export function equipProblem(c: Character, it: ItemDef): string | null {
-  if (c.premadeId) return `${c.name} uses a fixed campaign stat block. Rebuild ${c.name} at the shrine to change gear.`;
+  if (c.premadeId) return `${c.name} uses a fixed campaign stat block. Rebuild ${c.name} at the Stillwater Font to change gear.`;
   const slot = slotFor(it);
   if (!slot) return `${it.name} is not worn or wielded.`;
   const prof = proficiencyProblem(c, it);
@@ -96,6 +111,70 @@ export function equipProblem(c: Character, it: ItemDef): string | null {
   const held = c.equipment.weapon ? ITEMS[c.equipment.weapon] : undefined;
   if (it.kind === 'shield' && held?.kind === 'weapon' && held.hand === 'two') return `${c.name} holds the ${held.name.toLowerCase()} in two hands, so there is no hand free for a shield.`;
   return null;
+}
+
+/** The hero as it would be with the item on (the old item in that slot comes off; a two-hander takes the shield off). */
+export function withItem(c: Character, itemId: string): Character {
+  const it = item(itemId);
+  const slot = slotFor(it);
+  const equipment = { ...c.equipment };
+  if (slot) equipment[slot] = itemId;
+  if (it.kind === 'weapon' && it.hand === 'two') delete equipment.shield;
+  return { ...c, equipment };
+}
+
+/** One number that changes when an item goes on. `worse` marks a change for the worse (shown in red). */
+export interface StatChange {
+  stat: 'AC' | 'Melee' | 'Ranged' | 'Speed' | 'Check penalty';
+  before: number;
+  after: number;
+  worse: boolean;
+  /** For attacks: "+6 1d8+3 → +5 2d6+4". */
+  text?: string;
+}
+
+const atkText = (a?: SheetAttack): string => (a ? `${sgn(a.bonus)} ${a.dice}${a.dmgMod ? sgn(a.dmgMod) : ''}` : 'none');
+/** Average damage of an attack, to compare weapons. */
+const avgDmg = (a?: SheetAttack): number => {
+  if (!a) return 0;
+  const m = /^(\d+)d(\d+)/.exec(a.dice);
+  return (m ? (Number(m[1]) * (Number(m[2]) + 1)) / 2 : 0) + a.dmgMod;
+};
+
+/**
+ * What changes for this hero if it puts the item on: AC, melee and ranged attack, speed and armor check penalty.
+ * Only numbers that change are listed. Empty when the hero cannot equip it.
+ */
+export function equipChanges(c: Character, itemId: string): StatChange[] {
+  const it = item(itemId);
+  if (equipProblem(c, it)) return [];
+  const a = derive(c);
+  const b = derive(withItem(c, itemId));
+  const out: StatChange[] = [];
+  const num = (stat: StatChange['stat'], x: number, y: number, higherIsBetter = true): void => {
+    if (x !== y) out.push({ stat, before: x, after: y, worse: higherIsBetter ? y < x : y > x });
+  };
+  num('AC', a.ac.total, b.ac.total);
+  for (const [stat, pick] of [['Melee', (s: typeof a) => s.attacks.find((x) => x.mode === 'melee')], ['Ranged', (s: typeof a) => s.attacks.find((x) => x.mode !== 'melee' && !x.name.endsWith('(thrown)')) ?? s.attacks.find((x) => x.mode !== 'melee')]] as const) {
+    const x = pick(a);
+    const y = pick(b);
+    const tx = atkText(x);
+    const ty = atkText(y);
+    if (tx === ty && x?.name === y?.name) continue;
+    const worse = (y?.bonus ?? -99) < (x?.bonus ?? -99) && avgDmg(y) <= avgDmg(x) ? true : avgDmg(y) < avgDmg(x) && (y?.bonus ?? -99) <= (x?.bonus ?? -99);
+    out.push({ stat, before: x?.bonus ?? 0, after: y?.bonus ?? 0, worse, text: `${tx} → ${ty}` });
+  }
+  num('Speed', a.speed, b.speed);
+  num('Check penalty', a.armorCheck, b.armorCheck);
+  return out;
+}
+
+/** "AC 18 → 14", "Speed 20 → 30 ft.", "Melee +6 1d8+3 → +5 2d6+4". */
+export function formatChange(ch: StatChange): string {
+  if (ch.text) return `${ch.stat} ${ch.text}`;
+  if (ch.stat === 'Speed') return `Speed ${ch.before} → ${ch.after} ft.`;
+  if (ch.stat === 'Check penalty') return `Check penalty ${ch.before} → ${ch.after}`;
+  return `${ch.stat} ${ch.before} → ${ch.after}`;
 }
 
 /**
@@ -143,7 +222,7 @@ export function equip(session: Session, charId: string, itemId: string): string 
 /** Take an item off a hero and put it in the bag. */
 export function unequip(session: Session, charId: string, slot: keyof Equipment): void {
   const c = hero(session, charId);
-  if (c.premadeId) throw new Error(`${c.name} uses a fixed campaign stat block. Rebuild ${c.name} at the shrine to change gear.`);
+  if (c.premadeId) throw new Error(`${c.name} uses a fixed campaign stat block. Rebuild ${c.name} at the Stillwater Font to change gear.`);
   const id = c.equipment[slot];
   if (!id) return;
   session.update((s) => {

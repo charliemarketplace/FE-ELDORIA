@@ -52,6 +52,8 @@ export interface Character {
   respecs: number;
   /** Premade heroes keep their exported stat block id (src/data/roster.ts HATERADES ids). */
   premadeId?: string;
+  /** Ability increases taken at levels 4 and 8, in order (already added into base). Older saves lack it. */
+  increases?: Ability[];
 }
 
 /** 'custom': the player made the party and the Haterades are rivals. 'haterades': the premade party. Open question, see decisions D-004. */
@@ -116,6 +118,10 @@ export interface TutorialState {
   step: number;
   /** Tip ids already shown once. */
   tipsShown: string[];
+  /** Field step to go back to after a battle lesson that started early. */
+  resume?: number;
+  /** The party has fought at least one battle. */
+  fought?: boolean;
 }
 
 export interface GameState {

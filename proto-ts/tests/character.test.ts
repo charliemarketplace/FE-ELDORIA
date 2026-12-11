@@ -292,9 +292,9 @@ describe('after a battle', () => {
     units[0].hp = 4;
     units[2].down = true;
     units[2].hp = -3;
-    const nim = units.find((u) => u.id === 'nim')!;
+    const nim = units.find((u) => u.id === 'hero-nim-ashbrook')!;
     nim.alchemistsFire = 1; // threw 2
-    const sorrel = units.find((u) => u.id === 'sorrel')!;
+    const sorrel = units.find((u) => u.id === 'hero-sorrel-vane')!;
     sorrel.spells!.find((x) => x.scroll)!.uses = 0; // read the Web scroll
     applyBattleResult(party, units);
     expect(party.members[0].hp).toBe(4);

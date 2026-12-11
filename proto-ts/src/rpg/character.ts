@@ -96,12 +96,36 @@ export function proficiencyProblem(c: Pick<Character, 'cls' | 'race'>, it: ItemD
 
 export const isClassSkill = (cls: ClassId, skill: string): boolean => CLASSES[cls].classSkills.includes(skill);
 
-/** Skill points over all levels: (class + Int) x 4 at 1st level, then class + Int each level (min 1); humans +4, then +1 a level. */
-export function skillPointsTotal(c: Pick<Character, 'cls' | 'race' | 'level' | 'base'>): number {
-  const intMod = abilityMod(racialScores(c).int);
-  const per = Math.max(1, CLASSES[c.cls].skillPoints + intMod);
-  const human = RACES[c.race].human ? 1 : 0;
-  return (per + human) * 4 + (per + human) * (c.level - 1);
+/** Ability increases taken at levels 4 and 8, in order (index 0 = level 4). Not in types.ts yet (see notes); old saves lack it. */
+export interface IncreaseHistory {
+  increases?: Ability[];
+}
+export const increasesOf = (c: object): Ability[] | undefined => (c as IncreaseHistory).increases;
+
+type SkillShell = Pick<Character, 'cls' | 'race' | 'level' | 'base'> & IncreaseHistory;
+
+/** The racial Int score the hero had at a given level. Without a history, today's score (old saves). */
+export function intAtLevel(c: SkillShell, level: number): number {
+  const now = racialScores(c).int;
+  const inc = increasesOf(c);
+  if (!inc) return now;
+  return now - inc.filter((a, i) => a === 'int' && 4 * (i + 1) > level).length;
+}
+
+/** Skill points gained at one level: class + Int (min 1), times 4 at 1st level; humans +1 a level (+4 at 1st). */
+export function skillPointsAtLevel(c: SkillShell, level: number): number {
+  const per = Math.max(1, CLASSES[c.cls].skillPoints + abilityMod(intAtLevel(c, level))) + (RACES[c.race].human ? 1 : 0);
+  return level === 1 ? per * 4 : per;
+}
+
+/**
+ * Skill points over all levels. SRD: a higher Int raises the points of the level it is gained at and later levels only,
+ * so each level uses the Int it had (needs the increase history; old saves use today's Int for every level).
+ */
+export function skillPointsTotal(c: SkillShell): number {
+  let n = 0;
+  for (let l = 1; l <= c.level; l++) n += skillPointsAtLevel(c, l);
+  return n;
 }
 
 /** Points spent: a class-skill rank costs 1, a cross-class rank costs 2 (half ranks allowed). */
@@ -433,7 +457,7 @@ function premadeOverride(c: Character, sheet: Sheet): Sheet {
     spells: (def.spells ?? []).filter((s) => !s.scroll).map((s) => ({ ...s })),
     sneakAttack: def.sneakAttack ? `${def.sneakAttack.count}d${def.sneakAttack.sides}` : undefined,
     feats: [...def.feats],
-    notes: [...sheet.notes, 'A premade hero: the numbers come from the campaign stat block. Respec at the shrine to rebuild with these rules.'],
+    notes: [...sheet.notes, 'A premade hero: the numbers come from the campaign stat block. Rebuild at the Stillwater Font to use these rules.'],
   };
 }
 
@@ -468,27 +492,61 @@ export function premadeParty(): Character[] {
 
 // ------------------------------------------------------------------ new heroes
 
+/** Skills a class trains first, most useful first. Other class skills follow in SRD order. */
 const SKILL_PRIORITY: Record<ClassId, string[]> = {
-  barbarian: ['listen', 'climb', 'jump', 'survival', 'intimidate', 'swim'],
+  barbarian: ['intimidate', 'listen', 'climb', 'jump', 'survival', 'swim', 'ride', 'handleAnimal'],
   bard: ['perform', 'diplomacy', 'concentration', 'tumble', 'bluff', 'spellcraft', 'listen', 'knowledgeLocal', 'gatherInformation', 'senseMotive'],
-  cleric: ['concentration', 'heal', 'knowledgeReligion', 'spellcraft', 'diplomacy'],
-  fighter: ['climb', 'jump', 'intimidate', 'swim', 'ride', 'handleAnimal'],
-  paladin: ['diplomacy', 'heal', 'senseMotive', 'ride', 'concentration'],
-  ranger: ['spot', 'listen', 'survival', 'hide', 'moveSilently', 'search', 'heal', 'climb', 'knowledgeNature'],
-  rogue: ['hide', 'moveSilently', 'spot', 'listen', 'search', 'disableDevice', 'openLock', 'tumble', 'bluff', 'diplomacy', 'sleightOfHand', 'useMagicDevice', 'escapeArtist'],
+  cleric: ['concentration', 'heal', 'knowledgeReligion', 'spellcraft', 'diplomacy', 'knowledgeArcana', 'knowledgeHistory', 'knowledgePlanes'],
+  fighter: ['intimidate', 'climb', 'jump', 'ride', 'swim', 'handleAnimal'],
+  paladin: ['diplomacy', 'heal', 'senseMotive', 'ride', 'concentration', 'knowledgeReligion', 'handleAnimal', 'knowledgeNobility'],
+  ranger: ['spot', 'listen', 'survival', 'hide', 'moveSilently', 'search', 'heal', 'climb', 'knowledgeNature', 'handleAnimal', 'ride', 'swim'],
+  rogue: ['hide', 'moveSilently', 'disableDevice', 'openLock', 'search', 'spot', 'listen', 'tumble', 'bluff', 'diplomacy', 'sleightOfHand', 'useMagicDevice', 'escapeArtist'],
   sorcerer: ['concentration', 'spellcraft', 'knowledgeArcana', 'bluff'],
-  wizard: ['concentration', 'spellcraft', 'knowledgeArcana', 'knowledgeDungeoneering', 'knowledgeReligion', 'decipherScript'],
+  wizard: ['concentration', 'spellcraft', 'knowledgeArcana', 'knowledgeDungeoneering', 'knowledgeReligion', 'decipherScript', 'knowledgeHistory', 'knowledgeNature'],
 };
 
-/** Class skills to max, in a sensible order, until the points run out. */
-export function autoRanks(c: Pick<Character, 'cls' | 'race' | 'level' | 'base'>): Record<string, number> {
+/** The class's skills in the order automatic picks fill them: the priority list, then every other class skill. */
+export function skillOrder(cls: ClassId): string[] {
+  const first = SKILL_PRIORITY[cls].filter((sk) => isClassSkill(cls, sk) && SKILLS[sk]);
+  return [...first, ...CLASSES[cls].classSkills.filter((sk) => !first.includes(sk) && SKILLS[sk])];
+}
+
+/**
+ * Automatic skill ranks, spread out: every skill on the class's priority list gets up to half the max ranks, then the
+ * list is topped up to the max (SRD: level + 3 for class skills), then the other class skills the same way.
+ */
+export function autoRanks(c: SkillShell): Record<string, number> {
   let left = skillPointsTotal(c);
   const out: Record<string, number> = {};
-  for (const sk of SKILL_PRIORITY[c.cls]) {
-    if (left <= 0) break;
-    const n = Math.min(c.level + 3, left);
-    out[sk] = n;
-    left -= n;
+  const max = c.level + 3;
+  const order = skillOrder(c.cls);
+  const first = order.slice(0, SKILL_PRIORITY[c.cls].length);
+  const rest = order.slice(first.length);
+  const passes: Array<[string[], number]> = [[first, Math.ceil(max / 2)], [first, max], [rest, Math.ceil(max / 2)], [rest, max]];
+  for (const [list, cap] of passes) {
+    for (const sk of list) {
+      if (left <= 0) break;
+      const n = Math.min(cap - (out[sk] ?? 0), left);
+      if (n > 0) {
+        out[sk] = (out[sk] ?? 0) + n;
+        left -= n;
+      }
+    }
+  }
+  return out;
+}
+
+/** Spend `points` new class-skill ranks one at a time: trained skills with the most room first, then untrained ones in class order. */
+export function spreadRanks(cls: ClassId, level: number, ranks: Record<string, number>, points: number): Record<string, number> {
+  const out = { ...ranks };
+  const order = skillOrder(cls);
+  for (let left = points; left > 0; left--) {
+    const room = (sk: string): number => maxRanks(cls, level, sk) - (out[sk] ?? 0);
+    const trained = order.filter((sk) => (out[sk] ?? 0) > 0 && room(sk) >= 1);
+    let pick = trained.reduce<string | undefined>((best, sk) => (best === undefined || room(sk) > room(best) ? sk : best), undefined);
+    pick ??= order.find((sk) => room(sk) >= 1);
+    if (!pick) break;
+    out[pick] = (out[pick] ?? 0) + 1;
   }
   return out;
 }
@@ -544,6 +602,49 @@ export const defaultLook = (role: PartyRole): Look => ({ ...ROLE_LOOK[role] });
 
 export const slug = (name: string): string => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'hero';
 
+/** Hero ids start with this, so a hero named "Ghoul1" never shares an id with a foe in battle. */
+export const HERO_ID_PREFIX = 'hero-';
+
+/** A fresh hero id: hero-<slug>, with -2, -3 ... when the party already uses it. */
+export function heroId(name: string, taken: Iterable<string> = []): string {
+  const used = new Set(taken);
+  const base = `${HERO_ID_PREFIX}${slug(name)}`;
+  let out = base;
+  for (let i = 2; used.has(out); i++) out = `${base}-${i}`;
+  return out;
+}
+
+/** The battle unit id for a hero: premade heroes keep their stat-block id; others get the prefix (old saves lack it). */
+export function unitIdFor(c: Pick<Character, 'id' | 'premadeId'>): string {
+  if (c.premadeId) return premadeDef(c.premadeId)?.id ?? c.id;
+  return c.id.startsWith(HERO_ID_PREFIX) ? c.id : `${HERO_ID_PREFIX}${c.id}`;
+}
+
+/** Original name ideas by race, for "Suggest a name" and the suggested party. */
+export const HERO_NAMES: Record<RaceId, string[]> = {
+  human: ['Maren Holt', 'Corvin Ashe', 'Ilka Brand', 'Teodor Vale'],
+  dwarf: ['Hild Stonebrow', 'Barra Coalhand', 'Torvik Deepmantle', 'Gunna Ironvein'],
+  elf: ['Sorrel Vane', 'Aelith Moonreed', 'Thandril Leafwhisper', 'Ysolde Starbrook'],
+  gnome: ['Fizzwick Tallow', 'Bimble Copperpot', 'Nessa Gearwhistle', 'Orlo Fennick'],
+  halfElf: ['Liora Dunmere', 'Caspian Reed', 'Mirelle Thorne', 'Aren Halloway'],
+  halfOrc: ['Grusha Bonetooth', 'Krag Emberjaw', 'Varka Stonefist', 'Durk Ashmaw'],
+  halfling: ['Nim Ashbrook', 'Posy Underhill', 'Tobin Quickfoot', 'Merry Bramblewick'],
+};
+
+const nameKey = (n: string): string => n.trim().replace(/\s+/g, ' ').toLowerCase();
+export const sameName = (a: string, b: string): boolean => nameKey(a) === nameKey(b);
+
+/** The first name idea for this race that nobody in `taken` has; then any free name; then "<name> II". */
+export function freshName(race: RaceId, taken: string[], prefer?: string): string {
+  const used = new Set(taken.map(nameKey));
+  const free = (n: string): boolean => !used.has(nameKey(n));
+  if (prefer && free(prefer)) return prefer;
+  const pick = HERO_NAMES[race].find(free) ?? Object.values(HERO_NAMES).flat().find(free);
+  if (pick) return pick;
+  const base = prefer ?? HERO_NAMES[race][0];
+  for (let i = 2; ; i++) if (free(`${base} ${i}`)) return `${base} ${i}`;
+}
+
 export interface NewCharOpts {
   id?: string;
   name: string;
@@ -558,6 +659,8 @@ export interface NewCharOpts {
   look?: Look;
   role?: PartyRole;
   xp?: number;
+  /** Ability increases at levels 4 and 8, already added into `base`. Keeps skill points right (SRD). */
+  increases?: Ability[];
 }
 
 /** A new hero at full HP. Missing skills, feats and gear are filled with sensible defaults. Default level is 3 (START_LEVEL). */
@@ -565,9 +668,9 @@ export function newCharacter(o: NewCharOpts): Character {
   const level = o.level ?? START_LEVEL;
   const equipment = o.equipment ? { ...o.equipment } : { ...STARTING_KITS[o.cls].equipment };
   const role = o.role ?? defaultRole(o.cls);
-  const shell = { cls: o.cls, race: o.race, level, base: { ...o.base }, equipment };
+  const shell = { cls: o.cls, race: o.race, level, base: { ...o.base }, equipment, increases: o.increases };
   const c: Character = {
-    id: o.id ?? slug(o.name),
+    id: o.id ?? heroId(o.name),
     name: o.name,
     race: o.race,
     cls: o.cls,
@@ -583,6 +686,7 @@ export function newCharacter(o: NewCharOpts): Character {
     hp: 0,
     respecs: 0,
   };
+  if (o.increases && level >= 4) (c as IncreaseHistory).increases = o.increases.slice(0, Math.floor(level / 4));
   c.hp = derive(c).hpMax;
   return c;
 }
@@ -652,23 +756,19 @@ export function levelUp(c: Character, choices: LevelChoices): Character {
   if (level % 4 === 0 && !choices.ability) throw new Error(`Level ${level} raises one ability by 1: choose which.`);
   const before = derive(c).hpMax;
   const next: Character = { ...c, level, base: { ...c.base }, ranks: { ...c.ranks }, feats: [...c.feats], equipment: { ...c.equipment }, look: { ...c.look } };
-  if (level % 4 === 0 && choices.ability) next.base[choices.ability] += 1;
-  // Skills.
-  const pts = skillPointsTotal(next) - skillPointsTotal(c);
+  if (level % 4 === 0 && choices.ability) {
+    next.base[choices.ability] += 1;
+    // Keep the history when we have it (or the hero never had an increase), so skill points follow the Int of each level.
+    const inc = increasesOf(c);
+    if (inc || c.level < 4) (next as IncreaseHistory).increases = [...(inc ?? []), choices.ability];
+  }
+  // Skills: this level's points use this level's Int (SRD), never points for past levels.
+  const pts = skillPointsAtLevel(next, level);
   if (choices.skills) {
     for (const [sk, n] of Object.entries(choices.skills)) next.ranks[sk] = (next.ranks[sk] ?? 0) + n;
     if (skillPointsSpent(next) - skillPointsSpent(c) > pts) throw new Error(`Level ${level} gives ${pts} skill points.`);
   } else {
-    let left = pts;
-    for (const sk of SKILL_PRIORITY[c.cls]) {
-      if (left <= 0) break;
-      const room = maxRanks(c.cls, level, sk) - (next.ranks[sk] ?? 0);
-      const n = Math.min(room, left);
-      if (n > 0) {
-        next.ranks[sk] = (next.ranks[sk] ?? 0) + n;
-        left -= n;
-      }
-    }
+    next.ranks = spreadRanks(c.cls, level, next.ranks, pts);
   }
   for (const [sk, r] of Object.entries(next.ranks)) if (r > maxRanks(c.cls, level, sk)) throw new Error(`${SKILLS[sk]?.name ?? sk} can have at most ${maxRanks(c.cls, level, sk)} ranks at level ${level}.`);
   // Feats.
@@ -726,7 +826,7 @@ export function toUnitDef(c: Character, gear: UnitGear = {}): UnitDef {
   const spells = [...s.spells, ...scrolls];
   const ranged = s.attacks.some((a) => a.mode === 'projectile');
   return {
-    id: c.id,
+    id: unitIdFor(c),
     name: c.name,
     short: first.length > 10 ? first.slice(0, 10) : first,
     side: 'haterades',
@@ -777,7 +877,15 @@ export function partyUnitDefs(party: Party): UnitDef[] {
   const web = party.bag.scrollWeb ?? 0;
   const wi = m.findIndex((c) => c.cls === 'wizard' || c.cls === 'sorcerer');
   if (web > 0 && wi >= 0) gear[wi].scrolls = { ...gear[wi].scrolls, web };
-  return m.map((c, i) => toUnitDef(c, gear[i]));
+  // Unit ids must be unique in a battle, even for a broken old save with two heroes of one id.
+  const seen = new Set<string>();
+  return m.map((c, i) => {
+    const def = toUnitDef(c, gear[i]);
+    let id = def.id;
+    for (let k = 2; seen.has(id); k++) id = `${def.id}-${k}`;
+    seen.add(id);
+    return id === def.id ? def : { ...def, id };
+  });
 }
 
 /** Best skill total in the party for each skill, for story checks (StoryState.skills). */
@@ -792,18 +900,36 @@ export function partySkills(party: Party): Record<string, number> {
 
 // ------------------------------------------------------------------ the suggested party
 
+const SUGGESTED: Array<Omit<NewCharOpts, 'method'> & { role: PartyRole }> = [
+  { name: 'Maren Holt', race: 'human', cls: 'fighter', role: 'lead', base: { str: 16, dex: 13, con: 14, int: 10, wis: 10, cha: 8 } },
+  { name: 'Nim Ashbrook', race: 'halfling', cls: 'rogue', role: 'scout', base: { str: 10, dex: 16, con: 12, int: 14, wis: 10, cha: 9 } },
+  { name: 'Sorrel Vane', race: 'elf', cls: 'wizard', role: 'caster', base: { str: 8, dex: 14, con: 12, int: 16, wis: 11, cha: 10 } },
+  { name: 'Hild Stonebrow', race: 'dwarf', cls: 'cleric', role: 'healer', base: { str: 14, dex: 10, con: 13, int: 8, wis: 16, cha: 10 } },
+];
+
 /** Four sensible level-3 heroes, one per story role, each inside the 25-point budget. */
 export function suggestedParty(): Character[] {
-  return [
-    newCharacter({ id: 'maren', name: 'Maren Holt', race: 'human', cls: 'fighter', role: 'lead', method: 'pointBuy',
-      base: { str: 16, dex: 13, con: 14, int: 10, wis: 10, cha: 8 } }),
-    newCharacter({ id: 'nim', name: 'Nim Ashbrook', race: 'halfling', cls: 'rogue', role: 'scout', method: 'pointBuy',
-      base: { str: 10, dex: 16, con: 12, int: 14, wis: 10, cha: 9 } }),
-    newCharacter({ id: 'sorrel', name: 'Sorrel Vane', race: 'elf', cls: 'wizard', role: 'caster', method: 'pointBuy',
-      base: { str: 8, dex: 14, con: 12, int: 16, wis: 11, cha: 10 } }),
-    newCharacter({ id: 'hild', name: 'Hild Stonebrow', race: 'dwarf', cls: 'cleric', role: 'healer', method: 'pointBuy',
-      base: { str: 14, dex: 10, con: 13, int: 8, wis: 16, cha: 10 } }),
-  ];
+  return SUGGESTED.map((o) => newCharacter({ ...o, method: 'pointBuy' }));
+}
+
+/**
+ * "Suggested party": fill only the empty role slots with the suggested heroes. Heroes already made stay, and no name
+ * or id is used twice (a taken name gets the race's next free name). Returns a new record; the input is not changed.
+ */
+export function fillSuggested(slots: Partial<Record<PartyRole, Character>>): Partial<Record<PartyRole, Character>> {
+  const out = { ...slots };
+  const kept = Object.values(slots).filter((c): c is Character => !!c);
+  const names = kept.map((c) => c.name);
+  const ids = kept.map((c) => c.id);
+  for (const o of SUGGESTED) {
+    if (out[o.role]) continue;
+    const name = freshName(o.race, names, o.name);
+    const c = newCharacter({ ...o, name, id: heroId(name, ids), method: 'pointBuy' });
+    out[o.role] = c;
+    names.push(c.name);
+    ids.push(c.id);
+  }
+  return out;
 }
 
 /** Starting bag for a custom party: every member's kit extras. */

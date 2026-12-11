@@ -2,7 +2,7 @@
  * The respec shrine: pay gold to rebuild a hero (race, class, scores, skills, feats) at the same level.
  * Pure TypeScript; the view is src/ui/respecView.ts.
  */
-import { autoFeatPicks, autoRanks, derive, proficiencyProblem, validBuild, validPointBuy } from './character';
+import { autoFeatPicks, autoRanks, derive, proficiencyProblem, validBuild, validPointBuy, type IncreaseHistory } from './character';
 import { ITEMS } from './items';
 import type { Session } from './session';
 import { CLASSES, RACES } from './srd';
@@ -15,14 +15,26 @@ export const SHRINE = {
   keeper: 'Oriel the Reshaper',
   /** World map id. The party may rebuild only on this map. */
   map: 'eldoria_market',
-  where: 'a quiet stone basin behind the Eldoria market, past the well',
+  where: 'a quiet stone basin at the east edge of the Eldoria market',
   about: 'A shallow basin of perfectly still water. Look into it, pay the keeper, and you wake as the hero you might have been: same memories, same gear, a new body and new training.',
 };
 
-export const COST_PER_LEVEL = 100;
+export const COST_PER_LEVEL = 50;
 
-/** 100 gp per level. */
-export const respecCost = (c: Pick<Character, 'level'>): number => COST_PER_LEVEL * c.level;
+/** The first rebuild of each hero is free; later ones cost 50 gp a level (decision log: "pay to reset for fun"). */
+export const respecCost = (c: Pick<Character, 'level' | 'respecs'>): number => (c.respecs > 0 ? COST_PER_LEVEL * c.level : 0);
+
+/** The price in plain words: "Free (first rebuild)" or "150 gp". */
+export const priceText = (c: Pick<Character, 'level' | 'respecs'>): string => (respecCost(c) === 0 ? 'Free (first rebuild)' : `${respecCost(c)} gp`);
+
+/** The pricing rule in one sentence, for the window. */
+export const PRICE_RULE = `The first rebuild of each hero is free. After that, each rebuild costs ${COST_PER_LEVEL} gp for each level of the hero.`;
+
+/** One line for gear the new build cannot use: "These go in the bag: Chainmail, Heavy Steel Shield." Empty when none. */
+export function toBagLine(ids: string[]): string {
+  if (!ids.length) return '';
+  return `${ids.length === 1 ? 'This goes' : 'These go'} in the bag: ${ids.map((id) => ITEMS[id]?.name ?? id).join(', ')}.`;
+}
 
 export const atShrine = (session: Session): boolean => session.state.world.map === SHRINE.map;
 
@@ -59,8 +71,8 @@ export function previewRespec(c: Character, b: Build): { hero: Character; toBag:
     if (it && proficiencyProblem({ cls: b.cls, race: b.race }, it)) toBag.push(id);
     else equipment[slot] = id;
   }
-  const shell = { cls: b.cls, race: b.race, level: c.level, base, equipment };
-  const hero: Character = {
+  const shell = { cls: b.cls, race: b.race, level: c.level, base, equipment, increases: steps ? [...inc] : undefined };
+  const hero: Character & IncreaseHistory = {
     ...c,
     race: b.race,
     cls: b.cls,
@@ -74,6 +86,8 @@ export function previewRespec(c: Character, b: Build): { hero: Character; toBag:
     respecs: c.respecs + 1,
   };
   delete hero.premadeId;
+  if (steps) hero.increases = [...inc];
+  else delete hero.increases;
   if (!hero.look.art) delete hero.look.art;
   // Point buy was checked above, before the level-4 increases.
   const problems = validBuild({ ...hero, method: 'premade' });
@@ -86,7 +100,8 @@ export function previewRespec(c: Character, b: Build): { hero: Character; toBag:
 
 /**
  * Rebuild a hero at the shrine. Keeps name, level, XP, gear (items the new class cannot use go to the bag) and the
- * share of HP left. Charges 100 gp a level through session.addGold: when gold is short it throws and nothing changes.
+ * share of HP left. The first rebuild is free; later ones charge 50 gp a level through session.addGold: when gold is
+ * short it throws and nothing changes.
  * A premade hero becomes a custom point-buy build at the same level.
  */
 export function respec(session: Session, charId: string, b: Build): Character {
@@ -95,7 +110,7 @@ export function respec(session: Session, charId: string, b: Build): Character {
   const c = session.state.party.members[i];
   const { hero, toBag } = previewRespec(c, b);
   const cost = respecCost(c);
-  session.addGold(-cost, `${SHRINE.name}: ${c.name} rebuilt`);
+  if (cost > 0) session.addGold(-cost, `${SHRINE.name}: ${c.name} rebuilt`);
   session.update((s) => {
     s.party.members[i] = hero;
     for (const id of toBag) s.party.bag[id] = (s.party.bag[id] ?? 0) + 1;

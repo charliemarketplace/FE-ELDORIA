@@ -3,29 +3,22 @@ import { takeAiTurn } from '../rules/ai';
 import { AttackResult, Battle, BattleEvent, Command, Outcome, SPELLS } from '../rules/battle';
 import { distanceFeet, key, lineOfSight, Pos, Reach, samePos } from '../rules/grid';
 import { Attack, SpellId, Unit } from '../rules/units';
-import { HATERADE_GREEN, makeTerrainTextures, makeUnitTexture, TILE } from './art';
+import { HATERADE_GREEN, makeHeroTexture, makeTerrainTextures, makeUnitTexture, TILE } from './art';
+import { clampScroll as clampAxis, COMMANDS, flagSquares, frameUnits, layoutFor, phoneHud, type Layout, type PhoneHud } from './battleUx';
+
+export { layoutFor };
+export type { Layout };
 
 export const MAP_W = 16 * TILE;
 export const MAP_H = 12 * TILE;
 /** HUD objects live far below the map in world space; a second camera shows them. */
 const HUD_Y = 10000;
+/** Phone zoom buttons live further down; a third camera shows them over the map's bottom-right corner. */
+const OVER_Y = 20000;
 
-export interface Layout {
-  w: number;
-  h: number;
-  mapH: number;
-  hudH: number;
-  phone: boolean;
-}
-
-/** Desktop: the whole map over a wide HUD. Phone (portrait): a narrower game so text stays readable, with zoom and pan. */
-export function layoutFor(winW: number, winH: number): Layout {
-  if (winW / winH >= 0.8) return { w: MAP_W, h: MAP_H + 350, mapH: MAP_H, hudH: 350, phone: false };
-  const w = 480;
-  const h = Math.max(880, Math.min(1100, Math.round((w * winH) / winW)));
-  const mapH = Math.round(h * 0.5);
-  return { w, h, mapH, hudH: h - mapH, phone: true };
-}
+/** Art files present at build time. public/art is private and not in the repo, so most builds have none. */
+const ART_FILES = new Set(Object.keys(import.meta.glob('../../public/art/*.png')).map((p) => p.slice(p.lastIndexOf('/') + 1)));
+const hasArt = (name: string): boolean => !!(window as unknown as { __ART?: Record<string, string> }).__ART?.[name] || ART_FILES.has(name);
 
 const FONT = '"Trebuchet MS", "Segoe UI", sans-serif';
 const C = { panel: 0x1d1f2b, panelEdge: 0x3a3e55, text: '#f2efe6', dim: '#a9a6b8', good: '#9be22d', bad: '#ff6b5b', gold: '#f4d35e', warn: '#ffa53d' };
@@ -94,12 +87,29 @@ export class BattleScene extends Phaser.Scene {
   private portraitFrame!: Phaser.GameObjects.Graphics;
   private drag: { x: number; y: number; sx: number; sy: number; moved: boolean } | null = null;
   private pinch: { dist: number; zoom: number } | null = null;
+  /** Hero token looks (colour, shape) by unit id, for heroes with no art. */
+  private looks: Record<string, { color: string; shape: string }> = {};
+  private portraitDisc!: Phaser.GameObjects.Graphics;
+  private portraitInitials!: Phaser.GameObjects.Text;
+  /** Phone HUD geometry; null on desktop. */
+  private G: PhoneHud | null = null;
+  /** Phone zoom buttons' area over the map, in canvas px. */
+  private overRect: { x: number; y: number; w: number; h: number } | null = null;
+  /** Roll and damage popups still on screen. */
+  private floaters = new Set<Phaser.GameObjects.Text>();
 
   constructor() {
     super('battle');
   }
 
-  init(data: { battle: Battle; layout: Layout; hooks?: BattleHooks; avoidAoO?: boolean; sideName?: string }): void {
+  init(data: {
+    battle: Battle; layout: Layout; hooks?: BattleHooks; avoidAoO?: boolean; sideName?: string;
+    /** Optional: each hero's token look by unit id (Character.look), drawn when the hero has no art. */
+    looks?: Record<string, { color: string; shape: string }>;
+  }): void {
+    this.looks = data.looks ?? {};
+    this.G = data.layout.phone ? phoneHud(data.layout) : null;
+    this.floaters = new Set();
     this.battle = data.battle;
     this.L = data.layout;
     this.hooks = data.hooks ?? {};
@@ -115,11 +125,12 @@ export class BattleScene extends Phaser.Scene {
 
   preload(): void {
     const slugs = new Set(this.battle.units.map((u) => u.art).filter((a): a is string => !!a));
+    // Load only files that exist, so a build without the private art makes no failing requests.
     for (const slug of slugs) {
-      this.load.image(`spr-${slug}`, artUrl(`${slug}-sprite.png`));
-      this.load.image(`por-${slug}`, artUrl(`${slug}-portrait.png`));
+      if (hasArt(`${slug}-sprite.png`)) this.load.image(`spr-${slug}`, artUrl(`${slug}-sprite.png`));
+      if (hasArt(`${slug}-portrait.png`)) this.load.image(`por-${slug}`, artUrl(`${slug}-portrait.png`));
     }
-    this.load.on('loaderror', () => {}); // missing art: the code-drawn placeholder stays
+    this.load.on('loaderror', () => {}); // a broken file: the code-drawn placeholder stays
   }
 
   create(): void {
@@ -144,6 +155,9 @@ export class BattleScene extends Phaser.Scene {
     this.clampScroll();
     this.cameras.add(0, this.L.mapH, this.L.w, this.L.hudH).setScroll(0, HUD_Y);
     this.buildHud();
+    // Open on the first hero and the nearest foes (on a phone the whole map is too small to tap).
+    const first = b.units.find((x) => x.side === 'haterades' && !x.down);
+    if (first) this.frameTurn(first, true, true);
 
     this.attach(b);
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => this.onDown(p));
@@ -162,6 +176,7 @@ export class BattleScene extends Phaser.Scene {
       tileToClient: (x: number, y: number) => this.toClient(...this.worldToGame(x * TILE + TILE / 2, y * TILE + TILE / 2)),
       buttonToClient: (name: string) => {
         const bt = this.buttons[name];
+        if (bt.bg.y >= OVER_Y) return this.toClient(bt.bg.x, bt.bg.y - OVER_Y);
         return this.toClient(bt.bg.x, this.L.mapH + bt.bg.y - HUD_Y);
       },
       zoom: (f: number) => this.zoomAt(this.L.w / 2, this.L.mapH / 2, f),
@@ -195,17 +210,13 @@ export class BattleScene extends Phaser.Scene {
   /** Keep the map in view: the visible edge never passes the map edge; a map smaller than the view stays centered. */
   private clampScroll(): void {
     const cam = this.cameras.main;
-    const fix = (v: number, world: number, size: number) => {
-      const view = size / cam.zoom;
-      const lo = view / 2 - size / 2; // scroll that puts the visible edge at 0
-      return view >= world ? world / 2 - size / 2 : Phaser.Math.Clamp(v, lo, lo + world - view);
-    };
-    cam.scrollX = fix(cam.scrollX, MAP_W, cam.width);
-    cam.scrollY = fix(cam.scrollY, MAP_H, cam.height);
+    cam.scrollX = clampAxis(cam.scrollX, cam.zoom, cam.width, MAP_W);
+    cam.scrollY = clampAxis(cam.scrollY, cam.zoom, cam.height, MAP_H);
   }
 
   private zoomAt(gx: number, gy: number, factor: number): void {
     const cam = this.cameras.main;
+    this.tweens.killTweensOf(cam);
     const before = this.gameToWorld(gx, gy);
     const z = Phaser.Math.Clamp(cam.zoom * factor, this.fitZoom(), 2.5);
     cam.setZoom(z);
@@ -215,35 +226,40 @@ export class BattleScene extends Phaser.Scene {
     this.clampScroll();
   }
 
-  /** At the start of a turn on a phone: zoom so the move range fills the map view, with squares big enough to tap. */
-  private frameTurn(u: Unit): void {
-    if (!this.L.phone) return this.follow(u);
-    const pts = [u.pos, ...[...this.moves.values()].map((r) => r.path[r.path.length - 1])];
-    const xs = pts.map((q) => q.x), ys = pts.map((q) => q.y);
-    const x0 = Math.min(...xs) - 1, x1 = Math.max(...xs) + 2, y0 = Math.min(...ys) - 1, y1 = Math.max(...ys) + 2;
+  /**
+   * Frame a unit and its nearest foes: at a turn start (on a phone, at a tap-sized zoom) and after a move
+   * (keeping the player's zoom). Zooms out, within the limits, until the nearest foe shows.
+   * On a desktop at the whole-map zoom everything shows already.
+   */
+  private frameTurn(u: Unit, turnStart = true, instant = false): void {
     const cam = this.cameras.main;
-    const z = Phaser.Math.Clamp(Math.min(cam.width / ((x1 - x0) * TILE), cam.height / ((y1 - y0) * TILE)), 1.25, 2.2);
-    cam.setZoom(z);
-    cam.scrollX = ((x0 + x1) / 2) * TILE - cam.width / 2;
-    cam.scrollY = ((y0 + y1) / 2) * TILE - cam.height / 2;
-    this.clampScroll();
-  }
-
-  private follow(u: Unit): void {
-    const cam = this.cameras.main;
-    if (cam.zoom <= this.fitZoom() + 0.01) return;
-    cam.scrollX = u.pos.x * TILE + TILE / 2 - cam.width / 2;
-    cam.scrollY = u.pos.y * TILE + TILE / 2 - cam.height / 2;
-    this.clampScroll();
+    const fit = this.fitZoom();
+    if (!this.L.phone && cam.zoom <= fit + 0.01) return;
+    const foes = this.battle.foesOf(u).map((f) => f.pos);
+    const f = frameUnits(u.pos, foes, { w: cam.width, h: cam.height }, {
+      tile: TILE, map: { w: MAP_W / TILE, h: MAP_H / TILE }, minZoom: fit, maxZoom: 2.5,
+      prefZoom: this.L.phone && turnStart ? 1 : cam.zoom,
+    });
+    const sx = clampAxis(f.cx - cam.width / 2, f.zoom, cam.width, MAP_W);
+    const sy = clampAxis(f.cy - cam.height / 2, f.zoom, cam.height, MAP_H);
+    this.tweens.killTweensOf(cam);
+    if (instant) {
+      cam.setZoom(f.zoom).setScroll(sx, sy);
+      return;
+    }
+    this.tweens.add({ targets: cam, zoom: f.zoom, scrollX: sx, scrollY: sy, duration: 280, ease: 'Sine.easeInOut' });
   }
 
   // ------------------------------------------------------------------ drawing
 
   private addToken(u: Unit): void {
-    const tex = `u-${u.side}-${u.race}`;
-    makeUnitTexture(this, tex, u.side, u.race);
-    const c = this.add.container(u.pos.x * TILE + TILE / 2, u.pos.y * TILE + TILE / 2);
     const spr = u.art && this.textures.exists(`spr-${u.art}`) ? `spr-${u.art}` : null;
+    // A hero with no art: their party colour and shape. Foes: the code-drawn creature.
+    const look = u.side === 'haterades' && !spr ? this.lookOf(u) : null;
+    const tex = look ? `u-hero-${u.id}` : `u-${u.side}-${u.race}`;
+    if (look) makeHeroTexture(this, tex, look.color, look.shape);
+    else makeUnitTexture(this, tex, u.side, u.race);
+    const c = this.add.container(u.pos.x * TILE + TILE / 2, u.pos.y * TILE + TILE / 2);
     let img: Phaser.GameObjects.GameObject;
     if (spr) {
       // Standee: a coloured base under the feet, the figure rising above its square.
@@ -343,12 +359,12 @@ export class BattleScene extends Phaser.Scene {
     }
 
     if (this.mode === 'move') {
-      for (const [k, r] of this.doubles) this.markReach(g, k, r.first.provokers.length + r.second.provokers.length, 0x7fb2ff, 0.2);
-      for (const [k, r] of this.moves) if (r.cost > 0) this.markReach(g, k, r.provokers.length, 0x3d8bfd, 0.4);
+      for (const [k] of this.doubles) this.markReach(g, k, 0x7fb2ff, 0.2);
+      for (const [k, r] of this.moves) if (r.cost > 0) this.markReach(g, k, 0x3d8bfd, 0.4);
     } else if (this.mode === 'step') {
       for (const p of this.steps) this.square(g, p, 0x22d3ee, 0.4, 0xa5f3fc);
     } else if (this.mode === 'withdraw') {
-      for (const [k, r] of this.withdraws) if (r.cost > 0) this.markReach(g, k, r.provokers.length, 0xa855f7, 0.35);
+      for (const [k, r] of this.withdraws) if (r.cost > 0) this.markReach(g, k, 0xa855f7, 0.35);
     } else if (this.mode === 'spell' || this.mode === 'throw') {
       const spell = this.currentSpell(u);
       const range = this.mode === 'throw' ? 50 : spell ? SPELLS[spell].rangeFt : 0;
@@ -367,20 +383,21 @@ export class BattleScene extends Phaser.Scene {
     g.lineStyle(3, 0xf4d35e, 1).strokeRect(u.pos.x * TILE + 1, u.pos.y * TILE + 1, TILE - 2, TILE - 2);
 
     const pl = this.plan;
+    // No plan yet: one flag on the hero's square if leaving it provokes (not one on every square in reach).
+    if (!pl || !('path' in pl)) {
+      if (this.mode === 'move') for (const p of flagSquares('overview', [u.pos], (q) => b.provokersAt(u, q).length > 0)) this.flag(pg, p);
+    }
     if (!pl) return;
     if ('path' in pl) {
       pg.lineStyle(4, 0xffffff, 0.9);
       pg.beginPath();
       pl.path.forEach((p, i) => (i ? pg.lineTo(p.x * TILE + TILE / 2, p.y * TILE + TILE / 2) : pg.moveTo(p.x * TILE + TILE / 2, p.y * TILE + TILE / 2)));
       pg.strokePath();
-      // Squares where leaving provokes: orange fill and flag.
-      pl.path.slice(0, -1).forEach((p, i) => {
-        if (pl.kind === 'step' || (pl.kind === 'withdraw' && i === 0)) return;
-        if (b.provokersAt(u, p).length) {
-          this.square(pg, p, 0xff8c1a, 0.45);
-          this.flag(pg, p);
-        }
-      });
+      // Squares along this path where leaving provokes: orange fill and flag.
+      for (const p of flagSquares(pl.kind, pl.path, (q) => b.provokersAt(u, q).length > 0)) {
+        this.square(pg, p, 0xff8c1a, 0.45);
+        this.flag(pg, p);
+      }
       pg.lineStyle(3, 0xffffff, 1).strokeCircle(pl.to.x * TILE + TILE / 2, pl.to.y * TILE + TILE / 2, TILE / 2 - 4);
       pg.fillStyle(0xffffff, 0.25).fillCircle(pl.to.x * TILE + TILE / 2, pl.to.y * TILE + TILE / 2, TILE / 2 - 4);
     } else if (pl.kind === 'attack') {
@@ -397,10 +414,10 @@ export class BattleScene extends Phaser.Scene {
     }
   }
 
-  private markReach(g: Phaser.GameObjects.Graphics, k: string, provokes: number, color: number, alpha: number): void {
+  /** A square in reach. Provoking routes get their flags only on the previewed path (drawOverlay). */
+  private markReach(g: Phaser.GameObjects.Graphics, k: string, color: number, alpha: number): void {
     const [x, y] = k.split(',').map(Number);
     this.square(g, { x, y }, color, alpha, 0x9cc4ff);
-    if (provokes) this.flag(g, { x, y });
   }
 
   // ---------------------------------------------------------------------- HUD
@@ -408,69 +425,122 @@ export class BattleScene extends Phaser.Scene {
   private buildHud(): void {
     const L = this.L;
     const y0 = HUD_Y;
-    const ph = L.phone;
     this.add.rectangle(L.w / 2, y0 + L.hudH / 2, L.w, L.hudH, C.panel);
     this.add.rectangle(L.w / 2, y0 + 1, L.w, 3, HATERADE_GREEN);
-    const colW = ph ? L.w - 24 : L.w / 2 - 24;
+    const colW = L.w / 2 - 24;
     const t = (k: string, x: number, y: number, size: number, color = C.text, style = '', width = colW) => {
       this.ui[k] = this.add.text(x, y0 + y, '', { fontFamily: FONT, fontSize: `${size}px`, color, fontStyle: style, wordWrap: { width }, lineSpacing: 1 });
     };
-    t('banner', 12, 10, 19, C.gold, 'bold', L.w - 190);
-    const pSize = ph ? 72 : 84;
-    const nx = 12 + pSize + 12;
-    this.portrait = this.add.image(12 + pSize / 2, y0 + 40 + pSize / 2, '__DEFAULT').setDisplaySize(pSize, pSize);
+    const act: Record<string, () => void> = {
+      move: () => this.setMode('move'),
+      step: () => this.setMode('step'),
+      withdraw: () => this.setMode('withdraw'),
+      weapon: () => this.cycleWeapon(),
+      full: () => this.toggleFull(),
+      spell: () => this.cycleSpell(),
+      flask: () => this.setMode('throw'),
+      rise: () => this.riseOrBreak(),
+      undo: () => this.undo(),
+      confirm: () => this.confirm(),
+      end: () => this.endPlayerTurn(),
+      auto: () => this.autoTurn(),
+      avoid: () => this.toggleAvoid(),
+      zoomOut: () => this.zoomAt(L.w / 2, L.mapH / 2, 1 / 1.25),
+      zoomIn: () => this.zoomAt(L.w / 2, L.mapH / 2, 1.25),
+      zoomFit: () => this.zoomAt(L.w / 2, L.mapH / 2, 0.01),
+    };
+    const por = this.G?.portrait ?? { x: 12, y: 40, size: 84 };
+    this.portrait = this.add.image(por.x + por.size / 2, y0 + por.y + por.size / 2, '__DEFAULT').setDisplaySize(por.size, por.size);
+    this.portraitDisc = this.add.graphics();
+    this.portraitInitials = this.add.text(por.x + por.size / 2, y0 + por.y + por.size / 2, '', {
+      fontFamily: FONT, fontSize: `${Math.round(por.size * 0.36)}px`, fontStyle: 'bold', color: '#ffffff', stroke: '#11121a', strokeThickness: 4,
+    }).setOrigin(0.5);
     this.portraitFrame = this.add.graphics();
+    if (this.G) {
+      this.buildPhoneHud(this.G, t, act);
+      return;
+    }
+
+    // Desktop: two columns under the whole map.
+    t('banner', 12, 10, 19, C.gold, 'bold', L.w - 190);
+    const pSize = por.size;
+    const nx = 12 + pSize + 12;
     t('name', nx, 38, 17, C.text, 'bold', colW - nx);
     t('label', nx, 60, 13, C.dim, '', colW - nx);
     t('hp', nx, 78, 14, C.text, '', colW - nx);
     this.hpBar = this.add.graphics();
-    t('status', nx, 106, 13, C.warn, 'bold', (ph ? L.w : L.w / 2) - nx - 8);
-    t('budget', 12, ph ? 120 : 40 + pSize + 6, 13, C.dim, '', ph ? L.w - 200 : colW);
-    const fx = ph ? 12 : L.w / 2 + 8;
-    const fy = ph ? 162 : 38;
-    t('fcTitle', fx, fy, 15, C.text, 'bold', ph ? L.w - 24 : L.w / 2 - 20);
-    t('fc', fx, fy + 22, 13, C.text, '', ph ? L.w - 24 : L.w / 2 - 20);
-    t('warn', fx, fy + 22, 13, C.warn, 'bold', ph ? L.w - 24 : L.w / 2 - 20);
-    t('terrain', fx, ph ? 144 : 12, 12, C.dim, '', ph ? L.w - 24 : L.w / 2 - 110);
+    t('status', nx, 106, 13, C.warn, 'bold', L.w / 2 - nx - 8);
+    t('budget', 12, 40 + pSize + 6, 13, C.dim, '', colW);
+    const fx = L.w / 2 + 8;
+    const fy = 38;
+    t('fcTitle', fx, fy, 15, C.text, 'bold', L.w / 2 - 20);
+    t('fc', fx, fy + 22, 13, C.text, '', L.w / 2 - 20);
+    t('warn', fx, fy + 22, 13, C.warn, 'bold', L.w / 2 - 20);
+    t('terrain', fx, 12, 12, C.dim, '', L.w / 2 - 110);
 
-    const names: Array<[string, string, () => void]> = [
-      ['move', 'Move', () => this.setMode('move')],
-      ['step', '5-ft step', () => this.setMode('step')],
-      ['withdraw', 'Withdraw', () => this.setMode('withdraw')],
-      ['weapon', 'Weapon', () => this.cycleWeapon()],
-      ['full', 'Full attack', () => this.toggleFull()],
-      ['spell', 'Spell', () => this.cycleSpell()],
-      ['flask', 'Fire flask', () => this.setMode('throw')],
-      ['rise', 'Stand up', () => this.riseOrBreak()],
-      ['undo', 'Undo', () => this.undo()],
-      ['confirm', 'Confirm', () => this.confirm()],
-      ['end', 'End turn', () => this.endPlayerTurn()],
-      ['auto', 'Auto turn', () => this.autoTurn()],
-    ];
-    const cols = ph ? 4 : 6;
+    const cols = 6;
     const gap = 8;
     const bw = (L.w - 24 - gap * (cols - 1)) / cols;
-    const bh = ph ? 42 : 36;
-    const by0 = ph ? 300 : 196;
-    names.forEach(([n, label, fn], i) => {
+    const bh = 36;
+    const by0 = 196;
+    COMMANDS.forEach(([n, label], i) => {
       const col = i % cols, row = Math.floor(i / cols);
-      this.button(n, 12 + bw / 2 + col * (bw + gap), y0 + by0 + row * (bh + gap), bw, bh, label, fn);
+      this.button(n, 12 + bw / 2 + col * (bw + gap), y0 + by0 + row * (bh + gap), bw, bh, label, act[n]);
     });
     const zx = L.w - 12;
-    if (ph) this.button('avoid', L.w - 88, y0 + 126, 152, 28, 'Avoid AoO: off', () => this.toggleAvoid());
-    else this.button('avoid', 12 + 90, y0 + 40 + pSize + 34, 180, 26, 'Avoid AoO: off', () => this.toggleAvoid());
-    this.button('zoomOut', zx - 120, y0 + 20, 40, 30, '−', () => this.zoomAt(L.w / 2, L.mapH / 2, 1 / 1.25));
-    this.button('zoomIn', zx - 74, y0 + 20, 40, 30, '+', () => this.zoomAt(L.w / 2, L.mapH / 2, 1.25));
-    this.button('zoomFit', zx - 26, y0 + 20, 48, 30, 'Fit', () => this.zoomAt(L.w / 2, L.mapH / 2, 0.01));
-    const logY = by0 + Math.ceil(names.length / cols) * (bh + gap) + 2;
+    this.button('avoid', 12 + 90, y0 + 40 + pSize + 34, 180, 26, 'Avoid AoO: off', act.avoid);
+    this.button('zoomOut', zx - 120, y0 + 20, 40, 30, '−', act.zoomOut);
+    this.button('zoomIn', zx - 74, y0 + 20, 40, 30, '+', act.zoomIn);
+    this.button('zoomFit', zx - 26, y0 + 20, 48, 30, 'Fit', act.zoomFit);
+    const logY = by0 + Math.ceil(COMMANDS.length / cols) * (bh + gap) + 2;
     this.ui.log = this.add.text(12, y0 + logY, '', { fontFamily: FONT, fontSize: '12px', color: C.dim, lineSpacing: 1, wordWrap: { width: L.w - 24 } });
     this.ui.log.setData('lines', Math.max(3, Math.floor((L.hudH - logY - 4) / 15)));
+  }
+
+  /** Phone HUD: real css pixels (layoutFor), text at least 13 px, every button at least 44 px. Zoom buttons sit over the map. */
+  private buildPhoneHud(G: PhoneHud, t: (k: string, x: number, y: number, size: number, color?: string, style?: string, width?: number) => void, act: Record<string, () => void>): void {
+    const color: Record<string, string> = { banner: C.gold, label: C.dim, status: C.warn, warn: C.warn, terrain: C.dim, budget: C.dim };
+    const bold = new Set(['banner', 'name', 'fcTitle', 'status', 'warn']);
+    for (const [k, at] of Object.entries(G.at)) t(k, at.x, at.y, G.text[k], color[k] ?? C.text, bold.has(k) ? 'bold' : '', at.w);
+    this.ui.fc.setLineSpacing(0);
+    this.ui.warn.setLineSpacing(0);
+    this.hpBar = this.add.graphics();
+    for (const b of G.buttons) this.button(b.name, b.x, HUD_Y + b.y, b.w, b.h, b.label, act[b.name]);
+    // The zoom buttons: a third camera shows them over the map's bottom-right corner.
+    const x0 = Math.min(...G.overlay.map((b) => b.x - b.w / 2));
+    const y0 = Math.min(...G.overlay.map((b) => b.y - b.h / 2));
+    const x1 = Math.max(...G.overlay.map((b) => b.x + b.w / 2));
+    const y1 = Math.max(...G.overlay.map((b) => b.y + b.h / 2));
+    this.overRect = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+    for (const b of G.overlay) this.button(b.name, b.x, OVER_Y + b.y, b.w, b.h, b.label, act[b.name]);
+    for (const b of G.overlay) this.buttons[b.name].bg.setAlpha(0.88);
+    this.cameras.add(x0, y0, x1 - x0, y1 - y0).setScroll(x0, OVER_Y + y0);
+    this.ui.log = this.add.text(G.at.budget.x, HUD_Y + G.logY, '', {
+      fontFamily: FONT, fontSize: `${G.text.log}px`, color: C.dim, lineSpacing: 0, wordWrap: { width: G.at.budget.w },
+    });
+    this.ui.log.setData('lines', G.logLines);
+  }
+
+  /** The hover line: terrain under the finger. On a phone it shares one line with the status, cut to fit. */
+  private showTerrain(): void {
+    const tx = this.ui.terrain;
+    if (!this.G) {
+      tx.setText(this.hoverText);
+      return;
+    }
+    const st = this.ui.status;
+    const x = st.text ? st.x + st.width + 10 : this.G.at.terrain.x;
+    const room = this.G.at.terrain.x + this.G.at.terrain.w - x;
+    const max = Math.max(0, Math.floor(room / (this.G.text.terrain * 0.5)));
+    const text = this.hoverText.length > max ? `${this.hoverText.slice(0, Math.max(0, max - 1))}…` : this.hoverText;
+    tx.setX(x).setText(text).setWordWrapWidth(Math.max(10, room));
   }
 
   private button(name: string, x: number, y: number, w: number, h: number, text: string, fn: () => void): void {
     const bg = this.add.rectangle(x, y, w, h, 0x2f3350).setStrokeStyle(2, C.panelEdge).setInteractive({ useHandCursor: true });
     const label = this.add.text(x, y, text, { fontFamily: FONT, fontSize: this.L.phone ? '15px' : '14px', color: C.text, fontStyle: 'bold', align: 'center' }).setOrigin(0.5);
     const bt: Button = { bg, label, enabled: true };
+    this.fitLabel(bt);
     bg.on('pointerup', (_p: Phaser.Input.Pointer, _x: number, _y: number, ev: Phaser.Types.Input.EventData) => {
       ev.stopPropagation();
       if (bt.enabled && !this.busy) fn();
@@ -483,7 +553,20 @@ export class BattleScene extends Phaser.Scene {
     bt.enabled = enabled;
     bt.bg.setFillStyle(!enabled ? 0x23253a : active ? (name === 'confirm' ? 0xb5381f : 0x3d5a9e) : 0x2f3350);
     bt.label.setColor(enabled ? C.text : '#5d5f75');
-    if (text) bt.label.setText(text);
+    if (text && text !== bt.label.text) {
+      bt.label.setText(text);
+      this.fitLabel(bt);
+    }
+  }
+
+  /** Long labels ("Full attack: off", spell names) shrink a little, then wrap to two lines, never below the HUD minimum. */
+  private fitLabel(bt: Button): void {
+    const max = bt.bg.width - 8;
+    const min = this.L.phone ? 13 : 12;
+    let size = this.L.phone ? 15 : 14;
+    bt.label.setWordWrapWidth(null).setFontSize(size);
+    while (bt.label.width > max && size > min) bt.label.setFontSize(--size);
+    if (bt.label.width > max) bt.label.setWordWrapWidth(max).setLineSpacing(-2);
   }
 
   private refreshHud(): void {
@@ -496,16 +579,15 @@ export class BattleScene extends Phaser.Scene {
       this.emit(out === 'haterades' ? 'battle:won' : 'battle:lost');
       if (this.hooks.end) this.time.delayedCall(1400, () => this.hooks.end?.(out, b));
     }
-    this.ui.terrain.setText(this.hoverText);
     const shown = this.plan?.kind === 'attack' ? b.unit(this.plan.target) : u;
     this.ui.name.setText(shown.name).setColor(shown.side === 'haterades' ? C.good : C.bad);
     this.ui.label.setText(shown.label);
     this.ui.hp.setText(`HP ${Math.max(0, shown.hp)}/${shown.maxHp}  AC ${shown.ac}  Speed ${shown.speedFt} ft.`);
     this.hpBar.clear();
-    const nx = (this.L.phone ? 72 : 84) + 24;
+    const bar = this.G?.hpBar ?? { x: 84 + 24, y: 96, w: 200 };
     const frac = Math.max(0, shown.hp) / shown.maxHp;
-    this.hpBar.fillStyle(0x000000).fillRect(nx, HUD_Y + 96, 200, 8);
-    this.hpBar.fillStyle(frac > 0.5 ? 0x63d471 : frac > 0.25 ? 0xf4d35e : 0xe5533d).fillRect(nx + 1, HUD_Y + 97, 198 * frac, 6);
+    this.hpBar.fillStyle(0x000000).fillRect(bar.x, HUD_Y + bar.y, bar.w, 8);
+    this.hpBar.fillStyle(frac > 0.5 ? 0x63d471 : frac > 0.25 ? 0xf4d35e : 0xe5533d).fillRect(bar.x + 1, HUD_Y + bar.y + 1, (bar.w - 2) * frac, 6);
     const st: string[] = [];
     if (shown.flatFooted) st.push('Flat-footed');
     if (shown.paralyzedRounds > 0) st.push(`Paralyzed ${shown.paralyzedRounds} rd`);
@@ -514,10 +596,8 @@ export class BattleScene extends Phaser.Scene {
     else if (shown.entangled) st.push('Entangled');
     if (shown.burning) st.push('Burning');
     this.ui.status.setText(st.join(' · '));
-    const pSize = this.L.phone ? 72 : 84;
-    const por = shown.art && this.textures.exists(`por-${shown.art}`) ? `por-${shown.art}` : `u-${shown.side}-${shown.race}`;
-    this.portrait.setTexture(por).setDisplaySize(pSize, pSize);
-    this.portraitFrame.clear().lineStyle(3, shown.side === 'haterades' ? HATERADE_GREEN : 0xc0392b).strokeRect(12, HUD_Y + 40, pSize, pSize);
+    this.showTerrain();
+    this.drawPortrait(shown);
 
     const hero = this.hero();
     const bud = b.budget;
@@ -549,6 +629,35 @@ export class BattleScene extends Phaser.Scene {
     const n = (this.ui.log.getData('lines') as number) ?? 4;
     const tail = b.log.filter((l) => !l.text.startsWith('Round ')).slice(-n).map((l) => l.text);
     this.ui.log.setText(tail.join('\n'));
+  }
+
+  /** HUD portrait: the art when there is some; a hero without art gets a disc in their token colour with initials. */
+  private drawPortrait(u: Unit): void {
+    const p = this.G?.portrait ?? { x: 12, y: 40, size: 84 };
+    const cx = p.x + p.size / 2, cy = HUD_Y + p.y + p.size / 2;
+    const art = u.art && this.textures.exists(`por-${u.art}`) ? `por-${u.art}` : null;
+    const disc = !art && u.side === 'haterades';
+    this.portrait.setVisible(!disc);
+    if (!disc) this.portrait.setTexture(art ?? `u-${u.side}-${u.race}`).setDisplaySize(p.size, p.size);
+    this.portraitDisc.clear();
+    this.portraitInitials.setVisible(disc);
+    if (disc) {
+      const look = this.lookOf(u);
+      this.portraitDisc.fillStyle(0x11121a).fillRect(p.x, HUD_Y + p.y, p.size, p.size);
+      drawShape(this.portraitDisc, cx, cy, p.size / 2 - 6, look.shape, look.color);
+      this.portraitInitials.setText(initials(u.name));
+    }
+    this.portraitFrame.clear().lineStyle(3, u.side === 'haterades' ? HATERADE_GREEN : 0xc0392b).strokeRect(p.x, HUD_Y + p.y, p.size, p.size);
+  }
+
+  /** A hero's token look: from the party (init data), or a steady colour picked from the unit id. */
+  private lookOf(u: Unit): { color: number; shape: string } {
+    const l = this.looks[u.id];
+    const parsed = l ? Phaser.Display.Color.HexStringToColor(l.color).color : NaN;
+    if (l && Number.isFinite(parsed)) return { color: parsed, shape: l.shape };
+    let hsh = 0;
+    for (const ch of u.id) hsh = (hsh * 31 + ch.charCodeAt(0)) >>> 0;
+    return { color: HERO_COLORS[hsh % HERO_COLORS.length], shape: 'circle' };
   }
 
   /** The right-hand panel: what the pending command does, or how to use the current mode. */
@@ -619,7 +728,7 @@ export class BattleScene extends Phaser.Scene {
     } else if (this.mode === 'move') {
       title = b.canMove(u) ? 'Tap a square to plan a move, tap again to go' : 'Tap a red foe to attack, or end the turn';
       if (this.doubles.size) lines.push('Light blue: double move (uses your attack).');
-      lines.push('Red edge: a foe threatens it. Orange flag: the move provokes. You may still go.');
+      lines.push('Red edge: a foe threatens it. Orange flag: leaving that square provokes. You may still go.');
       lines.push('Tap a door or palisade next to you to open or smash it.');
     } else if (this.mode === 'step') {
       title = 'Tap a cyan square for a 5-foot step';
@@ -648,7 +757,16 @@ export class BattleScene extends Phaser.Scene {
       if (this.drag) this.drag.moved = true;
       return;
     }
-    if (p.y < this.L.mapH) this.drag = { x: p.x, y: p.y, sx: this.cameras.main.scrollX, sy: this.cameras.main.scrollY, moved: false };
+    if (this.inOverlay(p)) return; // a zoom button, not the map
+    if (p.y < this.L.mapH) {
+      this.tweens.killTweensOf(this.cameras.main); // the player takes the camera
+      this.drag = { x: p.x, y: p.y, sx: this.cameras.main.scrollX, sy: this.cameras.main.scrollY, moved: false };
+    }
+  }
+
+  private inOverlay(p: Phaser.Input.Pointer): boolean {
+    const r = this.overRect;
+    return !!r && p.x >= r.x && p.x < r.x + r.w && p.y >= r.y && p.y < r.y + r.h;
   }
 
   private onMove(p: Phaser.Input.Pointer): void {
@@ -681,7 +799,7 @@ export class BattleScene extends Phaser.Scene {
       this.pinch = null;
       this.drag = null;
     }
-    if (wasDrag) return;
+    if (wasDrag || this.inOverlay(p)) return;
     this.hover(p);
     this.onTap(p);
   }
@@ -713,7 +831,7 @@ export class BattleScene extends Phaser.Scene {
     const text = bits.join(', ');
     if (text !== this.hoverText) {
       this.hoverText = text;
-      this.ui.terrain.setText(text);
+      this.showTerrain();
     }
   }
 
@@ -733,6 +851,7 @@ export class BattleScene extends Phaser.Scene {
     }
     this.plan = next;
     if (next) {
+      this.clearFloaters();
       this.emit('battle:previewed');
       if ('provokers' in next && next.provokers.length) this.emit('battle:aoo-warned');
     }
@@ -903,10 +1022,10 @@ export class BattleScene extends Phaser.Scene {
         break;
     }
     this.emit(pl.kind === 'attack' ? 'battle:attacked' : 'path' in pl ? 'battle:moved' : `battle:${pl.kind}`);
-    void this.run(cmds);
+    void this.run(cmds, 'path' in pl);
   }
 
-  private async run(cmds: Command[]): Promise<void> {
+  private async run(cmds: Command[], moved = false): Promise<void> {
     const u = this.battle.current();
     for (const c of cmds) {
       if (u.down || u.paralyzedRounds > 0 || this.battle.outcome()) break;
@@ -920,7 +1039,7 @@ export class BattleScene extends Phaser.Scene {
     }
     if (this.mode !== 'move' && this.mode !== 'step') this.mode = 'move';
     if (this.mode === 'step' && !this.battle.canStep(u)) this.mode = 'move';
-    await this.afterAction();
+    await this.afterAction(moved);
   }
 
   private undo(): void {
@@ -980,7 +1099,7 @@ export class BattleScene extends Phaser.Scene {
     this.withdraws = b.withdrawOptions(u, this.avoid);
   }
 
-  private async afterAction(): Promise<void> {
+  private async afterAction(moved = false): Promise<void> {
     this.busy = true;
     this.drawOverlay();
     this.refreshHud();
@@ -995,6 +1114,7 @@ export class BattleScene extends Phaser.Scene {
       await this.runUntilPlayer();
       return;
     }
+    if (moved && !b.outcome()) this.frameTurn(u, false);
     this.refreshOptions();
     this.drawOverlay();
     this.refreshHud();
@@ -1117,7 +1237,19 @@ export class BattleScene extends Phaser.Scene {
   private floater(x: number, y: number, text: string, color: string, size: number): void {
     const f = this.add.text(x, y, text, { fontFamily: FONT, fontSize: `${size}px`, fontStyle: 'bold', color, stroke: '#000', strokeThickness: 4 })
       .setOrigin(0.5).setDepth(50);
-    this.tweens.add({ targets: f, y: y - 26, alpha: 0, delay: 650, duration: 700, onComplete: () => f.destroy() });
+    this.floaters.add(f);
+    this.tweens.add({ targets: f, y: y - 26, alpha: 0, delay: 650, duration: 700, onComplete: () => this.dropFloater(f) });
+  }
+
+  private dropFloater(f: Phaser.GameObjects.Text): void {
+    this.floaters.delete(f);
+    this.tweens.killTweensOf(f);
+    f.destroy();
+  }
+
+  /** A new preview starts: old roll and damage popups go, so they do not cover it. */
+  private clearFloaters(): void {
+    for (const f of [...this.floaters]) this.dropFloater(f);
   }
 
   private toClient(x: number, y: number): { x: number; y: number } {
@@ -1128,6 +1260,30 @@ export class BattleScene extends Phaser.Scene {
 
 /** Art comes from public/art, or from data URIs when the page is one inlined file. */
 const artUrl = (name: string): string => (window as unknown as { __ART?: Record<string, string> }).__ART?.[name] ?? `art/${name}`;
+
+/** Fallback hero colours when the party look is not passed in. */
+const HERO_COLORS = [0x3d8bfd, 0x8e44ad, 0x16a085, 0xd4a017, 0x2e86c1, 0xe84393]; // no reds: foes are red
+
+const initials = (name: string): string => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('');
+
+/** A filled token shape (circle, diamond, square, hex) with a dark edge. */
+function drawShape(g: Phaser.GameObjects.Graphics, cx: number, cy: number, r: number, shape: string, color: number): void {
+  g.fillStyle(color).lineStyle(3, 0x11121a, 0.9);
+  if (shape === 'square') {
+    g.fillRect(cx - r * 0.85, cy - r * 0.85, r * 1.7, r * 1.7).strokeRect(cx - r * 0.85, cy - r * 0.85, r * 1.7, r * 1.7);
+    return;
+  }
+  if (shape === 'diamond' || shape === 'hex') {
+    const n = shape === 'diamond' ? 4 : 6;
+    const pts = Array.from({ length: n }, (_, i) => {
+      const a = (Math.PI * 2 * i) / n - Math.PI / 2;
+      return new Phaser.Math.Vector2(cx + r * Math.cos(a), cy + r * Math.sin(a));
+    });
+    g.fillPoints(pts, true).strokePoints(pts, true);
+    return;
+  }
+  g.fillCircle(cx, cy, r).strokeCircle(cx, cy, r);
+}
 
 const sgn = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
 const short = (name: string) => name.replace(' (thrown)', '').replace('Light ', '');

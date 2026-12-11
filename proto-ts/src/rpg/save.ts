@@ -8,6 +8,8 @@
  * objects with the game that saved it.
  */
 import { DEFAULT_SETTINGS, GameState, SAVE_VERSION, SaveMeta, Settings } from './types';
+import { ITEMS } from './items';
+import { CLASSES, RACES } from './srd';
 
 export const GAME_ID = 'fe-eldoria';
 export const SLOTS = ['auto', 'slot1', 'slot2', 'slot3'] as const;
@@ -278,9 +280,60 @@ export function upgrade(raw: unknown): GameState {
     s.version = v;
   }
   s.settings = normalizeSettings(s.settings);
+  repair(s);
   const problems = shapeProblems(s);
   if (problems.length) throw new Error(`The save is damaged: ${problems.join('; ')}.`);
   return s as unknown as GameState;
+}
+
+const HEX = /^#[0-9a-fA-F]{3,8}$/;
+const SHAPES = ['circle', 'diamond', 'square', 'hex'];
+
+/**
+ * Fill parts a hand-edited or older file may lack, and drop what cannot be trusted:
+ * story lists, tutorial fields, hero colours that are not plain #hex (they go into style
+ * attributes), unknown shapes, and bag items the game does not know.
+ */
+export function repair(s: Record<string, unknown>): void {
+  const story = s.story;
+  if (isObj(story)) {
+    for (const k of ['cutscenes', 'offers', 'battles', 'mapActions', 'party']) if (!Array.isArray(story[k])) story[k] = [];
+    if (!isObj(story.skills)) story.skills = {};
+  }
+  const t = s.tutorial;
+  if (isObj(t)) {
+    if (!Array.isArray(t.tipsShown)) t.tipsShown = [];
+    if (typeof t.step !== 'number') t.step = 0;
+    if (!['unasked', 'off', 'active', 'done'].includes(t.status as string)) t.status = 'done';
+  }
+  const party = s.party;
+  if (isObj(party)) {
+    if (isObj(party.bag)) for (const id of Object.keys(party.bag)) if (!ITEMS[id] || typeof party.bag[id] !== 'number') delete party.bag[id];
+    if (Array.isArray(party.members)) {
+      for (const m of party.members) {
+        if (!isObj(m)) continue;
+        if (!isObj(m.look)) m.look = { color: '#888888', shape: 'circle' };
+        const look = m.look as Record<string, unknown>;
+        if (typeof look.color !== 'string' || !HEX.test(look.color)) look.color = '#888888';
+        if (!SHAPES.includes(look.shape as string)) look.shape = 'circle';
+        if (typeof look.art === 'string' && !/^[a-z0-9-]+$/.test(look.art)) delete look.art;
+      }
+    }
+  }
+}
+
+/** What is wrong with one hero, as a short phrase, or null. */
+function memberProblem(m: unknown, i: number): string | null {
+  if (!isObj(m)) return `hero ${i + 1} is broken`;
+  const name = typeof m.name === 'string' ? m.name : `hero ${i + 1}`;
+  if (typeof m.id !== 'string' || typeof m.name !== 'string') return `${name} has no id or name`;
+  if (!(typeof m.race === 'string' && m.race in RACES)) return `${name} has an unknown race`;
+  if (!(typeof m.cls === 'string' && m.cls in CLASSES)) return `${name} has an unknown class`;
+  if (!(typeof m.level === 'number' && m.level >= 1 && m.level <= 20)) return `${name} has a bad level`;
+  if (typeof m.hp !== 'number' || !Number.isFinite(m.hp)) return `${name} has bad hit points`;
+  if (!isObj(m.base) || !['str', 'dex', 'con', 'int', 'wis', 'cha'].every((a) => typeof (m.base as Record<string, unknown>)[a] === 'number')) return `${name} has bad ability scores`;
+  if (!isObj(m.equipment) || !isObj(m.ranks) || !Array.isArray(m.feats)) return `${name} has broken gear, skills or feats`;
+  return null;
 }
 
 /** What is wrong with a state's shape, as short phrases. Empty when it is fine. */
@@ -296,6 +349,13 @@ export function shapeProblems(s: Record<string, unknown>): string[] {
   num('playSeconds');
   const party = s.party;
   need(isObj(party) && Array.isArray(party.members) && isObj(party.bag) && typeof party.mode === 'string', 'party is missing or broken');
+  if (isObj(party) && Array.isArray(party.members)) {
+    need(party.members.length > 0, 'the party has no heroes');
+    party.members.forEach((m, i) => {
+      const p = memberProblem(m, i);
+      if (p) out.push(p);
+    });
+  }
   const story = s.story;
   need(isObj(story) && isObj(story.flags) && isObj(story.quests) && Array.isArray(story.party), 'story state is missing or broken');
   const w = s.world;

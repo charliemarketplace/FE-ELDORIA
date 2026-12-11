@@ -4,7 +4,7 @@
  */
 import { entry, isOpen } from '../rpg/codex';
 import type { Session } from '../rpg/session';
-import { currentHint, declineTutorial, Hint, onEvent, skipTutorial, startTutorial, tipFor, TUTORIAL_DONE, TutorialEvent } from '../rpg/tutorial';
+import { declineTutorial, Hint, hintFor, onEvent, skipTutorial, startTutorial, tipFor, TUTORIAL_DONE, TutorialEvent } from '../rpg/tutorial';
 import { h, Host, openWindow } from './dom';
 import { openCodex } from './codexView';
 
@@ -49,17 +49,37 @@ export interface HintOpts {
   session?: Session;
   /** The closing hint has no Skip button. */
   final?: boolean;
+  /** Tutorial step id, kept on the banner (data-hint). */
+  hintId?: string;
+  /** Show only in this mode (#ui[data-mode]); in the other mode the hint waits, hidden (tutorial.css). */
+  where?: 'field' | 'battle';
+  /** Hide by itself after this many ms. */
+  fadeMs?: number;
 }
 
-/** A small banner at the bottom, above the battle controls. One at a time: a new hint replaces the old. Returns a close function. */
+/**
+ * The hint banner. One at a time: a new hint replaces the old. Returns a close function.
+ * In a battle it is one compact line at the top; tapping it shows the whole hint and its buttons.
+ */
 export function showHint(host: Host, text: string, opts: HintOpts): () => void {
   find(host, HINT_ID)?.remove();
-  const close = (): void => banner.remove();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const close = (): void => {
+    clearTimeout(timer);
+    banner.remove();
+  };
   const learn = opts.codexId ? learnMore(host, opts.codexId, opts) : null;
+  const toggle = (): void => {
+    const open = banner.classList.toggle('open');
+    expand.setAttribute('aria-expanded', open ? 'true' : 'false');
+    expand.textContent = open ? '▴' : '▾';
+  };
+  const expand = h('button.tut-expand', { 'aria-label': 'Show the whole hint', 'aria-expanded': 'false', 'data-testid': 'tut-expand', onclick: toggle }, '▾');
   const banner = h(
     'div.tut-hint',
-    { role: 'status', 'aria-live': 'polite', 'data-testid': HINT_ID },
-    h('p.tut-text', {}, text),
+    { role: 'status', 'aria-live': 'polite', 'data-testid': HINT_ID, 'data-hint': opts.hintId ?? '', ...(opts.where ? { 'data-where': opts.where } : {}) },
+    h('p.tut-text', { onclick: toggle }, text),
+    expand,
     h('div.tut-actions', {},
       learn ? h('button', { 'data-testid': 'tut-learn', onclick: learn }, 'Learn more') : null,
       opts.final
@@ -68,6 +88,10 @@ export function showHint(host: Host, text: string, opts: HintOpts): () => void {
       opts.final ? null : h('button.tut-hide', { 'aria-label': 'Hide this hint', 'data-testid': 'tut-hide', onclick: close }, '✕'),
     ),
   );
+  if (opts.fadeMs) {
+    banner.dataset.fade = '1';
+    timer = setTimeout(close, opts.fadeMs);
+  }
   host.root.append(banner);
   return close;
 }
@@ -107,6 +131,9 @@ function showHintFor(host: Host, session: Session, hint: Hint): void {
     codexId: hint.codex,
     session,
     final: hint.id === TUTORIAL_DONE.id,
+    hintId: hint.id,
+    where: hint.where,
+    fadeMs: hint.fadeMs,
     onSkip: () => session.update((s) => skipTutorial(s.tutorial)),
   });
 }
@@ -122,17 +149,20 @@ export function tutorialEvent(host: Host, session: Session, event: TutorialEvent
   const next = { ...before, tipsShown: [...before.tipsShown] };
   const hint = onEvent(next, event);
   const tip = tipFor({ tutorial: next, settings: session.state.settings }, event);
-  if (next.status !== before.status || next.step !== before.step || next.tipsShown.length !== before.tipsShown.length) {
+  const extra = (t: object): string => JSON.stringify([(t as { resume?: number }).resume, (t as { fought?: boolean }).fought]);
+  if (next.status !== before.status || next.step !== before.step || next.tipsShown.length !== before.tipsShown.length || extra(next) !== extra(before)) {
     session.update((s) => {
       s.tutorial = next;
     });
   }
   if (hint) showHintFor(host, session, hint);
+  // A hint that fades by itself ("defeat every foe") also goes when the next turn ends.
+  else if (event === 'battle:turn-ended') host.root.querySelector(`[data-testid="${HINT_ID}"][data-fade]`)?.remove();
   if (tip) showTip(host, tip.text, { codexId: tip.codex, session });
 }
 
-/** After loading a save: show the hint the tutorial is waiting on, if it is running. */
-export function restoreHint(host: Host, session: Session): void {
-  const hint = currentHint(session.state.tutorial);
+/** After loading a save: show the hint the tutorial is waiting on in this mode, if it is running. */
+export function restoreHint(host: Host, session: Session, where: 'field' | 'battle' = 'field'): void {
+  const hint = hintFor(session.state.tutorial, where);
   if (hint) showHintFor(host, session, hint);
 }

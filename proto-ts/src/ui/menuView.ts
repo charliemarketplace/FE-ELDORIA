@@ -72,7 +72,7 @@ export function openMenu(host: Host, session: Session, actions: MenuActions, opt
       askConfirm(host, {
         id: 'confirm-quit',
         title: 'Quit to title?',
-        text: 'Progress since your last save is lost.',
+        text: 'The game saves to the autosave slot first. Pick Continue on the title screen to come back.',
         yes: 'Quit',
         danger: true,
         onYes: () => {

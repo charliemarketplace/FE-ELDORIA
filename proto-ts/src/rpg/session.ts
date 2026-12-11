@@ -2,6 +2,7 @@
  * The running game: one GameState plus the story data, with change listeners.
  * Pure TypeScript (no DOM, no Phaser), so every rule here is unit tested in node.
  */
+import { partySkills } from './character';
 import { Rng } from '../rules/rng';
 import { apply, choose, newState } from '../story/engine';
 import type { Effect, Story } from '../story/types';
@@ -23,7 +24,7 @@ export function newGameState(story: Story, opts: NewGameOpts): GameState {
     seed: opts.seed >>> 0,
     rolls: 0,
     party: opts.party,
-    story: newState(story, partyTags(opts.party)),
+    story: newState(story, partyTags(opts.party), partySkills(opts.party)),
     world: opts.start ?? { map: 'eldoria_market', x: 10, y: 12, facing: 'up' },
     npcs: {},
     codex: [],
@@ -64,6 +65,7 @@ export class Session {
   update(fn: (s: GameState) => void): void {
     fn(this.state);
     this.state.story.party = partyTags(this.state.party);
+    this.state.story.skills = partySkills(this.state.party);
     for (const l of this.listeners) l(this.state);
   }
 

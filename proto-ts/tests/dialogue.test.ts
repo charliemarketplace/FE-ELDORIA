@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { newGameState, Session } from '../src/rpg/session';
 import type { PartyMode } from '../src/rpg/types';
 import { buildStory } from '../src/story/load';
-import { DialogueRun, hasNews, startDialogue } from '../src/world/dialogue';
+import { choiceHint, DialogueRun, hasNews, startDialogue } from '../src/world/dialogue';
+import { SHRINE } from '../src/rpg/respec';
 import { buildWorld, ensureWorldFlags, withWorldFlags } from '../src/world/load';
 import { changeStanding, memoryOf } from '../src/world/npcs';
 
@@ -240,6 +241,57 @@ describe('recurring NPCs remember the party', () => {
     play(s, 'gorza', 'eldoria_market', ['Enjoy your lunch']);
     const run = talk(s, 'gorza', 'eldoria_market');
     expect(run.node?.lines).toEqual(['You again. Gorza still eating.', 'You are okay. For small party.']);
+  });
+});
+
+describe('Oriel at the Stillwater Font', () => {
+  it('stands next to the font in the market, and the font has the respec shrine name and a label', () => {
+    const m = world.maps.eldoria_market;
+    const font = m.objects.find((o) => o.kind === 'shrine')!;
+    expect(font.name).toBe(SHRINE.name);
+    expect(font.label).toBe(true);
+    const oriel = m.npcs.find((n) => n.npc === 'oriel')!;
+    expect(Math.abs(oriel.x - font.x) + Math.abs(oriel.y - font.y)).toBe(1);
+    expect(world.npcs.oriel.name).toBe(SHRINE.keeper);
+  });
+
+  it('explains the rebuild on the first talk and opens the respec view', () => {
+    const s = session();
+    const run = talk(s, 'oriel', 'eldoria_market');
+    expect(run.node?.id).toBe('first');
+    expect(run.node?.lines.join(' ')).toMatch(/gold/);
+    const opt = run.node!.options.find((o) => o.text.startsWith('Rebuild'))!;
+    run.choose(opt.index);
+    expect(run.done).toBe(true);
+    expect(run.opens).toEqual({ respec: 'shrine' });
+    expect(talk(s, 'oriel', 'eldoria_market').node?.id).toBe('hello');
+  });
+
+  it('can explain the price, then still open the view', () => {
+    const s = session();
+    const run = play(s, 'oriel', 'eldoria_market', ['What does it cost', 'Rebuild']);
+    expect(run.path).toEqual(['first', 'cost']);
+    expect(run.opens).toEqual({ respec: 'shrine' });
+  });
+});
+
+describe('choice hints', () => {
+  const opt = (choice: string, option: string) => story.choices.find((c) => c.id === choice)!.options.find((o) => o.id === option)!;
+
+  it('names checks, fights and costs, and never the long-term outcome', () => {
+    expect(choiceHint(opt('axe_sale', 'appraise'))).toBe('Appraise check, DC 15');
+    expect(choiceHint(opt('duel_terms', 'match_wager'))).toBe('Starts a fight');
+    expect(choiceHint(opt('market_dispute', 'stay_out'))).toBeUndefined();
+    expect(choiceHint({ id: 'x', text: 'x', short_term: '', long_term: '', effects: [{ add: { gold: -50 } }] })).toBe('Costs 50 gp');
+    expect(choiceHint({ id: 'x', text: 'x', short_term: '', long_term: '', effects: [{ add: { gold: -50 } }, { battle: 'b' }, { check: { skill: 'sense_motive', dc: 12, on_success: [], on_fail: [] } }] })).toBe('Sense Motive check, DC 12 · Starts a fight · Costs 50 gp');
+  });
+
+  it('comes with the choice options of a talk', () => {
+    const s = session();
+    s.update((st) => { st.story.flags.theodogre_axe = 'held'; });
+    const node = startDialogue(world, story, s.state, 'veras', 'eldoria_market', actions(s)).node!;
+    const appraise = node.options.find((o) => o.choice?.option === 'appraise');
+    expect(appraise?.choice?.hint).toBe('Appraise check, DC 15');
   });
 });
 
