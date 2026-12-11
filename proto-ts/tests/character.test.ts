@@ -133,10 +133,11 @@ describe('derived sheet', () => {
     expect(a.bonus).toBe(0 + -1 + 1); // BAB 0, Str 8, size
   });
 
-  it('two-handed weapons add one and a half times Str to damage', () => {
+  it('two-handed weapons add one and a half times Str to damage, and reach battle as two-handed (Power Attack x2)', () => {
     const c = newCharacter({ name: 'G', race: 'halfOrc', cls: 'barbarian', level: 1, base: { ...TEN, str: 16 }, method: 'pointBuy', equipment: { weapon: 'greataxe' } });
     const a = derive(c).attacks.find((x) => x.name === 'Greataxe')!;
     expect(a.dmgMod).toBe(6); // Str 18 -> +4, x1.5
+    expect(toUnitDef(c).attacks.find((x) => x.name === 'Greataxe')!.twoHanded).toBe(true);
   });
 
   it('applies racial ability changes', () => {

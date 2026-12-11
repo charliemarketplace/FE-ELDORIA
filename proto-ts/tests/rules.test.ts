@@ -476,6 +476,7 @@ describe('casting defensively and Combat Casting (D-229)', () => {
       return b;
     };
     const kept = cast(5); // 5 + 7 Concentration + 4 Combat Casting = 16 vs DC 16
+    expect(['magicMissile', 'web'].map((id) => kept.defensiveCast(kept.unit('ilsabet'), id as 'web').dc)).toEqual([16, 17]); // spell level 1 and 2
     expect(aooLines(kept)).toEqual([]);
     expect(kept.log.filter((l) => l.text.includes('force (Magic Missile)'))).toHaveLength(2);
     const plain = cast(5, { ...ilsabet, feats: ilsabet.feats.filter((f) => f !== 'Combat Casting') }); // 12 vs DC 16

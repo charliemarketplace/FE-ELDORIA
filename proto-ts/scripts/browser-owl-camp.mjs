@@ -167,6 +167,28 @@ for (const sz of [{ name: 'phone', w: 390, h: 844, mobile: true, path: 'lure' },
     if (!roost.includes('Egg taken')) throw new Error('roost card: ' + roost);
     await closeWindows();
   });
+  if (sz.path === 'fight') {
+    await step('Power Attack: the Weapon button offers it and the forecast shows the trade', async () => {
+      await ev('window.__eldoria.battle("gravewatch_ford")'); await page.waitForTimeout(1500);
+      const idle = () => page.waitForFunction(() => window.__proto && window.__proto.isIdle(), null, { timeout: 15000 });
+      await idle();
+      const who = () => ev(`(() => { const b = window.__proto.battle; const u = b.current(); return { hero: u.side === 'haterades', name: u.short, pa: u.side === 'haterades' && u.attacks.some((a) => b.powerAttackMax(u, a) > 0) }; })()`);
+      let w = await who();
+      for (let i = 0; i < 12 && !w.pa; i++) {
+        if (w.hero) { const at = await ev("window.__proto.buttonToClient('auto')"); await page.mouse.click(at.x, at.y); }
+        await page.waitForTimeout(400); await idle(); w = await who();
+      }
+      if (!w.pa) throw new Error('no hero with Power Attack came up');
+      const label = () => ev('window.__proto.scene.buttons.weapon.label.text');
+      for (let i = 0; i < 4 && !/Power/.test(await label()); i++) {
+        const at = await ev("window.__proto.buttonToClient('weapon')"); await page.mouse.click(at.x, at.y); await page.waitForTimeout(200);
+      }
+      if (!/Power/.test(await label())) throw new Error('weapon button: ' + (await label()));
+      const trade = await ev(`(() => { const b = window.__proto.battle; const u = b.current(); const a = u.attacks.find((x) => b.powerAttackMax(u, x) > 0); const f = b.foesOf(u).filter((x) => !x.down)[0]; return { max: b.powerAttackMax(u, a), best: b.bestPower(u, f, a, false), foe: f.short, ac: f.ac }; })()`);
+      steps.push(`     ${w.name}: button "${(await label()).replace(/\s+/g, ' ')}", up to ${trade.max} points, best ${trade.best} against ${trade.foe} (AC ${trade.ac})`);
+      await shot('11-power-attack');
+    });
+  }
   if (sz.path === 'lure') {
     await step('Left-hand layout: battle buttons and zoom swap sides', async () => {
       await ev('window.__eldoria.menu()'); await tap('menu-settings'); await see('set-leftHand');
