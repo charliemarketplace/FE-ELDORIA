@@ -21,7 +21,10 @@ import { ensureWorldFlags, loadWorld, withWorldFlags } from './world/load';
 import { spawnPos } from './world/field';
 import { autoBattle } from './rules/ai';
 import { Session, newGameState } from './rpg/session';
-import type { GameState, Party, Settings } from './rpg/types';
+import type { GameState, Party, Prologue, Settings } from './rpg/types';
+import { finishPrologue } from './rpg/prologue';
+import { declineTutorial, startTutorial } from './rpg/tutorial';
+import { openClassChoice, openTraining } from './ui/prologueView';
 import { localStore, load, loadSettings, newest, save, storeSettings } from './rpg/save';
 import { derive, partyUnitDefs } from './rpg/character';
 import { FIELD_BATTLES, holdBattle, openFieldBattle, pendingBattle, releaseBattle } from './rpg/battles';
@@ -238,11 +241,11 @@ function boot(): void {
   const newGame = (closeTitle: () => void): void => {
     const seed = seedParam ? Number(seedParam) : (Date.now() ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0;
     openNewParty(host, null, {
-      seed,
-      onDone: (party: Party) => {
+      onDone: ({ party, prologue }: { party: Party; prologue?: Prologue }) => {
         const start = world.maps.eldoria_market ? spawnPos(world.maps.eldoria_market) : undefined;
         const state = newGameState(story, { seed, party, start });
         state.settings = { ...loadSettings(store) };
+        if (prologue) state.prologue = prologue;
         closeTitle();
         startGame(state, false);
       },
@@ -283,6 +286,13 @@ function boot(): void {
         return;
       }
     }
+    if (s.state.prologue) {
+      // The new-game opening: the training fight with the Haterades, then class choice (src/rpg/prologue.ts).
+      if (loaded) toast(host, 'Welcome back. Your heroes are waiting at the ford.');
+      runPrologue();
+      autosave();
+      return;
+    }
     if (loaded) {
       restoreHint(host, s);
       toast(host, `Welcome back. ${placeName(state.world.map)}.`);
@@ -290,6 +300,51 @@ function boot(): void {
       askTutorial(host, s, resumeSoon);
     }
     autosave();
+  };
+
+  // ------------------------------------------------------------ new-game opening
+  /** Show the step of the opening the game is at: the training question, or class choice. */
+  const runPrologue = (): void => {
+    const s = session;
+    const p = s?.state.prologue;
+    if (!s || !p) return;
+    if (p.stage === 'classes') {
+      openClasses();
+      return;
+    }
+    openTraining(host, s, {
+      onTrain: (hints) => {
+        s.update((st) => {
+          if (hints) startTutorial(st.tutorial);
+          else declineTutorial(st.tutorial);
+        });
+        startBattle('training');
+      },
+      onSkip: () => {
+        s.update((st) => {
+          declineTutorial(st.tutorial);
+          if (st.prologue) st.prologue.stage = 'classes';
+        });
+        autosave();
+        openClasses();
+      },
+    });
+  };
+
+  /** Class choice and level-up; then the heroes become the party and the field starts again with them. */
+  const openClasses = (): void => {
+    const s = session;
+    if (!s) return;
+    openClassChoice(host, s, {
+      onDone: (heroes) => {
+        s.update((st) => finishPrologue(st, heroes));
+        s.logLine(`The party sets out: ${heroes.map((c) => c.name).join(', ')}.`);
+        startField();
+        autosave();
+        restoreHint(host, s);
+        toast(host, `${heroes.map((c) => c.name.split(' ')[0]).join(', ')} set out from the market.`, 3500);
+      },
+    });
   };
 
   // ------------------------------------------------------------ field
@@ -516,6 +571,8 @@ function boot(): void {
     s.update((st) => replaceState(st, result.state));
     const { won, lines } = result;
     if (won) tut('battle:won');
+    const training = battleId === 'training' && !!s.state.prologue;
+    if (training) s.update((st) => { st.prologue!.stage = 'classes'; });
     game.scene.remove('battle');
     ui.classList.remove('in-battle');
     setMode('field');
@@ -529,7 +586,7 @@ function boot(): void {
         'div.row',
         {},
         h('button', { onclick: () => openLog(host, s, lastBattleLog), 'data-testid': 'result-log' }, 'Battle log'),
-        h('button.primary', { onclick: () => close(), 'data-testid': 'result-ok' }, 'Continue'),
+        h('button.primary', { onclick: () => { close(); if (training) openClasses(); }, 'data-testid': 'result-ok' }, training ? 'Choose classes' : 'Continue'),
       ),
     );
     worldScene?.pause();

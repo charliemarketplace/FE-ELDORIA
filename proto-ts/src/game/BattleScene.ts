@@ -3,8 +3,9 @@ import { takeAiTurn } from '../rules/ai';
 import { AttackResult, Battle, BattleEvent, Command, Outcome, SPELLS } from '../rules/battle';
 import { distanceFeet, key, lineOfSight, Pos, Reach, samePos } from '../rules/grid';
 import { Attack, SpellId, Unit } from '../rules/units';
-import { HATERADE_GREEN, makeHeroTexture, makeTerrainTextures, makeUnitTexture } from './art';
-import { clampScroll as clampAxis, COMMANDS, deskHud, flagSquares, frameUnits, phoneHud, type PhoneHud } from './battleUx';
+import { HATERADE_GREEN, makeFigureTexture, makeHeroTexture, makeTerrainTextures, makeUnitTexture } from './art';
+import { clampScroll as clampAxis, COMMANDS, deskHud, flagSquares, frameUnits, MORE, phoneHud, type PhoneHud } from './battleUx';
+import { noAttackReason, noStepReason, planCommands, plansFullAttack, planTap, type Plan, type TapMode } from './tapPlan';
 import { Layout, TILE } from './layout';
 import { FIGHTS, FightId, newBattle, nextFight } from '../scenario';
 import { animMs, type BattleSpeed } from '../rpg/types';
@@ -31,16 +32,7 @@ interface HudGeo {
 const FONT = '"Trebuchet MS", "Segoe UI", sans-serif';
 const C = { panel: 0x1d1f2b, panelEdge: 0x3a3e55, text: '#f2efe6', dim: '#a9a6b8', good: '#9be22d', bad: '#ff6b5b', gold: '#f4d35e', warn: '#ffa53d' };
 
-type Mode = 'move' | 'step' | 'withdraw' | 'spell' | 'throw';
-
-type Plan =
-  | { kind: 'move'; to: Pos; path: Pos[]; provokers: string[]; mid?: Pos; feet: number }
-  | { kind: 'step' | 'withdraw'; to: Pos; path: Pos[]; provokers: string[]; feet: number }
-  | { kind: 'attack'; target: string }
-  | { kind: 'cast'; spell: SpellId; at: Pos; area: Pos[] }
-  | { kind: 'throw'; at: Pos }
-  | { kind: 'door' | 'smash'; at: Pos }
-  | { kind: 'standUp' | 'breakFree' };
+type Mode = TapMode;
 
 interface Token {
   c: Phaser.GameObjects.Container;
@@ -77,7 +69,7 @@ export interface BattleInit {
   leftHand?: boolean;
   sideName?: string;
   /** Optional: each hero's token look by unit id (Character.look), drawn when the hero has no art. */
-  looks?: Record<string, { color: string; shape: string }>;
+  looks?: Record<string, { color: string; shape: string; sprite?: string }>;
 }
 
 export class BattleScene extends Phaser.Scene {
@@ -120,7 +112,7 @@ export class BattleScene extends Phaser.Scene {
   private drag: { x: number; y: number; sx: number; sy: number; moved: boolean } | null = null;
   private pinch: { dist: number; zoom: number } | null = null;
   /** Hero token looks (colour, shape) by unit id, for heroes with no art. */
-  private looks: Record<string, { color: string; shape: string }> = {};
+  private looks: Record<string, { color: string; shape: string; sprite?: string }> = {};
   private portraitDisc!: Phaser.GameObjects.Graphics;
   private portraitInitials!: Phaser.GameObjects.Text;
   /** Phone HUD geometry; null on desktop. */
@@ -232,6 +224,8 @@ export class BattleScene extends Phaser.Scene {
         return this.toClient(this.L.hud.x + bt.bg.x, this.L.hud.y + bt.bg.y - HUD_Y);
       },
       zoom: (f: number) => this.zoomBy(f),
+      /** Is the More sheet open? Its buttons take taps only while it is. */
+      sheetOpen: () => this.sheetOpen,
       layout: () => this.L.kind,
       isIdle: () => !this.busy,
     };
@@ -346,8 +340,11 @@ export class BattleScene extends Phaser.Scene {
     const spr = u.art && this.textures.exists(`spr-${u.art}`) ? `spr-${u.art}` : null;
     // A hero with no art: their party colour and shape. Foes: the code-drawn creature.
     const look = u.side === 'haterades' && !spr ? this.lookOf(u) : null;
-    const tex = look ? `u-hero-${u.id}` : `u-${u.side}-${u.race}`;
-    if (look) makeHeroTexture(this, tex, look.color, look.shape);
+    // A hero with a pixel figure (picked on the new-party page) stands on the green ring like a standee.
+    const fig = look ? this.figureTex(u) : null;
+    const tex = fig ?? (look ? `u-hero-${u.id}` : `u-${u.side}-${u.race}`);
+    if (fig) { /* made by figureTex */ }
+    else if (look) makeHeroTexture(this, tex, look.color, look.shape);
     else makeUnitTexture(this, tex, u.side, u.race);
     const c = this.add.container(u.pos.x * TILE + TILE / 2, u.pos.y * TILE + TILE / 2);
     let img: Phaser.GameObjects.GameObject;
@@ -363,7 +360,7 @@ export class BattleScene extends Phaser.Scene {
     } else {
       img = this.add.image(0, 0, tex);
     }
-    const mine = u.side === 'haterades' && !spr;
+    const mine = u.side === 'haterades' && !spr && !fig;
     const label = this.add.text(mine ? 2 : 15, mine ? -2 : 13, u.short.slice(0, mine ? 3 : 2), {
       fontFamily: FONT, fontSize: mine ? '12px' : '10px', fontStyle: 'bold', color: '#ffffff',
       stroke: '#2b2d42', strokeThickness: 3, backgroundColor: mine ? undefined : '#2b2d42',
@@ -451,8 +448,8 @@ export class BattleScene extends Phaser.Scene {
     if (this.mode === 'move') {
       for (const [k] of this.doubles) this.markReach(g, k, 0x7fb2ff, 0.2);
       for (const [k, r] of this.moves) if (r.cost > 0) this.markReach(g, k, 0x3d8bfd, 0.4);
-    } else if (this.mode === 'step') {
-      for (const p of this.steps) this.square(g, p, 0x22d3ee, 0.4, 0xa5f3fc);
+      // A 5-foot step never provokes: those squares get a cyan edge (the step keeps the full attack too).
+      for (const p of this.steps) g.lineStyle(2, 0x67e8f9, 0.95).strokeRect(p.x * TILE + 5, p.y * TILE + 5, TILE - 10, TILE - 10);
     } else if (this.mode === 'withdraw') {
       for (const [k, r] of this.withdraws) if (r.cost > 0) this.markReach(g, k, 0xa855f7, 0.35);
     } else if (this.mode === 'spell' || this.mode === 'throw') {
@@ -474,10 +471,12 @@ export class BattleScene extends Phaser.Scene {
       g.lineStyle(3, 0xf9a8d4, 1).strokeRect(dz.pos.x * TILE + 2, dz.pos.y * TILE + 2, TILE - 4, TILE - 4);
     }
 
-    if (b.canStandard(u) && (this.mode === 'move' || this.mode === 'step')) {
-      const a = this.selectedAttack(u);
-      for (const f of this.targets(u, a)) {
-        g.fillStyle(0xe5533d, 0.45).fillRect(f.pos.x * TILE + 1, f.pos.y * TILE + 1, TILE - 2, TILE - 2);
+    // Foes to tap: filled red when the hero can hit them from here, a red outline when a walk comes first.
+    if (b.canStandard(u) && this.mode === 'move') {
+      for (const f of b.foesOf(u)) {
+        const pl = f.down ? null : this.planFor(u, f.pos);
+        if (pl?.kind !== 'attack') continue;
+        if (!pl.approach) g.fillStyle(0xe5533d, 0.45).fillRect(f.pos.x * TILE + 1, f.pos.y * TILE + 1, TILE - 2, TILE - 2);
         g.lineStyle(3, 0xff6b5b, 1).strokeRect(f.pos.x * TILE + 2, f.pos.y * TILE + 2, TILE - 4, TILE - 4);
       }
     }
@@ -489,19 +488,21 @@ export class BattleScene extends Phaser.Scene {
       if (this.mode === 'move') for (const p of flagSquares('overview', [u.pos], (q) => b.provokersAt(u, q).length > 0)) this.flag(pg, p);
     }
     if (!pl) return;
-    if ('path' in pl) {
+    const walk = 'path' in pl ? pl : pl.kind === 'attack' ? pl.approach : undefined;
+    if (walk) {
       pg.lineStyle(4, 0xffffff, 0.9);
       pg.beginPath();
-      pl.path.forEach((p, i) => (i ? pg.lineTo(p.x * TILE + TILE / 2, p.y * TILE + TILE / 2) : pg.moveTo(p.x * TILE + TILE / 2, p.y * TILE + TILE / 2)));
+      walk.path.forEach((p, i) => (i ? pg.lineTo(p.x * TILE + TILE / 2, p.y * TILE + TILE / 2) : pg.moveTo(p.x * TILE + TILE / 2, p.y * TILE + TILE / 2)));
       pg.strokePath();
       // Squares along this path where leaving provokes: orange fill and flag.
-      for (const p of flagSquares(pl.kind, pl.path, (q) => b.provokersAt(u, q).length > 0)) {
+      for (const p of flagSquares(walk.kind, walk.path, (q) => b.provokersAt(u, q).length > 0)) {
         this.square(pg, p, 0xff8c1a, 0.45);
         this.flag(pg, p);
       }
-      pg.lineStyle(3, 0xffffff, 1).strokeCircle(pl.to.x * TILE + TILE / 2, pl.to.y * TILE + TILE / 2, TILE / 2 - 4);
-      pg.fillStyle(0xffffff, 0.25).fillCircle(pl.to.x * TILE + TILE / 2, pl.to.y * TILE + TILE / 2, TILE / 2 - 4);
-    } else if (pl.kind === 'attack') {
+      pg.lineStyle(3, 0xffffff, 1).strokeCircle(walk.to.x * TILE + TILE / 2, walk.to.y * TILE + TILE / 2, TILE / 2 - 4);
+      pg.fillStyle(0xffffff, 0.25).fillCircle(walk.to.x * TILE + TILE / 2, walk.to.y * TILE + TILE / 2, TILE / 2 - 4);
+    }
+    if (pl.kind === 'attack') {
       const t = b.unit(pl.target);
       pg.lineStyle(4, 0xffffff, 1).strokeRect(t.pos.x * TILE - 2, t.pos.y * TILE - 2, TILE + 4, TILE + 4);
     } else if (pl.kind === 'cast') {
@@ -535,19 +536,23 @@ export class BattleScene extends Phaser.Scene {
     const t = (k: string, x: number, y: number, size: number, color: string = C.text, style = '', width = HW - 24) => {
       this.ui[k] = this.add.text(x, y0 + y, '', { fontFamily: FONT, fontSize: `${size}px`, color, fontStyle: style, wordWrap: { width }, lineSpacing: 1 });
     };
+    // Sheet buttons that pick what the next tap does close the sheet; toggles (weapon, full attack, Avoid AoO) keep it open.
+    const closing = (fn: () => void) => () => {
+      this.showSheet(false);
+      fn();
+    };
     const act: Record<string, () => void> = {
-      move: () => this.setMode('move'),
-      step: () => this.setMode('step'),
-      withdraw: () => this.setMode('withdraw'),
+      more: () => this.moreOrCancel(),
+      withdraw: closing(() => this.setMode('withdraw')),
       weapon: () => this.cycleWeapon(),
       full: () => this.toggleFull(),
-      spell: () => this.cycleSpell(),
-      flask: () => this.setMode('throw'),
-      rise: () => this.riseOrBreak(),
-      undo: () => this.undo(),
-      confirm: () => this.confirm(),
-      end: () => this.endPlayerTurn(),
-      auto: () => this.autoTurn(),
+      spell: closing(() => this.cycleSpell()),
+      flask: closing(() => this.setMode('throw')),
+      rise: closing(() => this.riseOrBreak()),
+      undo: closing(() => this.undo()),
+      confirm: closing(() => this.confirm()),
+      end: closing(() => this.endPlayerTurn()),
+      auto: closing(() => this.autoTurn()),
       avoid: () => this.toggleAvoid(),
       zoomOut: () => this.zoomBy(1 / 1.25),
       zoomIn: () => this.zoomBy(1.25),
@@ -571,6 +576,7 @@ export class BattleScene extends Phaser.Scene {
       const cmdTop = Math.min(...G.buttons.filter((b) => commands.has(b.name)).map((b) => b.y - b.h / 2));
       this.geo = { pX, pSize, pTop, nx: G.hpBar.x, hpBarY: G.hpBar.y, btnTop: cmdTop };
       this.buildPlannedHud(G, t, act);
+      this.buildSheet();
       return;
     }
 
@@ -581,14 +587,14 @@ export class BattleScene extends Phaser.Scene {
     t('label', nx, 50, 12, C.dim, '', textW);
     t('hp', nx, 65, 13, C.text, '', textW);
     t('status', nx, 88, 12, C.warn, 'bold', textW);
-    // Button grid: its top bounds the forecast panel above it.
+    // Command row: its top bounds the forecast panel above it. The More sheet opens over the forecast, right above it.
     const cols = 4, gap = 5, bh = 32;
     const rows = Math.ceil(COMMANDS.length / cols);
-    const btnTop = HH - 6 - rows * bh - (rows - 1) * gap;
+    const logLinesL = 2;
+    const btnTop = HH - 6 - logLinesL * 15 - 4 - rows * bh - (rows - 1) * gap;
     this.geo = { pX, pSize, pTop, nx, hpBarY: 82, btnTop };
 
-    t('budget', 12, 104, 12, C.dim, '', HW - 180);
-    this.button('avoid', HW - 84, y0 + 110, 150, 24, 'Avoid AoO: off', act.avoid);
+    t('budget', 12, 104, 12, C.dim, '', HW - 24);
     const fx = 12, fy = 142, fw = HW - 24;
     t('terrain', fx, 125, 12, C.dim, '', fw);
     t('fcTitle', fx, fy, 14, C.text, 'bold', fw);
@@ -600,6 +606,13 @@ export class BattleScene extends Phaser.Scene {
       const col = i % cols, row = Math.floor(i / cols);
       this.button(n, 12 + bw / 2 + col * (bw + gap), y0 + btnTop + bh / 2 + row * (bh + gap), bw, bh, label, act[n]);
     });
+    const sheetRows = Math.ceil(MORE.length / cols);
+    const sheetTop = btnTop - gap - sheetRows * bh - (sheetRows - 1) * gap;
+    MORE.forEach(([n, label], i) => {
+      const col = i % cols, row = Math.floor(i / cols);
+      this.button(n, 12 + bw / 2 + col * (bw + gap), y0 + sheetTop + bh / 2 + row * (bh + gap), bw, bh, label, act[n]);
+    });
+    this.buildSheet();
     const zx = HW - 12;
     const zh = 26, zy = y0 + 16;
     this.button('zoomOut', zx - 120, zy, 40, zh, '−', act.zoomOut);
@@ -607,7 +620,7 @@ export class BattleScene extends Phaser.Scene {
     this.button('zoomFit', zx - 26, zy, 48, zh, 'Fit', act.zoomFit);
     const logY = btnTop + rows * (bh + gap) + 2;
     this.ui.log = this.add.text(12, y0 + logY, '', { fontFamily: FONT, fontSize: '12px', color: C.dim, lineSpacing: 1, wordWrap: { width: HW - 24 } });
-    const lines = Math.max(1, Math.floor((HH - logY - 4) / 15));
+    const lines = Math.max(1, Math.min(logLinesL, Math.floor((HH - logY - 4) / 15)));
     this.ui.log.setData('lines', lines).setData('maxH', lines * 15 + 2);
   }
 
@@ -641,6 +654,48 @@ export class BattleScene extends Phaser.Scene {
     for (const b of G.overlay) this.button(b.name, b.x, OVER_Y + b.y, b.w, b.h, b.label, act[b.name]);
     for (const b of G.overlay) this.buttons[b.name].bg.setAlpha(0.88);
     this.cameras.add(x0, y0, x1 - x0, y1 - y0).setScroll(x0, OVER_Y + y0);
+  }
+
+  /** The More sheet: an opaque panel over the forecast with the rare actions, hidden until More is pressed. */
+  private sheetOpen = false;
+  private sheetBg: Phaser.GameObjects.Rectangle | null = null;
+
+  private buildSheet(): void {
+    const bs = MORE.map(([n]) => this.buttons[n]);
+    const y0 = Math.min(...bs.map((b) => b.bg.y - b.bg.height / 2)) - 6;
+    const y1 = Math.max(...bs.map((b) => b.bg.y + b.bg.height / 2)) + 4;
+    this.sheetBg = this.add.rectangle(this.L.hud.w / 2 + 1.5, (y0 + y1) / 2, this.L.hud.w - 3, y1 - y0, C.panel).setDepth(30).setInteractive();
+    for (const b of bs) {
+      b.bg.setDepth(31);
+      b.label.setDepth(32);
+    }
+    this.showSheet(false);
+  }
+
+  private showSheet(on: boolean): void {
+    this.sheetOpen = on;
+    this.sheetBg?.setVisible(on);
+    // Forecast lines the sheet would half cover stay hidden while it is open; the title above it still shows.
+    this.ui.fc?.setVisible(!on);
+    this.ui.warn?.setVisible(!on);
+    if (this.sheetBg?.input) this.sheetBg.input.enabled = on;
+    for (const [n] of MORE) {
+      const b = this.buttons[n];
+      b.bg.setVisible(on);
+      b.label.setVisible(on);
+      if (b.bg.input) b.bg.input.enabled = on;
+    }
+  }
+
+  /** More opens and closes the sheet. While withdraw, a spell or the flask is picked, it reads Cancel and goes back to moving. */
+  private moreOrCancel(): void {
+    if (this.mode !== 'move') {
+      this.showSheet(false);
+      this.setMode('move');
+      return;
+    }
+    this.showSheet(!this.sheetOpen);
+    this.refreshHud();
   }
 
   /** The hover line: terrain under the pointer, cut to one line. On a portrait phone it shares its line with the status. */
@@ -743,8 +798,7 @@ export class BattleScene extends Phaser.Scene {
 
     const a = hero ? this.selectedAttack(hero) : null;
     const spell = hero ? this.currentSpell(hero) : undefined;
-    this.setButton('move', !!hero && b.canMove(hero), undefined, this.mode === 'move');
-    this.setButton('step', !!hero && b.canStep(hero), undefined, this.mode === 'step');
+    this.setButton('more', !!hero, this.mode !== 'move' ? 'Cancel' : this.sheetOpen ? 'Close' : 'More', this.sheetOpen || this.mode !== 'move');
     this.setButton('withdraw', !!hero && b.canWithdraw(hero), undefined, this.mode === 'withdraw');
     const pa = !!hero && !!a && this.powerOn.has(hero.id) && b.powerAttackMax(hero, a) > 0;
     const choices = hero ? hero.attacks.reduce((n, x) => n + (b.powerAttackMax(hero, x) > 0 ? 2 : 1), 0) : 0;
@@ -757,6 +811,7 @@ export class BattleScene extends Phaser.Scene {
     const rise = hero?.stuck ? 'Break free' : 'Stand up';
     this.setButton('rise', !!hero && ((hero.prone && !hero.stuck) || (hero.stuck && b.canFullAttack(hero))), rise);
     this.setButton('avoid', !!hero, `Avoid AoO: ${this.avoid ? 'on' : 'off'}`, this.avoid);
+    if (!hero && this.sheetOpen) this.showSheet(false);
     this.setButton('undo', !!hero && b.canUndo());
     this.setButton('confirm', !!hero && !!this.plan, hero && this.planProvokes(hero) ? 'Confirm: provokes' : 'Confirm', !!this.plan);
     // The plain prototype: after a battle this button starts the next fight. In the game the RPG layer takes over (hooks.end).
@@ -834,9 +889,10 @@ export class BattleScene extends Phaser.Scene {
     const p = { x: this.geo.pX, y: this.geo.pTop, size: this.geo.pSize };
     const cx = p.x + p.size / 2, cy = HUD_Y + p.y + p.size / 2;
     const art = u.art && this.textures.exists(`por-${u.art}`) ? `por-${u.art}` : null;
-    const disc = !art && u.side === 'haterades';
+    const fig = !art && u.side === 'haterades' ? this.figureTex(u) : null;
+    const disc = !art && !fig && u.side === 'haterades';
     this.portrait.setVisible(!disc);
-    if (!disc) this.portrait.setTexture(art ?? `u-${u.side}-${u.race}`).setDisplaySize(p.size, p.size);
+    if (!disc) this.portrait.setTexture(art ?? fig ?? `u-${u.side}-${u.race}`).setDisplaySize(p.size, p.size);
     this.portraitDisc.clear();
     this.portraitInitials.setVisible(disc);
     if (disc) {
@@ -846,6 +902,14 @@ export class BattleScene extends Phaser.Scene {
       this.portraitInitials.setText(initials(u.name));
     }
     this.portraitFrame.clear().lineStyle(3, u.side === 'haterades' ? HATERADE_GREEN : 0xc0392b).strokeRect(p.x, HUD_Y + p.y, p.size, p.size);
+  }
+
+  /** The texture key of a hero's pixel figure, made on first use; null when the hero has none. */
+  private figureTex(u: Unit): string | null {
+    const sprite = this.looks[u.id]?.sprite;
+    if (!sprite) return null;
+    const key = `u-fig-${sprite}`;
+    return makeFigureTexture(this, key, sprite) ? key : null;
   }
 
   /** A hero's token look: from the party (init data), or a steady colour picked from the unit id. */
@@ -864,7 +928,10 @@ export class BattleScene extends Phaser.Scene {
     const pl = this.plan;
     if (!pl) return false;
     if ('path' in pl) return pl.provokers.length > 0;
-    if (pl.kind === 'attack') return this.selectedAttack(u).mode !== 'melee' && b.provokersHere(u).length > 0;
+    if (pl.kind === 'attack') {
+      if (pl.approach?.provokers.length) return true;
+      return u.attacks[pl.weapon].mode !== 'melee' && this.fromSquare(u, pl, () => b.provokersHere(u).length > 0);
+    }
     if (pl.kind === 'cast') return !this.avoid && b.provokersHere(u).length > 0;
     if (pl.kind === 'throw' || pl.kind === 'standUp') return b.provokersHere(u).length > 0;
     return false;
@@ -888,11 +955,15 @@ export class BattleScene extends Phaser.Scene {
       }
     } else if (pl?.kind === 'attack') {
       const t = b.unit(pl.target);
-      const a = this.selectedAttack(u);
-      const full = this.fullAttack && b.canFullAttack(u) && b.fullAttackHelps(u, a);
-      const power = this.plannedPower(u, t, a, full);
-      const f = b.forecast(u, t, a, full, power);
+      const a = u.attacks[pl.weapon];
+      const full = plansFullAttack(b, u, pl, this.fullAttack);
+      const power = this.attackPower(u, pl);
+      const f = this.fromSquare(u, pl, () => b.forecast(u, t, a, full, power));
       title = `${a.name}${full ? ` full attack x${f.attacks}` : ''} → ${t.short}`;
+      if (pl.approach) {
+        lines.push(pl.approach.kind === 'step' ? 'First a 5-foot step next to it (never provokes).' : `First move ${pl.approach.feet} ft. next to it. No full attack after a move.`);
+        if (pl.approach.provokers.length) warn.push(`The walk provokes attacks of opportunity: ${names(pl.approach.provokers)}`);
+      }
       lines.push(`${f.odds}${f.attacks > 1 ? ' each' : ''} · damage ${f.min}-${f.max}`);
       if (this.powerOn.has(u.id) && b.powerAttackMax(u, a) > 0) {
         lines.push(power > 0
@@ -910,6 +981,8 @@ export class BattleScene extends Phaser.Scene {
       if (pl.kind === 'move' && pl.mid) lines.push('Uses the standard action: no attack after it.');
       if (pl.kind === 'withdraw') lines.push('Whole turn. Leaving the start square provokes nothing.');
       if (pl.kind === 'step') lines.push('Never provokes. Attack or full attack after it.');
+      const why = pl.kind === 'move' && pl.feet === 5 && pl.provokers.length ? noStepReason(b, u, pl.to) : '';
+      if (why) lines.push(why);
       const f = pl.path.slice(1).map((p) => b.field(p));
       if (f.some((x) => x.fire)) warn.push('Path enters fire: 1d6 fire damage per square');
       if (f.some((x) => x.grease)) warn.push('Grease: Reflex save or fall prone and stop');
@@ -952,12 +1025,12 @@ export class BattleScene extends Phaser.Scene {
       title = 'Break free of the web';
       lines.push(`Full round. Strength check d20 ${sgn(u.strMod)} vs DC 20.`);
     } else if (this.mode === 'move') {
-      title = b.canMove(u) ? 'Tap a square to plan a move, tap again to go' : 'Tap a red foe to attack, or end the turn';
+      title = b.canMove(u) || b.canStep(u) ? 'Tap a square to move, or a foe to attack' : 'Tap a red foe to attack, or end the turn';
+      if (b.canStep(u)) lines.push('Cyan edge: a 5-foot step. It never provokes.');
+      if (b.canMove(u) || b.canStep(u)) lines.push('A foe out of reach: you walk up to it first, then attack.');
       if (this.doubles.size) lines.push('Light blue: double move (uses your attack).');
-      lines.push('Red edge: a foe threatens it. Orange flag: leaving that square provokes. You may still go.');
+      lines.push('Orange flag: leaving that square provokes. You may still go.');
       lines.push('Tap a door or palisade next to you to open or smash it.');
-    } else if (this.mode === 'step') {
-      title = 'Tap a cyan square for a 5-foot step';
     } else if (this.mode === 'withdraw') {
       title = 'Tap a purple square to withdraw (whole turn)';
     } else if (this.mode === 'spell') {
@@ -1078,6 +1151,7 @@ export class BattleScene extends Phaser.Scene {
     const t = this.tileAt(p);
     const u = this.hero();
     if (!t || !u) return;
+    if (this.sheetOpen) this.showSheet(false);
     const next = this.planFor(u, t) ?? this.nearbyPlan(u, p);
     this.note = '';
     if (next && this.plan && this.samePlan(next, this.plan)) {
@@ -1095,7 +1169,7 @@ export class BattleScene extends Phaser.Scene {
     // A tap on a foe out of reach shades where it can strike next turn; a second tap, or a tap elsewhere, clears it.
     this.dangerOf = foe && this.dangerOf !== foe.id ? foe.id : null;
     if (foe) {
-      this.note = `${foe.short} is out of reach with ${this.selectedAttack(u).name}.`;
+      this.note = noAttackReason(this.battle, u, foe, this.tapOptions(u));
       if (this.dangerOf) {
         this.note += this.dangerEverywhere(foe)
           ? ` ${foe.short} can strike almost anywhere on this field next turn, so no square is safe from it.`
@@ -1113,7 +1187,7 @@ export class BattleScene extends Phaser.Scene {
   private nearbyPlan(u: Unit, p: Phaser.Input.Pointer): Plan | null {
     const w = this.gameToWorld(p.x, p.y);
     const t = { x: Math.floor(w.x / TILE), y: Math.floor(w.y / TILE) };
-    if (this.battle.unitAt(t) || (this.mode !== 'move' && this.mode !== 'step' && this.mode !== 'withdraw')) return null;
+    if (this.battle.unitAt(t) || (this.mode !== 'move' && this.mode !== 'withdraw')) return null;
     let best: { plan: Plan; d: number } | null = null;
     for (let dx = -1; dx <= 1; dx++) {
       for (let dy = -1; dy <= 1; dy++) {
@@ -1128,44 +1202,21 @@ export class BattleScene extends Phaser.Scene {
     return best?.plan ?? null;
   }
 
-  /** What a tap on square t would do in the current mode. */
+  /** What a tap on square t would do in the current mode (tapPlan.ts). */
   private planFor(u: Unit, t: Pos): Plan | null {
-    const b = this.battle;
-    const there = b.unitAt(t);
-    const foe = there && there.side !== u.side ? there : null;
-    if (this.mode === 'spell') {
-      const s = this.currentSpell(u);
-      const area = s ? b.spellArea(u, s, t) : null;
-      return s && area && b.canStandard(u) ? { kind: 'cast', spell: s, at: t, area } : null;
-    }
-    if (this.mode === 'throw') return b.canThrow(u, t) && b.canStandard(u) ? { kind: 'throw', at: t } : null;
-    if (foe) {
-      const a = this.selectedAttack(u);
-      return b.canStandard(u) && b.canAttack(u, foe, a) ? { kind: 'attack', target: foe.id } : null;
-    }
-    if (this.mode === 'step') {
-      if (!this.steps.some((q) => samePos(q, t))) return null;
-      return { kind: 'step', to: t, path: [u.pos, t], provokers: [], feet: 5 };
-    }
-    if (this.mode === 'withdraw') {
-      const r = this.withdraws.get(key(t));
-      return r && r.cost > 0 ? { kind: 'withdraw', to: t, path: r.path, provokers: r.provokers, feet: r.cost * 5 } : null;
-    }
-    const ter = b.map.terrain(t);
-    if (ter.door === 'closed' && b.doorAt(u, t) && (b.budget.move || b.budget.standard) && !b.budget.fullRound) return { kind: 'door', at: t };
-    if (!ter.passable && b.smashable(u, t) && b.canStandard(u)) return { kind: 'smash', at: t };
-    const r = this.moves.get(key(t));
-    if (r && r.cost > 0) return { kind: 'move', to: t, path: r.path, provokers: r.provokers, feet: r.cost * 5 };
-    const d = this.doubles.get(key(t));
-    if (d) {
-      const path = [...d.first.path, ...d.second.path.slice(1)];
-      return { kind: 'move', to: t, path, provokers: [...new Set([...d.first.provokers, ...d.second.provokers])], mid: d.mid, feet: (d.first.cost + d.second.cost) * 5 };
-    }
-    return null;
+    return planTap(this.battle, u, t, this.tapOptions(u));
   }
 
+  private tapOptions(u: Unit) {
+    return {
+      mode: this.mode, weapon: this.weapon.get(u.id) ?? 0, avoid: this.avoid, spell: this.currentSpell(u),
+      moves: this.moves, doubles: this.doubles, steps: this.steps, withdraws: this.withdraws,
+    };
+  }
+
+  /** Pick a mode; picking the mode already on goes back to moving and attacking. */
   private setMode(m: Mode): void {
-    this.mode = m;
+    this.mode = this.mode === m ? 'move' : m;
     this.plan = null;
     this.note = '';
     this.drawOverlay();
@@ -1182,10 +1233,6 @@ export class BattleScene extends Phaser.Scene {
     return ready[(this.spellPick.get(u.id) ?? 0) % ready.length].id;
   }
 
-  private targets(u: Unit, a: Attack): Unit[] {
-    return this.battle.foesOf(u).filter((f) => this.battle.canAttack(u, f, a));
-  }
-
   /** Power Attack points for a planned attack: the best trade when the hero chose Power Attack, else 0. */
   private plannedPower(u: Unit, t: Unit, a: Attack, full: boolean): number {
     return this.powerOn.has(u.id) ? this.battle.bestPower(u, t, a, full) : 0;
@@ -1199,7 +1246,7 @@ export class BattleScene extends Phaser.Scene {
       this.powerOn.delete(u.id);
       this.weapon.set(u.id, ((this.weapon.get(u.id) ?? 0) + 1) % u.attacks.length);
     }
-    if (this.plan?.kind === 'attack' && !this.battle.canAttack(u, this.battle.unit(this.plan.target), this.selectedAttack(u))) this.plan = null;
+    if (this.plan?.kind === 'attack') this.plan = this.planFor(u, this.battle.unit(this.plan.target).pos);
     this.drawOverlay();
     this.refreshHud();
   }
@@ -1211,7 +1258,8 @@ export class BattleScene extends Phaser.Scene {
     const pl = this.plan;
     const u = this.hero();
     this.refreshOptions();
-    if (pl && u && (pl.kind === 'move' || pl.kind === 'withdraw')) this.plan = this.planFor(u, pl.to);
+    if (pl && u && 'path' in pl) this.plan = this.planFor(u, pl.to);
+    if (pl && u && pl.kind === 'attack') this.plan = this.planFor(u, this.battle.unit(pl.target).pos);
     this.drawOverlay();
     this.refreshHud();
   }
@@ -1224,6 +1272,7 @@ export class BattleScene extends Phaser.Scene {
   private cycleSpell(): void {
     const u = this.battle.current();
     if (this.mode === 'spell') this.spellPick.set(u.id, (this.spellPick.get(u.id) ?? 0) + 1);
+    this.mode = 'move';
     this.setMode('spell');
   }
 
@@ -1240,46 +1289,26 @@ export class BattleScene extends Phaser.Scene {
     if (!pl || !u) return;
     this.plan = null;
     this.note = '';
-    const cmds: Command[] = [];
-    switch (pl.kind) {
-      case 'move':
-        if (pl.mid) cmds.push({ t: 'move', to: pl.mid, avoid: this.avoid }, { t: 'move', to: pl.to, avoid: this.avoid });
-        else cmds.push({ t: 'move', to: pl.to, avoid: this.avoid });
-        break;
-      case 'step':
-        cmds.push({ t: 'step', to: pl.to });
-        break;
-      case 'withdraw':
-        cmds.push({ t: 'withdraw', to: pl.to, avoid: this.avoid });
-        break;
-      case 'attack': {
-        const a = this.selectedAttack(u);
-        const full = this.fullAttack && this.battle.canFullAttack(u) && this.battle.fullAttackHelps(u, a);
-        const power = this.plannedPower(u, this.battle.unit(pl.target), a, full);
-        cmds.push({ t: 'attack', target: pl.target, weapon: u.attacks.indexOf(a), full, ...(power > 0 ? { power } : {}) });
-        break;
-      }
-      case 'cast':
-        cmds.push({ t: 'cast', spell: pl.spell, at: pl.at, ...(this.avoid && this.battle.provokersHere(u).length ? { defensive: true } : {}) });
-        break;
-      case 'throw':
-        cmds.push({ t: 'throw', at: pl.at });
-        break;
-      case 'door':
-        cmds.push({ t: 'door', at: pl.at });
-        break;
-      case 'smash':
-        cmds.push({ t: 'smash', at: pl.at, weapon: u.attacks.findIndex((a) => a.mode === 'melee') });
-        break;
-      case 'standUp':
-        cmds.push({ t: 'standUp' });
-        break;
-      case 'breakFree':
-        cmds.push({ t: 'breakFree' });
-        break;
-    }
+    const power = pl.kind === 'attack' ? this.attackPower(u, pl) : 0;
+    const cmds = planCommands(this.battle, u, pl, { avoid: this.avoid, full: this.fullAttack, power });
     this.emit(pl.kind === 'attack' ? 'battle:attacked' : 'path' in pl ? 'battle:moved' : `battle:${pl.kind}`);
-    void this.run(cmds, 'path' in pl);
+    void this.run(cmds, 'path' in pl || (pl.kind === 'attack' && !!pl.approach));
+  }
+
+  /** Power Attack points for an attack plan, worked out from the square the hero attacks from. */
+  private attackPower(u: Unit, pl: Extract<Plan, { kind: 'attack' }>): number {
+    return this.fromSquare(u, pl, () => this.plannedPower(u, this.battle.unit(pl.target), u.attacks[pl.weapon], plansFullAttack(this.battle, u, pl, this.fullAttack)));
+  }
+
+  /** Run f with the hero standing where the plan attacks from (after its approach), then put the hero back. */
+  private fromSquare<T>(u: Unit, pl: Extract<Plan, { kind: 'attack' }>, f: () => T): T {
+    const home = u.pos;
+    if (pl.approach) u.pos = pl.approach.to;
+    try {
+      return f();
+    } finally {
+      u.pos = home;
+    }
   }
 
   private async run(cmds: Command[], moved = false): Promise<void> {
@@ -1287,6 +1316,10 @@ export class BattleScene extends Phaser.Scene {
     for (const c of cmds) {
       if (u.down || u.paralyzedRounds > 0 || this.battle.outcome()) break;
       if (c.t === 'move' && !this.battle.moveOptions(u, this.avoid).has(key(c.to))) break; // the first move stopped short
+      if (c.t === 'attack' && !this.battle.canAttack(u, this.battle.unit(c.target), u.attacks[c.weapon])) {
+        this.note = `${u.short} stopped short of ${this.battle.unit(c.target).short}.`;
+        break;
+      }
       try {
         this.battle.exec(c);
       } catch (err) {
@@ -1294,8 +1327,7 @@ export class BattleScene extends Phaser.Scene {
         break;
       }
     }
-    if (this.mode !== 'move' && this.mode !== 'step') this.mode = 'move';
-    if (this.mode === 'step' && !this.battle.canStep(u)) this.mode = 'move';
+    if (this.mode !== 'move') this.mode = 'move';
     await this.afterAction(moved);
   }
 

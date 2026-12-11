@@ -9,6 +9,7 @@ import { atShrine, priceText, PRICE_RULE, SHRINE } from '../rpg/respec';
 import type { Session } from '../rpg/session';
 import { drinkPotion, equip, equipChanges, equipProblem, formatChange, slotFor, unequip } from '../rpg/shop';
 import { ABILITY_NAMES, FEATS } from '../rpg/srd';
+import { spriteSvg } from '../rpg/sprites';
 import { ABILITIES, type Ability, type Character, type Equipment } from '../rpg/types';
 import { SPELLS } from '../rules/battle';
 import { clear, h, openWindow, toast, type Host } from './dom';
@@ -18,9 +19,11 @@ import { changeLine } from './shopView';
 
 const artUrl = (name: string): string => (window as unknown as { __ART?: Record<string, string> }).__ART?.[name] ?? `art/${name}`;
 
-/** A hero's token: the portrait when it has art, otherwise a coloured shape. */
+/** A hero's token: the portrait when it has art, the pixel figure when it has one, otherwise a coloured shape. */
 export function token(c: Pick<Character, 'look' | 'name'>, size = 44): HTMLElement {
   const shape = h(`span.ch-token.ch-shape-${c.look.shape}`, { style: `--c:${c.look.color};--s:${size}px`, 'aria-hidden': 'true' });
+  const fig = c.look.sprite ? spriteSvg(c.look.sprite) : '';
+  if (fig && !c.look.art) return h('img.ch-figure', { src: fig, alt: '', width: size, height: size, style: `--c:${c.look.color}` });
   if (!c.look.art) return shape;
   const img = h('img.ch-portrait', { src: artUrl(`${c.look.art}-portrait.png`), alt: '', width: size, height: size, style: `--c:${c.look.color}` }) as HTMLImageElement;
   img.addEventListener('error', () => img.replaceWith(shape));

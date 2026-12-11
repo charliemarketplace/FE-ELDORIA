@@ -7,6 +7,7 @@
  * so one reader checks both. Every read goes through JSON, so a loaded state never shares
  * objects with the game that saved it.
  */
+import { validPrologue } from './prologue';
 import { DEFAULT_SETTINGS, GameState, SAVE_VERSION, SaveMeta, Settings } from './types';
 import { ITEMS } from './items';
 import { CLASSES, RACES } from './srd';
@@ -366,6 +367,7 @@ export function shapeProblems(s: Record<string, unknown>): string[] {
   need(isObj(s.tutorial), 'tutorial is missing');
   need(Array.isArray(s.log), 'log is missing');
   need(isObj(s.victories), 'victories is missing');
+  if (s.prologue !== undefined) need(validPrologue(s.prologue), 'the new-game opening (heroes waiting for classes) is broken');
   return out;
 }
 

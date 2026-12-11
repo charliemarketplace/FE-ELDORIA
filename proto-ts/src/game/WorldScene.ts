@@ -34,7 +34,7 @@ import { FieldGate } from '../world/gate';
 import { LABEL_GAP, placeLabels, type LabelItem } from '../world/labels';
 import { ensureWorldFlags, loadWorld } from '../world/load';
 import type { FieldObject, NpcPlacement, ObjectKind, Pos, Terrain, World, WorldMap } from '../world/types';
-import { HATERADE_GREEN, makeTerrainTextures, TILE } from './art';
+import { HATERADE_GREEN, makeFigureTexture, makeTerrainTextures, TILE } from './art';
 
 /**
  * What the field asks the lead to do. talk, use, battle and menu pause the scene first; call resume()
@@ -779,6 +779,14 @@ export class WorldScene extends Phaser.Scene {
 
   private makeToken(look: Look, label: string, party: boolean): Token {
     const c = this.add.container(0, 0);
+    // A hero with a pixel figure (src/rpg/sprites.ts): the figure on its ring, with the facing mark.
+    if (look.sprite && makeFigureTexture(this, `u-fig-${look.sprite}`, look.sprite)) {
+      const img = this.add.image(0, 0, `u-fig-${look.sprite}`);
+      const nose = this.add.graphics();
+      nose.fillStyle(0xf2efe6).fillTriangle(-5, 0, 5, 0, 0, 6);
+      c.add([img, nose]);
+      return { c, nose };
+    }
     const g = this.add.graphics();
     const r = 18;
     const fill = color(look.color);

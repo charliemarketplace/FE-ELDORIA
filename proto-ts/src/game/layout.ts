@@ -28,8 +28,8 @@ export interface Layout {
 }
 
 /** Portrait phone HUD height: the full HUD with two log lines, and the shortest that still fits every control (battleUx.phoneHud). */
-const PORTRAIT_HUD_FULL = 476;
-const PORTRAIT_HUD_MIN = 460;
+const PORTRAIT_HUD_FULL = 380;
+const PORTRAIT_HUD_MIN = 362;
 
 /**
  * Desktop: game pixels are css pixels (grown up to 1.6x on big screens), so HUD text keeps its real size;

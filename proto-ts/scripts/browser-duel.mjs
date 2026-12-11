@@ -7,7 +7,7 @@ const page = await ctx.newPage();
 const errs = []; page.on('pageerror', (e) => errs.push(e.message)); page.on('console', (m) => m.type() === 'error' && errs.push(m.text()));
 const tap = (id) => page.locator(`[data-testid="${id}"]`).first().click({ timeout: 4000 });
 await page.goto((process.argv[3] ?? 'http://localhost:4173/') + '?seed=11');
-await tap('title-new'); await tap('newparty-custom'); await tap('newparty-suggested'); await tap('newparty-start'); await tap('tutorial-no');
+await tap('title-new'); await tap('newparty-custom'); await tap('newparty-suggested'); await tap('newparty-start'); await tap('prologue-skip'); await tap('classes-suggested'); await tap('classes-next'); await tap('classes-done');
 await page.waitForTimeout(500);
 await page.evaluate(() => { window.__eldoria.session.state.story.flags.theodogre_case = 'witnessed'; window.__eldoria.cutscene('zone_of_truth'); });
 await page.waitForTimeout(300); await page.screenshot({ path: `${out}/phone-20-cutscene.png` });

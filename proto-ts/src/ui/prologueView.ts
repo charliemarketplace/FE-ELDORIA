@@ -1,0 +1,145 @@
+/**
+ * The new-game opening (src/rpg/prologue.ts): the training question, then class choice and level-up for the
+ * player's heroes after the training fight. Both windows are modal: the game cannot go on without an answer.
+ * Styles in src/ui/characters.css (np-*).
+ */
+import { allFeats, featPicks, featProblem, featsAtLevel, labelOf } from '../rpg/character';
+import { assignRoles, heroAtLevel1, heroesFromRecruits, SUGGESTED_CLASSES, TRAINING_HATERADES, type LevelFeats } from '../rpg/prologue';
+import type { Session } from '../rpg/session';
+import { spriteDef } from '../rpg/sprites';
+import { CLASSES, FEATS, RACES, START_LEVEL } from '../rpg/srd';
+import type { Character, ClassId, Recruit } from '../rpg/types';
+import { clear, h, openWindow, type Host } from './dom';
+import { lookFor, roleName } from './creatorView';
+import { token } from './partyView';
+
+export interface TrainingOpts {
+  /** Play the training fight, with tutorial hints or without. */
+  onTrain(hints: boolean): void;
+  /** Go straight to class choice. */
+  onSkip(): void;
+}
+
+/** "Training at the ford": who fights, and the choice to play it with hints, without, or skip it. */
+export function openTraining(host: Host, session: Session, opts: TrainingOpts): () => void {
+  const { body, close } = openWindow(host, { title: 'Training at the ford', id: 'prologue', modal: true });
+  body.classList.add('ch-body');
+  const names = session.state.party.members.filter((m) => TRAINING_HATERADES.includes(m.premadeId ?? '')).map((m) => m.name.split(' ')[0]);
+  const recruits = session.state.prologue?.recruits ?? [];
+  const pick = (fn: () => void) => (): void => {
+    close();
+    fn();
+  };
+  body.append(
+    h('div.np-watchers', { 'aria-hidden': 'true' }, ...recruits.map((r) => token({ look: lookFor(r.sprite), name: r.name }, 40))),
+    h('p', {}, `Your heroes are new to the road. The Haterades, a veteran crew, run a practice fight at the ford, and your heroes watch from the bank.`),
+    h('p', {}, `You command four of them: ${names.join(', ')}. After the fight your heroes pick their classes. In the story the Haterades are your rivals.`),
+    h('p.dim', {}, 'The fight uses the d20 rules of D&D 3.5e: move and attack on a grid, roll a d20 to hit, and watch out for attacks of opportunity.'),
+    h('div.col.tut-ask-buttons', {},
+      h('button.primary', { 'data-testid': 'prologue-hints', onclick: pick(() => opts.onTrain(true)) }, 'Train with hints'),
+      h('button', { 'data-testid': 'prologue-nohints', onclick: pick(() => opts.onTrain(false)) }, 'Train without hints'),
+      h('button', { 'data-testid': 'prologue-skip', onclick: pick(opts.onSkip) }, 'Skip training: I know d20 games'),
+    ),
+  );
+  (body.querySelector('[data-testid="prologue-hints"]') as HTMLElement | null)?.focus();
+  return close;
+}
+
+export interface ClassChoiceOpts {
+  onDone(heroes: Character[]): void;
+}
+
+/** Order of the class buttons: the four role classes first. */
+const CLASS_ORDER: ClassId[] = ['fighter', 'rogue', 'wizard', 'cleric', 'barbarian', 'paladin', 'ranger', 'sorcerer', 'bard'];
+
+/** Pick a class for each recruit, then take them to level 3 with a feat choice per new feat. */
+export function openClassChoice(host: Host, session: Session, opts: ClassChoiceOpts): () => void {
+  const recruits: Recruit[] = session.state.prologue?.recruits ?? [];
+  const classes: Array<ClassId | null> = recruits.map(() => null);
+  const feats: LevelFeats[] = recruits.map(() => ({}));
+  let page: 'classes' | 'level' = 'classes';
+  const { body, close, win } = openWindow(host, { title: 'Choose classes', id: 'classes', wide: true, modal: true });
+  body.classList.add('ch-body');
+  const heading = win.querySelector('h2');
+
+  const who = (r: Recruit, extra?: string): HTMLElement => {
+    const race = RACES[spriteDef(r.sprite)!.race].name;
+    return h('div.np-who', {}, token({ look: lookFor(r.sprite), name: r.name }, 48), h('div.col', {}, h('b', {}, r.name), h('span.dim', {}, extra ?? race)));
+  };
+
+  const classesPage = (): void => {
+    const roles = classes.every((c): c is ClassId => !!c) ? assignRoles(classes as ClassId[]) : null;
+    body.append(
+      h('p', {}, 'Training is done. Pick a class for each hero. The class sets hit points, attacks, skills and spells.'),
+      h('div.row', {}, h('button', { 'data-testid': 'classes-suggested', onclick: () => {
+        recruits.forEach((_, i) => { classes[i] = classes[i] ?? SUGGESTED_CLASSES[i % SUGGESTED_CLASSES.length]; });
+        render();
+      } }, 'Suggested classes')),
+    );
+    recruits.forEach((r, i) => {
+      const cur = classes[i];
+      const chips = h('div.np-classes', { role: 'radiogroup', 'aria-label': `Class for ${r.name}` }, ...CLASS_ORDER.map((c) => h(`button.np-class${cur === c ? '.on' : ''}`, {
+        role: 'radio', 'aria-checked': cur === c ? 'true' : 'false', 'data-testid': `classes-${i}-${c}`,
+        onclick: () => { classes[i] = c; feats[i] = {}; render(); },
+      }, CLASSES[c].name)));
+      body.append(h('section.np-hero', { 'data-testid': `classes-hero-${i}` }, who(r), chips,
+        cur ? h('p.dim.np-class-text', {}, `${CLASSES[cur].summary}${roles ? ` Story role: ${roleName(roles[i])}.` : ''}`) : h('p.dim.np-class-text', {}, 'No class yet.')));
+    });
+    const ready = classes.every((c) => !!c);
+    body.append(h('div.row.ch-foot', {}, h('button.primary', { 'data-testid': 'classes-next', disabled: !ready, onclick: () => { page = 'level'; render(); } },
+      ready ? 'Next: level up' : `Pick a class for every hero (${classes.filter((c) => !!c).length} of ${recruits.length})`)));
+  };
+
+  const levelPage = (): void => {
+    const cls = classes as ClassId[];
+    const roles = assignRoles(cls);
+    body.append(h('p', {}, `The training earned each hero 3,000 XP: enough for level ${START_LEVEL}. Hit points and skills go up by the rules. Pick each new feat, or let the game pick.`));
+    recruits.forEach((r, i) => {
+      const c1 = heroAtLevel1(r, cls[i], { role: roles[i] });
+      const sec = h('section.np-hero', { 'data-testid': `level-hero-${i}` }, who(r, `${labelOf(c1)} → ${START_LEVEL}`),
+        h('p.dim', {}, `Feats from level 1: ${allFeats(c1).join(', ') || 'none'}.`));
+      for (let level = 2; level <= START_LEVEL; level++) {
+        const gain = featsAtLevel(c1, level);
+        for (let k = 0; k < gain; k++) {
+          const sim = { ...c1, level };
+          const mine = feats[i][level] ?? [];
+          // Feats chosen in this hero's other slots are taken; the slot's own choice stays in its list.
+          const others = Object.entries(feats[i]).flatMap(([lv, list]) => (list ?? []).filter((f, j) => !!f && !(Number(lv) === level && j === k)));
+          const combat = featPicks(sim).combat > featPicks({ ...c1, level: level - 1 }).combat;
+          const legal = FEATS.filter((f) => !f.perWeapon && (!combat || f.combat) && !featProblem(sim, f.name, [...allFeats(c1), ...others])).map((f) => f.name);
+          const sel = h('select', { 'data-testid': `level-${i}-feat-${level}-${k}`, 'aria-label': `${r.name}: level ${level} feat`, onchange: (e: Event) => {
+            const list = [...(feats[i][level] ?? [])];
+            list[k] = (e.target as HTMLSelectElement).value;
+            feats[i][level] = list;
+            render();
+          } }, h('option', { value: '' }, 'Pick for me'), ...legal.map((f) => h('option', { value: f, selected: mine[k] === f }, `${f}: ${FEATS.find((x) => x.name === f)?.text ?? ''}`)));
+          sec.append(h('label.col', {}, `Level ${level} feat${combat ? ' (fighter bonus: a combat feat)' : ''}`, sel));
+        }
+      }
+      body.append(sec);
+    });
+    const err = h('p.bad', { role: 'alert', 'data-testid': 'classes-error' });
+    body.append(err, h('div.row.ch-foot', {},
+      h('button', { 'data-testid': 'classes-back', onclick: () => { page = 'classes'; render(); } }, 'Back'),
+      h('button.primary', { 'data-testid': 'classes-done', onclick: () => {
+        try {
+          const heroes = heroesFromRecruits(recruits, cls, feats);
+          close();
+          opts.onDone(heroes);
+        } catch (e) {
+          err.textContent = (e as Error).message;
+        }
+      } }, `Level up and set out`)));
+  };
+
+  const render = (): void => {
+    const top = body.scrollTop;
+    clear(body);
+    if (heading) heading.textContent = page === 'classes' ? 'Choose classes' : `Level up to ${START_LEVEL}`;
+    if (page === 'classes') classesPage();
+    else levelPage();
+    body.scrollTop = top;
+  };
+  render();
+  return close;
+}

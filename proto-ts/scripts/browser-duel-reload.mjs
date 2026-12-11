@@ -18,7 +18,7 @@ const check = (ok, what) => { console.log(ok ? 'PASS' : 'FAIL', what); if (!ok) 
 const flags = () => page.evaluate(() => ({ ...window.__eldoria.session.state.story.flags }));
 
 await page.goto((process.argv[3] ?? 'http://localhost:4173/') + '?seed=11');
-await tap('title-new'); await tap('newparty-custom'); await tap('newparty-suggested'); await tap('newparty-start'); await tap('tutorial-no');
+await tap('title-new'); await tap('newparty-custom'); await tap('newparty-suggested'); await tap('newparty-start'); await tap('prologue-skip'); await tap('classes-suggested'); await tap('classes-next'); await tap('classes-done');
 await page.waitForTimeout(500);
 await page.evaluate(() => {
   const f = window.__eldoria.session.state.story.flags;

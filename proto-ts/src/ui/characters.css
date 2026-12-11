@@ -141,3 +141,25 @@
 .toast.ch-undo { top: auto; bottom: 16px; display: flex; gap: 12px; align-items: center; width: max-content; max-width: min(520px, calc(100vw - 32px)); box-sizing: border-box; z-index: 60; }
 .toast.ch-undo > span { flex: 1 1 auto; }
 .toast.ch-undo button { flex: none; }
+
+/* ---- New party: 12 pixel figures (src/rpg/sprites.ts), names, training, class choice (D-241) ---- */
+.ch-figure { width: var(--s, 44px); height: var(--s, 44px); flex: none; image-rendering: pixelated; image-rendering: crisp-edges;
+  background: #1b1d2a; border: 2px solid var(--c, var(--edge)); border-radius: 8px; box-sizing: border-box; }
+.ch-empty { background: transparent; border: 2px dashed var(--edge); border-radius: 8px; }
+.np-slots { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 6px 0 10px; }
+.np-slot { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 4px; min-width: 0; }
+.np-slot.on { border-color: var(--gold); background: #3a3420; }
+.np-slot-name { font-size: .8em; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.np-figures { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 8px 0; }
+@media (min-width: 640px) { .np-figures { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+.np-figure { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 2px; min-height: 44px; font-size: .78em; }
+.np-figure img { width: 48px; height: 48px; image-rendering: pixelated; image-rendering: crisp-edges; }
+.np-figure.on { border-color: var(--gold); background: #3a3420; }
+.np-watchers { display: flex; gap: 8px; justify-content: center; margin: 4px 0 8px; }
+.np-hero { border-top: 1px solid var(--edge); padding: 8px 0; }
+.np-who { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+.np-classes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+@media (min-width: 900px) { .np-classes { grid-template-columns: repeat(9, minmax(0, 1fr)); } }
+.np-class { min-height: 40px; padding-left: 2px; padding-right: 2px; }
+.np-class.on { border-color: var(--gold); background: #3a3420; }
+.np-class-text { margin-top: 6px; font-size: .88em; }

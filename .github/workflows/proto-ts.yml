@@ -1,7 +1,7 @@
 name: TypeScript game (proto-ts)
 
 # Type check, unit tests and build for the TypeScript game in proto-ts/,
-# then the browser scripts (phone and desktop smoke run, market duel,
+# then the browser scripts (phone and desktop smoke run, new-game opening, market duel,
 # reload during the duel, story to the end screen, the main route walked by
 # real taps and keys) in headless Chromium.
 
@@ -93,6 +93,9 @@ jobs:
 
       - name: Smoke run (phone and desktop)
         run: node scripts/browser-smoke.mjs http://localhost:4173/ shots
+
+      - name: New-game opening (figures, training, classes)
+        run: node scripts/browser-prologue.mjs http://localhost:4173/ shots/prologue
 
       - name: Market duel
         run: node scripts/browser-duel.mjs shots http://localhost:4173/
