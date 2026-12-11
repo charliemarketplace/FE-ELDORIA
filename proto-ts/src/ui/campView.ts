@@ -5,6 +5,8 @@
  * talk seen and adds 1 bond (src/rpg/camp.ts). Redraws when the session changes.
  */
 import { campPairs, parseCampTalks, RANK_AT, RANK_BONUS, talkLines, seeTalk, type CampPair, type SupportRank, type TalkSet } from '../rpg/camp';
+import { lookFigure } from '../rpg/castSprites';
+import { portraitUrl } from './portrait';
 import type { Session } from '../rpg/session';
 import type { Character } from '../rpg/types';
 import { clear, h, openWindow, type Host } from './dom';
@@ -25,10 +27,12 @@ export interface CampOpts {
 const HEX = /^#[0-9a-fA-F]{3,8}$/;
 const SHAPES = ['circle', 'diamond', 'square', 'hex'];
 
-/** A small token in the hero's colour and shape, with their initial. */
+/** A small token: the hero's face, or for an old custom hero their colour and shape with their initial. */
 function token(c: Character, name: string): HTMLElement {
   const color = HEX.test(c.look.color) ? c.look.color : '#888888';
   const shape = SHAPES.includes(c.look.shape) ? c.look.shape : 'circle';
+  const fig = lookFigure(c.look);
+  if (fig) return h('span.camp-token.has-art', { style: `--hero:${color}`, 'aria-hidden': 'true' }, h('img', { src: portraitUrl(fig), alt: '' }));
   return h(`span.camp-token.shape-${shape}`, { style: `--hero:${color}`, 'aria-hidden': 'true' }, name.slice(0, 1));
 }
 

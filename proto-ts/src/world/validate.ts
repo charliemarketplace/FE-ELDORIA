@@ -7,6 +7,7 @@ import { key, legendOf, parseField, reachable, walkable } from './field';
 import { KNOWN, OBJECT_KINDS, TERRAINS, type DialogueCondition, type DialogueTree, type Pos, type World } from './types';
 import { TEXT_VARS } from './dialogue';
 import { SKILLS } from '../rpg/srd';
+import { spritePixels } from '../rpg/sprites';
 
 export { KNOWN };
 
@@ -109,6 +110,8 @@ export function validateWorld(world: World, story: Story, known: typeof KNOWN = 
     if (!n.name) err(w, 'needs a name');
     if (!n.look?.color) err(w, 'needs look.color');
     if (n.look && !SHAPES.has(n.look.shape)) err(w, `unknown shape "${n.look.shape}"`);
+    const sheets = typeof __SPRITE_FILES__ === 'undefined' ? [] : __SPRITE_FILES__;
+    if (n.look?.sprite !== undefined && !spritePixels(n.look.sprite).length && !sheets.includes(`${n.look.sprite}.json`)) err(w, `unknown sprite "${n.look.sprite}"`);
     if (!mapIds.has(n.home)) err(w, `home "${n.home}" is not a field map`);
     if (!n.codex) err(w, 'needs a codex id');
     if (!world.dialogues[id]) err(w, 'has no dialogue tree');
@@ -287,6 +290,29 @@ export function validateWorld(world: World, story: Story, known: typeof KNOWN = 
     // Nodes nobody can reach are probably a typo.
     const linked = new Set(tree.nodes.flatMap((n) => gotos(n)));
     for (const n of tree.nodes) if (!n.root && !linked.has(n.id)) err(`${tw} node ${n.id}`, 'is not a root and no option goes to it');
+  }
+
+  // Staged cutscenes play on a field map: the map exists and every square a line names is one a character can stand on.
+  for (const cs of story.cutscenes) {
+    if (!cs.staged || !cs.map) continue;
+    const where = `cutscene ${cs.id}`;
+    const map = world.maps[cs.map];
+    if (!map) {
+      err(where, `unknown map "${cs.map}"`);
+      continue;
+    }
+    const f = parseField(map);
+    const stand = (sq: [number, number], what: string): void => {
+      if (!walkable(f, sq[0], sq[1])) err(where, `${what} [${sq.join(', ')}] is not a square a character can stand on in ${cs.map}`);
+    };
+    for (const e of cs.enter ?? []) stand(e.at, `enter ${e.who}`);
+    for (const line of cs.lines) {
+      if ('move' in line) for (const sq of line.move.path ?? (line.move.to ? [line.move.to] : [])) stand(sq, `move ${line.move.who}`);
+      if ('camera' in line && typeof line.camera.to !== 'string') {
+        const [x, y] = line.camera.to;
+        if (x >= f.w || y >= f.h) err(where, `camera [${x}, ${y}] is off ${cs.map}`);
+      }
+    }
   }
   return errors;
 }

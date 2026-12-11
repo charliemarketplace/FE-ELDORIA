@@ -4,7 +4,7 @@ import { TerrainId } from '../rules/terrain';
 /** Placeholder art, drawn in code. Original shapes only; no copied game assets. */
 export { TILE } from './layout';
 import { TILE } from './layout';
-import { spritePixels } from '../rpg/sprites';
+import { canTurn, spritePixels, type Facing } from '../rpg/sprites';
 export const HATERADE_GREEN = 0x9be22d; // the crew's acid-green sashes
 
 /** Small deterministic noise so tiles vary but every load looks the same. */
@@ -201,22 +201,93 @@ export function makeHeroTexture(scene: Phaser.Scene, key: string, color: number,
   g.destroy();
 }
 
+/** Sheets (public/sprites/<id>.png + <id>.json) this build has; vite.config.ts writes the list in at build time. */
+export const SPRITE_SHEETS: string[] = typeof __SPRITE_FILES__ === 'undefined' ? [] : __SPRITE_FILES__.filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5));
+
+/** Queue every sprite sheet this build has. Call from a scene's preload(). */
+export function preloadSpriteSheets(scene: Phaser.Scene): void {
+  for (const id of SPRITE_SHEETS) {
+    if (!scene.textures.exists(`sheet-${id}`)) scene.load.atlas(`sheet-${id}`, `sprites/${id}.png`, `sprites/${id}.json`);
+  }
+}
+
+export interface FigureImage {
+  key: string;
+  frame?: string;
+  /** Scale that makes the figure one square wide. */
+  scale: number;
+}
+
 /**
- * A hero drawn from one of the 12 pixel figures (src/rpg/sprites.ts): each 16x16 pixel becomes a 3x3 block,
- * standing on the crew's acid-green ring. Key is per figure, so every hero with the same figure shares it.
+ * A figure, ready to draw: a sprite sheet from public/sprites when this build has one for the id (frames named
+ * down, up, left, right; only down is needed), otherwise the code-drawn pixel figure (src/rpg/sprites.ts and
+ * src/rpg/castSprites.ts), 3 screen pixels to one art pixel. Null for an unknown id.
+ * The image's feet are at its bottom edge: draw it with origin (0.5, 1).
  */
-export function makeFigureTexture(scene: Phaser.Scene, key: string, sprite: string, ring = HATERADE_GREEN): boolean {
-  if (scene.textures.exists(key)) return true;
-  const px = spritePixels(sprite);
-  if (!px.length) return false;
-  const g = scene.make.graphics({ x: 0, y: 0 }, false);
-  const c = TILE / 2;
-  g.fillStyle(0x000000, 0.35).fillEllipse(c, TILE - 6, 34, 9);
-  g.lineStyle(3, ring, 0.95).strokeEllipse(c, TILE - 6, 32, 8);
-  const scale = 3;
-  const left = c - 8 * scale;
-  for (const p of px) g.fillStyle(Phaser.Display.Color.HexStringToColor(p.color).color).fillRect(left + p.x * scale, p.y * scale - 4, scale, scale);
-  g.generateTexture(key, TILE, TILE);
-  g.destroy();
-  return true;
+export function figureImage(scene: Phaser.Scene, id: string, facing: Facing = 'down'): FigureImage | null {
+  const sheet = `sheet-${id}`;
+  if (scene.textures.exists(sheet)) {
+    const tex = scene.textures.get(sheet);
+    const frame = tex.has(facing) ? facing : tex.has('down') ? 'down' : undefined;
+    const f = tex.get(frame);
+    // One square wide, at most one and a half squares tall.
+    return { key: sheet, frame, scale: Math.min(TILE / f.width, (TILE * 1.5) / f.height) };
+  }
+  const f = canTurn(id) ? facing : 'down';
+  const key = `fig-${id}-${f}`;
+  if (!scene.textures.exists(key)) {
+    const px = spritePixels(id, f);
+    if (!px.length) return null;
+    const g = scene.make.graphics({ x: 0, y: 0 }, false);
+    for (const p of px) g.fillStyle(Phaser.Display.Color.HexStringToColor(p.color).color).fillRect(p.x * 3, p.y * 3, 3, 3);
+    g.generateTexture(key, TILE, TILE);
+    g.destroy();
+  }
+  return { key, scale: 1 };
+}
+
+/**
+ * A standing figure for the field or a battle: a shadow, a coloured ring under the feet (none for townsfolk),
+ * and the figure. The container's origin is the centre of the square.
+ */
+export function addFigure(scene: Phaser.Scene, id: string, ring: number | null, facing: Facing = 'down'): { c: Phaser.GameObjects.Container; img: Phaser.GameObjects.Image } | null {
+  const fi = figureImage(scene, id, facing);
+  if (!fi) return null;
+  const c = scene.add.container(0, 0);
+  const base = scene.add.graphics();
+  base.fillStyle(0x000000, 0.35).fillEllipse(0, TILE / 2 - 5, 34, 9);
+  if (ring !== null) base.lineStyle(3, ring, 0.95).strokeEllipse(0, TILE / 2 - 5, 34, 9);
+  const img = scene.add.image(0, TILE / 2 - 2, fi.key, fi.frame).setOrigin(0.5, 1).setScale(fi.scale);
+  c.add([base, img]);
+  return { c, img };
+}
+
+/** Turn a figure made by addFigure (a person turns; creatures and places do not). */
+export function turnFigure(scene: Phaser.Scene, img: Phaser.GameObjects.Image, id: string, facing: Facing): void {
+  const fi = figureImage(scene, id, facing);
+  if (fi) img.setTexture(fi.key, fi.frame).setScale(fi.scale);
+}
+
+/**
+ * A square head-and-shoulders portrait of a figure (the battle HUD): the sheet's "portrait" frame (or its
+ * "down" frame), or a crop of the code-drawn figure. Null for an unknown id.
+ */
+export function figurePortrait(scene: Phaser.Scene, id: string): { key: string; frame?: string } | null {
+  const sheet = `sheet-${id}`;
+  if (scene.textures.exists(sheet)) {
+    const tex = scene.textures.get(sheet);
+    return { key: sheet, frame: tex.has('portrait') ? 'portrait' : tex.has('down') ? 'down' : undefined };
+  }
+  const key = `figp-${id}`;
+  if (!scene.textures.exists(key)) {
+    const px = spritePixels(id);
+    if (!px.length) return null;
+    const top = Math.max(0, Math.min(...px.map((p) => p.y)) - 1);
+    const g = scene.make.graphics({ x: 0, y: 0 }, false);
+    g.fillStyle(0x2a2e42).fillRect(0, 0, 48, 48);
+    for (const p of px) if (p.x >= 2 && p.x < 14 && p.y >= top && p.y < top + 12) g.fillStyle(Phaser.Display.Color.HexStringToColor(p.color).color).fillRect((p.x - 2) * 4, (p.y - top) * 4, 4, 4);
+    g.generateTexture(key, 48, 48);
+    g.destroy();
+  }
+  return { key };
 }

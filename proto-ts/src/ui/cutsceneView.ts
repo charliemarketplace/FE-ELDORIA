@@ -1,8 +1,10 @@
 import type { Session } from '../rpg/session';
-import type { Cutscene, CutsceneLine } from '../story/types';
+import type { Look } from '../rpg/types';
+import { STAGING_KINDS, type Cutscene, type CutsceneLine } from '../story/types';
 import { offered, optionsFor, promptFor, test } from '../story/engine';
 import type { World } from '../world/types';
 import { h, type Host } from './dom';
+import { face } from './portrait';
 
 export interface CutsceneOpts {
   world: World;
@@ -21,25 +23,75 @@ export function speakerName(session: Session, world: World, who: string): string
   return world.npcs[who]?.name ?? who;
 }
 
+/** How a speaker looks: the NPC's look, or the look of the party member in that slot. */
+export function speakerLook(session: Session, world: World, who: string): Look | undefined {
+  if (who.startsWith('party.')) {
+    const role = who.slice(6);
+    const members = session.state.party.members;
+    return (members.find((c) => c.role === role) ?? members.find((c) => c.hp > 0) ?? members[0])?.look;
+  }
+  return world.npcs[who]?.look;
+}
+
+/** A line that only moves the characters (it plays in a staged cutscene; the box skips it). */
+export const isStaging = (line: CutsceneLine): boolean => STAGING_KINDS.some((k) => k in line);
+
+/**
+ * The buttons of a story choice, numbered. Returns null when the choice is not offered now.
+ * onPick runs after the session records the pick.
+ */
+export function choiceButtons(session: Session, id: string, onPick: () => void): { prompt: string; buttons: HTMLElement[] } | null {
+  const choice = session.story.choices.find((c) => c.id === id);
+  if (!choice || !offered(choice, session.state.story)) return null;
+  const list = optionsFor(choice, session.state.story);
+  if (!list.length) return null;
+  const buttons = list.map((o, n) =>
+    h(
+      'button.dlg-opt.is-choice',
+      {
+        'data-testid': `cutscene-choice-${o.id}`,
+        onclick: (e: Event) => {
+          e.stopPropagation();
+          session.choose(choice.id, o.id);
+          onPick();
+        },
+      },
+      h('span.dlg-num', {}, String(n + 1)),
+      h('span.dlg-opt-text', {}, o.text ?? o.id),
+    ),
+  );
+  return { prompt: promptFor(choice, session.state.story) || choice.title || 'Choose.', buttons };
+}
+
 /** The lines that play now, in order, with their conditions checked as the scene goes. */
 export function playable(line: CutsceneLine, session: Session): boolean {
   return test(line.when, session.state.story);
 }
 
 /**
- * Plays a story cutscene as a box at the bottom of the screen: stage lines in italics, spoken lines
- * with the speaker's name, `do` effects applied, and a story choice shown as buttons. Tap to go on.
+ * Plays a story cutscene as a panel in the middle of the screen: stage lines in italics, spoken lines
+ * with the speaker's face and name, `do` effects applied, and a story choice shown as buttons. Tap to go on.
+ * Staging lines (move, camera ...) are skipped here; src/ui/stagedCutscene.ts plays them on the field.
  */
 export function openCutscene(host: Host, session: Session, scene: Cutscene, opts: CutsceneOpts): () => void {
   const startBattles = session.state.story.battles.length;
   let i = 0;
   let closed = false;
   const name = h('span.dlg-name', {}, scene.title);
+  const chip = h('div.dlg-chip', {}, name);
   const text = h('p.dlg-text', { 'data-testid': 'cutscene-text' });
   const more = h('span.dlg-more', { 'aria-hidden': 'true' }, '▼');
   const choices = h('div.dlg-options', { 'data-testid': 'cutscene-options', role: 'group' });
-  const box = h('div.dlg-box', { 'data-testid': 'cutscene-box', onclick: () => next() }, h('div.dlg-chip', {}, name), text, more);
-  const root = h('section.dlg.cutscene', { role: 'dialog', 'aria-label': scene.title, 'data-testid': 'cutscene' }, box, choices);
+  const box = h('div.dlg-box', { 'data-testid': 'cutscene-box', onclick: () => next() }, chip, text, more);
+  const root = h(
+    'section.dlg.cutscene',
+    { role: 'dialog', 'aria-label': scene.title, 'data-testid': 'cutscene' },
+    h('div.dlg-panel', {}, box, choices),
+  );
+  const speaker = (who: string | null): void => {
+    name.textContent = who ? speakerName(session, opts.world, who) : scene.title;
+    chip.replaceChildren(...(who ? [face(speakerLook(session, opts.world, who), name.textContent)] : []), name);
+  };
   const skip = h('button.dlg-opt', { 'data-testid': 'cutscene-skip', onclick: () => skipAll() }, h('span.dlg-opt-text', {}, 'Skip scene'));
 
   const close = (): void => {
@@ -52,41 +104,27 @@ export function openCutscene(host: Host, session: Session, scene: Cutscene, opts
 
   const show = (line: CutsceneLine): boolean => {
     choices.replaceChildren();
+    if (isStaging(line)) return false;
     if ('stage' in line) {
-      name.textContent = scene.title;
+      speaker(null);
       text.replaceChildren(h('em', {}, line.stage));
     } else if ('say' in line) {
-      name.textContent = speakerName(session, opts.world, line.say.who);
+      speaker(line.say.who);
       text.textContent = line.say.text;
     } else if ('do' in line) {
       session.effects(line.do);
       return false;
     } else if ('choice' in line) {
-      const choice = session.story.choices.find((c) => c.id === line.choice);
-      if (!choice || !offered(choice, session.state.story)) return false;
-      name.textContent = scene.title;
-      text.textContent = promptFor(choice, session.state.story) || choice.title || 'Choose.';
-      const list = optionsFor(choice, session.state.story);
-      list.forEach((o, n) =>
-        choices.append(
-          h(
-            'button.dlg-opt',
-            {
-              'data-testid': `cutscene-choice-${o.id}`,
-              onclick: (e: Event) => {
-                e.stopPropagation();
-                session.choose(choice.id, o.id);
-                choices.replaceChildren();
-                next();
-              },
-            },
-            h('span.dlg-num', {}, String(n + 1)),
-            h('span.dlg-opt-text', {}, o.text ?? o.id),
-          ),
-        ),
-      );
+      const c = choiceButtons(session, line.choice, () => {
+        choices.replaceChildren();
+        next();
+      });
+      if (!c) return false;
+      speaker(null);
+      text.textContent = c.prompt;
+      choices.append(...c.buttons);
       more.classList.add('hidden');
-      return list.length > 0;
+      return true;
     }
     more.classList.remove('hidden');
     choices.append(skip);

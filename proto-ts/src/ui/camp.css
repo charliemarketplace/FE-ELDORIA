@@ -16,6 +16,8 @@
 .camp-token.shape-square { border-radius: 7px; }
 .camp-token.shape-diamond { border-radius: 4px; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
 .camp-token.shape-hex { border-radius: 0; clip-path: polygon(25% 3%, 75% 3%, 100% 50%, 75% 97%, 25% 97%, 0 50%); }
+.camp-token.has-art { border-radius: 8px; background: radial-gradient(circle at 50% 35%, #3a4060, #1a1d2b); box-shadow: 0 0 0 2px var(--hero); overflow: hidden; }
+.camp-token.has-art img { width: 100%; height: 100%; image-rendering: pixelated; display: block; }
 
 .camp-rank { flex: none; min-width: 36px; height: 36px; display: inline-grid; place-items: center; border-radius: 10px; border: 2px solid var(--edge); font-weight: bold; font-size: 1.1em; color: var(--dim); }
 .camp-rank.rank-C { color: var(--accent); border-color: var(--accent); }

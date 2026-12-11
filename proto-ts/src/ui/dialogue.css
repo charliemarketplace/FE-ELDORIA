@@ -1,20 +1,26 @@
-/* Dialogue box (src/ui/dialogueView.ts). Bottom of the screen, over the field. */
-.dlg { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; gap: 8px; padding: 10px; box-sizing: border-box; max-height: 78%; z-index: 20; }
-.dlg-box { position: relative; background: var(--panel); border: 2px solid var(--edge); border-radius: 14px; padding: 30px 14px 14px; box-shadow: 0 8px 30px rgba(0,0,0,.55); cursor: pointer; width: min(760px, 100%); margin: 0 auto; box-sizing: border-box; }
-.dlg-chip { position: absolute; top: -18px; left: 12px; display: flex; align-items: center; gap: 8px; background: var(--panel2); border: 2px solid var(--edge); border-radius: 999px; padding: 3px 12px 3px 3px; }
-.dlg-face { --npc: #888; width: 36px; height: 36px; display: grid; place-items: center; background: var(--npc); color: #fff; font-weight: bold; font-size: .85em; text-shadow: 0 0 3px #2b2d42, 0 0 3px #2b2d42; border-radius: 50%; box-shadow: 0 0 0 2px #f2efe6 inset; }
+/* Dialogue box (src/ui/dialogueView.ts), cutscene box (src/ui/cutsceneView.ts) and notes.
+   One panel in the middle of the screen over a dimmed field: the speaker's face and name, the line, then every
+   answer, all in view without scrolling. Short landscape screens put the answers beside the line. */
+.dlg { position: absolute; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; padding: max(10px, env(safe-area-inset-top)) 10px max(10px, env(safe-area-inset-bottom)); box-sizing: border-box; background: radial-gradient(ellipse at center, rgba(8,9,18,.35), rgba(8,9,18,.72)); }
+.dlg-panel { display: flex; flex-direction: column; gap: 10px; width: min(720px, 100%); max-height: 100%; min-height: 0; }
+.dlg-box { position: relative; flex: none; background: linear-gradient(180deg, #252a3d, var(--panel) 70%); border: 2px solid #4a5070; border-radius: 16px; padding: 14px 16px 16px; box-shadow: 0 10px 34px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.06); cursor: pointer; box-sizing: border-box; }
+.dlg-chip { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+.dlg-face { --npc: #888; flex: none; width: 56px; height: 56px; display: grid; place-items: center; background: var(--npc); color: #fff; font-weight: bold; font-size: 1em; text-shadow: 0 0 3px #2b2d42, 0 0 3px #2b2d42; border-radius: 50%; box-shadow: 0 0 0 2px #f2efe6 inset; }
+.dlg-face.has-art { border-radius: 12px; background: radial-gradient(circle at 50% 35%, #3a4060, #1a1d2b); box-shadow: 0 0 0 2px var(--npc), 0 3px 10px rgba(0,0,0,.5); overflow: hidden; }
+.dlg-face.has-art img { width: 100%; height: 100%; image-rendering: pixelated; display: block; }
 .dlg-face.shape-square { border-radius: 8px; }
 .dlg-face.shape-diamond { border-radius: 4px; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
 .dlg-face.shape-hex { border-radius: 0; clip-path: polygon(25% 3%, 75% 3%, 100% 50%, 75% 97%, 25% 97%, 0 50%); }
 .dlg-chip .dlg-name:only-child { padding-left: 9px; }
-.dlg-name { color: var(--gold); font-weight: bold; letter-spacing: .02em; }
-.dlg-text { margin: 0; min-height: 3em; line-height: 1.45; font-size: 1.08em; }
+.dlg-name { color: var(--gold); font-weight: bold; font-size: 1.12em; letter-spacing: .03em; }
+.dlg-text { margin: 0; min-height: 2.9em; line-height: 1.45; font-size: 1.08em; }
 .dlg-more { position: absolute; right: 14px; bottom: 6px; color: var(--gold); font-size: .8em; animation: dlg-bob .8s ease-in-out infinite alternate; }
 @keyframes dlg-bob { from { transform: translateY(0); } to { transform: translateY(3px); } }
-.dlg-options { display: flex; flex-direction: column; gap: 6px; overflow-y: auto; -webkit-overflow-scrolling: touch; width: min(760px, 100%); margin: 0 auto; }
+.dlg-options { display: flex; flex-direction: column; gap: 6px; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; }
 .dlg-options:empty { display: none; }
 .dlg-choice-title { align-self: flex-start; color: var(--gold); font-weight: bold; font-size: .9em; padding: 3px 10px; background: var(--panel); border: 1px solid var(--edge); border-radius: 999px; }
-.dlg-opt { display: flex; align-items: flex-start; gap: 10px; text-align: left; width: 100%; min-height: 52px; background: var(--panel); }
+.dlg-opt { display: flex; align-items: center; gap: 10px; text-align: left; width: 100%; min-height: 48px; padding: .45em .8em; background: var(--panel); box-shadow: 0 4px 14px rgba(0,0,0,.35); }
+.dlg-opt:hover, .dlg-opt:focus-visible { background: #2a3150; }
 .dlg-opt.is-choice { border-color: #5a5f86; }
 .dlg-num { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--panel2); border: 1px solid var(--edge); color: var(--gold); font-weight: bold; font-size: .85em; }
 .dlg-opt-body { display: flex; flex-direction: column; gap: 3px; }
@@ -25,7 +31,7 @@
 .dlg-opt-wrap { display: flex; flex-direction: column; gap: 4px; }
 .dlg-opt-row { display: flex; gap: 6px; align-items: stretch; }
 .dlg-opt-row .dlg-opt { flex: 1 1 auto; min-width: 0; }
-.dlg-lead { flex: 0 0 auto; min-width: 48px; min-height: 52px; padding: 4px 8px; display: flex; align-items: center; justify-content: center; gap: 6px; background: var(--panel); color: var(--dim); font-size: .85em; }
+.dlg-lead { flex: 0 0 auto; min-width: 48px; min-height: 48px; padding: 4px 8px; display: flex; align-items: center; justify-content: center; gap: 6px; background: var(--panel); color: var(--dim); font-size: .85em; }
 .dlg-lead.open { border-color: var(--accent); color: var(--text); }
 .dlg-lead-icon { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; border: 1px solid currentColor; font-weight: bold; }
 .dlg-lead-text { display: none; max-width: 9em; line-height: 1.2; text-align: left; }
@@ -35,3 +41,61 @@
 .dlg-outcome b { color: var(--text); }
 /* The tutorial hint must not show through behind the answers. */
 #ui:has(> .dlg) .tut-hint { display: none; }
+
+/* Short landscape screens (phones on their side): the line on the left, the answers on the right. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .dlg { padding: 8px max(10px, env(safe-area-inset-right)) 8px max(10px, env(safe-area-inset-left)); }
+  .dlg-panel { width: min(980px, 100%); }
+  .dlg-panel:has(> .dlg-options:not(:empty)) { flex-direction: row; align-items: center; }
+  .dlg-panel:has(> .dlg-options:not(:empty)) > .dlg-box { flex: 1 1 46%; }
+  .dlg-panel > .dlg-options { flex: 1 1 54%; max-height: 100%; }
+  .dlg-face { width: 44px; height: 44px; }
+  .dlg-text { font-size: 1em; line-height: 1.35; }
+  .dlg-opt { min-height: 42px; padding: .3em .7em; font-size: .95em; }
+  .dlg-lead { min-height: 42px; }
+  .dlg-num { width: 22px; height: 22px; }
+}
+
+/* Staged cutscene (src/ui/stagedCutscene.ts): the field stays in view with dark bars top and bottom; speech
+   shows in bubbles over the heads, stage lines as a caption at the top, a choice as the panel in the middle. */
+.dlg.staged { background: none; display: block; padding: 0; }
+.dlg.staged::before, .dlg.staged::after { content: ''; position: absolute; left: 0; right: 0; height: 7vh; background: #07080d; pointer-events: none; z-index: 1; }
+.dlg.staged::before { top: 0; }
+.dlg.staged::after { bottom: 0; }
+.stage-tap { position: absolute; inset: 0; cursor: pointer; }
+.stage-caption { position: absolute; z-index: 3; left: 50%; top: calc(7vh + 10px); transform: translateX(-50%); width: min(640px, calc(100% - 24px)); margin: 0; padding: 10px 14px; box-sizing: border-box;
+  background: rgba(13, 14, 22, .88); border: 1px solid #4a5070; border-radius: 12px; color: #e9e4d4; font-style: italic; line-height: 1.45; text-align: center;
+  box-shadow: 0 6px 20px rgba(0,0,0,.5); pointer-events: none; opacity: 0; transition: opacity .18s; }
+.stage-caption.shown { opacity: 1; }
+.stage-bubble { --tail: 50%; position: absolute; z-index: 3; transform: translate(-50%, calc(-100% - 12px)); width: max-content; max-width: min(300px, calc(100% - 16px)); padding: 8px 12px 9px;
+  background: #fbf7ea; color: #1d1f2b; border: 2px solid #1d1f2b; border-radius: 14px; box-shadow: 0 5px 14px rgba(0,0,0,.45); line-height: 1.35; pointer-events: none; display: none; }
+.stage-bubble.shown { display: block; animation: stage-pop .16s ease-out; }
+.stage-bubble::after { content: ''; position: absolute; left: var(--tail); bottom: -9px; width: 14px; height: 14px; margin-left: -7px; background: #fbf7ea;
+  border-right: 2px solid #1d1f2b; border-bottom: 2px solid #1d1f2b; transform: rotate(45deg); }
+.stage-bubble-name { display: block; font-size: .78em; font-weight: bold; letter-spacing: .04em; color: #7a4e12; text-transform: uppercase; }
+.stage-bubble-text { font-size: 1em; }
+.stage-emote { position: absolute; z-index: 3; transform: translate(-50%, calc(-100% - 6px)); min-width: 30px; height: 30px; padding: 0 6px; box-sizing: border-box; display: none; place-items: center;
+  background: #fbf7ea; color: #b3261e; border: 2px solid #1d1f2b; border-radius: 999px; font-weight: bold; font-size: 1.05em; pointer-events: none; }
+.stage-emote.shown { display: grid; animation: stage-emote 1.4s ease-out forwards; }
+@keyframes stage-pop { from { opacity: 0; transform: translate(-50%, calc(-100% - 4px)) scale(.92); } }
+@keyframes stage-emote { 0% { opacity: 0; } 12% { opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; } }
+.stage-panel { position: absolute; z-index: 3; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(720px, calc(100% - 20px)); max-height: calc(100% - 14vh - 20px); display: none; }
+.stage-panel.shown { display: flex; }
+.stage-skip { position: absolute; z-index: 4; right: max(10px, env(safe-area-inset-right)); bottom: calc(7vh + 10px); min-height: 40px; padding: 6px 14px; font-size: .9em;
+  background: rgba(13, 14, 22, .85); color: var(--dim); border: 1px solid #4a5070; border-radius: 999px; }
+.stage-skip:hover, .stage-skip:focus-visible { color: var(--text); border-color: var(--gold); }
+.reduced-motion .stage-bubble.shown, .reduced-motion .stage-emote.shown { animation: none; }
+@media (orientation: landscape) and (max-height: 520px) {
+  .dlg.staged::before, .dlg.staged::after { height: 5vh; }
+  .stage-caption { top: calc(5vh + 6px); padding: 6px 12px; font-size: .95em; }
+  .stage-skip { bottom: calc(5vh + 6px); min-height: 34px; }
+  .stage-panel { max-height: calc(100% - 10vh - 12px); }
+}
+/* Taps on the panel's line go through to the scene (it goes on); only the answers take a tap themselves. */
+.stage-panel, .stage-panel .dlg-box { pointer-events: none; }
+.stage-panel .dlg-options, .stage-panel.choosing .dlg-box { pointer-events: auto; }
+/* New answers ignore taps for a moment (stagedCutscene.ts, ARM_MS): a tap that hurried the line before lands behind them. */
+.stage-panel .dlg-options.arming { pointer-events: none; }
+/* A choice dims the field behind the panel, as a dialogue does. */
+.dlg.staged:has(.stage-panel.choosing) .stage-tap { background: radial-gradient(ellipse at center, rgba(8,9,18,.35), rgba(8,9,18,.72)); }
+.dlg.staged:has(.stage-panel.choosing) .stage-skip { display: none; }

@@ -113,7 +113,10 @@ async function run(sz) {
         else { const all = await page.locator('[data-testid^="cutscene-choice-"]').evaluateAll((els) => els.map((e) => e.dataset.testid)); await page.keyboard.press(String(all.indexOf(`cutscene-choice-${choice}`) + 1)); }
         return;
       }
-      await press(page.locator('[data-testid="cutscene-box"]')); await page.waitForTimeout(60);
+      // A staged scene's answers can appear while this tap is under way and cover the spot it aims at.
+      // The tap then fails, and the loop looks again (the answers ignore that tap, see stagedCutscene.ts ARM_MS).
+      try { await press(page.locator('[data-testid="cutscene-box"]')); } catch (e) { if (!(await page.locator(`[data-testid="cutscene-choice-${choice}"]`).count())) throw e; }
+      await page.waitForTimeout(60);
     }
     throw new Error('no cutscene choice ' + choice);
   };

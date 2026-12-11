@@ -3,6 +3,7 @@ import {
   QUEST_STATUSES,
   type Condition,
   type CutsceneLine,
+  STAGING_KINDS,
   type Effect,
   type FlagDef,
   type Story,
@@ -140,7 +141,31 @@ export function validate(story: Story, opts: { fieldFlags?: Record<string, FlagD
       if ('say' in line && !line.say.who.startsWith('party.') && !cs.cast.includes(line.say.who)) err(w, `speaker "${line.say.who}" is not in the cast`);
       if ('do' in line) checkEffects(w, line.do);
       if ('choice' in line && !choiceIds.has(line.choice)) err(w, `unknown choice "${line.choice}"`);
+      const actor = (who: string): void => {
+        if (!who.startsWith('party.') && !cs.cast.includes(who)) err(w, `"${who}" is not in the cast`);
+      };
+      const known = ['stage', 'say', 'do', 'choice', ...STAGING_KINDS];
+      const kind = Object.keys(line).find((k) => k !== 'when');
+      if (!kind || !known.includes(kind)) err(w, `unknown line "${kind}" (use ${known.join(', ')})`);
+      if (!cs.staged && STAGING_KINDS.some((k) => k in line)) err(w, `${kind} lines need staged: true`);
+      const square = (sq: unknown): boolean => Array.isArray(sq) && sq.length === 2 && sq.every((n) => Number.isInteger(n) && n >= 0);
+      if ('move' in line) {
+        actor(line.move.who);
+        if (!line.move.to === !line.move.path) err(w, 'move takes to or path, not both');
+        if (line.move.to && !square(line.move.to)) err(w, 'move to needs [x, y]');
+        if (line.move.path && !(line.move.path.length && line.move.path.every(square))) err(w, 'move path needs [[x, y], ...]');
+      }
+      if ('face' in line) {
+        actor(line.face.who);
+        if (!['up', 'down', 'left', 'right'].includes(line.face.to)) actor(line.face.to);
+      }
+      if ('camera' in line && typeof line.camera.to === 'string') actor(line.camera.to);
+      if ('camera' in line && typeof line.camera.to !== 'string' && !square(line.camera.to)) err(w, 'camera to needs an actor or [x, y]');
+      if ('emote' in line) actor(line.emote.who);
+      if ('wait' in line && !(typeof line.wait === 'number' && line.wait >= 0 && line.wait <= 5000)) err(w, 'wait is 0 to 5000 ms');
     });
+    if (cs.staged && !cs.map) err(`cutscene ${cs.id}`, 'a staged cutscene needs map');
+    for (const e of cs.enter ?? []) if (!cs.cast.includes(e.who)) err(`cutscene ${cs.id}`, `enter: "${e.who}" is not in the cast`);
   }
   for (const m of story.maps) {
     for (const t of m.triggers) {

@@ -9,6 +9,7 @@ import type { Look } from '../rpg/types';
 import type { World } from '../world/types';
 import { clear, h, type Host } from './dom';
 import { keyEchoes } from './uiText';
+import { face } from './portrait';
 
 export interface DialogueHooks {
   /** Open a shop (shop id). Called after the box closes. */
@@ -31,16 +32,9 @@ export interface DialogueOpts {
 
 const TYPE_MS = 22;
 
-const initials = (name: string): string =>
-  name.split(/\s+/).filter(Boolean).map((w) => w[0]).join('').slice(0, 2).toUpperCase() || '?';
-
+/** The speaker strip at the top of the box: their face (figure or shape) and name. */
 function chip(name: string, look: Look | undefined): HTMLElement {
-  return h(
-    'div.dlg-chip',
-    {},
-    h(`span.dlg-face.shape-${look?.shape ?? 'circle'}`, { style: `--npc:${look?.color ?? '#888'}`, 'aria-hidden': 'true' }, initials(name)),
-    h('span.dlg-name', {}, name),
-  );
+  return h('div.dlg-chip', {}, face(look, name), h('span.dlg-name', {}, name));
 }
 
 /**
@@ -66,7 +60,7 @@ export function openDialogue(host: Host, session: Session, npcId: string, hooks:
   const more = h('span.dlg-more', { 'aria-hidden': 'true' }, '▼');
   const box = h('div.dlg-box', { 'data-testid': 'dialogue-box', onclick: () => advance() }, chip(def?.name ?? npcId, def?.look), text, more);
   const opts$ = h('div.dlg-options', { 'data-testid': 'dialogue-options', role: 'group', 'aria-label': 'Answers' });
-  const root = h('section.dlg', { role: 'dialog', 'aria-label': `Talking with ${def?.name ?? npcId}`, 'data-testid': 'dialogue' }, box, opts$);
+  const root = h('section.dlg', { role: 'dialog', 'aria-label': `Talking with ${def?.name ?? npcId}`, 'data-testid': 'dialogue' }, h('div.dlg-panel', {}, box, opts$));
   host.root.append(root);
 
   let node: NodeView | null = run.node;
@@ -254,8 +248,12 @@ export function openNote(host: Host, title: string, body: string, onClose?: () =
   const root = h(
     'section.dlg',
     { role: 'dialog', 'aria-label': title, 'data-testid': 'note' },
-    h('div.dlg-box', { onclick: tapClose }, h('div.dlg-chip', {}, h('span.dlg-name', {}, title)), h('p.dlg-text', { 'data-testid': 'note-text' }, body)),
-    h('div.dlg-options', {}, h('button.dlg-opt', { 'data-testid': 'note-close', onclick: tapClose }, h('span.dlg-num', {}, '1'), h('span.dlg-opt-text', {}, 'Close'))),
+    h(
+      'div.dlg-panel',
+      {},
+      h('div.dlg-box', { onclick: tapClose }, h('div.dlg-chip', {}, h('span.dlg-name', {}, title)), h('p.dlg-text', { 'data-testid': 'note-text' }, body)),
+      h('div.dlg-options', {}, h('button.dlg-opt', { 'data-testid': 'note-close', onclick: tapClose }, h('span.dlg-num', {}, '1'), h('span.dlg-opt-text', {}, 'Close'))),
+    ),
   );
   host.root.append(root);
   document.addEventListener('keydown', onKey);
