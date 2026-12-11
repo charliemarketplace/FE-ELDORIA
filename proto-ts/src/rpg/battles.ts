@@ -133,7 +133,7 @@ export function storyEventsFor(battleId: string, when: boolean | 'start'): Array
 /** Lines for the result window, after the outcome line. */
 export function battleResultLines(battleId: string, b: Battle, won: boolean): string[] {
   const def = FIELD_BATTLES[battleId];
-  const xpLine = `Each hero still standing gains ${def.xpEach} XP.`;
+  const xpLine = `Each hero gains ${def.xpEach} XP, fallen heroes too.`;
   if (b instanceof DuelBattle) return [...duelResultLines(b, won), ...(won ? [xpLine] : [])];
   return won
     ? [xpLine, `The party finds ${def.gold} gp ${def.foundWhere ?? 'on the riverbank'}.`]

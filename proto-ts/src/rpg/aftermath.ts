@@ -6,7 +6,8 @@
  *
  * Order (kept from the old endBattle, because story dice use the run's roll counter in this order):
  *  1. release the held battle, copy hit points and used items back
- *  2. on a win: count the victory, give XP to each hero still standing (decision D-018)
+ *  2. on a win: count the victory, give XP to every hero in the party, fallen ones too (decision D-180;
+ *     it replaces D-018). On a loss nobody gets XP.
  *  3. downed heroes wake with 1 hit point (decision D-014)
  *  4. the battle's story events (battle_won or battle_lost)
  *  5. on a win: the battle's gold, the field trigger's on_win effects, the level-up line
@@ -46,7 +47,7 @@ export function battleAftermath(state: GameState, story: Story, world: World | n
     applyBattleResult(st.party, battle.units);
     if (won) {
       st.victories[battleId] = (st.victories[battleId] ?? 0) + 1;
-      for (const m of st.party.members) if (m.hp > 0) m.xp += def.xpEach;
+      for (const m of st.party.members) m.xp += def.xpEach;
     }
     for (const m of st.party.members) m.hp = Math.max(1, m.hp);
     for (const e of storyEventsFor(battleId, won)) fire(story, st.story, e.map, e.on, () => s.d20());

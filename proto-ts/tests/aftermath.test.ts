@@ -50,7 +50,7 @@ function ford(st: GameState): Battle {
 }
 
 describe('battle aftermath: the ford', () => {
-  it('given a win with one hero down, then XP goes only to heroes standing, and the downed hero wakes at 1 HP', () => {
+  it('given a win with one hero down, then the fallen hero gets the same XP as the heroes standing, and wakes at 1 HP', () => {
     const st = game();
     const before = st.party.members.map((m) => m.xp);
     const b = ford(st);
@@ -63,8 +63,8 @@ describe('battle aftermath: the ford', () => {
     finish(b, true);
     const r = battleAftermath(st, story, world, 'gravewatch_ford', b.outcome(), b);
     const xp = r.state.party.members.map((m) => m.xp);
-    expect(xp[0]).toBe(before[0]);
-    for (let i = 1; i < xp.length; i++) expect(xp[i]).toBe(before[i] + FORD.xpEach);
+    for (let i = 0; i < xp.length; i++) expect(xp[i]).toBe(before[i] + FORD.xpEach);
+    expect(xp[0] - before[0]).toBe(xp[1] - before[1]);
     expect(r.state.party.members[0].hp).toBe(1);
     expect(r.state.party.members[1].hp).toBe(4);
     expect(r.won).toBe(true);
@@ -84,7 +84,7 @@ describe('battle aftermath: the ford', () => {
     expect('pendingBattle' in r.state).toBe(false);
     expect(r.state.log.at(-1)).toBe(`Gravewatch Ford: victory in round ${b.round}.`);
     expect(r.headline).toBe('Gravewatch Ford is clear.');
-    expect(r.lines).toContain(`Each hero still standing gains ${FORD.xpEach} XP.`);
+    expect(r.lines).toContain(`Each hero gains ${FORD.xpEach} XP, fallen heroes too.`);
     expect(r.lines).toContain(`The party finds ${FORD.gold} gp on the riverbank.`);
     // Pure: the state passed in is untouched.
     expect(st).toEqual(copy);
@@ -122,14 +122,26 @@ describe('battle aftermath: the ford', () => {
     expect(r.state.log.at(-1)).toBe(`Gravewatch Ford: defeat in round ${b.round}.`);
   });
 
-  it('a hero left at camp with 0 HP gets no XP but wakes at 1 HP', () => {
+  it('given a loss with one hero down, then nobody gets XP, fallen or standing', () => {
+    const st = game();
+    const b = ford(st);
+    const down = b.unit(unitIds(st)[0]);
+    down.hp = -2;
+    down.down = true;
+    finish(b, false);
+    const r = battleAftermath(st, story, world, 'gravewatch_ford', 'monsters', b);
+    expect(r.state.party.members.map((m) => m.xp)).toEqual(st.party.members.map((m) => m.xp));
+    expect(r.lines.some((l) => /XP/.test(l))).toBe(false);
+  });
+
+  it('a hero left at camp with 0 HP still gets the XP when the party wins, and wakes at 1 HP', () => {
     const st = game();
     st.party.members[2].hp = 0;
     const b = ford(st);
     expect(b.units.some((u) => u.id === unitIds(st)[2])).toBe(false);
     finish(b, true);
     const r = battleAftermath(st, story, world, 'gravewatch_ford', 'haterades', b);
-    expect(r.state.party.members[2].xp).toBe(st.party.members[2].xp);
+    expect(r.state.party.members[2].xp).toBe(st.party.members[2].xp + FORD.xpEach);
     expect(r.state.party.members[2].hp).toBe(1);
   });
 });
@@ -145,9 +157,11 @@ describe('battle aftermath: level-up line', () => {
     down.down = true;
     finish(b, true);
     const r = battleAftermath(st, story, world, 'gravewatch_ford', 'haterades', b);
+    // The fallen hero gets the XP too (D-180), so both are named.
     const first = st.party.members[0].name.split(' ')[0];
-    expect(r.levelUp).toEqual([st.party.members[0].name]);
-    expect(r.lines.at(-1)).toBe(`Ready to level up: ${first}. Open the menu, then Party.`);
+    const second = st.party.members[1].name.split(' ')[0];
+    expect(r.levelUp).toEqual([st.party.members[0].name, st.party.members[1].name]);
+    expect(r.lines.at(-1)).toBe(`Ready to level up: ${first}, ${second}. Open the menu, then Party.`);
   });
 
   it('given a defeat, then no level-up line even when a hero already has the XP', () => {
@@ -164,7 +178,7 @@ describe('battle aftermath: level-up line', () => {
 describe('battle aftermath: the duel', () => {
   const duel = (st: GameState): Battle => startFieldBattle('market_duel', st.party, 'normal', 3);
 
-  it('given a duel win with a 100 gp wager, then the story pays the wager once, sets the result, and every standing hero gets the duel XP', () => {
+  it('given a duel win with a 100 gp wager, then the story pays the wager once, sets the result, and every hero gets the duel XP', () => {
     const st = game(customParty(), 'market_duel');
     st.story.flags.duel_wager = 100;
     const b = duel(st);
@@ -177,7 +191,7 @@ describe('battle aftermath: the duel', () => {
     expect(r.state.party.members.map((m) => m.xp)).toEqual(st.party.members.map((m) => m.xp + DUEL.xpEach));
     expect(r.state.victories).toEqual({ market_duel: 1 });
     expect(r.headline).toBe('You win the duel.');
-    expect(r.lines).toContain(`Each hero still standing gains ${DUEL.xpEach} XP.`);
+    expect(r.lines).toContain(`Each hero gains ${DUEL.xpEach} XP, fallen heroes too.`);
     expect(r.lines.some((l) => l.includes('yields') || l.includes('falls'))).toBe(true);
     expect(r.state.pendingBattle).toBeUndefined();
   });

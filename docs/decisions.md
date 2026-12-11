@@ -189,6 +189,7 @@ Each builder logged its own choices. They are copied here with IDs so they can b
 | D-177 | 2026-12-11 | walk: battle seed, command list and log saved per battle per size | lets two runs be compared line by line; 3 full runs gave identical logs on phone and desktop | none | `proto-ts/scripts/browser-walk.mjs` (walk) |
 | D-178 | 2026-12-11 | New rule test: the Concentration DC is 10 + damage + spell level, checked at spell level 0 and 4 from the battle log; it fails when the spell level is left out (checked by hand) | PR 41 check: the only surviving mutation dropped the spell level | Change magic missile to a higher-level spell | `proto-ts/tests/rules.test.ts` |
 | D-179 | 2026-12-11 | Fallen heroes still get no XP for that fight; the owner decides later | Coordinator note 05:36 UTC | Give XP to the whole party | - |
+| D-180 | 2026-12-11 | When the party wins a fight, every hero gets the full XP, fallen heroes and heroes left at camp too. On a loss nobody gets XP. The result line reads "Each hero gains N XP, fallen heroes too." Replaces D-018, D-154 and D-179. | The owner's answer to Q-7: "They should get xp if party survives". A fallen hero no longer falls behind the others. | Only heroes who took part in the fight (would leave a camp hero behind) | `proto-ts/src/rpg/aftermath.ts`, `proto-ts/src/rpg/battles.ts`, `proto-ts/tests/aftermath.test.ts` |
 
 ## Open questions for the owner
 
@@ -201,4 +202,4 @@ Each builder logged its own choices. They are copied here with IDs so they can b
 | Q-4 | Should the player be able to save over the autosave slot by hand? | No, it is read-only in the save window. |
 | Q-5 | The honor duel: the party's lead against Theodogre alone (the story map also lists Haterades on his side). Should it be a full team fight? | One on one, 0 hp means yield, Saldana stops it after round 6. |
 | Q-6 | Should downed heroes be lost for good (Fire Emblem style), as a setting? | No: downed heroes wake with 1 hit point after the battle. |
-| Q-7 | Should a hero who falls in a fight still get XP for it? Today a fallen hero gets none, and has no way to catch up. | No XP for fallen heroes. |
+| Q-7 | Should a hero who falls in a fight still get XP for it? | Answered by the owner: yes, when the party wins (D-180). |
