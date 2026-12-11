@@ -1,0 +1,49 @@
+# Dialogue tree. See the note at the top of veras.yaml.
+# Wren Fallow, a hunter at the Owl Roost (D-239). Her hint points at the mossy way up (owl_ledge, Alertness).
+id: wren
+npc: wren
+nodes:
+  - id: slain
+    root: true
+    when: { flag: owl_hen, is: slain }
+    lines:
+      - "Crows on the cliff now. I watched that hen for three summers."
+      - "I know the guild wanted the egg. I hoped it would cost less."
+    options:
+      - { text: "We are sorry.", standing: 1, end: true }
+      - { text: "Goodbye.", end: true }
+
+  - id: egg_gone
+    root: true
+    when: { flag: owl_egg, not: none }
+    lines:
+      - "The hen is calling for her egg. She will lay again in spring."
+      - { text: "And you did it without blood. Good hunting.", when: { flag: owl_hen, not: slain } }
+    options:
+      - { text: "Goodbye, Wren.", end: true }
+
+  - id: first
+    root: true
+    when: { memory: met, is: 0 }
+    lines:
+      - "Quiet, please. She is asleep up there, and her ears are better than mine."
+      - "I hunt rabbits under this cliff. I do not hunt her."
+    options:
+      - { text: "Any advice for the climb?", goto: advice }
+      - { text: "We will be quiet.", standing: 1, end: true }
+
+  - id: hello
+    root: true
+    lines:
+      - "Still here? Keep your voice down."
+    options:
+      - { text: "Any advice for the climb?", goto: advice }
+      - { text: "Goodbye.", end: true }
+
+  - id: advice
+    lines:
+      - "The cut steps creak. Everyone who climbs them wakes her."
+      - "Look at the ledge before you climb. Sharp eyes find a quieter way up."
+      - "Or bring her a meal she wants more than her egg. Hesper sells mutton in the market."
+    options:
+      - { text: "Thank you, Wren.", standing: 1, end: true }

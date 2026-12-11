@@ -69,6 +69,18 @@ npcs:
     home: eldoria_market
     bio: "The guild's beast-keeper. Straw in her hair, feathers on her coat. She raises the animals the guild uses as scouts."
     codex: person.hesper
+  - id: edda
+    name: Edda Thorne
+    look: { color: "#8a7f6a", shape: square }
+    home: gravewatch_approach
+    bio: "The gravedigger at Gravewatch Ford. She keeps the graves by the river and counts the ones that open."
+    codex: person.edda
+  - id: wren
+    name: Wren Fallow
+    look: { color: "#a0703a", shape: hex }
+    home: owl_roost
+    bio: "A hunter who camps under the owl cliff and watches the hen through the trees."
+    codex: person.wren
   - id: owl_nest
     name: "Owl nest"
     look: { color: "#8a6a3a", shape: hex }

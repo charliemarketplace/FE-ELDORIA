@@ -27,6 +27,7 @@ exits:
   - { id: guild_road, x: 0, y: 8, to: eldoria_market, spawn: from_south_gate }
 npcs:
   - { id: oswin, npc: oswin, x: 12, y: 4, facing: left }
+  - { id: edda, npc: edda, x: 11, y: 8, facing: left }
   - { id: veras, npc: veras, x: 5, y: 5, facing: right, when: { flag: ford_cleared, is: true } }
   # Across the bridge, once the ford is clear: the crypt with the mummy (story choice crypt_door).
   - { id: crypt_door, npc: crypt_door, x: 7, y: 0, facing: down, when: { flag: ford_cleared, is: true } }

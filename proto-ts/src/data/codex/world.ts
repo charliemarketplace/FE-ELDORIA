@@ -184,6 +184,28 @@ export const PEOPLE_ENTRIES: CodexEntry[] = [
     keywords: ['Hesper', 'beast-keeper'],
     see: ['place.owl-roost', 'monster.giant-owl'],
   }),
+  person({
+    id: 'person.edda',
+    title: 'Edda Thorne',
+    summary: 'The gravedigger at Gravewatch Ford.',
+    body: [
+      'Edda keeps the graves by the river. While the ghouls walk she digs by day and sleeps with a shovel.',
+      'Talk to her before the ford fight, after it, and after the crypt.',
+    ],
+    keywords: ['Edda', 'gravedigger'],
+    see: ['place.gravewatch-ford', 'place.gravewatch-crypt'],
+  }),
+  person({
+    id: 'person.wren',
+    title: 'Wren Fallow',
+    summary: 'A hunter who camps under the owl cliff.',
+    body: [
+      'Wren hunts rabbits under the cliff and watches the giant owl hen through the trees. She does not hunt the owl.',
+      'She knows the cut steps wake the hen, and that sharp eyes can find a quieter way up.',
+    ],
+    keywords: ['Wren', 'hunter'],
+    see: ['place.owl-roost', 'monster.giant-owl', 'person.hesper'],
+  }),
 ];
 
 /** Places. They open when the party first goes there. */
