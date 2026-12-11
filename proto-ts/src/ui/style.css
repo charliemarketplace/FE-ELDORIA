@@ -32,3 +32,8 @@ button.danger { border-color: var(--bad); }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 /* On the field and in battle the bottom of the screen holds the controls, so tutorial hints sit at the top. */
 #ui[data-mode="field"] .tut-hint, #ui[data-mode="battle"] .tut-hint { top: max(10px, env(safe-area-inset-top)); bottom: auto; }
+
+/* Wide desktop battle: the HUD is a panel on the right (about 30% of the width), so the hint sits over the map. */
+@media (min-aspect-ratio: 6/5) and (min-height: 600px) {
+  #ui[data-mode="battle"] .tut-hint { left: 35%; width: min(560px, calc(70% - 16px)); }
+}
