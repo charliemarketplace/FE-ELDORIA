@@ -78,6 +78,17 @@ export interface Settings {
   highContrast: boolean;
   difficulty: 'story' | 'normal' | 'hard';
   tips: boolean;
+  /** How fast battle animations play: foe moves, hits and pauses between turns. */
+  battleSpeed: BattleSpeed;
+}
+
+export type BattleSpeed = 'normal' | 'fast' | 'instant';
+
+/** A battle animation's length at the chosen speed: fast is 35%, instant is 5%. */
+export function animMs(ms: number, speed: BattleSpeed): number {
+  if (speed === 'fast') return Math.round(ms * 0.35);
+  if (speed === 'instant') return Math.round(ms * 0.05);
+  return ms;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -90,6 +101,7 @@ export const DEFAULT_SETTINGS: Settings = {
   highContrast: false,
   difficulty: 'normal',
   tips: true,
+  battleSpeed: 'normal',
 };
 
 export type Facing = 'up' | 'down' | 'left' | 'right';

@@ -10,6 +10,12 @@ import { h, openWindow, type Host } from './dom';
 
 export const TEXT_SIZES = [1, 1.25, 1.5] as const;
 
+export const BATTLE_SPEED_TEXT: Record<Settings['battleSpeed'], string> = {
+  normal: 'Foes move and strike at the usual pace.',
+  fast: 'Foe turns and hits play about three times faster.',
+  instant: 'Foe turns play almost at once. The log still lists every roll.',
+};
+
 export const DIFFICULTY_TEXT: Record<Settings['difficulty'], string> = {
   story: 'Foes have fewer hit points and hit less often, so you can enjoy the story.',
   normal: 'The rules as written: monsters use their full stat blocks.',
@@ -128,6 +134,11 @@ export function openSettings(host: Host, session: Session | null, opts: Settings
         { value: 'dual', label: 'Dual' },
         { value: 'single', label: 'Single' },
       ], cur.screen === 'dual' ? 'Map and info panel side by side (or stacked on a phone).' : 'Map only; info opens in a pop-up.'),
+      segmented('battleSpeed', 'Battle speed', [
+        { value: 'normal', label: 'Normal' },
+        { value: 'fast', label: 'Fast' },
+        { value: 'instant', label: 'Instant' },
+      ], BATTLE_SPEED_TEXT[cur.battleSpeed]),
       toggle('confirmMoves', 'Confirm moves', 'Tap a square once to preview the path, again to move.'),
       toggle('avoidAoO', 'Avoid attacks of opportunity', 'Moves always warn you about attacks of opportunity; this only makes the path go around threatened squares when it can.'),
       toggle('tips', 'Tips', 'Short tips that show once each, the first time something new happens.'),

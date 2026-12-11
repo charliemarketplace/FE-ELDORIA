@@ -408,6 +408,7 @@ export function normalizeSettings(raw: unknown): Settings {
   pick('highContrast', bool);
   pick('difficulty', oneOf('story', 'normal', 'hard'));
   pick('tips', bool);
+  pick('battleSpeed', oneOf('normal', 'fast', 'instant'));
   return out;
 }
 

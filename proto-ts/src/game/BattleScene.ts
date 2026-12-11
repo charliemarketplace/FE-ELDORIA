@@ -7,6 +7,7 @@ import { HATERADE_GREEN, makeHeroTexture, makeTerrainTextures, makeUnitTexture }
 import { clampScroll as clampAxis, COMMANDS, deskHud, flagSquares, frameUnits, phoneHud, type PhoneHud } from './battleUx';
 import { Layout, MAP_H, MAP_W, TILE } from './layout';
 import { FIGHTS, FightId, newBattle, nextFight } from '../scenario';
+import { animMs, type BattleSpeed } from '../rpg/types';
 
 export { layoutFor } from './layout';
 export type { Layout };
@@ -60,6 +61,8 @@ export interface BattleHooks {
   event?(name: string): void;
   /** The fight ended. Called once, a moment after the outcome shows. */
   end?(outcome: Outcome, battle: Battle): void;
+  /** The Battle speed setting, read each time so a change in Settings counts at once. Default normal. */
+  speed?(): BattleSpeed;
 }
 
 /** What the scene starts (and restarts) with. Only battle and layout are needed; the rest has defaults. */
@@ -672,7 +675,7 @@ export class BattleScene extends Phaser.Scene {
     if (out && !this.ended) {
       this.ended = true;
       this.emit(out === 'haterades' ? 'battle:won' : 'battle:lost');
-      if (this.hooks.end) this.time.delayedCall(1400, () => this.hooks.end?.(out, b));
+      if (this.hooks.end) this.time.delayedCall(this.ms(1400), () => this.hooks.end?.(out, b));
     }
     const shown = this.plan?.kind === 'attack' ? b.unit(this.plan.target) : u;
     this.ui.name.setText(shown.name).setColor(shown.side === 'haterades' ? C.good : C.bad);
@@ -1343,12 +1346,18 @@ export class BattleScene extends Phaser.Scene {
     for (const u of this.battle.units) this.drawHp(u);
   }
 
+  /** An animation length at the Battle speed setting (D-225). */
+  private ms(n: number): number {
+    return animMs(n, this.hooks.speed?.() ?? 'normal');
+  }
+
   private wait(ms: number): Promise<void> {
-    return new Promise((r) => this.time.delayedCall(ms, r));
+    return new Promise((r) => this.time.delayedCall(this.ms(ms), r));
   }
 
   private tween(cfg: Phaser.Types.Tweens.TweenBuilderConfig): Promise<void> {
-    return new Promise((r) => this.tweens.add({ ...cfg, onComplete: () => r() }));
+    const duration = typeof cfg.duration === 'number' ? this.ms(cfg.duration) : cfg.duration;
+    return new Promise((r) => this.tweens.add({ ...cfg, duration, onComplete: () => r() }));
   }
 
   private async animStep(id: string, to: Pos): Promise<void> {

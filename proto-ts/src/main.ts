@@ -496,6 +496,7 @@ function boot(): void {
     const hooks: BattleHooks = {
       event: (name) => tut(name as TutorialEvent),
       end: (outcome, b) => endBattle(battleId, outcome, b),
+      speed: () => s.state.settings.battleSpeed,
     };
     const sideName = s.state.party.mode === 'haterades' ? 'The Haterades' : 'Your party';
     ui.classList.add('in-battle');

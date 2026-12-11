@@ -90,10 +90,20 @@ for (const sz of [{ name: 'phone', w: 390, h: 844, mobile: true, path: 'lure' },
       if ((await flag('owl_hen')) === 'slain') throw new Error('hen slain');
     });
   } else {
+    await step('Settings: set Battle speed to Fast', async () => {
+      await ev('window.__eldoria.menu()'); await tap('menu-settings'); await see('set-battleSpeed');
+      await tap('set-battleSpeed-fast'); await page.waitForTimeout(200); await shot('03b-speed');
+      const sp = await ev('window.__eldoria.session.state.settings.battleSpeed');
+      if (sp !== 'fast') throw new Error('battleSpeed ' + sp);
+      await closeWindows();
+    });
     await step('attack the hen and win', async () => {
       await ev('window.__eldoria.talk("owl_nest")'); await say('Attack the hen'); await page.waitForTimeout(1500);
       if ((await ev('window.__eldoria.mode')) !== 'battle') throw new Error('mode ' + (await ev('window.__eldoria.mode')));
       await shot('04-owl-battle');
+      // Battle speed Fast reaches the scene through the live hook: a 1000 ms animation plays in 350 ms.
+      const ms = await ev('window.__proto.scene.ms(1000)');
+      if (ms !== 350) throw new Error('battle speed not applied: ' + ms);
       // Tap the hen while she is out of reach: her danger area shows in pink, and the forecast says so.
       await page.waitForFunction(() => window.__proto && window.__proto.isIdle(), null, { timeout: 8000 });
       const henAt = await ev(`(() => { const b = window.__proto.battle; const h = b.units.find((u) => u.side === 'monsters'); return b.current().side === 'haterades' ? window.__proto.tileToClient(h.pos.x, h.pos.y) : null; })()`);
