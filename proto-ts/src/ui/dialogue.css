@@ -94,6 +94,8 @@
 /* Taps on the panel's line go through to the scene (it goes on); only the answers take a tap themselves. */
 .stage-panel, .stage-panel .dlg-box { pointer-events: none; }
 .stage-panel .dlg-options, .stage-panel.choosing .dlg-box { pointer-events: auto; }
+/* New answers ignore taps for a moment (stagedCutscene.ts, ARM_MS): a tap that hurried the line before lands behind them. */
+.stage-panel .dlg-options.arming { pointer-events: none; }
 /* A choice dims the field behind the panel, as a dialogue does. */
 .dlg.staged:has(.stage-panel.choosing) .stage-tap { background: radial-gradient(ellipse at center, rgba(8,9,18,.35), rgba(8,9,18,.72)); }
 .dlg.staged:has(.stage-panel.choosing) .stage-skip { display: none; }

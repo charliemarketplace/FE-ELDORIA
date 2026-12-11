@@ -20,6 +20,8 @@ export interface Stage {
 }
 
 const EMOTES = new Set(['!', '?', '...', '♪', '♥']);
+/** How long new answers ignore taps and clicks. */
+const ARM_MS = 350;
 
 /**
  * Plays a story cutscene on the field: the characters walk and turn, the camera pans, and each spoken line
@@ -40,6 +42,7 @@ export function openStagedCutscene(host: Host, session: Session, world: World, s
   let timer: ReturnType<typeof setTimeout> | null = null;
   let wake: (() => void) | null = null;
   let bubbleFor: string | null = null;
+  let armTimer: ReturnType<typeof setTimeout> | null = null;
 
   const caption = h('p.stage-caption', { 'data-testid': 'cutscene-text', 'aria-live': 'polite' });
   const bubbleName = h('span.stage-bubble-name');
@@ -175,6 +178,11 @@ export function openStagedCutscene(host: Host, session: Session, world: World, s
       choices.append(...c.buttons);
       panel.classList.add('shown', 'choosing');
       boxId(true);
+      // A tap meant to hurry the line before can arrive just as the answers appear under the finger.
+      // The answers ignore taps and clicks for a moment, so that tap never picks one. Number keys still pick.
+      choices.classList.add('arming');
+      if (armTimer) clearTimeout(armTimer);
+      armTimer = setTimeout(() => choices.classList.remove('arming'), ARM_MS);
       return true;
     }
     if ('move' in line) {
@@ -242,6 +250,7 @@ export function openStagedCutscene(host: Host, session: Session, world: World, s
     closed = true;
     cancelAnimationFrame(raf);
     if (timer) clearTimeout(timer);
+    if (armTimer) clearTimeout(armTimer);
     root.remove();
     document.removeEventListener('keydown', onKey, true);
     stage.stageEnd();
