@@ -291,6 +291,23 @@ export class Battle {
     return out;
   }
 
+  /**
+   * Danger area: every square foe `u` could hit in melee on its next turn after one move action (the overlay when
+   * the player taps a foe out of reach). Ranged attacks are left out. A prone foe stands up and attacks from its
+   * square; a stuck one cannot move.
+   */
+  dangerFrom(u: Unit): Set<string> {
+    const out = new Set<string>();
+    if (u.down || u.paralyzedRounds > 0 || !hasMelee(u)) return out;
+    const ends = u.stuck || u.prone || this.speedSquares(u) === 0
+      ? [u.pos]
+      : [...reachable(this.map, u.pos, this.speedSquares(u), this.moveRules(u)).values()].map((r) => r.path[r.path.length - 1]);
+    for (const from of ends) {
+      for (const p of neighbors(from)) if (this.map.inBounds(p) && this.map.passable(p) && !hasCover(this.map, from, p, this.solid, true)) out.add(key(p));
+    }
+    return out;
+  }
+
   /** avoid: keep the route that provokes the fewest attacks of opportunity; otherwise the shortest route (the player sees the warning and decides). */
   private moveRules(u: Unit, exemptStart = false, avoid = false) {
     return {

@@ -94,6 +94,16 @@ for (const sz of [{ name: 'phone', w: 390, h: 844, mobile: true, path: 'lure' },
       await ev('window.__eldoria.talk("owl_nest")'); await say('Attack the hen'); await page.waitForTimeout(1500);
       if ((await ev('window.__eldoria.mode')) !== 'battle') throw new Error('mode ' + (await ev('window.__eldoria.mode')));
       await shot('04-owl-battle');
+      // Tap the hen while she is out of reach: her danger area shows in pink, and the forecast says so.
+      await page.waitForFunction(() => window.__proto && window.__proto.isIdle(), null, { timeout: 8000 });
+      const henAt = await ev(`(() => { const b = window.__proto.battle; const h = b.units.find((u) => u.side === 'monsters'); return b.current().side === 'haterades' ? window.__proto.tileToClient(h.pos.x, h.pos.y) : null; })()`);
+      if (henAt) {
+        await page.mouse.click(henAt.x, henAt.y); await page.waitForTimeout(300);
+        const st = await ev(`(() => { const sc = window.__proto.scene; return { on: sc.dangerOf, text: sc.ui.warn.text + ' ' + sc.ui.fc.text }; })()`);
+        steps.push(`     danger: ${st.on ? 'shown' : 'none'} | ${st.text.replace(/\s+/g, ' ').trim().slice(0, 120)}`);
+        if (st.on && !/Pink squares/.test(st.text)) throw new Error('danger shown without its note');
+        await shot('04b-owl-danger');
+      }
       for (let t = 0; t < 8; t++) {
         const o = await ev('window.__eldoria.finishBattle()'); await see('battle-result');
         if (o === 'haterades') break;

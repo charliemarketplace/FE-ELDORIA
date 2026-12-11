@@ -105,6 +105,8 @@ export class BattleScene extends Phaser.Scene {
   private buttons: Record<string, Button> = {};
   private hoverText = '';
   private note = '';
+  /** The foe whose danger area is shaded (tapped while out of reach), or null. */
+  private dangerOf: string | null = null;
   private portrait!: Phaser.GameObjects.Image;
   private portraitFrame!: Phaser.GameObjects.Graphics;
   private drag: { x: number; y: number; sx: number; sy: number; moved: boolean } | null = null;
@@ -429,6 +431,17 @@ export class BattleScene extends Phaser.Scene {
       for (const p of b.map.squares()) {
         if (distanceFeet(u.pos, p) <= range && lineOfSight(b.map, u.pos, p, (q) => b.map.blocksSight(q))) this.square(g, p, 0xf4d35e, 0.12);
       }
+    }
+
+    // The tapped foe's danger area, over the move colors: pink squares it could hit after one move.
+    const dz = this.dangerOf ? b.units.find((x) => x.id === this.dangerOf) : undefined;
+    if (dz && !dz.down) {
+      for (const k of b.dangerFrom(dz)) {
+        const [x, y] = k.split(',').map(Number);
+        g.fillStyle(0xec4899, 0.5).fillRect(x * TILE + 1, y * TILE + 1, TILE - 2, TILE - 2);
+        g.lineStyle(2, 0xfbcfe8, 0.9).strokeRect(x * TILE + 4, y * TILE + 4, TILE - 8, TILE - 8);
+      }
+      g.lineStyle(3, 0xf9a8d4, 1).strokeRect(dz.pos.x * TILE + 2, dz.pos.y * TILE + 2, TILE - 4, TILE - 4);
     }
 
     if (b.canStandard(u) && (this.mode === 'move' || this.mode === 'step')) {
@@ -975,9 +988,13 @@ export class BattleScene extends Phaser.Scene {
       this.emit('battle:previewed');
       if ('provokers' in next && next.provokers.length) this.emit('battle:aoo-warned');
     }
-    if (!next) {
-      const there = this.battle.unitAt(t);
-      if (there && there.side !== u.side) this.note = `${there.short} is out of reach with ${this.selectedAttack(u).name}`;
+    const there = next ? null : this.battle.unitAt(t);
+    const foe = there && there.side !== u.side && !there.down ? there : null;
+    // A tap on a foe out of reach shades where it can strike next turn; a second tap, or a tap elsewhere, clears it.
+    this.dangerOf = foe && this.dangerOf !== foe.id ? foe.id : null;
+    if (foe) {
+      this.note = `${foe.short} is out of reach with ${this.selectedAttack(u).name}.`;
+      if (this.dangerOf) this.note += ` Pink squares: where ${foe.short} can strike next turn.`;
     }
     this.drawOverlay();
     this.refreshHud();

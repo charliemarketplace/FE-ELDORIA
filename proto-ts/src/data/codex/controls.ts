@@ -35,8 +35,9 @@ export const CONTROL_ENTRIES: CodexEntry[] = [
       'Blue squares are in reach with one move action. Light blue squares need a double move, which uses your attack.',
       'A red edge marks a square a foe threatens. Orange flags on a preview mark the squares where the move provokes an attack of opportunity.',
       'Red tokens are foes. Tap one to see the forecast.',
+      'Tap a foe you cannot reach, and pink squares show where it can strike on its next turn: one move, then a melee attack. Tap it again to hide them.',
     ],
-    keywords: ['colors', 'colours', 'overlay', 'highlights'],
+    keywords: ['colors', 'colours', 'overlay', 'highlights', 'danger', 'enemy range'],
     see: ['rule.threatened', 'action.double-move', 'rule.aoo'],
   }),
   control({
