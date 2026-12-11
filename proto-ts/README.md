@@ -1,6 +1,6 @@
 # FE-ELDORIA: TypeScript + Phaser prototype
 
-One map (Gravewatch Ford), seven level-3 Haterades from the Eldoria D&D campaign, and a D&D 3.5e d20 fight against ghouls and giant fire beetles. It runs in a desktop or phone browser with mouse or touch.
+One map (Gravewatch Ford), seven level-3 Haterades from the Eldoria D&D campaign, and two D&D 3.5e d20 fights: ghouls and giant fire beetles at the ford, then the mummy in the graveyard. It runs in a desktop or phone browser with mouse or touch.
 
 This folder is separate from the Python game. Nothing here changes the live build.
 
@@ -9,7 +9,7 @@ This folder is separate from the Python game. Nothing here changes the live buil
 ```
 cd proto-ts
 npm install
-npm run dev        # http://localhost:5173, add ?seed=123 for another fight
+npm run dev        # http://localhost:5173, add ?seed=123 for another fight, ?fight=mummy for the second fight
 npm test           # rules tests, under 1 second
 npm run build      # static site in dist/
 ```
@@ -26,6 +26,8 @@ npm run build      # static site in dist/
 - Undo takes back moves until a die is rolled. Auto turn lets the AI play the current Haterade.
 - Zoom: pinch or drag on a phone, mouse wheel or the + and - buttons on a desktop. On a phone the map zooms to the move range at the start of each turn. A phone held sideways gets the map on the left and the controls on the right.
 - Warnings about attacks of opportunity show right under the action title, and Confirm reads "Confirm: provokes".
+- When a fight ends, the End turn button becomes "Next fight" (after a won ghoul fight) or "Play again" (a new seed).
+- The mummy: weapons lose 5 damage a hit to its DR 5/-, but Magic Missile does not. Fire does half again as much damage, so Pell's flasks count. Each Haterade who sees it makes one Will save (DC 16) or is paralyzed with fear for 1d4 rounds. It stays in the graveyard until someone comes within 4 squares or hurts it.
 
 ## Rules in the core (src/rules, no rendering)
 
@@ -47,8 +49,10 @@ npm run build      # static site in dist/
 | Cover (corner method), soft cover from creatures | Combat: cover |
 | Prone, entangled, helpless; doors; smashing objects (hardness) | Conditions, breaking objects |
 | Grease, Web, Magic Missile, alchemist's fire | Spells, special items |
+| Damage reduction x/- (weapons only; can stop all damage), vulnerability to fire (+50%) | Special abilities |
+| Mummy despair: Will DC 16 on sight or paralyzed 1d4 rounds, once per mummy | Mummy |
 
-Stats: `src/data/haterades-l3.json` comes from `roll20/npcs/build.py` in dnd-eldoria-story (branch claude/keen-davinci-ty3lim, batch `haterades_l3.py`). Ghoul and giant fire beetle stats come from that repo's `npcs/enemies/` files.
+Stats: `src/data/haterades-l3.json` comes from `roll20/npcs/build.py` in dnd-eldoria-story (branch claude/keen-davinci-ty3lim, batch `haterades_l3.py`). Ghoul, giant fire beetle and mummy stats come from that repo's `npcs/enemies/` files. Mummy rot is left out: its incubation is 1 minute, longer than a fight.
 
 ## Tests
 
@@ -56,9 +60,12 @@ Stats: `src/data/haterades-l3.json` comes from `roll20/npcs/build.py` in dnd-eld
 - `tests/rules.test.ts`: dice, movement costs, line of sight, crits, sneak attack, concealment, paralysis, range.
 - `tests/layout.test.ts`: desktop, portrait and landscape layouts; squares at least 44 px on a phone at the start of a turn.
 - `tests/house-rules.test.ts`: one test for each house rule in `src/rules/houseRules.ts`.
+- `tests/mummy.test.ts`: DR, fire vulnerability, despair (and a wall blocking it), the mummy's guard AI, the AI's flask throw, the fight order, and a balance band over 20 seeded mummy fights.
 - `tests/golden.test.ts`: seed 20261211 plays a full AI-vs-AI fight and must end in the recorded state hash.
 
-`npx vite-node scripts/simulate.ts [seed]` prints a full fight log and win counts over 500 seeds.
+`npx vite-node scripts/simulate.ts [seed] [ghouls|mummy]` prints a full fight log. `npx vite-node scripts/balance.ts [seeds]` prints win counts and Haterades down for each fight.
+
+Balance over 500 seeds, both sides on the AI: the ghoul fight is a warm-up (497 wins, 0.5 Haterades down on average). The mummy fight is the hard one (389 wins, 111 losses, about 4 Haterades down).
 
 ## Screenshots
 

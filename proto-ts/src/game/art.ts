@@ -148,6 +148,13 @@ export function makeUnitTexture(scene: Phaser.Scene, key: string, side: 'haterad
     g.fillStyle(0xf4e04d).fillCircle(c - 7, c - 5, 3).fillCircle(c + 7, c - 5, 3);
     g.lineStyle(2, 0x3b2f4f).lineBetween(c - 8, c + 8, c + 8, c + 8);
     for (let x = -6; x <= 6; x += 4) g.lineBetween(c + x, c + 6, c + x, c + 10);
+  } else if (race === 'Mummy') {
+    // linen wrappings, with two dark eye slits
+    g.fillStyle(0xd8cfae).fillCircle(c, c, r);
+    g.lineStyle(3, 0x5b5137).strokeCircle(c, c, r - 1);
+    g.lineStyle(2, 0x9c916f);
+    for (const y of [-10, -3, 4, 11]) g.lineBetween(c - 15, c + y - 2, c + 15, c + y + 2);
+    g.fillStyle(0x1b1408).fillRect(c - 10, c - 6, 7, 3).fillRect(c + 3, c - 6, 7, 3);
   } else {
     g.fillStyle(0xb5381f).fillEllipse(c, c + 2, 34, 30);
     g.lineStyle(2, 0x5a1a0e).lineBetween(c, c - 12, c, c + 16).strokeEllipse(c, c + 2, 34, 30);

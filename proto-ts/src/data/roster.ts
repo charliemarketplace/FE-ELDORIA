@@ -48,6 +48,7 @@ export const GHOUL: Omit<UnitDef, 'id' | 'name' | 'short'> = {
   speedFt: 30,
   fort: 0,
   ref: 2,
+  will: 5,
   feats: ['Multiattack'],
   attacks: [{ name: 'Bite', bonus: 2, dice: parseDice('1d6'), dmgMod: 1, crit: parseCrit('x2'), mode: 'melee', paralysis }],
   fullAttack: [
@@ -73,8 +74,39 @@ export const FIRE_BEETLE: Omit<UnitDef, 'id' | 'name' | 'short'> = {
   speedFt: 30,
   fort: 3,
   ref: 0,
+  will: 0,
   feats: [],
   attacks: [{ name: 'Bite', bonus: 1, dice: parseDice('2d4'), dmgMod: 0, crit: parseCrit('x2'), mode: 'melee' }],
+};
+
+/**
+ * SRD Mummy (d20srd.org monsters/mummy.htm), as in dnd-eldoria-story npcs/enemies/mummy.md. CR 5.
+ * Mummy rot is left out: its incubation is 1 minute, longer than a battle here.
+ */
+export const MUMMY: Omit<UnitDef, 'id' | 'name' | 'short'> = {
+  side: 'monsters',
+  type: 'undead',
+  race: 'Mummy',
+  label: 'Mummy, CR 5',
+  art: 'mummy',
+  hp: 55,
+  ac: 20,
+  touchAc: 10,
+  flatFootedAc: 20,
+  dexMod: 0,
+  strMod: 7,
+  init: 0,
+  speedFt: 20,
+  fort: 4,
+  ref: 2,
+  will: 8,
+  feats: ['Alertness', 'Great Fortitude', 'Toughness'],
+  damageReduction: 5,
+  vulnerableToFire: true,
+  despair: { dc: 16, duration: parseDice('1d4') },
+  // mummy.md: "Walks slowly (20 ft.), so it guards its chamber rather than chasing."
+  guardsWithin: 4,
+  attacks: [{ name: 'Slam', bonus: 11, dice: parseDice('1d6'), dmgMod: 10, crit: parseCrit('x2'), mode: 'melee' }],
 };
 
 export const monster = (base: typeof GHOUL, id: string, name: string, short: string): UnitDef => ({ ...base, id, name, short });
@@ -95,4 +127,10 @@ export const SCENARIO_UNITS: Array<{ def: UnitDef; pos: { x: number; y: number }
   { def: monster(FIRE_BEETLE, 'beetle1', 'Giant Fire Beetle', 'B1'), pos: { x: 10, y: 4 } },
   { def: monster(FIRE_BEETLE, 'beetle2', 'Giant Fire Beetle', 'B2'), pos: { x: 10, y: 7 } },
   { def: monster(FIRE_BEETLE, 'beetle3', 'Giant Fire Beetle', 'B3'), pos: { x: 11, y: 8 } },
+];
+
+/** Second fight at Gravewatch Ford: the mummy in the graveyard wakes. Same heroes, fresh. */
+export const MUMMY_UNITS: Array<{ def: UnitDef; pos: { x: number; y: number } }> = [
+  ...SCENARIO_UNITS.filter((u) => u.def.side === 'haterades'),
+  { def: monster(MUMMY, 'mummy', 'Mummy', 'M'), pos: { x: 14, y: 2 } },
 ];

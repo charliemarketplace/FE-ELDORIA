@@ -5,6 +5,7 @@ import { distanceFeet, key, lineOfSight, Pos, Reach, samePos } from '../rules/gr
 import { Attack, SpellId, Unit } from '../rules/units';
 import { HATERADE_GREEN, makeTerrainTextures, makeUnitTexture } from './art';
 import { Layout, MAP_H, MAP_W, PHONE_MIN_ZOOM, TILE } from './layout';
+import { FIGHTS, FightId, newBattle, nextFight } from '../scenario';
 
 export { layoutFor } from './layout';
 
@@ -50,6 +51,7 @@ interface Button {
 
 export class BattleScene extends Phaser.Scene {
   battle!: Battle;
+  fight: FightId = 'ghouls';
   private L!: Layout;
   private tokens = new Map<string, Token>();
   private tiles = new Map<string, Phaser.GameObjects.Image>();
@@ -83,8 +85,9 @@ export class BattleScene extends Phaser.Scene {
     super('battle');
   }
 
-  init(data: { battle: Battle; layout: Layout }): void {
+  init(data: { battle: Battle; layout: Layout; fight?: FightId }): void {
     this.battle = data.battle;
+    this.fight = data.fight ?? 'ghouls';
     this.L = data.layout;
     // The scene restarts when the phone turns: start from clean state.
     this.tokens = new Map();
@@ -547,6 +550,9 @@ export class BattleScene extends Phaser.Scene {
     if (shown.stuck) st.push('Stuck in web');
     else if (shown.entangled) st.push('Entangled');
     if (shown.burning) st.push('Burning');
+    if (shown.damageReduction) st.push(`DR ${shown.damageReduction}/-`);
+    if (shown.vulnerableToFire) st.push('Fire hurts it more');
+    if (shown.despair) st.push(`Despair: Will DC ${shown.despair.dc}`);
     this.ui.status.setText(st.join(' · '));
     const por = shown.art && this.textures.exists(`por-${shown.art}`) ? `por-${shown.art}` : `u-${shown.side}-${shown.race}`;
     this.portrait.setTexture(por).setDisplaySize(pSize, pSize);
@@ -576,7 +582,9 @@ export class BattleScene extends Phaser.Scene {
     this.setButton('avoid', !!hero, `Avoid AoO: ${this.avoid ? 'on' : 'off'}`, this.avoid);
     this.setButton('undo', !!hero && b.canUndo());
     this.setButton('confirm', !!hero && !!this.plan, hero && this.planProvokes(hero) ? 'Confirm: provokes' : 'Confirm', !!this.plan);
-    this.setButton('end', !!hero);
+    const over = !!b.outcome();
+    const next = over ? nextFight(this.fight, b.outcome()) : this.fight;
+    this.setButton('end', !!hero || over, over ? (next === this.fight ? 'Play again' : 'Next fight') : 'End turn', over);
     this.setButton('auto', !!hero && !b.canUndo());
     for (const z of ['zoomOut', 'zoomIn', 'zoomFit']) this.setButton(z, true);
     const n = (this.ui.log.getData('lines') as number) ?? 4;
@@ -604,7 +612,12 @@ export class BattleScene extends Phaser.Scene {
     const names = (ids: string[]) => ids.map((id) => b.unit(id).short).join(', ');
     const pl = this.plan;
     if (!u) {
-      title = b.outcome() ? 'Battle over. Reload for a new seed.' : 'Enemy turn';
+      const out = b.outcome();
+      if (!out) title = 'Enemy turn';
+      else {
+        title = `${FIGHTS[this.fight].name}: ${out === 'haterades' ? 'the Haterades win' : 'the Haterades fall'}`;
+        lines.push(nextFight(this.fight, out) === this.fight ? 'Tap Play again for a new seed.' : `Next: ${FIGHTS[nextFight(this.fight, out)].name}. Tap the button to start it.`);
+      }
     } else if (pl?.kind === 'attack') {
       const t = b.unit(pl.target);
       const a = this.selectedAttack(u);
@@ -999,6 +1012,13 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private endPlayerTurn(): void {
+    const out = this.battle.outcome();
+    if (out) {
+      // After a battle the same button starts the next fight, or the same fight with a new seed.
+      const fight = nextFight(this.fight, out);
+      this.scene.restart({ battle: newBattle(this.battle.seed + 1, fight), layout: this.L, fight });
+      return;
+    }
     this.plan = null;
     this.note = '';
     this.mode = 'move';

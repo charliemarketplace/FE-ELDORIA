@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { GRAVEWATCH_FORD, MAPS } from '../src/data/maps';
 import { SCENARIO_UNITS } from '../src/data/roster';
+import { FIGHTS } from '../src/scenario';
 import { GridMap, key, neighbors, Pos } from '../src/rules/grid';
 import { TERRAIN } from '../src/rules/terrain';
 import { Battle } from '../src/rules/battle';
@@ -51,12 +52,14 @@ describe('Gravewatch Ford', () => {
     expect(() => new GridMap('short', ['...', '..'])).toThrow(/row 1/);
   });
 
-  it('starts every unit on its own passable square', () => {
-    const seen = new Set<string>();
-    for (const { def, pos } of SCENARIO_UNITS) {
-      expect(GRAVEWATCH_FORD.passable(pos), `${def.short} at ${key(pos)}`).toBe(true);
-      expect(seen.has(key(pos)), `${def.short} shares ${key(pos)}`).toBe(false);
-      seen.add(key(pos));
+  it('starts every unit of every fight on its own passable square', () => {
+    for (const [id, fight] of Object.entries(FIGHTS)) {
+      const seen = new Set<string>();
+      for (const { def, pos } of fight.units) {
+        expect(GRAVEWATCH_FORD.passable(pos), `${id}: ${def.short} at ${key(pos)}`).toBe(true);
+        expect(seen.has(key(pos)), `${id}: ${def.short} shares ${key(pos)}`).toBe(false);
+        seen.add(key(pos));
+      }
     }
   });
 

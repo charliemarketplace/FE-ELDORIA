@@ -1,9 +1,11 @@
 import Phaser from 'phaser';
 import { BattleScene, layoutFor } from './game/BattleScene';
-import { DEFAULT_SEED, newBattle } from './scenario';
+import { DEFAULT_SEED, isFight, newBattle } from './scenario';
 
 const params = new URLSearchParams(location.search);
 const seed = Number(params.get('seed') ?? DEFAULT_SEED);
+const fightParam = params.get('fight');
+const fight = isFight(fightParam) ? fightParam : 'ghouls';
 let layout = layoutFor(window.innerWidth, window.innerHeight);
 
 const game = new Phaser.Game({
@@ -16,7 +18,7 @@ const game = new Phaser.Game({
   input: { activePointers: 3 },
   render: { antialias: true },
 });
-game.scene.add('battle', BattleScene, true, { battle: newBattle(seed), layout });
+game.scene.add('battle', BattleScene, true, { battle: newBattle(seed, fight), layout, fight });
 
 // Turning a phone switches between the portrait and landscape layouts. The battle carries on.
 let pending = 0;
@@ -28,6 +30,6 @@ window.addEventListener('resize', () => {
     layout = next;
     const scene = game.scene.getScene('battle') as BattleScene;
     game.scale.setGameSize(layout.w, layout.h);
-    scene.scene.restart({ battle: scene.battle, layout });
+    scene.scene.restart({ battle: scene.battle, layout, fight: scene.fight });
   }, 250);
 });
