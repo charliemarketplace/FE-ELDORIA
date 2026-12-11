@@ -144,6 +144,12 @@ export interface GameState {
   playSeconds: number;
   /** Battles won, by map id. */
   victories: Record<string, number>;
+  /**
+   * The field battle this save was made just before (src/main.ts autosaves as a battle starts).
+   * Continue goes straight back into it, so choices made before it are never offered twice.
+   * Cleared when the battle ends. Absent in older saves.
+   */
+  pendingBattle?: string;
 }
 
 export const SAVE_VERSION = 1;

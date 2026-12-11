@@ -22,7 +22,7 @@ import { Session, newGameState } from './rpg/session';
 import type { GameState, Party, Settings } from './rpg/types';
 import { localStore, load, loadSettings, newest, save, storeSettings } from './rpg/save';
 import { applyBattleResult, canLevelUp, derive, partyUnitDefs } from './rpg/character';
-import { battleResultLines, FIELD_BATTLES, startFieldBattle, storyEventsFor } from './rpg/battles';
+import { battleResultLines, FIELD_BATTLES, holdBattle, openFieldBattle, pendingBattle, releaseBattle, storyEventsFor } from './rpg/battles';
 import { VERAS_STALL } from './rpg/shop';
 import { monsterEntryId, npcEntryId, placeEntryId } from './rpg/codex';
 import type { TutorialEvent } from './rpg/tutorial';
@@ -265,6 +265,16 @@ function boot(): void {
     s.unlock(placeEntryId(state.world.map));
     ui.replaceChildren();
     startField();
+    // A save made as a battle started goes straight back into that battle (the choices before it are already made).
+    const held = loaded ? pendingBattle(s.state) : null;
+    if (held) {
+      startBattle(held);
+      if (mode === 'battle') {
+        restoreHint(host, s, 'battle');
+        toast(host, `Welcome back. ${FIELD_BATTLES[held].title}.`);
+        return;
+      }
+    }
     if (loaded) {
       restoreHint(host, s);
       toast(host, `Welcome back. ${placeName(state.world.map)}.`);
@@ -443,17 +453,14 @@ function boot(): void {
       return;
     }
     // Save before the battle seed is drawn, so loading this save gives the same battle again.
+    // The save holds the battle id: Continue after a reload goes straight back into it (see begin).
+    holdBattle(s.state, battleId);
     autosave();
-    const before = s.state.story.mapActions.length;
     let battle: Battle;
     try {
-      s.update((st) => {
-        for (const e of storyEventsFor(battleId, 'start')) fire(s.story, st.story, e.map, e.on, () => s.d20());
-      });
-      battle = startFieldBattle(battleId, s.state.party, s.state.settings.difficulty, s.battleSeed(), {
-        mapActions: s.state.story.mapActions.slice(before),
-      });
+      battle = openFieldBattle(s, battleId);
     } catch (e) {
+      releaseBattle(s.state);
       openNote(host, def.title, `The party cannot fight now: ${(e as Error).message}.`, resumeSoon);
       return;
     }
@@ -489,6 +496,7 @@ function boot(): void {
     lastBattleLog = b.log.map((l) => `Round ${l.round}: ${l.text}`);
     const lines: string[] = [];
     s.update((st) => {
+      releaseBattle(st);
       applyBattleResult(st.party, b.units);
       if (won) {
         st.victories[battleId] = (st.victories[battleId] ?? 0) + 1;

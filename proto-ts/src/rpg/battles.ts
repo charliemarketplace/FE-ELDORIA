@@ -7,7 +7,9 @@ import { GRAVEWATCH_FORD } from '../data/maps';
 import { Battle, Setup } from '../rules/battle';
 import { DuelBattle, duelResultLines, duelSetup, startDuel } from './arenas';
 import { partyUnitDefs } from './character';
-import type { Party, Settings } from './types';
+import type { Session } from './session';
+import type { GameState, Party, Settings } from './types';
+import { fire } from '../story/engine';
 
 export interface FieldBattle {
   id: string;
@@ -96,4 +98,39 @@ export function battleResultLines(battleId: string, b: Battle, won: boolean): st
   return won
     ? [`Each hero gains ${def.xpEach} XP.`, `The party finds ${def.gold} gp on the riverbank.`]
     : ['The party pulls back across the river and wakes on the bank, hurt but alive.', 'Rest at a camp before you try again.'];
+}
+
+// ---- A battle held in the save ----
+// main.ts saves just before a battle starts. The save says which battle, so Continue after a reload goes straight
+// back into it with every choice already made (a story cutscene's duel terms, for example), instead of to the field,
+// where the same choice would be offered again and its effects would apply twice.
+
+/** Mark the battle that is about to start. Call before the autosave. */
+export function holdBattle(state: GameState, battleId: string): void {
+  state.pendingBattle = battleId;
+}
+
+/** The field battle a loaded save was made just before, or null. */
+export function pendingBattle(state: GameState): string | null {
+  const id = state.pendingBattle;
+  return typeof id === 'string' && FIELD_BATTLES[id] ? id : null;
+}
+
+/** The battle is over (or could not start): the next save goes to the field. */
+export function releaseBattle(state: GameState): void {
+  delete state.pendingBattle;
+}
+
+/**
+ * Fire a field battle's battle_start story events and build the battle, with a seed from the run.
+ * From the same saved state this gives the same battle, so a reload cannot reroll it. Throws when the party cannot fight.
+ */
+export function openFieldBattle(session: Session, battleId: string): Battle {
+  const before = session.state.story.mapActions.length;
+  session.update((st) => {
+    for (const e of storyEventsFor(battleId, 'start')) fire(session.story, st.story, e.map, e.on, () => session.d20());
+  });
+  return startFieldBattle(battleId, session.state.party, session.state.settings.difficulty, session.battleSeed(), {
+    mapActions: session.state.story.mapActions.slice(before),
+  });
 }

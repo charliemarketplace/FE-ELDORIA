@@ -300,6 +300,7 @@ export function repair(s: Record<string, unknown>): void {
     for (const k of ['cutscenes', 'offers', 'battles', 'mapActions', 'party']) if (!Array.isArray(story[k])) story[k] = [];
     if (!isObj(story.skills)) story.skills = {};
   }
+  if ('pendingBattle' in s && typeof s.pendingBattle !== 'string') delete s.pendingBattle;
   const t = s.tutorial;
   if (isObj(t)) {
     if (!Array.isArray(t.tipsShown)) t.tipsShown = [];
