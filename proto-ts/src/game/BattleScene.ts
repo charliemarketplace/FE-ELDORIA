@@ -5,7 +5,7 @@ import { distanceFeet, key, lineOfSight, Pos, Reach, samePos } from '../rules/gr
 import { Attack, SpellId, Unit } from '../rules/units';
 import { HATERADE_GREEN, makeHeroTexture, makeTerrainTextures, makeUnitTexture } from './art';
 import { clampScroll as clampAxis, COMMANDS, deskHud, flagSquares, frameUnits, phoneHud, type PhoneHud } from './battleUx';
-import { Layout, MAP_H, MAP_W, TILE } from './layout';
+import { Layout, TILE } from './layout';
 import { FIGHTS, FightId, newBattle, nextFight } from '../scenario';
 import { animMs, type BattleSpeed } from '../rpg/types';
 
@@ -184,12 +184,14 @@ export class BattleScene extends Phaser.Scene {
 
   create(): void {
     makeTerrainTextures(this);
+    this.publishMapRect();
     const b = this.battle;
     for (const p of b.map.squares()) {
       this.tiles.set(key(p), this.add.image(p.x * TILE + TILE / 2, p.y * TILE + TILE / 2, `t-${b.map.terrainId(p)}`));
     }
     const grid = this.add.graphics();
     grid.lineStyle(1, 0x000000, 0.12);
+    const MAP_W = this.mapW(), MAP_H = this.mapH();
     for (let x = 0; x <= MAP_W; x += TILE) grid.lineBetween(x, 0, x, MAP_H);
     for (let y = 0; y <= MAP_H; y += TILE) grid.lineBetween(0, y, MAP_W, y);
     this.fieldGfx = this.add.graphics().setDepth(2);
@@ -243,8 +245,27 @@ export class BattleScene extends Phaser.Scene {
 
   // ------------------------------------------------------------------ camera
 
+  /**
+   * A fast or flying foe on a small arena (the owl) can strike nearly every open square: pink on every square says
+   * nothing, so the overlay is left off and the note says so in words (D-238).
+   */
+  private dangerEverywhere(foe: Unit): boolean {
+    const open = [...this.battle.map.squares()].filter((p: Pos) => this.battle.map.passable(p)).length;
+    return open > 0 && this.battle.dangerFrom(foe).size >= open * 0.85;
+  }
+
+  /** The battle map's size in world px: arenas differ (the owl ledge is 10x8, most fields 16x12). */
+  private mapW(): number {
+    return this.battle.map.width * TILE;
+  }
+
+  private mapH(): number {
+    return this.battle.map.height * TILE;
+  }
+
+  /** Zoom that shows the whole map; a small arena is drawn bigger (up to 2.5x) and centered, not left in a corner. */
   private fitZoom(): number {
-    return Math.min(this.L.map.w / MAP_W, this.L.map.h / MAP_H);
+    return Math.min(2.5, this.L.map.w / this.mapW(), this.L.map.h / this.mapH());
   }
 
   /** Game-canvas point of a world point on the map camera (the camera zooms about its center). */
@@ -261,8 +282,8 @@ export class BattleScene extends Phaser.Scene {
   /** Keep the map in view: the visible edge never passes the map edge; a map smaller than the view stays centered. */
   private clampScroll(): void {
     const cam = this.cameras.main;
-    cam.scrollX = clampAxis(cam.scrollX, cam.zoom, cam.width, MAP_W);
-    cam.scrollY = clampAxis(cam.scrollY, cam.zoom, cam.height, MAP_H);
+    cam.scrollX = clampAxis(cam.scrollX, cam.zoom, cam.width, this.mapW());
+    cam.scrollY = clampAxis(cam.scrollY, cam.zoom, cam.height, this.mapH());
   }
 
   private inMap(p: { x: number; y: number }): boolean {
@@ -299,11 +320,11 @@ export class BattleScene extends Phaser.Scene {
     if (!this.L.phone && cam.zoom <= fit + 0.01) return;
     const foes = this.battle.foesOf(u).map((f) => f.pos);
     const f = frameUnits(u.pos, foes, { w: cam.width, h: cam.height }, {
-      tile: TILE, map: { w: MAP_W / TILE, h: MAP_H / TILE }, minZoom: fit, maxZoom: 2.5,
+      tile: TILE, map: { w: this.battle.map.width, h: this.battle.map.height }, minZoom: Math.min(fit, 2.5), maxZoom: 2.5,
       prefZoom: this.L.phone && turnStart ? this.tapZoom() : cam.zoom,
     });
-    const sx = clampAxis(f.cx - cam.width / 2, f.zoom, cam.width, MAP_W);
-    const sy = clampAxis(f.cy - cam.height / 2, f.zoom, cam.height, MAP_H);
+    const sx = clampAxis(f.cx - cam.width / 2, f.zoom, cam.width, this.mapW());
+    const sy = clampAxis(f.cy - cam.height / 2, f.zoom, cam.height, this.mapH());
     this.tweens.killTweensOf(cam);
     if (instant) {
       cam.setZoom(f.zoom).setScroll(sx, sy);
@@ -444,7 +465,7 @@ export class BattleScene extends Phaser.Scene {
 
     // The tapped foe's danger area, over the move colors: pink squares it could hit after one move.
     const dz = this.dangerOf ? b.units.find((x) => x.id === this.dangerOf) : undefined;
-    if (dz && !dz.down) {
+    if (dz && !dz.down && !this.dangerEverywhere(dz)) {
       for (const k of b.dangerFrom(dz)) {
         const [x, y] = k.split(',').map(Number);
         g.fillStyle(0xec4899, 0.5).fillRect(x * TILE + 1, y * TILE + 1, TILE - 2, TILE - 2);
@@ -586,7 +607,8 @@ export class BattleScene extends Phaser.Scene {
     this.button('zoomFit', zx - 26, zy, 48, zh, 'Fit', act.zoomFit);
     const logY = btnTop + rows * (bh + gap) + 2;
     this.ui.log = this.add.text(12, y0 + logY, '', { fontFamily: FONT, fontSize: '12px', color: C.dim, lineSpacing: 1, wordWrap: { width: HW - 24 } });
-    this.ui.log.setData('lines', Math.max(0, Math.floor((HH - logY - 4) / 15)));
+    const lines = Math.max(1, Math.floor((HH - logY - 4) / 15));
+    this.ui.log.setData('lines', lines).setData('maxH', lines * 15 + 2);
   }
 
   /**
@@ -605,8 +627,8 @@ export class BattleScene extends Phaser.Scene {
       fontFamily: FONT, fontSize: `${G.text.log}px`, color: C.dim, lineSpacing: 0, wordWrap: { width: G.at.budget.w },
     });
     this.ui.log.setData('lines', G.logLines);
-    // Desktop: long entries wrap, so the log also keeps to its height (refreshHud drops the oldest entries).
-    if (this.L.kind === 'desktop') this.ui.log.setData('maxH', G.logLines * G.logLineH);
+    // Long entries wrap, so the log also keeps to its height (refreshHud drops the oldest entries, then cuts the last one).
+    this.ui.log.setData('maxH', G.logLines * G.logLineH + 2);
   }
 
   /** The phone zoom buttons: a third camera shows them over the map's bottom-right corner. */
@@ -677,7 +699,9 @@ export class BattleScene extends Phaser.Scene {
     const b = this.battle;
     const u = b.current();
     const out = b.outcome();
-    this.ui.banner.setText(out ? (out === 'haterades' ? `${this.sideName} win` : `${this.sideName} fall`) : `Round ${b.round} · ${u.short}'s turn`);
+    // One line: on a narrow phone "Round 1 · Maren's turn" wrapped over the hero's name, so shorter forms are tried first.
+    this.oneLine(this.ui.banner, out ? [out === 'haterades' ? `${this.sideName} win` : `${this.sideName} fall`]
+      : [`Round ${b.round} · ${u.short}'s turn`, `Round ${b.round} · ${u.short}`, `${u.short}'s turn`]);
     if (out && !this.ended) {
       this.ended = true;
       this.emit(out === 'haterades' ? 'battle:won' : 'battle:lost');
@@ -711,7 +735,9 @@ export class BattleScene extends Phaser.Scene {
     const bud = b.budget;
     if (hero) {
       const left = [bud.standard && !bud.fullRound ? 'standard' : '', (bud.move || bud.standard) && !bud.fullRound && !bud.stepped ? 'move' : '', b.canStep(hero) ? '5-ft step' : ''].filter(Boolean);
-      this.ui.budget.setText(`Left this turn: ${left.length ? left.join(', ') : 'nothing'}`);
+      const what = left.length ? left.join(', ') : 'nothing';
+      // One line: on a landscape phone two lines ran into the square name under it.
+      this.oneLine(this.ui.budget, [`Left this turn: ${what}`, `Left: ${what}`]);
     } else this.ui.budget.setText('');
     this.writePanel(hero);
 
@@ -747,6 +773,60 @@ export class BattleScene extends Phaser.Scene {
       tail.shift();
       this.ui.log.setText(tail.join('\n'));
     }
+    // A single entry still too tall (the long Initiative line on a small phone) is cut with "…".
+    if (maxH && tail.length === 1 && this.ui.log.height > maxH) {
+      const words = tail[0].split(' ');
+      while (words.length > 1 && this.ui.log.height > maxH) {
+        words.pop();
+        this.ui.log.setText(`${words.join(' ').replace(/[,;:]$/, '')}…`);
+      }
+    }
+  }
+
+  /**
+   * Tell the page where the map sits on screen (css vars --bmap-x/y/w/h on #ui, in css px), so the tutorial
+   * hint sits over the map and never over the HUD's turn title and hero (tutorial.css). A short map
+   * (under 260 css px, a small phone) is marked data-bmap="short" and the hint keeps to one line there.
+   */
+  private publishMapRect(): void {
+    const ui = document.getElementById('ui');
+    const canvas = this.game.canvas;
+    if (!ui || !canvas) return;
+    const set = (): void => {
+      const c = canvas.getBoundingClientRect(), r = ui.getBoundingClientRect();
+      const s = c.width / this.L.w;
+      const m = this.L.map;
+      ui.style.setProperty('--bmap-x', `${Math.round(c.left - r.left + m.x * s)}px`);
+      ui.style.setProperty('--bmap-y', `${Math.round(c.top - r.top + m.y * s)}px`);
+      ui.style.setProperty('--bmap-w', `${Math.round(m.w * s)}px`);
+      ui.style.setProperty('--bmap-h', `${Math.round(m.h * s)}px`);
+      ui.dataset.bmap = m.h * s < 260 ? 'short' : '';
+    };
+    set();
+    this.scale.on(Phaser.Scale.Events.RESIZE, set);
+    window.addEventListener('resize', set);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.scale.off(Phaser.Scale.Events.RESIZE, set);
+      window.removeEventListener('resize', set);
+    });
+  }
+
+  /** Show the first text that fits on one line of its box; cut the last one with "…" when none fits. */
+  private oneLine(tx: Phaser.GameObjects.Text, texts: string[]): void {
+    const w = tx.style.wordWrapWidth ?? 0;
+    const wrap = tx.style.wordWrapWidth;
+    tx.setWordWrapWidth(null);
+    let text = texts[texts.length - 1];
+    for (const c of texts) {
+      tx.setText(c);
+      if (!w || tx.width <= w) { text = c; break; }
+    }
+    tx.setText(text);
+    while (w && text.length > 1 && tx.width > w) {
+      text = text.slice(0, -1);
+      tx.setText(`${text.trimEnd()}…`);
+    }
+    tx.setWordWrapWidth(wrap ?? null);
   }
 
   /** HUD portrait: the art when there is some; a hero without art gets a disc in their token colour with initials. */
@@ -1016,7 +1096,11 @@ export class BattleScene extends Phaser.Scene {
     this.dangerOf = foe && this.dangerOf !== foe.id ? foe.id : null;
     if (foe) {
       this.note = `${foe.short} is out of reach with ${this.selectedAttack(u).name}.`;
-      if (this.dangerOf) this.note += ` Pink squares: where ${foe.short} can strike next turn.`;
+      if (this.dangerOf) {
+        this.note += this.dangerEverywhere(foe)
+          ? ` ${foe.short} can strike almost anywhere on this field next turn, so no square is safe from it.`
+          : ` Pink squares: where ${foe.short} can strike next turn.`;
+      }
     }
     this.drawOverlay();
     this.refreshHud();

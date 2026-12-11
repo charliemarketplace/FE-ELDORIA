@@ -41,10 +41,15 @@ export function mapSvg(v: WorldMapView): string {
       const a = at.get(l.a)!;
       const b = at.get(l.b)!;
       const [x1, y1, x2, y2] = [cx(a, minX), cy(a, minY), cx(b, minX), cy(b, minY)];
-      // Two places in one column with a third between them (the guild road round the walls): bend the road.
+      // Two places in one column with a third between them (the guild road from the market's south gate round the
+      // walls): the road leaves the southern place from its bottom edge, swings west and comes up to the northern one,
+      // so it reads as a road out of the south gate and not as a second road north.
       const between = a.x === b.x && Math.abs(a.y - b.y) > 1;
-      const d = between ? `M${x1 - NODE_W / 2},${y1} C${x1 - CELL_W * 0.75},${y1} ${x2 - CELL_W * 0.75},${y2} ${x2 - NODE_W / 2},${y2}` : `M${x1},${y1} L${x2},${y2}`;
-      return `<path class="wm-road${l.known ? '' : ' is-unknown'}" d="${d}"/>`;
+      if (!between) return `<path class="wm-road${l.known ? '' : ' is-unknown'}" d="M${x1},${y1} L${x2},${y2}"/>`;
+      const [sx, sy, nx, ny] = y1 > y2 ? [x1, y1, x2, y2] : [x2, y2, x1, y1];
+      const bottom = sy + NODE_H / 2;
+      const d = `M${sx},${bottom} C${sx},${bottom + 34} ${sx - CELL_W * 0.8},${bottom + 34} ${sx - CELL_W * 0.8},${sy} S${nx - CELL_W * 0.6},${ny} ${nx - NODE_W / 2},${ny}`;
+      return `<path class="wm-road${l.known ? '' : ' is-unknown'}" data-road="${esc(l.a)}-${esc(l.b)}" d="${d}"/><text class="wm-road-label" x="${sx + 8}" y="${bottom + 30}">south gate</text>`;
     })
     .join('');
   const places = v.nodes
@@ -61,9 +66,11 @@ export function mapSvg(v: WorldMapView): string {
       return `<g class="${cls}" data-place="${esc(n.id)}">${ring}<rect class="wm-box" x="${x}" y="${y}" width="${NODE_W}" height="${NODE_H}" rx="10"/><text class="wm-name" x="${x + NODE_W / 2}" y="${ty}" text-anchor="middle">${text}</text>${badge}</g>`;
     })
     .join('');
-  // A bent road swings about 40 px left of its column: make room for it.
-  const left = v.links.some((l) => at.get(l.a)!.x === at.get(l.b)!.x && Math.abs(at.get(l.a)!.y - at.get(l.b)!.y) > 1) ? 44 : 8;
-  return `<svg class="wm-svg" viewBox="${-left} -8 ${w + left + 8} ${ht + 16}" role="img" aria-label="Map of the places the party knows" xmlns="http://www.w3.org/2000/svg">${roads}${places}</svg>`;
+  // A bent road swings about 45 px left of its column and 35 px under the southern place: make room for it.
+  const bent = v.links.some((l) => at.get(l.a)!.x === at.get(l.b)!.x && Math.abs(at.get(l.a)!.y - at.get(l.b)!.y) > 1);
+  const left = bent ? 50 : 8;
+  const under = bent ? 30 : 0;
+  return `<svg class="wm-svg" viewBox="${-left} -8 ${w + left + 8} ${ht + 16 + under}" role="img" aria-label="Map of the places the party knows" xmlns="http://www.w3.org/2000/svg">${roads}${places}</svg>`;
 }
 
 export function openWorldMap(host: Host, session: Session, opts: MapOpts): () => void {

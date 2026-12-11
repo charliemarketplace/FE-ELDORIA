@@ -4,7 +4,7 @@
  * is ready, and the talk itself as dialogue lines (tap or press Next to go on). Seeing the last line marks the
  * talk seen and adds 1 bond (src/rpg/camp.ts). Redraws when the session changes.
  */
-import { campPairs, parseCampTalks, RANK_BONUS, talkLines, seeTalk, type CampPair, type SupportRank, type TalkSet } from '../rpg/camp';
+import { campPairs, parseCampTalks, RANK_AT, RANK_BONUS, talkLines, seeTalk, type CampPair, type SupportRank, type TalkSet } from '../rpg/camp';
 import type { Session } from '../rpg/session';
 import type { Character } from '../rpg/types';
 import { clear, h, openWindow, type Host } from './dom';
@@ -77,13 +77,15 @@ export function openCamp(host: Host, session: Session, opts: CampOpts = {}): () 
         'div.camp-bar',
         {
           role: 'progressbar',
-          'aria-label': `Bond toward ${p.next ? `rank ${p.next.rank}` : 'the top rank'}`,
+          'aria-label': `Bond toward rank A${p.next ? `, next rank ${p.next.rank}` : ''}`,
           'aria-valuemin': 0,
           'aria-valuemax': 100,
           'aria-valuenow': pct,
           'data-testid': `camp-bar-${p.key}`,
         },
         h('span.camp-bar-fill', { style: `width:${pct}%` }),
+        // Marks where ranks C and B start on the road to A.
+        ...(['C', 'B'] as const).map((r) => h(`span.camp-bar-mark${p.bond >= RANK_AT[r] ? '.is-reached' : ''}`, { style: `left:${Math.round((RANK_AT[r] / RANK_AT.A) * 100)}%`, 'aria-hidden': 'true' })),
       ),
       h('div.camp-pair-foot', {}, h('p.camp-caption', {}, caption(p)), p.ready
         ? h('button.primary.camp-talk', { 'data-testid': `camp-talk-${p.key}`, 'aria-label': `Talk: ${label}, rank ${p.ready}`, onclick: () => startTalk(p.key, p.ready!) }, 'Talk')

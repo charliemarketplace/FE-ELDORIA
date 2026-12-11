@@ -5,9 +5,12 @@
 .wm-svg { display: block; width: 100%; max-height: 46vh; height: auto; font-family: var(--font); }
 .wm-road { fill: none; stroke: #c9a46a; stroke-width: 7; stroke-linecap: round; opacity: .85; }
 .wm-road.is-unknown { stroke-dasharray: 2 13; opacity: .7; }
+.wm-road-label { fill: #c9a46a; font-size: 13px; font-style: italic; }
 .wm-box { fill: var(--panel2); stroke: var(--edge); stroke-width: 2.5; }
-.wm-place.is-unknown .wm-box { fill: #1c1f2c; stroke-dasharray: 6 5; }
-.wm-place.is-done .wm-box { stroke: var(--good); }
+.wm-place.is-unknown .wm-road-label { fill: #c9a46a; font-size: 13px; font-style: italic; }
+.wm-box { fill: #1c1f2c; stroke-dasharray: 6 5; }
+.wm-place.is-done .wm-road-label { fill: #c9a46a; font-size: 13px; font-style: italic; }
+.wm-box { stroke: var(--good); }
 .wm-name { fill: var(--text); font-size: 15px; font-weight: bold; }
 .wm-place.is-unknown .wm-name { fill: var(--dim); font-size: 22px; }
 .wm-ring { fill: none; stroke: var(--gold); stroke-width: 3; animation: wm-pulse 1.6s ease-in-out infinite; }
@@ -28,3 +31,11 @@
 .wm-mark { flex: none; width: 1em; text-align: center; }
 .wm-people { margin: 0; font-size: .88em; color: var(--dim); }
 .wm-about { align-self: flex-start; }
+/* Short landscape screens (a phone on its side): drawing and place cards side by side, so the drawing gets the
+   window's height and its names stay readable (at 46vh it was about 170 px high, names about 5 px). */
+@media (orientation: landscape) and (max-height: 520px) {
+  .wm { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: start; }
+  .wm-draw { grid-row: span 2; position: sticky; top: 0; }
+  .wm-svg { max-height: calc(100vh - 100px); }
+  .wm-cards { grid-template-columns: 1fr; }
+}

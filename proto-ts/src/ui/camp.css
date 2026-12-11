@@ -22,7 +22,9 @@
 .camp-rank.rank-B { color: var(--good); border-color: var(--good); }
 .camp-rank.rank-A { color: var(--gold); border-color: var(--gold); }
 
-.camp-bar { height: 10px; border-radius: 999px; background: var(--bg); border: 1px solid var(--edge); overflow: hidden; }
+.camp-bar { position: relative; height: 10px; border-radius: 999px; background: var(--bg); border: 1px solid var(--edge); overflow: hidden; }
+.camp-bar-mark { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--edge); }
+.camp-bar-mark.is-reached { background: rgba(0, 0, 0, .45); }
 .camp-bar-fill { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), var(--gold)); border-radius: 999px; transition: width .3s ease; }
 .camp-pair-foot { display: flex; align-items: center; gap: 10px; }
 .camp-caption { flex: 1 1 auto; margin: 0; font-size: .9em; line-height: 1.35; color: var(--dim); }

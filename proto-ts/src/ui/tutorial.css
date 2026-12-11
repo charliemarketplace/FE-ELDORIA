@@ -59,6 +59,8 @@
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden;
   padding: 0; margin: 6px 0; line-height: 1.3;
 }
+/* A short map (small phone): one line, so most of the map still shows. Tap it for the whole hint. */
+#ui[data-mode="battle"][data-bmap="short"] .tut-hint:not(.open) .tut-text { -webkit-line-clamp: 1; line-clamp: 1; }
 #ui[data-mode="battle"] .tut-expand,
 #ui[data-mode="battle"] .tut-hint .tut-hide { display: block; min-width: 44px; min-height: 44px; padding: 0; }
 #ui[data-mode="battle"] .tut-hint:not(.open) .tut-actions > :not(.tut-hide):not([data-testid="tut-ok"]) { display: none; }

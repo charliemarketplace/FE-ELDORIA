@@ -3,6 +3,7 @@
 // flag, battle tips that must not outlive a battle, and the main quest after the end screen.
 import { describe, expect, it } from 'vitest';
 import { entry, monsterEntryId, npcEntryId, placeEntryId } from '../src/rpg/codex';
+import { suggestedParty, xpForLevel } from '../src/rpg/character';
 import { endReached, endSummary } from '../src/rpg/ending';
 import { mainQuests, questLine } from '../src/rpg/journal';
 import { newGameState, Session } from '../src/rpg/session';
@@ -115,6 +116,17 @@ describe('main quest after the end screen', () => {
     fillDefaults(story, s.state.story);
     for (const q of mainQuests(story, s.state)) expect(s.state.story.quests[q.id]).toBe('done');
     expect(endSummary(s.state).title).toMatch(/rest/);
+  });
+
+  it('marks a hero who has the XP for the next level on the end screen (D-237)', () => {
+    const s = session();
+    toEnd(s);
+    s.update((st) => {
+      st.party.members = suggestedParty();
+      st.party.members[0].xp = xpForLevel(st.party.members[0].level + 1);
+    });
+    const heroes = endSummary(s.state).heroes;
+    expect(heroes.map((m) => m.levelUp)).toEqual([true, false, false, false]);
   });
 
   it('touches no side quest', () => {

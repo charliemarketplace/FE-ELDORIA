@@ -111,7 +111,7 @@ for (const sz of [{ name: 'phone', w: 390, h: 844, mobile: true, path: 'lure' },
         await page.mouse.click(henAt.x, henAt.y); await page.waitForTimeout(300);
         const st = await ev(`(() => { const sc = window.__proto.scene; return { on: sc.dangerOf, text: sc.ui.warn.text + ' ' + sc.ui.fc.text }; })()`);
         steps.push(`     danger: ${st.on ? 'shown' : 'none'} | ${st.text.replace(/\s+/g, ' ').trim().slice(0, 120)}`);
-        if (st.on && !/Pink squares/.test(st.text)) throw new Error('danger shown without its note');
+        if (st.on && !/Pink squares|strike almost anywhere/.test(st.text)) throw new Error('danger shown without its note');
         await shot('04b-owl-danger');
       }
       for (let t = 0; t < 8; t++) {

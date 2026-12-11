@@ -241,13 +241,15 @@ describe('camp list and talks', () => {
     expect(done.next).toBeNull();
   });
 
-  it('progress runs from 0 to 1 between ranks', () => {
+  it('progress runs from 0 to 1 along the whole road to rank A, so rank C is never an empty bar (D-236)', () => {
     const s = game();
     const pair = campPairs(s, TALKS)[0];
     expect(pair.progress).toBe(0);
-    ensureCamp(s).bonds[pair.key] = RANK_AT.C + 1;
+    ensureCamp(s).bonds[pair.key] = RANK_AT.C;
     const p = campPairs(s, TALKS)[0];
-    expect(p.progress).toBeCloseTo((1) / (RANK_AT.B - RANK_AT.C));
+    expect(p.rank).toBe('C');
+    expect(p.progress).toBeCloseTo(RANK_AT.C / RANK_AT.A);
+    expect(p.progress).toBeGreaterThan(0);
   });
 
   it('talk lines name the speaker and fill in the other hero', () => {

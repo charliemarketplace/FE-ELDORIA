@@ -234,3 +234,15 @@ body.hc .log-line.dice { background: #222; }
 .switch-state { color: var(--dim); font-size: .85em; }
 body.hc .switch[aria-checked='true'] .switch-track { background: #fff; }
 body.hc .switch[aria-checked='true'] .switch-knob { background: #000; }
+/* Short landscape screens (a phone on its side): low tiles, gem beside the name, no hint line, so every tile shows
+   without a scroll (at 112 px high the second row was cut off). */
+@media (orientation: landscape) and (max-height: 520px) {
+  .menu-stats { margin-bottom: 8px; }
+  .stat { padding: 3px 10px; }
+  .tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  .tile { flex-direction: row; justify-content: flex-start; min-height: 52px; padding: 6px 10px; gap: 10px; }
+  .tile-gem { width: 36px; height: 36px; flex: none; }
+  .tile-icon { font-size: 1.2em; }
+  .tile-hint { display: none; }
+  .tile-badge { margin-left: auto; padding: 1px 8px; }
+}

@@ -38,8 +38,12 @@ export function openEnd(host: Host, session: Session, opts: EndOpts): () => void
       'table.end-heroes',
       { 'data-testid': 'end-heroes' },
       h('thead', {}, h('tr', {}, h('th', {}, 'Hero'), h('th.num', {}, 'Level'), h('th.num', {}, 'XP'))),
-      h('tbody', {}, ...sum.heroes.map((m) => h('tr', {}, h('td', {}, m.name), h('td.num', {}, m.level), h('td.num', {}, m.xp.toLocaleString('en-US'))))),
+      h('tbody', {}, ...sum.heroes.map((m) => h('tr', {}, h('td', {}, m.name), h('td.num', {}, m.levelUp ? h('span.end-levelup', { 'data-testid': 'end-levelup' }, `${m.level} → ${m.level + 1}`) : String(m.level)), h('td.num', {}, m.xp.toLocaleString('en-US'))))),
     ),
+    // The XP for a new level arrives with the last fight, before the hero can take it: say so, so "Level 3, 6,000 XP" does not read like a bug.
+    sum.heroes.some((m) => m.levelUp)
+      ? h('p.end-levelup-note', { 'data-testid': 'end-levelup-note' }, 'A gold arrow means the hero has the XP for the next level. Keep exploring, then open Menu > Party to take it.')
+      : '',
     h('p.dim', {}, `Gold: ${sum.gold} gp. You can keep exploring: the game keeps saving as you go.`),
     h(
       'div.row.end-actions',

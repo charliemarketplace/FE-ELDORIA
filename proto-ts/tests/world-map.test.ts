@@ -128,6 +128,15 @@ describe('world map: the drawing', () => {
     expect(svg).not.toContain('Owl Roost');
   });
 
+  it('draws the south gate road out of the bottom of the market, not as a second road north (D-235)', () => {
+    const svg = mapSvg(worldMapView(world, story, game()));
+    const road = svg.match(/data-road="[^"]*" d="M[\d.-]+,([\d.-]+)/);
+    const market = svg.match(/data-place="eldoria_market">(?:<rect class="wm-ring"[^>]*>)?<rect class="wm-box" x="[\d.-]+" y="([\d.-]+)"/);
+    expect(road && market).toBeTruthy();
+    expect(Number(road![1])).toBeGreaterThanOrEqual(Number(market![1]) + 52); // starts at or under the box's bottom edge
+    expect(svg).toContain('south gate');
+  });
+
   it('escapes place names', () => {
     const svg = mapSvg({ nodes: [{ id: 'x', title: '<b>&"', x: 0, y: 0, known: true, here: false, sites: [], news: 0 }], links: [] });
     expect(svg).not.toContain('<b>');

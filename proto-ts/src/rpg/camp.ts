@@ -247,7 +247,7 @@ export interface CampPair {
   bond: number;
   rank: SupportRank | null;
   next: { rank: SupportRank; at: number } | null;
-  /** 0..1 from the last rank (or 0) to the next; 1 at rank A. */
+  /** 0..1 along the whole road to rank A (bond / RANK_AT.A), so a pair at rank C shows a part-filled bar (D-236). */
   progress: number;
   /** The pair's talks, when there are any. */
   set?: TalkSet;
@@ -271,8 +271,7 @@ export function campPairs(state: GameState, sets: TalkSet[]): CampPair[] {
       const bond = camp.bonds[key] ?? 0;
       const rank = rankFor(bond);
       const next = nextRank(bond);
-      const from = rank ? RANK_AT[rank] : 0;
-      const progress = next ? Math.max(0, Math.min(1, (bond - from) / (next.at - from))) : 1;
+      const progress = Math.max(0, Math.min(1, bond / RANK_AT.A));
       let set: TalkSet | undefined;
       let sides: [string, string] | undefined;
       for (const t of sets) {

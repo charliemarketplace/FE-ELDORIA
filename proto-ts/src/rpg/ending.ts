@@ -8,6 +8,7 @@
  */
 import { apply } from '../story/engine';
 import type { Story, Value } from '../story/types';
+import { canLevelUp } from './character';
 import { campOf, pairKey, rankFor, shortName, type SupportRank } from './camp';
 import type { GameState } from './types';
 
@@ -67,7 +68,8 @@ export interface EndSummary {
   title: string;
   /** What happened, in plain words, in story order. */
   lines: string[];
-  heroes: Array<{ name: string; level: number; xp: number }>;
+  /** levelUp: the hero has the XP for the next level and has not taken it yet (D-237). */
+  heroes: Array<{ name: string; level: number; xp: number; levelUp: boolean }>;
   gold: number;
 }
 
@@ -119,7 +121,7 @@ export function endSummary(state: GameState): EndSummary {
   return {
     title: f.crypt_cleared === true ? 'The dead of Gravewatch rest' : 'Gravewatch Ford is clear',
     lines,
-    heroes: state.party.members.map((m) => ({ name: m.name, level: m.level, xp: m.xp })),
+    heroes: state.party.members.map((m) => ({ name: m.name, level: m.level, xp: m.xp, levelUp: canLevelUp(m) })),
     gold: Number(f.gold ?? 0),
   };
 }
