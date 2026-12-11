@@ -1,0 +1,313 @@
+# Story choices. Each option lists its effects: the flag, quest, cutscene and battle
+# changes it makes. short_term and long_term say in words what the player sees.
+# The checker (npm run story:check) makes sure every effect points at a real flag,
+# quest, cutscene, choice or map.
+
+choices:
+
+  - id: market_dispute
+    title: "Whose to judge?"
+    source: "Diary 2026-11-01; story/key-decision-points.md, Decision 1"
+    when: { flag: theodogre_case, in: [open, investigating] }
+    prompt: "Veras says the smith Theodogre cheats on his prices. Under Eldorian law an accusation needs a second witness. Saldana looks at the crowd."
+    options:
+      - id: second_witness
+        text: "Stand as the second witness against Theodogre."
+        when: { flag: theodogre_evidence, is: false }
+        effects:
+          - set: { theodogre_case: witnessed }
+          - add: { saldana_favor: 1 }
+          - cutscene: zone_of_truth
+        short_term: "Saldana casts a zone of truth. Theodogre admits to a devil-pact forge. The party claims its right to justice, and an honor duel starts."
+        long_term: "Saldana sees the party as people who use the law. The duel decides the blessing and Theodogre's axe."
+      - id: investigate
+        text: "Ask for time to look into the case first."
+        when: { flag: theodogre_case, is: open }
+        effects:
+          - set: { theodogre_case: investigating }
+          - add: { mother_clock: 1 }
+          - quest: { theodogre_forge: active }
+        short_term: "Saldana gives the party until sundown. The side story The Forge Below the Forge starts. The search uses the rest of the day."
+        long_term: "With the pact contract as evidence, Theodogre's forge cart is gone before the duel, and Saldana's favor rises by 2 in place of 1."
+      - id: present_evidence
+        text: "Show Saldana the devil-pact contract from the forge."
+        when: { all: [ { flag: theodogre_case, is: investigating }, { flag: theodogre_evidence, is: true } ] }
+        effects:
+          - set: { theodogre_case: witnessed }
+          - add: { saldana_favor: 2 }
+          - cutscene: zone_of_truth
+        short_term: "The contract proves the pact. The zone of truth confirms it, and the duel starts without Theodogre's forge cart on the map."
+        long_term: "Saldana trusts the party's word more than its blades."
+      - id: stay_out
+        text: "Walk away. It is not the party's fight."
+        effects:
+          - set: { theodogre_case: walked_free, devil_forge_active: true }
+          - add: { veras_relation: -1 }
+        short_term: "No second witness comes forward. Theodogre goes free, and Veras closes his stall for the day."
+        long_term: "The devil-pact forge keeps working. After trial floor 3 the side story The Hellforge opens, and its foes carry infernal weapons."
+
+  - id: duel_terms
+    title: "Terms of the honor duel"
+    source: "Diary 2026-11-01"
+    when: { all: [ { flag: theodogre_case, is: witnessed }, { flag: duel_result, is: none } ] }
+    prompt: "The Haterades join Theodogre's side to show off. They ask for exemption from death and bet 100 gp on the fight."
+    options:
+      - id: match_wager
+        text: "Match their 100 gp and grant the death exemption."
+        when: { flag: gold, gte: 100 }
+        effects:
+          - set: { duel_wager: 100 }
+          - battle: market_duel
+        short_term: "Nobody dies. A unit at 0 HP yields. The winner takes 100 gp."
+        long_term: "The Haterades stay rivals, and Rivals No More stays possible."
+      - id: raise_wager
+        text: "Bet all 150 gp and say it in front of the crowd."
+        when: { flag: gold, gte: 150 }
+        effects:
+          - set: { duel_wager: 150 }
+          - add: { fame: 1 }
+          - battle: market_duel
+        short_term: "+1 fame. The winner takes 150 gp, and the party pays 150 gp if it loses."
+        long_term: "Fame opens the side story The Admirer sooner."
+      - id: refuse_exemption
+        text: "Refuse the exemption. A duel for justice is to the death."
+        effects:
+          - set: { duel_lethal: true, duel_wager: 0, haterades_attitude: hostile }
+          - add: { saldana_favor: -1 }
+          - battle: market_duel
+        short_term: "No bet. Units at 0 HP die, on both sides. Saldana allows it, but she does not like it."
+        long_term: "The Haterades become enemies. The side story Bad Blood opens after the trials, and Rivals No More can never open."
+
+  - id: axe_sale
+    title: "Theodogre's axe"
+    source: "Diary 2026-11-01 and 2026-11-08"
+    when: { flag: theodogre_axe, is: held }
+    prompt: "The party holds Theodogre's devil-forged axe. Veras wants to buy it."
+    options:
+      - id: first_offer
+        text: "Take Veras's first offer of 125 gp."
+        effects:
+          - set: { theodogre_axe: sold }
+          - add: { gold: 125, veras_relation: 1 }
+        short_term: "+125 gp. Veras is happy."
+        long_term: "Veras gives a shop discount for the rest of the game."
+      - id: appraise
+        text: "Appraise the axe first, then haggle (Appraise DC 15)."
+        effects:
+          - set: { theodogre_axe: sold }
+          - check:
+              skill: appraise
+              dc: 15
+              on_success:
+                - add: { gold: 200, veras_relation: -1 }
+              on_fail:
+                - add: { gold: 125, veras_relation: 1 }
+        short_term: "On a success: +200 gp, and Veras is upset. On a fail: +125 gp, and Veras is happy."
+        long_term: "On a success, Veras gives no shop discount. On a fail, he does."
+      - id: keep_axe
+        text: "Keep the axe. It is a strong weapon."
+        effects:
+          - set: { theodogre_axe: kept }
+        short_term: "The axe stays in the party's gear: a strong two-handed weapon for one unit."
+        long_term: "The pact in the steel wakes. The side story The Pact in the Steel opens: a devil comes to collect."
+      - id: give_to_saldana
+        text: "Give the axe to Saldana for study."
+        effects:
+          - set: { theodogre_axe: given }
+          - add: { saldana_favor: 1 }
+        short_term: "No gold. Saldana thanks the party."
+        long_term: "+1 Saldana favor. Favor 2 or more makes Saldana a witness in later court scenes."
+
+  - id: lost_boy
+    title: "Whereza Mamama?"
+    source: "Diary 2026-11-01 and 2026-11-08"
+    when: { flag: lost_boy, is: not_met }
+    prompt: "A small boy walks the market and looks for his mother. She has long blonde hair, many suitors and loving eyes."
+    options:
+      - id: help
+        text: "Ask around the market with him."
+        effects:
+          - set: { lost_boy: helped }
+        short_term: "The party learns that his mother went to the old fortress. A goblin horde holds it, and the guild calls it a rank C quest."
+        long_term: "The party knows her by sight. In The Stolen Fortress the party can find her among the captives without a search."
+      - id: ignore
+        text: "Shrug. The description is no use."
+        effects:
+          - set: { lost_boy: ignored }
+        short_term: "Nothing now. The party hears the story later from a crowd at the guild."
+        long_term: "In The Stolen Fortress the party must search every cell to find her."
+      - id: rush
+        text: "Promise to go now, before the trials."
+        effects:
+          - set: { lost_boy: rushed }
+          - add: { guild_standing: -2, saldana_favor: -1 }
+          - quest: { stolen_fortress: active }
+        short_term: "The guild master says rank F parties cannot take rank C quests. The party goes anyway."
+        long_term: "No days are lost before the fortress, so the mother is in the outer keep. The guild trusts the party less, and the fight is at rank C difficulty."
+
+  - id: sponsorship
+    title: "Alco Holic's sponsorship"
+    source: "Diary 2026-11-08 and 2026-11-15"
+    when: { flag: sponsor, is: none }
+    prompt: "Alco Holic offers the party its first sponsorship. The deal comes with gear, and with the Arcane Eye, which broadcasts every fight to the city."
+    options:
+      - id: take_eye
+        text: "Take the deal with the Arcane Eye."
+        effects:
+          - set: { sponsor: alco_eye, arcane_eye: true, enemy_sees_broadcast: true }
+          - add: { rest_coins: 1, anchor_coins: 1 }
+        short_term: "+1 rest coin, +1 anchor coin. Fans call in during fights with hints, gifts and bounties."
+        long_term: "+1 fame for each trial floor cleared. Clever foes also watch: on floor 5 the mummy commander knows where every party unit stands."
+      - id: take_quiet
+        text: "Take the gear but turn off the Arcane Eye."
+        effects:
+          - set: { sponsor: alco_quiet }
+          - add: { anchor_coins: 1 }
+        short_term: "+1 anchor coin. No broadcast, so no fan help and no rest coin."
+        long_term: "Foes never see the party's plans, but fame stays low and the side story The Admirer never opens."
+      - id: decline
+        text: "Decline. The party works for itself."
+        effects:
+          - set: { sponsor: declined }
+          - add: { guild_standing: 1 }
+        short_term: "No gear. The guild notes that the party does not take sponsor money."
+        long_term: "The party starts the trials with no rest or anchor coins, but foes never see its plans."
+
+  - id: evening_before_trials
+    title: "The night before the Depths"
+    source: "Diary 2026-11-15"
+    when: { all: [ { flag: trials_done, is: 0 }, { flag: sponsor, not: none }, { flag: evening_spent, is: false } ] }
+    prompt: "The dungeon trial starts tomorrow afternoon. The party has one free evening."
+    options:
+      - id: archive
+        text: "Search the Crystalline Archive for anything on the trial (Knowledge DC 12)."
+        effects:
+          - set: { evening_spent: true }
+          - check:
+              skill: knowledge
+              dc: 12
+              on_success:
+                - set: { pamphlet_found: true }
+              on_fail: []
+        short_term: "On a success the party finds a 1-page pamphlet on how the trial works."
+        long_term: "With the pamphlet, trial floors 1 to 3 show their exits at the start. Floor 5 hides its True Exit."
+      - id: tavern
+        text: "Spend the evening at the tavern."
+        effects:
+          - set: { evening_spent: true }
+          - add: { fame: 1 }
+        short_term: "Gorza tries to start a bar fight, and nobody takes the bait. The regulars talk about the party all night."
+        long_term: "+1 fame. Fame opens the side story The Admirer sooner."
+
+  - id: second_croc
+    title: "The second crocodile"
+    source: "Diary 2026-11-22"
+    when: { flag: croc_two, is: alive }
+    prompt: "The first giant crocodile is dead. The second is still in the mud, and the exit is open."
+    options:
+      - id: fight_for_bounty
+        text: "Take the fans' bounty: kill it in 2 rounds."
+        when: { flag: arcane_eye, is: true }
+        effects:
+          - set: { croc_two: fighting }
+          - map: start_bounty_two_rounds
+        short_term: "A kill within 2 rounds pays +100 gp and +1 fame. A slower kill pays 250 XP only."
+        long_term: "Fame from the bounty opens The Admirer sooner."
+      - id: fight
+        text: "Fight it."
+        when: { flag: arcane_eye, is: false }
+        effects:
+          - set: { croc_two: fighting }
+        short_term: "The kill pays 250 XP."
+        long_term: "No lasting effect beyond XP."
+      - id: leave
+        text: "Leave it in the mud and take the exit."
+        effects:
+          - set: { croc_two: left }
+        short_term: "The party keeps its HP and spells for floor 3, but loses the 250 XP for the kill."
+        long_term: "With the Arcane Eye on, the fans boo and the party loses 1 fame."
+
+  - id: crypt_strategy
+    title: "The ghoul battalion"
+    source: "Diary 2026-12-06"
+    when: { flag: crypt_strategy, is: none }
+    prompt: "A fourth mummy rises to command nine ghouls. The party's scout has seen the gates. Gate A, B and C may lead to the True Exit."
+    options:
+      - id: storm_commander
+        text: "Kill the mummy commander."
+        effects:
+          - set: { crypt_strategy: commander }
+        short_term: "A hard fight against the commander and the battalion. A win pays 2000 XP."
+        long_term: "With the commander dead, the battalion breaks up, and the Haterades pass their own run."
+      - id: send_scout
+        text: "Send the scout through the gates to find the True Exit."
+        effects:
+          - set: { crypt_strategy: true_exit }
+        short_term: "If one unit reaches the True Exit, the trial ends at once and pays 2000 XP. The party takes less damage."
+        long_term: "The battalion is still there for the next party. The Haterades go next, and the party chooses whether to warn them."
+
+  - id: warn_haterades
+    title: "The Haterades go next"
+    source: "Diary 2026-12-06"
+    when: { all: [ { flag: crypt_strategy, is: true_exit }, { flag: haterades_trial, is: pending } ] }
+    prompt: "The Haterades walk to the crypt gate. They do not know about the ghoul battalion."
+    options:
+      - id: warn
+        text: "Tell them about the battalion and the gate order."
+        when: { flag: duel_lethal, is: false }
+        effects:
+          - set: { warned_haterades: true, haterades_trial: passed, haterades_attitude: friendly }
+        short_term: "The Haterades pass floor 5. Tamsin thanks the party, which surprises everyone."
+        long_term: "The side story Rivals No More opens. Two Haterades can join the party as guest units."
+      - id: warn_cold
+        text: "Warn them, and expect no thanks."
+        when: { flag: duel_lethal, is: true }
+        effects:
+          - set: { warned_haterades: true, haterades_trial: passed }
+        short_term: "The Haterades pass floor 5. Gorza spits at the party's feet."
+        long_term: "After the death duel they stay enemies, but Bad Blood starts with them in your debt: they open the rematch with one unit fewer."
+      - id: stay_quiet
+        text: "Say nothing."
+        effects:
+          - set: { haterades_trial: failed, haterades_attitude: hostile }
+          - add: { fame: 1 }
+        short_term: "The Haterades use their anchor coins and fail floor 5 in front of the whole city. The party gains 1 fame."
+        long_term: "The Haterades learn that the party knew. The side story Bad Blood opens."
+
+  - id: saldana_job
+    title: "Choosing sides"
+    source: "story/key-decision-points.md, Decision 2"
+    when:
+      all:
+        - { flag: saldana_job, in: [open, waiting] }
+        - any: [ { flag: duel_result, not: none }, { flag: theodogre_case, is: walked_free } ]
+    prompt: "Saldana offers the party a job under her alignment contract: her vision of order for all ten cities."
+    options:
+      - id: agree_vanguard
+        text: "Take the job and join the Ironfist Vanguard."
+        effects:
+          - set: { saldana_job: agreed, alliance: ironfist_vanguard, gate_open: true }
+          - add: { saldana_favor: 1 }
+        short_term: "The city gate opens. The party joins the Ironfist Vanguard."
+        long_term: "+1 Saldana favor. Later chapters read the alliance: Vanguard quests, and cities that oppose Saldana treat the party as her soldiers."
+      - id: agree_alone
+        text: "Take the job, but join no alliance."
+        effects:
+          - set: { saldana_job: agreed, gate_open: true }
+        short_term: "The city gate opens."
+        long_term: "The party keeps its freedom. Later chapters read that it has no alliance."
+      - id: wait
+        text: "Ask for more time."
+        when: { flag: saldana_job, is: open }
+        effects:
+          - set: { saldana_job: waiting }
+          - add: { mother_clock: 1 }
+        short_term: "Back to free roam. The gate stays closed until the party agrees or refuses."
+        long_term: "The day lost counts against the boy's mother in The Stolen Fortress."
+      - id: refuse
+        text: "Disagree with her design and leave."
+        effects:
+          - set: { saldana_job: refused, gate_open: true }
+          - add: { saldana_favor: -1 }
+        short_term: "The city gate opens anyway. Saldana lets the party go."
+        long_term: "-1 Saldana favor. The side story Return to Saldana opens. When it is done, the job is on offer again."

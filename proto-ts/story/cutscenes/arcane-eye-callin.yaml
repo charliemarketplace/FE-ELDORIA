@@ -1,0 +1,15 @@
+id: arcane_eye_callin
+title: "A Call from the Professor"
+source: "Diary 2026-11-15 and 2026-11-22"
+location: fungal_mire
+when: { flag: arcane_eye, is: true }
+cast: [alco_holic, professor]
+lines:
+  - stage: "Green fog drifts over the mud. Two pairs of eyes break the surface in the east pit. The Arcane Eye above the party glows, and Alco Holic's voice fills the cavern."
+  - say: { who: alco_holic, text: "The Fungus Room, Eldoria! And we have a caller. You are live in the Depths." }
+  - say: { who: professor, text: "Professor of natural history, lower campus. Those are giant crocodiles. They bite, they hold, and they drag you under." }
+  - say: { who: professor, text: "The gas is the real danger. Their stinking cloud will make your front line sick for a minute or more." }
+  - say: { who: party.caster, text: "Is the gas flammable?" }
+  - say: { who: professor, text: "I would not stand in it with a torch." }
+  - say: { who: party.caster, text: "Then we bring a torch." }
+  - say: { who: alco_holic, text: "You heard the professor. The fans are watching. Do not let them down." }

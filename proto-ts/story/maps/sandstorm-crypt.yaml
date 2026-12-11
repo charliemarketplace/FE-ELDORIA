@@ -1,0 +1,92 @@
+id: sandstorm_crypt
+title: "Sanctioned Depths floor 5: Sandstorm Crypt"
+source: "Diary 2026-12-06"
+art_ref: "maps/one-time/sanctioned-depths/sanctioned-depths-sandstorm-crypt (campaign repo)"
+size: [24, 18]
+weather: "A magical sandstorm through a broken ceiling. Concealment past 4 squares."
+features:
+  - id: dunes
+    terrain: sand
+    behaviour: "Difficult terrain."
+  - id: sarcophagi
+    terrain: sarcophagus
+    behaviour: "A mummy wakes when a party unit comes within 4 squares. A unit next to a sarcophagus can seal it as a full-round action."
+  - id: quicksand
+    terrain: quicksand
+    behaviour: "Swim DC 10 each round or sink. Units can pull a sinking ally out with Strength DC 12."
+  - id: breaches
+    terrain: breakable_wall
+    behaviour: "Cave-in breaches. Breaking one (hardness 8, 60 HP) opens a short path."
+  - id: gates
+    terrain: gate
+    behaviour: "Gates A, B and C. The right order leads to the True Exit. A wrong gate wakes a mummy and calls the ghoul battalion."
+  - id: true_exit
+    terrain: zone
+    behaviour: "One party unit here ends the trial at once."
+foes:
+  - { id: mummy, count: "up to 4", notes: "Despair aura: Will save or paralyzed with fear." }
+  - { id: mummy_commander, count: "1", notes: "The 4th mummy. Commands the battalion." }
+  - { id: ghoul, count: "1, then 9", notes: "The battalion chants in Gnollish." }
+objectives:
+  win: ["Defeat the mummy commander.", "Or: one party unit reaches the True Exit."]
+triggers:
+  - id: commander_watches
+    on: battle_start
+    when: { flag: enemy_sees_broadcast, is: true }
+    do:
+      - map: enemy_full_info
+  - id: gnollish_chant
+    on: battle_start
+    when: { party_has: "language:gnollish" }
+    do:
+      - map: show_enemy_intent
+  - id: fan_spray
+    on: round_start
+    round: 2
+    once: true
+    when: { flag: arcane_eye, is: true }
+    do:
+      - map: cure_paralysis_party
+  - id: sarcophagus_wakes
+    on: unit_enters_zone
+    target: sarcophagus
+    do:
+      - map: wake_mummy
+  - id: wrong_gate
+    on: unit_enters_zone
+    target: wrong_gate
+    once: true
+    do:
+      - map: wake_mummy
+      - map: spawn_ghoul_battalion
+      - offer: crypt_strategy
+  - id: commander_down
+    on: foe_defeated
+    target: mummy_commander
+    do:
+      - set: { crypt_strategy: commander }
+  - id: exit_reached
+    on: unit_enters_zone
+    target: true_exit
+    do:
+      - set: { crypt_strategy: true_exit }
+      - map: end_trial_early
+  - id: trial_won
+    on: battle_won
+    do:
+      - set: { trials_done: 5, guild_rank: D }
+      - cutscene: the_true_exit
+  - id: trial_won_xp
+    on: battle_won
+    do:
+      - add: { xp: 2000 }
+  - id: trial_won_commander
+    on: battle_won
+    when: { flag: crypt_strategy, in: [none, commander] }
+    do:
+      - set: { haterades_trial: passed }
+  - id: trial_won_fame
+    on: battle_won
+    when: { flag: arcane_eye, is: true }
+    do:
+      - add: { fame: 1 }
