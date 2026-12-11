@@ -62,7 +62,20 @@ export const FIELD_BATTLES: Record<string, FieldBattle> = {
     gold: 0,
     lostLines: ['The hen drives the party off the ledge. Everyone wakes at the foot of the cliff, hurt but alive.', 'She is still awake. Rest at the camp before you climb back up.'],
   },
+  // The new-game training fight (src/rpg/prologue.ts): four Haterades against three fire beetles at the ford, so the
+  // player learns the controls before their own heroes pick classes. No XP or gold: the Haterades are not the party.
+  training: {
+    id: 'training',
+    title: 'Training at the ford',
+    winHeadline: 'Training is over.',
+    xpEach: 0,
+    gold: 0,
+    lostLines: ['The beetles win this round. The Haterades laugh it off and pack up.'],
+  },
 };
+
+/** Result window lines after the training fight. */
+const TRAINING_DONE = ['Your heroes watched every move from the bank.', 'Next, each of your heroes picks a class.'];
 
 /** Result window lines after a won fight at the owl roost, after the XP line. */
 const OWL_WON = ['The hen falls from her nest. One egg is yours to take to Hesper, but her bonus is lost.'];
@@ -104,6 +117,7 @@ export function mummyHp(partySize: number, difficulty: Settings['difficulty']): 
 /** The foes of a field battle on the ford map. The mummy waits in the graveyard, east of the river, as in the prototype's second fight. */
 export function foesFor(battleId: string, partySize: number, difficulty: Settings['difficulty']): typeof FORD_FOES {
   if (battleId === 'gravewatch_crypt') return [{ def: { ...monster(MUMMY, 'mummy', 'Mummy', 'M'), hp: mummyHp(partySize, difficulty) }, pos: { x: 14, y: 2 } }];
+  if (battleId === 'training') return FORD_FOES.filter((f) => f.def.race === FIRE_BEETLE.race);
   return FORD_FOES.slice(0, foeCount(partySize, difficulty));
 }
 
@@ -156,6 +170,7 @@ export function battleResultLines(battleId: string, b: Battle, won: boolean): st
   const def = FIELD_BATTLES[battleId];
   const xpLine = `Each hero gains ${def.xpEach} XP, fallen heroes too.`;
   if (b instanceof DuelBattle) return [...duelResultLines(b, won), ...(won ? [xpLine] : [])];
+  if (battleId === 'training') return [...(won ? [] : def.lostLines ?? []), ...TRAINING_DONE];
   if (battleId === 'owl_roost') return won ? [xpLine, ...OWL_WON] : [...(def.lostLines ?? FORD_LOST)];
   return won
     ? [xpLine, `The party finds ${def.gold} gp ${def.foundWhere ?? 'on the riverbank'}.`]

@@ -25,7 +25,8 @@ for (const sz of sizes) {
   await step('load page', async () => { await page.goto(`${url}?seed=7`); await see('title'); await page.waitForTimeout(600); await shot('01-title'); });
   await step('new game', async () => { await tap('title-new'); await tap('newparty-custom'); await see('newparty-suggested'); await shot('02-new-party'); });
   await step('suggested party', async () => { await tap('newparty-suggested'); await page.waitForTimeout(300); await shot('03-party-picked'); await tap('newparty-start'); });
-  await step('tutorial asked', async () => { await see('tutorial-yes'); await shot('04-tutorial-ask'); await tap('tutorial-yes'); await page.waitForTimeout(800); await shot('05-field'); });
+  await step('training asked', async () => { await see('prologue-skip'); await shot('04-training-ask'); await tap('prologue-skip'); });
+  await step('classes', async () => { await tap('classes-suggested'); await tap('classes-next'); await tap('classes-done'); await page.waitForTimeout(800); await shot('05-field'); });
   await step('field running', async () => { const m = await ev('window.__eldoria.mode'); if (m !== 'field') throw new Error(`mode ${m}`); });
   await step('walk', async () => {
     const before = await ev('JSON.stringify(window.__eldoria.session.state.world)');

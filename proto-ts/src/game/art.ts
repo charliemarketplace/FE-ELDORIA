@@ -4,6 +4,7 @@ import { TerrainId } from '../rules/terrain';
 /** Placeholder art, drawn in code. Original shapes only; no copied game assets. */
 export { TILE } from './layout';
 import { TILE } from './layout';
+import { spritePixels } from '../rpg/sprites';
 export const HATERADE_GREEN = 0x9be22d; // the crew's acid-green sashes
 
 /** Small deterministic noise so tiles vary but every load looks the same. */
@@ -198,4 +199,24 @@ export function makeHeroTexture(scene: Phaser.Scene, key: string, color: number,
   g.lineStyle(5, HATERADE_GREEN).lineBetween(c - 17, c + 2, c - 3, c + 16);
   g.generateTexture(key, TILE, TILE);
   g.destroy();
+}
+
+/**
+ * A hero drawn from one of the 12 pixel figures (src/rpg/sprites.ts): each 16x16 pixel becomes a 3x3 block,
+ * standing on the crew's acid-green ring. Key is per figure, so every hero with the same figure shares it.
+ */
+export function makeFigureTexture(scene: Phaser.Scene, key: string, sprite: string, ring = HATERADE_GREEN): boolean {
+  if (scene.textures.exists(key)) return true;
+  const px = spritePixels(sprite);
+  if (!px.length) return false;
+  const g = scene.make.graphics({ x: 0, y: 0 }, false);
+  const c = TILE / 2;
+  g.fillStyle(0x000000, 0.35).fillEllipse(c, TILE - 6, 34, 9);
+  g.lineStyle(3, ring, 0.95).strokeEllipse(c, TILE - 6, 32, 8);
+  const scale = 3;
+  const left = c - 8 * scale;
+  for (const p of px) g.fillStyle(Phaser.Display.Color.HexStringToColor(p.color).color).fillRect(left + p.x * scale, p.y * scale - 4, scale, scale);
+  g.generateTexture(key, TILE, TILE);
+  g.destroy();
+  return true;
 }

@@ -65,7 +65,7 @@ for (const sz of [{ name: 'phone', w: 390, h: 844, mobile: true, later: false },
 
   await step('new game', async () => {
     await page.goto(`${url}?seed=7`); await see('title');
-    await tap('title-new'); await tap('newparty-custom'); await tap('newparty-suggested'); await tap('newparty-start'); await tap('tutorial-no');
+    await tap('title-new'); await tap('newparty-custom'); await tap('newparty-suggested'); await tap('newparty-start'); await tap('prologue-skip'); await tap('classes-suggested'); await tap('classes-next'); await tap('classes-done');
     await page.waitForTimeout(600);
   });
   await step('forge search via Saldana', async () => {

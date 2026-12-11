@@ -341,7 +341,7 @@ async function run(sz) {
   await step('new game, suggested party, skip tutorial', async () => {
     await page.goto(`${url}?seed=${SEED}`); await see('title');
     await tapId('title-new'); await tapId('newparty-custom'); await tapId('newparty-suggested'); await tapId('newparty-start');
-    await tapId('tutorial-no');
+    await tapId('prologue-skip'); await tapId('classes-suggested'); await tapId('classes-next'); await tapId('classes-done');
     await waitLive();
     const st = await fieldState();
     if (st.map !== 'eldoria_market') throw new Error('map ' + st.map);

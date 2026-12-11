@@ -4,7 +4,7 @@
  * Styles in src/ui/characters.css.
  */
 import {
-  autoFeatPicks, autoRanks, premadeParty, startingBag, fillSuggested, freshName, heroId, HERO_NAMES, defaultLook, defaultRole, derive, featDef, featPicks, featProblem, isClassSkill, labelOf, maxRanks, newCharacter,
+  autoFeatPicks, autoRanks, premadeParty, freshName, heroId, HERO_NAMES, defaultLook, defaultRole, derive, featDef, featPicks, featProblem, isClassSkill, labelOf, maxRanks, newCharacter,
   pointBuyCost, proficiencyProblem, racialScores, rollAbilities, sameName, sessionD6, sgn, skillPointsSpent, skillPointsTotal, slug, suggestedScores, validBuild, abilityMod,
 } from '../rpg/character';
 import { ITEMS, STARTING_KITS } from '../rpg/items';
@@ -12,8 +12,10 @@ import { toBagLine, type Build } from '../rpg/respec';
 import type { Session } from '../rpg/session';
 import { ABILITY_NAMES, CLASSES, FEATS, POINT_BUY_BUDGET, POINT_BUY_COST, RACES, SKILLS, START_LEVEL, babFor } from '../rpg/srd';
 import { Rng } from '../rules/rng';
-import { ABILITIES, type Abilities, type Ability, type Character, type ClassId, type Equipment, type Look, type Party, type PartyRole, type RaceId } from '../rpg/types';
+import { ABILITIES, type Abilities, type Ability, type Character, type ClassId, type Equipment, type Look, type Party, type PartyRole, type Prologue, type RaceId, type Recruit } from '../rpg/types';
 import { clear, h, openWindow, type Host } from './dom';
+import { PARTY_SIZE, recruitProblems, startPrologue, SUGGESTED_RECRUITS } from '../rpg/prologue';
+import { spriteDef, spriteSvg, SPRITES } from '../rpg/sprites';
 import { sheetView, token } from './partyView';
 
 export interface CreatorOpts {
@@ -424,80 +426,132 @@ export function openCreator(host: Host, session: Session | null, opts: CreatorOp
 // ------------------------------------------------------------------ new party
 
 export interface NewPartyOpts {
-  onDone(party: Party): void;
+  /** The party to start with. `prologue` is set for the player's own party: the training fight and class choice come next. */
+  onDone(start: { party: Party; prologue?: Prologue }): void;
   onClose?: () => void;
-  /** Seed for "Roll 4d6" before a session exists. */
-  seed?: number;
 }
 
-const ROLES: PartyRole[] = ['lead', 'scout', 'caster', 'healer'];
-
 /**
- * Start a new party: the premade Haterades (level 3), or four custom heroes, one per story role.
- * "Suggested party" fills the empty slots in one tap (heroes already made stay). Custom heroes start at level 3 to match the battle.
+ * Start a new party (decision D-241): four heroes, each a figure and a name, who pick classes after a training fight
+ * with the Haterades. The Haterades are rivals in the story. "Play as the Haterades" keeps the premade party.
  */
-export function openNewParty(host: Host, session: Session | null | undefined, opts: NewPartyOpts): () => void {
-  const slots: Partial<Record<PartyRole, Character>> = {};
-  const rng = new Rng((opts.seed ?? 0x2a2a) >>> 0);
-  const d6 = session ? sessionD6(session) : () => rng.die(6);
+export function openNewParty(host: Host, _session: Session | null | undefined, opts: NewPartyOpts): () => void {
+  const picks: Array<Recruit | null> = Array.from({ length: PARTY_SIZE }, () => null);
+  let active = 0;
   const { body, close } = openWindow(host, { title: 'New party', id: 'newparty', wide: true, onClose: opts.onClose });
   body.classList.add('ch-body');
 
-  const finish = (party: Party): void => {
+  const finish = (start: { party: Party; prologue?: Prologue }): void => {
     close();
-    opts.onDone(party);
+    opts.onDone(start);
   };
+  const taken = (except: number): string[] => picks.filter((p, i): p is Recruit => !!p && i !== except).map((p) => p.name);
 
   const choose = (): void => {
     clear(body);
     body.append(h('p', {}, 'Who goes to Gravewatch Ford?'), h('div.ch-cards.ch-big', {},
       h('button.ch-card', { 'data-testid': 'newparty-custom', onclick: custom },
-        h('b', {}, 'Make my own party (4 heroes)'),
-        h('p', {}, 'Build a lead, a scout, a caster and a healer. Pick race, class, scores and skills, or take a suggested party in one tap. The Haterades become your rivals.')),
-      h('button.ch-card', { 'data-testid': 'newparty-haterades', onclick: () => finish({ mode: 'haterades', members: premadeParty(), bag: {} }) },
-        h('b', {}, 'Play the Haterades (premade, level 3)'),
+        h('b', {}, 'Make my party (4 heroes)'),
+        h('p', {}, 'Pick a figure and a name for each hero. First you play a short training fight with the Haterades. Then your heroes pick their classes. In the story the Haterades are your rivals.')),
+      h('button.ch-card', { 'data-testid': 'newparty-haterades', onclick: () => finish({ party: { mode: 'haterades', members: premadeParty(), bag: {} } }) },
+        h('b', {}, 'Play as the Haterades (premade, level 3)'),
         h('p', {}, 'Seven ready-made heroes from the Eldoria campaign: two fighters, a rogue, a ranger, a cleric, a bard and a sorcerer.')),
     ));
   };
 
   const custom = (): void => {
     clear(body);
-    const members = ROLES.map((r) => slots[r]).filter((c): c is Character => !!c);
-    body.append(
-      h('p', {}, 'Four heroes, one for each role the story calls on. They start at level 3.'),
-      h('p.dim', { 'data-testid': 'newparty-hint' }, members.length >= 4 ? 'All four slots are filled. Replace or clear a hero, or start.'
-        : members.length ? 'Fill empty slots adds suggested heroes only where a slot is empty. Your heroes stay.' : 'Suggested party fills every slot with a ready hero. You can replace any of them.'),
-      h('div.row', {},
-        h('button', { 'data-testid': 'newparty-suggested', disabled: members.length >= 4, onclick: () => {
-          Object.assign(slots, fillSuggested(slots));
+    const filled = picks.filter((p): p is Recruit => !!p);
+    const problems = filled.length === PARTY_SIZE ? recruitProblems(filled) : [];
+    const cur = picks[active];
+
+    const slots = h('div.np-slots', { role: 'tablist', 'aria-label': 'Heroes', 'data-testid': 'newparty-slots' });
+    picks.forEach((p, i) => {
+      slots.append(h(`button.np-slot${i === active ? '.on' : ''}`, {
+        role: 'tab', 'aria-selected': i === active ? 'true' : 'false', 'data-testid': `newparty-slot-${i}`,
+        onclick: () => { active = i; custom(); },
+      }, p ? token({ look: lookFor(p.sprite), name: p.name }, 48) : h('span.ch-token.ch-empty', { style: '--s:48px', 'aria-hidden': 'true' }),
+      h('span.np-slot-name', {}, p?.name || `Hero ${i + 1}`)));
+    });
+
+    const grid = h('div.np-figures', { role: 'radiogroup', 'aria-label': `Figure for hero ${active + 1}`, 'data-testid': 'newparty-figures' });
+    for (const f of SPRITES) {
+      const on = cur?.sprite === f.id;
+      grid.append(h(`button.np-figure${on ? '.on' : ''}`, {
+        role: 'radio', 'aria-checked': on ? 'true' : 'false', 'aria-label': f.label, title: f.label, 'data-testid': `newparty-figure-${f.id}`,
+        onclick: () => {
+          const name = cur?.name || freshName(f.race, taken(active));
+          picks[active] = { name, sprite: f.id };
           custom();
-        } }, members.length ? 'Fill empty slots' : 'Suggested party'),
-        h('button', { 'data-testid': 'newparty-back', onclick: choose }, 'Back')),
-    );
-    const list = h('div.col.list', { 'data-testid': 'newparty-slots' });
-    for (const r of ROLES) {
-      const c = slots[r];
-      const others = ROLES.filter((x) => x !== r).map((x) => slots[x]).filter((x): x is Character => !!x);
-      const make = (): void => {
-        openCreator(host, null, {
-          role: r, title: `New ${roleName(r).toLowerCase()}`, takenIds: others.map((x) => x.id), takenNames: others.map((x) => x.name), d6,
-          onDone: (hero) => { slots[r] = { ...hero, role: r }; custom(); },
-        });
-      };
-      list.append(h('div.ch-party-slot', { 'data-testid': `newparty-slot-${r}` },
-        h('div.ch-party-slot-who', {},
-          c ? token(c) : h('span.ch-token.ch-empty', { 'aria-hidden': 'true' }),
-          h('span.ch-member-text', {}, h('span.tag', {}, roleName(r)), c ? h('b', {}, c.name) : h('b.dim', {}, 'Empty'), c ? h('span.dim', {}, labelOf(c)) : null)),
-        h('div.row.ch-party-slot-btns', {},
-          h(`button${c ? '' : '.primary'}`, { 'data-testid': `newparty-make-${r}`, onclick: make }, c ? 'Replace' : 'Make hero'),
-          c ? h('button', { 'data-testid': `newparty-clear-${r}`, onclick: () => { delete slots[r]; custom(); } }, 'Clear') : null)));
+        },
+      }, h('img', { src: spriteSvg(f.id), alt: '', width: 48, height: 48 }), h('span', {}, RACES[f.race].name)));
     }
-    body.append(list, h('button.primary', {
-      'data-testid': 'newparty-start', disabled: members.length < 4,
-      onclick: () => finish({ mode: 'custom', members, bag: startingBag(members) }),
-    }, members.length < 4 ? `Start (${members.length} of 4 heroes)` : 'Start with this party'));
+
+    const input = h('input.ch-name', {
+      type: 'text', value: cur?.name ?? '', maxlength: 32, 'aria-label': `Name of hero ${active + 1}`, 'data-testid': 'newparty-name', disabled: !cur,
+      placeholder: cur ? '' : 'Pick a figure first',
+      oninput: (e: Event) => {
+        if (!picks[active]) return;
+        picks[active] = { ...picks[active]!, name: (e.target as HTMLInputElement).value };
+        slots.querySelectorAll('.np-slot-name')[active].textContent = picks[active]!.name || `Hero ${active + 1}`;
+        refreshStart();
+      },
+    }) as HTMLInputElement;
+    const suggest = h('button', { 'data-testid': 'newparty-suggest-name', disabled: !cur, onclick: () => {
+      if (!cur) return;
+      const race = spriteDef(cur.sprite)!.race;
+      const list = HERO_NAMES[race].filter((n) => !taken(active).some((t) => sameName(t, n)));
+      const at = list.findIndex((n) => sameName(n, cur.name));
+      picks[active] = { ...cur, name: list[(at + 1) % list.length] ?? freshName(race, taken(active)) };
+      custom();
+    } }, 'Suggest a name');
+
+    const start = h('button.primary', { 'data-testid': 'newparty-start', onclick: () => {
+      const all = picks.filter((p): p is Recruit => !!p);
+      if (all.length < PARTY_SIZE || recruitProblems(all).length) return;
+      finish(startPrologue(all));
+    } });
+    const why = h('p.bad', { role: 'alert', 'data-testid': 'newparty-problems' });
+    const refreshStart = (): void => {
+      const all = picks.filter((p): p is Recruit => !!p);
+      const bad = all.length === PARTY_SIZE ? recruitProblems(all) : [];
+      (start as HTMLButtonElement).disabled = all.length < PARTY_SIZE || bad.length > 0;
+      start.textContent = all.length < PARTY_SIZE ? `Start (${all.length} of ${PARTY_SIZE} heroes)` : 'Start: training fight';
+      why.textContent = bad[0] ?? '';
+    };
+
+    body.append(
+      h('p.dim', { 'data-testid': 'newparty-hint' }, 'Tap a hero, pick a figure and type a name. Classes come after the training fight.'),
+      slots,
+      h('h4', {}, `Hero ${active + 1}: figure`),
+      grid,
+      h('label.col', {}, `Hero ${active + 1}: name`, input),
+      h('div.row', {},
+        suggest,
+        h('button', { 'data-testid': 'newparty-suggested', disabled: filled.length >= PARTY_SIZE, onclick: () => {
+          const names = picks.filter((p): p is Recruit => !!p).map((p) => p.name);
+          picks.forEach((p, i) => {
+            if (p) return;
+            const s = SUGGESTED_RECRUITS[i];
+            const name = freshName(spriteDef(s.sprite)!.race, names, s.name);
+            picks[i] = { ...s, name };
+            names.push(name);
+          });
+          custom();
+        } }, filled.length ? 'Fill empty heroes' : 'Pick for me'),
+        h('button', { 'data-testid': 'newparty-back', onclick: choose }, 'Back')),
+      why,
+      start,
+    );
+    refreshStart();
+    if (problems.length) why.textContent = problems[0];
   };
 
   choose();
   return close;
+}
+
+/** The look of a hero made from a figure: the figure, on its clothes colour. */
+export function lookFor(sprite: string): Look {
+  return { color: spriteDef(sprite)?.clothes ?? '#888888', shape: 'circle', sprite };
 }
