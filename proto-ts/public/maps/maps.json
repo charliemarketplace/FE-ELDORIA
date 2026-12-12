@@ -1,0 +1,77 @@
+{
+ "gravewatch-ford": {
+  "kind": "battle",
+  "name": "Gravewatch Ford",
+  "file": "gravewatch-ford.webp",
+  "small": "gravewatch-ford-sm.webp",
+  "rows": [
+   "TTT....~~..w#g.g",
+   "TT.....~~..##..g",
+   "T..^^..~~..wr.g#",
+   "..^^^..~~..+..g.",
+   "....r..~~..wrg.T",
+   "=======BB=======",
+   "...T...~~..T...T",
+   "..TT...~~..TT...",
+   "###....~~...#..r",
+   "#.+....~~..#....",
+   "###....~~......T",
+   "^^.....~~....TTT"
+  ]
+ },
+ "eldoria-market": {
+  "kind": "field",
+  "name": "eldoria_market",
+  "file": "eldoria-market.webp",
+  "small": "eldoria-market-sm.webp",
+  "rows": [
+   "TTTTTTTTTTTTTTT==TTT",
+   "THHHHHHHT.....,==.sT",
+   "THHHHHHHT.,,,,,==..T",
+   "THHHDHHHs.,,,,,==..T",
+   "T,,,,,,,,,,,,,,==..T",
+   "T,,,,,,,,,,,,,,,,,.T",
+   "T.HH,,,,,~~,,,,HH..T",
+   "T.HH,,,,,~~,,,,HH..T",
+   "T.,,,,,,,,,,,,,,,,.T",
+   "T.s,,,,,,,,,,,,,,s.T",
+   "T..,,,,,,,,,,,,,,..T",
+   "T........==........T",
+   "Ts.......==.......sT",
+   "T........==........T",
+   "TTTTTTTTT==TTTTTTTTT"
+  ]
+ },
+ "market-square": {
+  "kind": "battle",
+  "name": "Market Square",
+  "file": "market-square.webp",
+  "small": "market-square-sm.webp",
+  "rows": [
+   "ww=w^^w=ww",
+   "==========",
+   "==r====r==",
+   "====~~====",
+   "====~~=w==",
+   "==r====r==",
+   "==========",
+   "ww=w^^w=ww"
+  ]
+ },
+ "owl-roost": {
+  "kind": "battle",
+  "name": "Owl Roost",
+  "file": "owl-roost.webp",
+  "small": "owl-roost-sm.webp",
+  "rows": [
+   "####^^^###",
+   "##.^^^^^##",
+   "#T....^^.#",
+   "#..r.....#",
+   "TT...r..T#",
+   "T.......TT",
+   "==....T..T",
+   "===..TTTTT"
+  ]
+ }
+}

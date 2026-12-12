@@ -1,0 +1,77 @@
+{
+  "_about": "Painted map layers. scripts/paint_maps.py guide draws maps-src/<id>-guide.png from the tile atlas; Muse paints maps-src/<id>-paint.webp with the guide as reference; scripts/paint_maps.py build writes public/maps/. 'rows' must equal the game map's rows (tests/painted-maps.test.ts). 'kind' battle: 'name' is the GridMap name; kind field: 'name' is the world map id.",
+  "px": 128,
+  "maps": {
+    "gravewatch-ford": {
+      "kind": "battle",
+      "name": "Gravewatch Ford",
+      "rows": [
+        "TTT....~~..w#g.g",
+        "TT.....~~..##..g",
+        "T..^^..~~..wr.g#",
+        "..^^^..~~..+..g.",
+        "....r..~~..wrg.T",
+        "=======BB=======",
+        "...T...~~..T...T",
+        "..TT...~~..TT...",
+        "###....~~...#..r",
+        "#.+....~~..#....",
+        "###....~~......T",
+        "^^.....~~....TTT"
+      ],
+      "look": "Gravewatch Ford: a river two squares wide runs north to south down the middle; a dirt road crosses the whole map west to east on row 6 over a wooden plank bridge. West bank: dense forest in the north-west corner, a grassy hill, a ferryman's small ruined stone shed in the south-west with a wooden door, a hill in the south-west corner. East bank: an old graveyard with grave mounds and headstones behind a wooden palisade fence with a gate, broken stone wall pieces, scattered rubble, clumps of bushes and trees along the edges."
+    },
+    "eldoria-market": {
+      "kind": "field",
+      "name": "eldoria_market",
+      "rows": [
+        "TTTTTTTTTTTTTTT==TTT",
+        "THHHHHHHT.....,==.sT",
+        "THHHHHHHT.,,,,,==..T",
+        "THHHDHHHs.,,,,,==..T",
+        "T,,,,,,,,,,,,,,==..T",
+        "T,,,,,,,,,,,,,,,,,.T",
+        "T.HH,,,,,~~,,,,HH..T",
+        "T.HH,,,,,~~,,,,HH..T",
+        "T.,,,,,,,,,,,,,,,,.T",
+        "T.s,,,,,,,,,,,,,,s.T",
+        "T..,,,,,,,,,,,,,,..T",
+        "T........==........T",
+        "Ts.......==.......sT",
+        "T........==........T",
+        "TTTTTTTTT==TTTTTTTTT"
+      ],
+      "look": "Eldoria Market, a cozy fantasy town square: a ring of trees around the whole edge; a large guild hall with a red tiled roof and a wooden door in the north-west; a wide pale cobblestone plaza in the middle with a small stone fountain pool; two small houses with red roofs on the west and east sides of the plaza; a dirt road leaving north in the north-east and south through a gap in the trees; grass lawns with a few shrubs around the plaza."
+    },
+    "market-square": {
+      "kind": "battle",
+      "name": "Market Square",
+      "rows": [
+        "ww=w^^w=ww",
+        "==========",
+        "==r====r==",
+        "====~~====",
+        "====~~=w==",
+        "==r====r==",
+        "==========",
+        "ww=w^^w=ww"
+      ],
+      "look": "Market Square, an open duelling ring of pale cobblestones, 10 squares wide and 8 tall. Only the top row and the bottom row have objects: in each of those rows, small wooden market stalls with striped awnings stand on squares 1, 2, 4, 7, 9 and 10 counted from the left; squares 3 and 8 are open cobbles; squares 5 and 6 are the low stone steps of a market cross. The left and right edges are open cobbles with no stalls. Four small piles of spilled crates stand on the cobbles at the third square from each side, in the third row and the sixth row. A small square stone fountain pool fills the middle four squares. One wooden forge cart with an anvil stands just right of the fountain, on the 8th square of the 5th row."
+    },
+    "owl-roost": {
+      "kind": "battle",
+      "name": "Owl Roost",
+      "rows": [
+        "####^^^###",
+        "##.^^^^^##",
+        "#T....^^.#",
+        "#..r.....#",
+        "TT...r..T#",
+        "T.......TT",
+        "==....T..T",
+        "===..TTTTT"
+      ],
+      "look": "Owl Roost, a cliff ledge on a mountainside: grey cliff rock walls around the north, west and east edges; a raised rocky ledge with a big twig nest at the top middle; a grassy clearing in the middle with a few fallen rocks; thick brush and bushes in the south-east and along the edges; a narrow dirt trail climbing in from the south-west corner."
+    }
+  }
+}

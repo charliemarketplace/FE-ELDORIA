@@ -4,6 +4,8 @@ import { AttackResult, Battle, BattleEvent, Command, Outcome, SPELLS } from '../
 import { distanceFeet, key, lineOfSight, Pos, Reach, samePos } from '../rules/grid';
 import { Attack, SpellId, Unit } from '../rules/units';
 import { preloadTiles, TilePainter, type TileSlot } from './tiles';
+import { LEGEND } from '../rules/terrain';
+import { addPaintedMap, CHANGED_TILE_DEPTH, preloadPaintedMap } from './paintedMap';
 import { addFigure, figurePortrait, HATERADE_GREEN, makeHeroTexture, makeTerrainTextures, makeUnitTexture, preloadSpriteSheets, turnFigure } from './art';
 import { cursorKey, cursorStep, facingFor, outline, pointVerb, roundBanner, rushSpeed, shakeFor, type CursorKey } from './juice';
 import { pushPadField } from '../ui/gbaPad';
@@ -99,6 +101,8 @@ export class BattleScene extends Phaser.Scene {
   private L!: Layout;
   private tokens = new Map<string, Token>();
   private tiles = new Map<string, TileSlot>();
+  /** The painted layer's layout character at a square, or null when the map has no painting. */
+  private paintedAt: ((x: number, y: number) => string | null) | null = null;
   private painter!: TilePainter;
   private fieldGfx!: Phaser.GameObjects.Graphics;
   private overlay!: Phaser.GameObjects.Graphics;
@@ -209,6 +213,7 @@ export class BattleScene extends Phaser.Scene {
   preload(): void {
     preloadSpriteSheets(this);
     preloadTiles(this);
+    preloadPaintedMap(this, 'battle', this.battle.map.name);
     // Load only art that this build has; a unit without art keeps its code-drawn token.
     const have = artFiles();
     const slugs = new Set(this.battle.units.map((u) => u.art).filter((a): a is string => !!a));
@@ -223,9 +228,11 @@ export class BattleScene extends Phaser.Scene {
     this.publishMapRect();
     const b = this.battle;
     this.painter = new TilePainter(this);
+    this.paintedAt = addPaintedMap(this, 'battle', b.map.name, b.map.width, b.map.height, TILE);
     for (const p of b.map.squares()) this.paintTile(p);
-    const grid = this.add.graphics();
-    grid.lineStyle(1, 0x000000, 0.07);
+    // Over a painting the grid is a little stronger, so squares stay easy to count.
+    const grid = this.add.graphics().setDepth(1);
+    grid.lineStyle(1, 0x000000, this.paintedAt ? 0.16 : 0.07);
     const MAP_W = this.mapW(), MAP_H = this.mapH();
     for (let x = 0; x <= MAP_W; x += TILE) grid.lineBetween(x, 0, x, MAP_H);
     for (let y = 0; y <= MAP_H; y += TILE) grid.lineBetween(0, y, MAP_W, y);
@@ -1825,7 +1832,15 @@ export class BattleScene extends Phaser.Scene {
     const map = this.battle.map;
     const id = map.terrainId(p);
     const at = (x: number, y: number): string | null => (map.inBounds({ x, y }) ? map.terrainId({ x, y }) : null);
-    this.tiles.set(key(p), this.painter.paint(this.tiles.get(key(p)) ?? null, id, p.x, p.y, at, p.x * TILE + TILE / 2, p.y * TILE + TILE / 2, `t-${id}`));
+    const slot = this.painter.paint(this.tiles.get(key(p)) ?? null, id, p.x, p.y, at, p.x * TILE + TILE / 2, p.y * TILE + TILE / 2, `t-${id}`);
+    this.tiles.set(key(p), slot);
+    // Over a painting, a square whose terrain differs from the painted layout shows its tile on top.
+    if (this.paintedAt) {
+      const ch = this.paintedAt(p.x, p.y);
+      const depth = ch !== null && LEGEND[ch] === id ? 0 : CHANGED_TILE_DEPTH;
+      slot.base.setDepth(depth);
+      slot.edge?.setDepth(depth);
+    }
   }
 
   /** Put every tile, token and field back in line with the battle (after undo). */

@@ -22,6 +22,7 @@ import {
   passable,
   path,
   pathNextTo,
+  legendOf,
   spawnPos,
   step,
   targetAt,
@@ -38,6 +39,7 @@ import type { FieldObject, NpcPlacement, ObjectKind, Pos, Terrain, World, WorldM
 import { lookFigure } from '../rpg/castSprites';
 import { crispTexture } from './hidpi';
 import { preloadTiles, TilePainter } from './tiles';
+import { addPaintedMap, CHANGED_TILE_DEPTH, preloadPaintedMap } from './paintedMap';
 import { addFigure, HATERADE_GREEN, makeTerrainTextures, preloadSpriteSheets, TILE, turnFigure } from './art';
 
 /**
@@ -196,6 +198,8 @@ export class WorldScene extends Phaser.Scene {
   preload(): void {
     preloadSpriteSheets(this);
     preloadTiles(this);
+    const map = this.world.maps[this.session.state.world.map] ?? Object.values(this.world.maps)[0];
+    if (map) preloadPaintedMap(this, 'field', map.id);
   }
 
   create(): void {
@@ -250,6 +254,9 @@ export class WorldScene extends Phaser.Scene {
     const field = this.field;
     const at = (x: number, y: number): string | null =>
       terrainAt(field, Math.min(field.w - 1, Math.max(0, x)), Math.min(field.h - 1, Math.max(0, y))) ?? null;
+    // The painted layer covers the map itself; the dimmed border keeps its tiles.
+    const paintedAt = addPaintedMap(this, 'field', this.map.id, field.w, field.h, TILE);
+    const legend = legendOf(this.map);
     for (let y = -m.top; y < this.field.h + m.bottom; y++) {
       for (let x = -m.left; x < this.field.w + m.right; x++) {
         const inside = x >= 0 && y >= 0 && x < this.field.w && y < this.field.h;
@@ -261,6 +268,13 @@ export class WorldScene extends Phaser.Scene {
         if (!inside) {
           slot.base.setTint(0x8f8f9a);
           slot.edge?.setTint(0x8f8f9a);
+        }
+        // Over a painting, a square whose terrain differs from the painted layout shows its tile on top.
+        if (inside && paintedAt) {
+          const ch = paintedAt(x, y);
+          const depth = ch !== null && legend[ch] === t ? 0 : CHANGED_TILE_DEPTH;
+          slot.base.setDepth(depth);
+          slot.edge?.setDepth(depth);
         }
       }
     }

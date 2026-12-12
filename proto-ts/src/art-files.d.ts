@@ -4,3 +4,5 @@ declare const __ART_FILES__: string[];
 declare const __SPRITE_FILES__: string[];
 /** File names in public/tiles at build time: the map tile atlas (tiles.png, tiles.json, terrain.json). Set in vite.config.ts. */
 declare const __TILE_FILES__: string[];
+/** Painted map layers (public/maps/maps.json from scripts/paint_maps.py), keyed by painting id. Set in vite.config.ts. */
+declare const __PAINTED_MAPS__: Record<string, { kind: 'battle' | 'field'; name: string; file: string; small: string; rows: string[] }>;
