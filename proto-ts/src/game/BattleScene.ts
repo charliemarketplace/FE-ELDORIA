@@ -260,7 +260,7 @@ export class BattleScene extends Phaser.Scene {
       b: (down) => { if (down) this.cursorCmd('cancel'); },
       start: () => { if (this.hero() && !this.busy) this.showSheet(!this.sheetOpen); },
     });
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+    this.onGone(() => {
       givePadBack();
       this.padDir(null);
       window.removeEventListener('keydown', onKey);
@@ -1085,10 +1085,25 @@ export class BattleScene extends Phaser.Scene {
     set();
     this.scale.on(Phaser.Scale.Events.RESIZE, set);
     window.addEventListener('resize', set);
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+    this.onGone(() => {
       this.scale.off(Phaser.Scale.Events.RESIZE, set);
       window.removeEventListener('resize', set);
     });
+  }
+
+  /**
+   * Run fn once when the scene stops or is removed. The game removes a finished battle (scene.remove), which
+   * fires DESTROY and not SHUTDOWN, so both count: the pad, the keys and the resize listener go back either way.
+   */
+  private onGone(fn: () => void): void {
+    let done = false;
+    const once = (): void => {
+      if (done) return;
+      done = true;
+      fn();
+    };
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, once);
+    this.events.once(Phaser.Scenes.Events.DESTROY, once);
   }
 
   /** Show the first text that fits on one line of its box; cut the last one with "…" when none fits. */
