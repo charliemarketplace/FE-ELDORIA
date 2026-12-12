@@ -282,3 +282,12 @@ export function flagSquares(kind: 'overview' | 'move' | 'step' | 'withdraw', pat
   if (kind === 'overview') return path.slice(0, 1).filter(provokes);
   return path.slice(0, -1).filter((p, i) => !(kind === 'withdraw' && i === 0) && provokes(p));
 }
+
+/**
+ * The number that floats over the target of an attack (D-253): the damage dealt, or 0 when no damage got through
+ * (a miss, a hit lost to concealment, or a hit that damage reduction stopped). The d20 roll stays in the forecast and the log.
+ */
+export function damagePopup(r: { hit: boolean; damage: number; critConfirmed: boolean }): { text: string; tone: 'none' | 'hit' | 'crit' } {
+  if (!r.hit || r.damage <= 0) return { text: '0', tone: 'none' };
+  return { text: `-${r.damage}`, tone: r.critConfirmed ? 'crit' : 'hit' };
+}
