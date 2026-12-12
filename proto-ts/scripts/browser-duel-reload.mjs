@@ -67,7 +67,7 @@ const undone = await page.evaluate(() => {
   const p = window.__proto;
   const b0 = p.battle;
   const u = b0.current();
-  const to = [...b0.moveOptions(u, false).keys()][0];
+  const to = [...b0.moveOptions(u, false)].find(([, r]) => r.cost > 0)?.[0];
   if (!to) return 'no move';
   const [x, y] = to.split(',').map(Number);
   b0.exec({ t: 'move', to: { x, y } });
