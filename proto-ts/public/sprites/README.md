@@ -48,3 +48,35 @@ Example `<id>.json` for a 64 by 96 sheet of four 32 by 48 frames in a row:
 
 The world checker (`npm run story:check`) accepts a sprite id in `world/npcs.yaml` when either the code draws it
 or this folder has `<id>.json`.
+
+## Muse sprites
+
+All the figures above have Muse art. The files here are made by `scripts/make_sprites.py`:
+
+```sh
+python3 scripts/make_sprites.py               # every figure; needs numpy and Pillow
+python3 scripts/make_sprites.py --only ghoul  # one figure
+```
+
+The script reads `sprites-src/figures.json` and two Muse images for each figure from `sprites-src/`:
+`<id>-sheet.png` and `<id>-face.png`.
+
+- A person's sheet shows four views in a row: front, back, left and right. A creature's sheet shows one view.
+- The face image is a head-and-shoulders portrait, made with the sheet as the reference image.
+
+| Output | Art pixels | On screen |
+| --- | --- | --- |
+| Person frames `down`, `up`, `left`, `right` | 24 x 32. Small folk stand 24 tall, others 30. | 48 x 64 |
+| Creature frame `down` | 24 x 24 | 48 x 48 |
+| `portrait` frame and `<id>-portrait.png` | 64 x 64 | 128 x 128 |
+
+Frames are stored at screen size, so the game draws them at scale 1 with no blur. The `right` frame is the `left`
+frame mirrored. Set `"sides": "mirror-right"` in `figures.json` to mirror the right view instead. The script also
+writes `sprites-src/preview.png`, which shows every figure and its portrait.
+
+### Make a new figure
+
+1. Add the figure to `sprites-src/figures.json`, with its kind and a short description of its look.
+2. Make the two images with `tools/muse_image.py` from the dnd-eldoria-story repo. The prompts are in the notes
+   at the top of `scripts/make_sprites.py`.
+3. Run the script.

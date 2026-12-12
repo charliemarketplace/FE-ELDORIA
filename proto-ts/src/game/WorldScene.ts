@@ -37,6 +37,7 @@ import { ensureWorldFlags, loadWorld } from '../world/load';
 import type { FieldObject, NpcPlacement, ObjectKind, Pos, Terrain, World, WorldMap } from '../world/types';
 import { lookFigure } from '../rpg/castSprites';
 import { crispTexture } from './hidpi';
+import { preloadTiles, TilePainter } from './tiles';
 import { addFigure, HATERADE_GREEN, makeTerrainTextures, preloadSpriteSheets, TILE, turnFigure } from './art';
 
 /**
@@ -194,6 +195,7 @@ export class WorldScene extends Phaser.Scene {
 
   preload(): void {
     preloadSpriteSheets(this);
+    preloadTiles(this);
   }
 
   create(): void {
@@ -244,6 +246,10 @@ export class WorldScene extends Phaser.Scene {
 
     // The map, and a border of its own edge squares (dimmed) so the view is never empty.
     const m = this.view.margin;
+    const painter = new TilePainter(this);
+    const field = this.field;
+    const at = (x: number, y: number): string | null =>
+      terrainAt(field, Math.min(field.w - 1, Math.max(0, x)), Math.min(field.h - 1, Math.max(0, y))) ?? null;
     for (let y = -m.top; y < this.field.h + m.bottom; y++) {
       for (let x = -m.left; x < this.field.w + m.right; x++) {
         const inside = x >= 0 && y >= 0 && x < this.field.w && y < this.field.h;
@@ -251,8 +257,11 @@ export class WorldScene extends Phaser.Scene {
         const cy = Math.min(this.field.h - 1, Math.max(0, y));
         const t = terrainAt(this.field, cx, cy);
         if (!t) continue;
-        const img = this.add.image(x * TILE + TILE / 2, y * TILE + TILE / 2, TEX[t]).setDepth(0);
-        if (!inside) img.setTint(0x8f8f9a);
+        const slot = painter.paint(null, t, x, y, at, x * TILE + TILE / 2, y * TILE + TILE / 2, TEX[t]);
+        if (!inside) {
+          slot.base.setTint(0x8f8f9a);
+          slot.edge?.setTint(0x8f8f9a);
+        }
       }
     }
     this.ring = this.add.graphics().setDepth(5);
