@@ -31,7 +31,22 @@ export interface PadField {
   /** L and R shoulder buttons: only a field that has them shows them (a fight, D-270). */
   l?(): void;
   r?(): void;
+  /**
+   * Shortcut buttons in a short column beside the cross (a fight on a portrait phone, D-275). A shortcut with
+   * `confirm` asks once: the first press shows that text, a second press within a few seconds runs it.
+   */
+  shortcuts?: PadShortcut[];
+  shortcut?(id: string): void;
 }
+
+export interface PadShortcut {
+  id: string;
+  label: string;
+  confirm?: string;
+}
+
+/** How long an armed shortcut (End turn) waits for its second press. */
+const CONFIRM_MS = 2600;
 
 
 const REPEAT_FIRST_MS = 340;
@@ -40,6 +55,9 @@ const REPEAT_MS = 150;
 interface PadState {
   root: HTMLElement;
   el: HTMLElement;
+  /** The context line (what A, B, L and R do now) and the shortcut column. */
+  hint?: HTMLElement;
+  short?: HTMLElement;
   kind: PadKind;
   field: PadField | null;
   dir: Facing | null;
@@ -271,12 +289,15 @@ function build(p: Omit<PadState, 'el'>): HTMLElement {
   const menu = button('pad-menu', 'btn-menu-desk', 'Menu', 'Menu (Esc)', () => pressStart(st));
   const l = button('pad-l', 'btn-l', 'L', 'L: next action', () => pressShoulder(st, 'l'));
   const r = button('pad-r', 'btn-r', 'R', 'R: next target', () => pressShoulder(st, 'r'));
+  st.hint = h('div.pad-hint', { 'data-testid': 'pad-hint', 'aria-live': 'polite' });
+  st.short = h('div.pad-short', { role: 'group', 'aria-label': 'Shortcuts' });
   return h(
     'div.gba-pad',
     { 'data-testid': 'gba-pad' },
+    st.hint,
     h('div.pad-left', {}, l, cross),
     h('div.pad-right', {}, r, h('div.pad-ab', {}, b, a)),
-    h('div.pad-mid', {}, h('div.pad-start-wrap', {}, start, h('span.pad-cap', {}, 'START'))),
+    h('div.pad-mid', {}, st.short, h('div.pad-start-wrap', {}, start, h('span.pad-cap', {}, 'START'))),
     menu,
   );
 }
@@ -285,7 +306,7 @@ function ensure(): PadState | null {
   if (pad && pad.root.isConnected) return pad;
   const root = document.getElementById('ui');
   if (!root) return null;
-  const base = { root, kind: 'desk' as PadKind, field: null, dir: null, repeat: 0 };
+  const base = { root, kind: 'desk' as PadKind, field: null, dir: null, repeat: 0 } as Omit<PadState, 'el'>;
   const el = build(base);
   pad = Object.assign(base, { el }) as PadState;
   root.append(el);
@@ -315,6 +336,77 @@ export function setPadField(field: PadField | null): void {
   if (p.field && p.field !== field) p.field.dir(null);
   p.field = field;
   p.el.classList.toggle('has-lr', !!(field?.l || field?.r));
+  renderShortcuts(p);
+  if (!field?.shortcuts) setPadHint(null);
+}
+
+/** Fill the shortcut column from the field's shortcuts (none: the column is empty and hidden). */
+function renderShortcuts(p: PadState): void {
+  const box = p.short;
+  if (!box) return;
+  const list = p.field?.shortcuts ?? [];
+  p.el.classList.toggle('has-short', list.length > 0);
+  box.replaceChildren(...list.map((sc) => {
+    const b = h('button.pad-sc', { type: 'button', tabindex: '-1', 'data-testid': `pad-sc-${sc.id}` }, sc.label);
+    let armed = 0;
+    const disarm = (): void => {
+      clearTimeout(armed);
+      armed = 0;
+      b.classList.remove('armed');
+      b.textContent = sc.label;
+    };
+    b.addEventListener('pointerdown', (e) => e.preventDefault());
+    b.addEventListener('click', () => {
+      if (overlay(p.root) || !p.field) return;
+      if (sc.confirm && !armed) {
+        b.classList.add('armed');
+        b.textContent = sc.confirm;
+        armed = window.setTimeout(disarm, CONFIRM_MS);
+        return;
+      }
+      disarm();
+      p.field.shortcut?.(sc.id);
+    });
+    return b;
+  }));
+}
+
+/**
+ * The context line over the pad deck in a fight (D-275): what each button does now, as [button, what] pairs,
+ * for example [['A', 'Attack'], ['B', 'Back']]. null clears it.
+ */
+export function setPadHint(parts: Array<[string, string]> | null): void {
+  const el = pad?.hint;
+  if (!el) return;
+  if (!parts || !parts.length) {
+    el.replaceChildren();
+    return;
+  }
+  el.replaceChildren(...parts.map(([k, what]) => h('span.pad-hint-part', {}, h('b', {}, k), ` ${what}`)));
+}
+
+/** Change a shortcut's label (the weapon name on the Weapon shortcut). */
+export function setPadShortcutLabel(id: string, label: string): void {
+  const sc = pad?.field?.shortcuts?.find((x) => x.id === id);
+  if (!sc || sc.label === label) return;
+  sc.label = label;
+  const b = pad?.short?.querySelector<HTMLElement>(`[data-testid="pad-sc-${id}"]`);
+  if (b && !b.classList.contains('armed')) b.textContent = label;
+}
+
+/** The pad's layout now (null before the pad exists). */
+export function padKind(): PadKind | null {
+  return pad && pad.root.isConnected ? pad.kind : null;
+}
+
+/**
+ * Height in css px of the pad deck in a fight on a portrait phone (D-275), or 0 when the pad is not a deck there.
+ * #ui must already be in battle mode, because the deck's battle height comes from the stylesheet.
+ */
+export function battleDeckCss(): number {
+  const p = pad;
+  if (!p || !p.root.isConnected || p.kind !== 'deck' || p.root.dataset.mode !== 'battle') return 0;
+  return Math.round(p.el.getBoundingClientRect().height);
 }
 
 /**

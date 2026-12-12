@@ -130,6 +130,13 @@ for (const sz of sizes) {
     while (await page.locator('.win-close').count()) await page.locator('.win-close').last().click();
     if (await ev(() => !!document.querySelector('#ui > .dlg, #ui > .scrim'))) throw new Error('a window covers the fight, so the pad cannot act');
     for (const id of ['btn-l', 'btn-r', 'btn-a', 'btn-b', 'pad-up', 'pad-down', 'pad-left', 'pad-right']) await box(id);
+    // A portrait phone gets the pad deck (D-275): a line that says what A, B, L and R do, and the shortcut column.
+    if (sz.mobile) {
+      for (const id of ['pad-sc-weapon', 'pad-sc-end']) await box(id);
+      const hint = await page.locator('[data-testid="pad-hint"]').textContent();
+      if (!/A/.test(hint ?? '')) throw new Error(`the pad deck has no button line: ${hint}`);
+      steps.push(`     pad deck line: ${hint}`);
+    }
     let s = await st();
     if (s.plan) s = await press('btn-b');
     expect(!s.plan && !s.menu, 'B clears the preview from the tap before', s);
@@ -156,7 +163,13 @@ for (const sz of sizes) {
         expect(!s.menu, 'B closes the square menu', s);
         steps.push(`     pad: no foe in reach on turn ${turn + 1}, ending the turn`);
         const e = await ev(() => window.__proto.buttonToClient('end'));
-        await page.touchscreen.tap(e.x, e.y);
+        if (e) await page.touchscreen.tap(e.x, e.y);
+        else {
+          // The pad deck (D-275): End turn sits beside the cross and asks once before it ends the turn.
+          await press('pad-sc-end');
+          expect(/Tap to end/.test(await page.getByTestId('pad-sc-end').textContent()), 'End turn on the pad asks once', {});
+          await press('pad-sc-end');
+        }
         await page.waitForTimeout(400);
         continue;
       }

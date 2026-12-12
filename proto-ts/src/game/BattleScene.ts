@@ -8,10 +8,10 @@ import { LEGEND } from '../rules/terrain';
 import { addPaintedMap, CHANGED_TILE_DEPTH, preloadPaintedMap } from './paintedMap';
 import { addFigure, figurePortrait, HATERADE_GREEN, makeHeroTexture, makeTerrainTextures, makeUnitTexture, preloadSpriteSheets, turnFigure } from './art';
 import { cursorKey, cursorStep, facingFor, outline, pointVerb, roundBanner, rushSpeed, shakeFor, type CursorKey } from './juice';
-import { pushPadField } from '../ui/gbaPad';
+import { pushPadField, setPadHint, setPadShortcutLabel, type PadShortcut } from '../ui/gbaPad';
 import { unitFigure } from '../rpg/castSprites';
 import { ACTION, clampScroll as clampAxis, COMMANDS, damagePopup, deskHud, flagSquares, frameUnits, MORE, phoneHud, type PhoneHud } from './battleUx';
-import { actLabel, backStep, damageText, heroActs, nextAct, nextTarget, type Act } from './actionBar';
+import { actLabel, actParts, backStep, damageText, heroActs, nextAct, nextTarget, type Act } from './actionBar';
 import { squareMenu, type MenuItem } from './squareMenu';
 import { h } from '../ui/dom';
 import { goRoundPlan, noAttackReason, noStepReason, planCommands, plansFullAttack, planTap, type Plan, type TapMode } from './tapPlan';
@@ -291,9 +291,21 @@ export class BattleScene extends Phaser.Scene {
       // L and R (D-270): L turns the action bar (weapon, spell, flask), R moves the cursor to the next foe in reach.
       l: () => this.shoulder('l'),
       r: () => this.shoulder('r'),
+      // Portrait phone with the pad deck (D-275): a short column beside the cross. Weapon turns the action, End turn
+      // asks once ("Tap to end") and ends the turn on the second tap.
+      ...(this.L.deck ? {
+        shortcuts: this.shortcuts(),
+        shortcut: (id: string) => {
+          if (!this.hero() || this.busy) return;
+          if (id === 'weapon') this.cycleAct(1);
+          else if (id === 'end') this.endPlayerTurn();
+        },
+      } : {}),
     });
     this.onGone(() => {
       givePadBack();
+      setPadHint(null);
+      this.infoEls.forEach((el) => el.remove());
       this.padDir(null);
       this.closeMenu();
       this.closeDetails();
@@ -310,6 +322,8 @@ export class BattleScene extends Phaser.Scene {
       tileToClient: (x: number, y: number) => this.toClient(...this.worldToGame(x * TILE + TILE / 2, y * TILE + TILE / 2)),
       buttonToClient: (name: string) => {
         const bt = this.buttons[name];
+        // The pad deck layout draws no command buttons (D-275): tests then run the command with command(name).
+        if (!bt) return null;
         if (bt.bg.y >= OVER_Y) return this.toClient(this.L.map.x + bt.bg.x, this.L.map.y + bt.bg.y - OVER_Y);
         return this.toClient(this.L.hud.x + bt.bg.x, this.L.hud.y + bt.bg.y - HUD_Y);
       },
@@ -318,6 +332,11 @@ export class BattleScene extends Phaser.Scene {
       sheetOpen: () => this.sheetOpen,
       layout: () => this.L.kind,
       isIdle: () => !this.busy,
+      /** Run a HUD command by name (view, act, undo, confirm, end, auto, ...), also where no button shows it. */
+      command: (name: string) => this.commands[name]?.(),
+      /** Whether a HUD command can run now, and its label (the action bar's text for 'act'). */
+      can: (name: string) => this.btnState[name]?.enabled ?? false,
+      label: (name: string) => this.btnState[name]?.text ?? '',
     };
     void this.runUntilPlayer();
   }
@@ -599,6 +618,15 @@ export class BattleScene extends Phaser.Scene {
     }
 
     // The tapped foe's danger area, over the move colors: pink squares it could hit after one move.
+    // '*' (the map menu's Danger area, D-275): the squares every live foe could hit, as in Fire Emblem's danger zone.
+    if (this.dangerOf === '*') {
+      const all = new Set<string>();
+      for (const f of u ? b.foesOf(u) : []) if (!f.down) for (const k of b.dangerFrom(f)) all.add(k);
+      for (const k of all) {
+        const [x, y] = k.split(',').map(Number);
+        g.fillStyle(0xec4899, 0.4).fillRect(x * TILE + 1, y * TILE + 1, TILE - 2, TILE - 2);
+      }
+    }
     const dz = this.dangerOf ? b.units.find((x) => x.id === this.dangerOf) : undefined;
     if (dz && !dz.down && !this.dangerEverywhere(dz)) {
       for (const k of b.dangerFrom(dz)) {
@@ -949,10 +977,16 @@ export class BattleScene extends Phaser.Scene {
         return this.undo();
       case 'end':
         return this.endPlayerTurn();
+      case 'hero':
+        this.setCursor(u.pos);
+        this.hoverTile(u.pos);
+        this.keepInView(u.pos);
+        this.refreshHud();
+        return;
       case 'danger': {
         const f = this.battle.unitAt(at);
-        this.dangerOf = f?.id ?? null;
-        this.note = f ? (this.dangerEverywhere(f) ? `${f.short} can strike almost anywhere on this field next turn.` : `Pink squares: where ${f.short} can strike next turn.`) : '';
+        this.dangerOf = f && f.side !== u.side ? f.id : '*';
+        this.note = this.dangerOf === '*' ? 'Pink squares: where any foe can strike next turn. B clears it.' : f ? (this.dangerEverywhere(f) ? `${f.short} can strike almost anywhere on this field next turn.` : `Pink squares: where ${f.short} can strike next turn.`) : '';
         this.menuFrom = at;
         this.drawOverlay();
         this.refreshHud();
@@ -1109,6 +1143,18 @@ export class BattleScene extends Phaser.Scene {
   // ---------------------------------------------------------------------- HUD
 
   private geo!: HudGeo;
+  /** Every HUD command by name, also those that have no button on the pad deck layout. */
+  private commands: Record<string, () => void> = {};
+  /** Whether each command can run now and what its button would say, also with no button drawn. */
+  private btnState: Record<string, { enabled: boolean; text: string }> = {};
+  private padShortcuts: PadShortcut[] = [];
+  /** The unit info box and the square info box over the map (D-275). */
+  private infoEls: HTMLElement[] = [];
+
+  private shortcuts(): PadShortcut[] {
+    this.padShortcuts = [{ id: 'weapon', label: 'Weapon' }, { id: 'end', label: 'End turn', confirm: 'Tap to end' }];
+    return this.padShortcuts;
+  }
 
   private buildHud(): void {
     const L = this.L;
@@ -1121,7 +1167,7 @@ export class BattleScene extends Phaser.Scene {
       this.ui[k] = this.add.text(x, y0 + y, '', { fontFamily: FONT, fontSize: `${size}px`, color, fontStyle: style, wordWrap: { width }, lineSpacing: 1 });
     };
     // The Expanded sheet stays open while the player keeps that view (D-257): its buttons do not close it.
-    const act: Record<string, () => void> = {
+    const act: Record<string, () => void> = this.commands = {
       view: () => this.pressView(),
       act: () => this.cycleAct(1),
       withdraw: () => this.setMode('withdraw'),
@@ -1152,7 +1198,9 @@ export class BattleScene extends Phaser.Scene {
       const G = this.G;
       // The forecast ends above the action bar (or the command row where the bar sits elsewhere).
       const commands = new Set([...COMMANDS, ...ACTION].map(([n]) => n));
-      const cmdTop = Math.min(...G.buttons.filter((b) => commands.has(b.name)).map((b) => b.y - b.h / 2));
+      const tops = G.buttons.filter((b) => commands.has(b.name)).map((b) => b.y - b.h / 2);
+      // The pad deck layout has no command row: the forecast runs down to the log line.
+      const cmdTop = tops.length ? Math.min(...tops) : G.logY;
       this.geo = { pX, pSize, pTop, nx: G.hpBar.x, hpBarY: G.hpBar.y, btnTop: cmdTop };
       this.buildPlannedHud(G, t, act);
       this.buildSheet();
@@ -1400,7 +1448,9 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private setButton(name: string, enabled: boolean, text?: string, active = false): void {
+    this.btnState[name] = { enabled, text: text ?? this.btnState[name]?.text ?? '' };
     const bt = this.buttons[name];
+    if (!bt) return; // not drawn on this layout (the pad deck does its work)
     bt.enabled = enabled;
     bt.bg.setFillStyle(!enabled ? 0xe2e6f0 : active ? (name === 'confirm' ? 0xc0362a : 0x2f6fd6) : 0xeef2fb);
     bt.label.setColor(!enabled ? '#9aa0b8' : active ? '#ffffff' : C.text);
@@ -1502,6 +1552,7 @@ export class BattleScene extends Phaser.Scene {
     const next = over ? nextFight(this.fight, b.outcome()) : this.fight;
     this.setButton('end', !!hero || over, over ? (next === this.fight ? 'Play again' : 'Next fight') : 'End turn', over);
     this.setButton('auto', !!hero && !b.canUndo());
+    if (this.L.deck) this.writePadHint(hero, cur);
     for (const z of ['zoomOut', 'zoomIn', 'zoomFit']) this.setButton(z, true);
     const n = (this.ui.log.getData('lines') as number) ?? 4;
     const tail = b.log.filter((l) => !l.text.startsWith('Round ')).slice(-n).map((l) => l.text);
@@ -1913,6 +1964,74 @@ export class BattleScene extends Phaser.Scene {
       this.hoverText = text;
       this.showTerrain();
     }
+    this.showInfo(t, bits);
+  }
+
+  /**
+   * The info boxes over the map, as in the Lex Talionis build of Eldoria (app/engine/ui_view.py, D-275): the unit on
+   * the cursor's square (name, class and level, HP bar, AC, weapon) in a top corner, and the square itself (terrain,
+   * move cost, concealment, who threatens it) in the other. Both go to the bottom when the cursor is in the top half,
+   * so they never cover the square being looked at.
+   */
+  private showInfo(t: Pos | null, bits: string[] = []): void {
+    const ui = document.getElementById('ui');
+    if (!ui || !ui.querySelector('.gba-pad')) return; // the plain prototype keeps its canvas HUD only
+    if (!this.infoEls.length) {
+      this.infoEls = [h('div.b-info.b-uinfo', { 'data-testid': 'unit-info', 'aria-live': 'polite' }), h('div.b-info.b-tinfo', { 'data-testid': 'square-info' })];
+      ui.append(...this.infoEls);
+    }
+    const [ub, tb] = this.infoEls;
+    const b = this.battle;
+    if (!t || b.outcome()) {
+      ub.hidden = tb.hidden = true;
+      return;
+    }
+    const cam = this.cameras.main;
+    const v = cam.worldView;
+    const top = (t.y + 0.5) * TILE < v.y + v.height / 2;
+    ub.classList.toggle('low', top);
+    tb.classList.toggle('low', top);
+    const u = b.unitAt(t);
+    if (u) {
+      const frac = Math.max(0, u.hp) / u.maxHp;
+      const a = u.attacks[u.side === 'haterades' ? (this.weapon.get(u.id) ?? 0) : 0];
+      const parts = a ? actParts(u, { kind: 'weapon', index: u.attacks.indexOf(a), power: false }) : null;
+      ub.className = `b-info b-uinfo ${u.side === 'haterades' ? 'ally' : 'foe'}${top ? ' low' : ''}`;
+      ub.replaceChildren(
+        h('div.b-info-name', {}, u.name),
+        h('div.b-info-sub', {}, u.label),
+        h('div.b-info-hp', {}, h('span', {}, `HP ${Math.max(0, u.hp)}/${u.maxHp}`), h('i.b-info-bar', {}, h('b', { style: `width:${Math.round(frac * 100)}%;background:${frac > 0.5 ? '#63d471' : frac > 0.25 ? '#f4d35e' : '#e5533d'}` }))),
+        h('div.b-info-row', {}, `AC ${u.ac} · Speed ${u.speedFt} ft.`),
+        ...(parts ? [h('div.b-info-row', {}, `${parts.icon} ${a.name} ${parts.effect}`)] : []),
+      );
+      ub.hidden = false;
+    } else ub.hidden = true;
+    const [name, ...rest] = bits;
+    tb.replaceChildren(h('div.b-info-name', {}, name ?? ''), ...rest.map((x) => h('div.b-info-row', {}, x)));
+    tb.hidden = !name;
+  }
+
+  /** The context line over the pad deck (D-275): what A, B, L and R do right now. */
+  private writePadHint(hero: Unit | null, cur: Act | null): void {
+    if (!hero) {
+      setPadHint(this.battle.outcome() ? null : [['Enemy turn', ''], ['A', 'Faster']]);
+      return;
+    }
+    if (cur) setPadShortcutLabel('weapon', actParts(hero, cur).name.replace(/ ×\d+$/, ''));
+    if (this.menu) {
+      setPadHint([['A', 'Choose'], ['B', 'Close'], ['✚ L R', 'Move']]);
+      return;
+    }
+    const step = backStep({ preview: !!this.plan, route: !!this.trail, withdraw: this.mode === 'withdraw', danger: !!this.dangerOf, canUndo: this.battle.canUndo() });
+    const back = step === 'undo' ? 'Undo' : step === 'none' ? '' : 'Back';
+    const parts: Array<[string, string]> = [];
+    if (this.plan) parts.push(['A', this.planProvokes(hero) ? 'Confirm (provokes)' : 'Confirm']);
+    else parts.push(['A', 'Act on square']);
+    if (back) parts.push(['B', back]);
+    if (this.actStage()) parts.push(['L R', 'Weapon']);
+    else parts.push(['L', 'Weapon'], ['R', 'Next foe']);
+    if (!this.plan) parts.push(['Start', 'More']);
+    setPadHint(parts);
   }
 
   private samePlan(a: Plan, b: Plan): boolean {

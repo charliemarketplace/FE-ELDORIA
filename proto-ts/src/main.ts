@@ -38,6 +38,7 @@ import { monsterEntryId, npcEntryId, placeEntryId } from './rpg/codex';
 import type { TutorialEvent } from './rpg/tutorial';
 import { h, openWindow, toast, type Host } from './ui/dom';
 import { wipe } from './ui/wipe';
+import { battleDeckCss } from './ui/gbaPad';
 import { openTitle } from './ui/titleView';
 import { openMenu } from './ui/menuView';
 import { openSaves } from './ui/saveView';
@@ -105,7 +106,7 @@ let pendingResize = 0;
 window.addEventListener('resize', () => {
   clearTimeout(pendingResize);
   pendingResize = window.setTimeout(() => {
-    const next = layoutFor(window.innerWidth, window.innerHeight);
+    const next = layoutFor(window.innerWidth, window.innerHeight, battleDeckCss());
     if (next.kind === layout.kind && next.w === layout.w && next.h === layout.h) return;
     layout = next;
     const scene = game.scene.getScene('battle') as BattleScene | null;
@@ -598,7 +599,8 @@ function boot(): void {
     game.scene.sleep('world');
     if (game.scene.getScene('battle')) game.scene.remove('battle');
     // The field gives back the canvas size it found, which may be from before the window last changed shape.
-    layout = layoutFor(window.innerWidth, window.innerHeight);
+    // On a portrait phone the pad deck has the bottom of the screen (D-275): the battle layout leaves it free.
+    layout = layoutFor(window.innerWidth, window.innerHeight, battleDeckCss());
     if (game.scale.width !== layout.w || game.scale.height !== layout.h) game.scale.setGameSize(layout.w, layout.h);
     const hooks: BattleHooks = {
       event: (name) => tut(name as TutorialEvent),

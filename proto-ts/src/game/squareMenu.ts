@@ -6,6 +6,8 @@
  * - An open square: Move here (or 5-foot step), each area spell that can land there, the flask.
  * - A door or palisade next to the hero: Open door or Smash.
  * - The hero's own square: Stand up or Break free, Withdraw, Undo, End turn.
+ * - Any other square (an ally, a wall, out of reach): the map menu, as in Fire Emblem (D-275): Back to hero, Danger
+ *   area (every foe), Undo, End turn.
  */
 import { SPELLS, type Battle } from '../rules/battle';
 import { samePos, type Pos } from '../rules/grid';
@@ -13,7 +15,7 @@ import type { Unit } from '../rules/units';
 import { heroActs, sameAct, type Act } from './actionBar';
 import { planTap, type Plan, type TapMode, type TapOptions } from './tapPlan';
 
-export type MenuId = 'attack' | 'move' | 'cast' | 'throw' | 'door' | 'smash' | 'rise' | 'withdraw' | 'undo' | 'end' | 'details' | 'danger';
+export type MenuId = 'attack' | 'move' | 'cast' | 'throw' | 'door' | 'smash' | 'rise' | 'withdraw' | 'undo' | 'end' | 'details' | 'danger' | 'hero';
 
 export interface MenuItem {
   id: MenuId;
@@ -48,6 +50,19 @@ export function attackOn(b: Battle, u: Unit, f: Unit, o: TapOptions, cur: Act): 
 }
 
 export function squareMenu(b: Battle, u: Unit, t: Pos, o: TapOptions, cur: Act): MenuItem[] {
+  const items = squareItems(b, u, t, o, cur);
+  return items.length ? items : mapMenu(b);
+}
+
+/** The map menu: what A gives where the square itself offers nothing. */
+export function mapMenu(b: Battle): MenuItem[] {
+  const items: MenuItem[] = [{ id: 'hero', label: 'Back to hero' }, { id: 'danger', label: 'Danger area (all foes)' }];
+  if (b.canUndo()) items.push({ id: 'undo', label: 'Undo' });
+  items.push({ id: 'end', label: 'End turn' });
+  return items;
+}
+
+function squareItems(b: Battle, u: Unit, t: Pos, o: TapOptions, cur: Act): MenuItem[] {
   const items: MenuItem[] = [];
   const there = b.unitAt(t);
   const walk: TapOptions = { ...o, mode: 'move' };

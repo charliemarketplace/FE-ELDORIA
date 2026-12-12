@@ -239,12 +239,20 @@ async function run(sz) {
 
   // ------------------------------------------------------------ battle (taps on the battle canvas and its HUD)
   const battleTap = async (p) => { if (sz.mobile) await page.touchscreen.tap(p.x, p.y); else await page.mouse.click(p.x, p.y); counts.battleTaps++; };
-  const hudButton = async (name) => battleTap(await ev((n) => window.__proto.buttonToClient(n), name));
+  /** A HUD command by real input: its button on the battle canvas, or on the phone's pad deck (D-275) the pad itself:
+   *  A confirms, End turn is the shortcut beside the cross (two taps: it asks once). */
+  const hudButton = async (name) => {
+    const at = await ev((n) => window.__proto.buttonToClient(n), name);
+    if (at) return battleTap(at);
+    const id = name === 'confirm' ? 'btn-a' : name === 'end' ? 'pad-sc-end' : null;
+    if (!id) return ev((n) => window.__proto.command(n), name);
+    for (let i = 0; i < (name === 'end' ? 2 : 1); i++) { const c = await control(id); await battleTap(c); await page.waitForTimeout(120); }
+  };
   const waitHeroOrEnd = () => page.waitForFunction(() => {
     const e = window.__eldoria, p = window.__proto;
     if (e.mode !== 'battle') return true;
     // A hero's turn shows as the End turn button lit (it stays dark while a spent turn ends by itself).
-    return !!p && p.isIdle() && (!!p.battle.outcome() || (!!p.scene.hero() && p.scene.buttons.end.enabled));
+    return !!p && p.isIdle() && (!!p.battle.outcome() || (!!p.scene.hero() && p.can('end')));
   }, null, { timeout: 30000, polling: 100 });
   const done = () => ev(() => window.__proto.battle.history.length);
   /** Tap a square (plans the action), then Confirm on the HUD; wait until the game ran the command and the hero can act again. */
