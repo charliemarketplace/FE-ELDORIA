@@ -6,7 +6,7 @@ import { Attack, SpellId, Unit } from '../rules/units';
 import { preloadTiles, TilePainter, type TileSlot } from './tiles';
 import { addFigure, figurePortrait, HATERADE_GREEN, makeHeroTexture, makeTerrainTextures, makeUnitTexture, preloadSpriteSheets } from './art';
 import { unitFigure } from '../rpg/castSprites';
-import { clampScroll as clampAxis, COMMANDS, deskHud, flagSquares, frameUnits, MORE, phoneHud, type PhoneHud } from './battleUx';
+import { clampScroll as clampAxis, COMMANDS, damagePopup, deskHud, flagSquares, frameUnits, MORE, phoneHud, type PhoneHud } from './battleUx';
 import { noAttackReason, noStepReason, planCommands, plansFullAttack, planTap, type Plan, type TapMode } from './tapPlan';
 import { Layout, TILE } from './layout';
 import { FIGHTS, FightId, newBattle, nextFight } from '../scenario';
@@ -1549,16 +1549,10 @@ export class BattleScene extends Phaser.Scene {
     const dx = (t.c.x - a.c.x) * 0.25, dy = (t.c.y - a.c.y) * 0.25;
     if (r.aoo) this.floater(a.c.x, a.c.y - 26, 'Attack of opportunity!', FL.warn, 13);
     await this.tween({ targets: a.c, x: a.c.x + dx, y: a.c.y + dy, duration: 90, yoyo: true });
-    let text = 'Miss';
-    let color = '#d8d8d8';
-    if (r.missChance && r.missChance.roll <= r.missChance.chance) text = 'Lost in undergrowth';
-    if (r.hit) {
-      text = `${r.critConfirmed ? 'CRIT ' : ''}-${r.damage}${r.sneak ? ' sneak!' : ''}`;
-      color = r.critConfirmed ? FL.gold : FL.bad;
-      this.tweens.add({ targets: t.c, alpha: 0.3, duration: 70, yoyo: true, repeat: 1 });
-    }
-    this.floater(t.c.x, t.c.y - 20, `d20 ${r.natural}`, '#ffffff', 13);
-    this.floater(t.c.x, t.c.y - 4, text, color, 18);
+    // Only the damage floats over the target (D-253); the roll is in the forecast and the log.
+    const pop = damagePopup(r);
+    if (r.hit) this.tweens.add({ targets: t.c, alpha: 0.3, duration: 70, yoyo: true, repeat: 1 });
+    this.floater(t.c.x, t.c.y - 4, pop.text, pop.tone === 'crit' ? FL.gold : pop.tone === 'hit' ? FL.bad : '#d8d8d8', 18);
     if (r.paralysis?.paralyzed) this.floater(t.c.x, t.c.y + 16, 'Paralyzed!', '#b8a8ff', 15);
     this.drawHp(tu);
     this.refreshHud();
