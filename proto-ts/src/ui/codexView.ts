@@ -5,6 +5,8 @@
  */
 import { allEntries, CATEGORIES, CodexCategory, CodexEntry, entry as getEntry, isOpen, linkify, search } from '../rpg/codex';
 import type { Session } from '../rpg/session';
+import { clipFor } from '../data/codex/clips';
+import { clipPlayer } from './codexClip';
 import { clear, h, Host, openWindow } from './dom';
 import { tutorialEvent } from './tutorialView';
 
@@ -121,8 +123,10 @@ export function openCodex(host: Host, session: Session, startId?: string): () =>
         h('span.tag', {}, categoryLabel(e.category)),
         e.houseRule ? h('span.tag.codex-house', { 'data-testid': 'codex-house-tag', title: `House rule ${e.houseRule}` }, 'House rule') : null),
       h('p.codex-summary', {}, e.summary),
-      ...e.body.map((para) => linked(para, e.id, seen)),
     );
+    const clip = clipFor(e.id);
+    if (clip) page.append(clipPlayer(clip, e.title));
+    page.append(...e.body.map((para) => linked(para, e.id, seen)));
     if (e.srd) page.append(h('p.codex-srd.dim', { 'data-testid': 'codex-srd' }, `SRD: ${e.srd}`));
     if (e.see?.length) {
       const see = h('div.row.codex-see', { 'data-testid': 'codex-see' });

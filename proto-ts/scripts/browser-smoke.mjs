@@ -48,7 +48,38 @@ for (const sz of sizes) {
   });
   await step('menu', async () => { await page.locator('.scrim, .dlg').count().then(async (n) => { while (await page.locator('.win-close').count()) await page.locator('.win-close').last().click(); }); await ev('window.__eldoria.menu()'); await see('menu-tiles'); await shot('08-menu'); });
   await step('party sheet', async () => { await tap('menu-party'); await page.waitForTimeout(300); await shot('09-party'); await closeTop(); });
-  await step('encyclopedia', async () => { await tap('menu-codex'); await page.waitForTimeout(300); await shot('10-codex'); await closeTop(); });
+  await step('encyclopedia', async () => { await tap('menu-codex'); await page.waitForTimeout(300); await shot('10-codex'); });
+  await step('encyclopedia fight clip', async () => {
+    // A rule page with a fight clip: the clip fits the screen, and Next moves the caption on.
+    try {
+      await page.locator('[data-testid="codex-search"]').fill('Flanking');
+      await tap('codex-item-rule.flanking');
+      await see('codex-clip');
+      const fits = async (what) => {
+        const vp = page.viewportSize();
+        const b = await page.locator('[data-testid="codex-clip-stage"]').boundingBox();
+        if (!b || b.width > vp.width || b.height > vp.height * 0.7) throw new Error(`${what}: clip ${JSON.stringify(b)} does not fit ${vp.width}x${vp.height}`);
+      };
+      await fits(sz.name);
+      const capSel = '[data-testid="codex-clip-caption"]';
+      await page.waitForFunction((sel) => document.querySelector(sel)?.textContent, capSel, { timeout: 3000 });
+      await tap('codex-clip-play');
+      const before = await page.locator(capSel).textContent();
+      await tap('codex-clip-next');
+      await page.waitForFunction(([sel, b]) => document.querySelector(sel)?.textContent !== b, [capSel, before], { timeout: 3000 })
+        .catch(() => { throw new Error('Next did not change the caption'); });
+      await shot('10b-codex-clip');
+      if (sz.mobile) {
+        await page.setViewportSize({ width: sz.h, height: sz.w });
+        await page.waitForTimeout(200);
+        await fits('phone landscape');
+        await shot('10c-codex-clip-landscape');
+      }
+    } finally {
+      await page.setViewportSize({ width: sz.w, height: sz.h });
+      await closeTop();
+    }
+  });
   await step('journal', async () => { await tap('menu-journal'); await page.waitForTimeout(300); await shot('11-journal'); await closeTop(); });
   await step('settings', async () => { await tap('menu-settings'); await page.waitForTimeout(300); await shot('12-settings'); await closeTop(); });
   await step('save to slot 1', async () => { await tap('menu-save'); await page.waitForTimeout(300); await tap('slot-slot1-save'); await page.waitForTimeout(300); const y = page.locator('[data-testid$="-yes"]'); if (await y.count()) await y.first().click(); await page.waitForTimeout(300); await shot('13-saved'); await closeTop(); });
