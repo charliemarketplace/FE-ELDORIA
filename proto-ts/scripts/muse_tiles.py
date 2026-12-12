@@ -57,6 +57,28 @@ SHEETS = {
              'stone well, a wooden signpost, a bed of flowers.',
 }
 
+# Second round: the same materials drawn chunky, on a true 16 x 16 grid, so they survive the cut to 16 pixels.
+CHUNKY = (
+    ' Draw every tile at exactly 16 by 16 pixels and show it enlarged, so each art pixel is a big clear square. '
+    'Use few, large, simple shapes with a one-pixel dark outline: big bricks, big stones, wide planks.'
+)
+SHEETS['road16'] = (
+    'Sixteen road and floor tiles, all seamless repeating textures: grey cobblestones (about six big stones), '
+    'warm sandstone paving (four big slabs), light grey flagstones (four big squares), red brick paving in a simple '
+    'running bond, packed brown dirt road, grey gravel, cream marble slabs, pale hexagon paving (three big hexagons), '
+    'mossy grey cobbles, wooden floor planks running left to right, wooden bridge planks running top to bottom '
+    'with a rope rail along the top and bottom edges, grey stone bridge deck, sandy shell path, golden straw floor, '
+    'light wooden boardwalk, terracotta floor tiles.' + CHUNKY
+)
+SHEETS['build16'] = (
+    'Sixteen wall and roof tiles, all seamless repeating textures: grey stone brick wall (four rows of big bricks), '
+    'sandstone block wall, red clay roof tiles in rows of big scallops, blue slate roof, golden thatch roof, '
+    'white plaster wall with a dark timber beam, wooden log palisade of six sharpened stakes, mossy grey castle '
+    'wall, rough fieldstone wall, dark wooden shingle roof, green copper roof, a closed wooden door with two iron '
+    'bands, an open doorway with a dark inside, a stone archway, a shuttered window in a plaster wall, '
+    'a brick chimney top.' + CHUNKY
+)
+
 
 def main() -> None:
     args = [a for a in sys.argv[1:] if not a.startswith('--')]
