@@ -1,0 +1,37 @@
+/* Battle bands (D-254): "Round 2", "Victory", "Defeat". BattleScene adds one to #ui; it sweeps across the map
+   (the --bmap-* box the scene publishes), holds, and sweeps out. It never takes a tap. */
+#ui > .b-banner {
+  position: absolute; pointer-events: none; z-index: 14;
+  left: var(--bmap-x, 0px); width: var(--bmap-w, 100vw);
+  top: calc(var(--bmap-y, 0px) + var(--bmap-h, 60vh) / 2); transform: translateY(-50%);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  padding: 10px 0 12px; overflow: hidden;
+  --band: #1c2342; --edge: #f4d35e; --ink: #fffdf6;
+  background: linear-gradient(90deg, transparent, var(--band) 14%, var(--band) 86%, transparent);
+  border-top: 3px solid var(--edge); border-bottom: 3px solid var(--edge);
+  animation: b-band var(--dur, 1100ms) cubic-bezier(.2, .8, .2, 1) both;
+}
+#ui > .b-banner.win { --band: #7a4a00; --edge: #ffe28a; }
+#ui > .b-banner.lose { --band: #4a1020; --edge: #ff8f8f; }
+.b-banner-text {
+  font: 800 clamp(26px, 7vmin, 46px)/1 Georgia, "Times New Roman", serif; letter-spacing: .08em; color: var(--ink);
+  text-shadow: 0 2px 0 rgba(0, 0, 0, .55), 0 0 18px rgba(255, 220, 140, .35);
+  animation: b-text var(--dur, 1100ms) cubic-bezier(.2, .8, .2, 1) both;
+}
+.b-banner-sub { font-size: .95em; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--edge); opacity: .95;
+  animation: b-text var(--dur, 1100ms) cubic-bezier(.2, .8, .2, 1) both; animation-delay: 60ms; }
+@keyframes b-band {
+  0% { clip-path: inset(0 100% 0 0); opacity: 1; }
+  18% { clip-path: inset(0 0 0 0); }
+  78% { clip-path: inset(0 0 0 0); opacity: 1; }
+  100% { clip-path: inset(0 0 0 100%); opacity: .6; }
+}
+@keyframes b-text {
+  0% { transform: translateX(-40px); opacity: 0; }
+  22% { transform: translateX(0); opacity: 1; }
+  76% { transform: translateX(0); opacity: 1; }
+  100% { transform: translateX(40px); opacity: 0; }
+}
+body.hc #ui > .b-banner { --band: #000; --edge: #fff; }
+/* Reduced motion: the band just shows and goes, with no sweep. */
+body.reduced-motion #ui > .b-banner { clip-path: none; }

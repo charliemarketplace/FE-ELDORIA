@@ -4,13 +4,14 @@ import { AttackResult, Battle, BattleEvent, Command, Outcome, SPELLS } from '../
 import { distanceFeet, key, lineOfSight, Pos, Reach, samePos } from '../rules/grid';
 import { Attack, SpellId, Unit } from '../rules/units';
 import { preloadTiles, TilePainter, type TileSlot } from './tiles';
-import { addFigure, figurePortrait, HATERADE_GREEN, makeHeroTexture, makeTerrainTextures, makeUnitTexture, preloadSpriteSheets } from './art';
+import { addFigure, figurePortrait, HATERADE_GREEN, makeHeroTexture, makeTerrainTextures, makeUnitTexture, preloadSpriteSheets, turnFigure } from './art';
+import { cursorKey, cursorStep, facingFor, outline, pointVerb, roundBanner, shakeFor } from './juice';
 import { unitFigure } from '../rpg/castSprites';
 import { clampScroll as clampAxis, COMMANDS, damagePopup, deskHud, flagSquares, frameUnits, MORE, phoneHud, type PhoneHud } from './battleUx';
 import { noAttackReason, noStepReason, planCommands, plansFullAttack, planTap, type Plan, type TapMode } from './tapPlan';
 import { Layout, TILE } from './layout';
 import { FIGHTS, FightId, newBattle, nextFight } from '../scenario';
-import { animMs, type BattleSpeed } from '../rpg/types';
+import { animMs, type BattleSpeed, type Facing } from '../rpg/types';
 
 export { layoutFor } from './layout';
 export type { Layout };
@@ -42,6 +43,14 @@ interface Token {
   c: Phaser.GameObjects.Container;
   hp: Phaser.GameObjects.Graphics;
   tag: Phaser.GameObjects.Text;
+  /** The figure itself, inside the container: it hops, bobs and flashes; the container moves square to square. */
+  body: Phaser.GameObjects.Image | Phaser.GameObjects.Container;
+  /** The images that flash white on a hit. */
+  imgs: Phaser.GameObjects.Image[];
+  /** A pixel figure that can turn (heroes, Haterades, townsfolk): its id and image. */
+  turn?: { id: string; img: Phaser.GameObjects.Image; facing: Facing };
+  /** The body's resting y inside the container. */
+  by: number;
 }
 
 interface Button {
@@ -126,6 +135,13 @@ export class BattleScene extends Phaser.Scene {
   private overRect: { x: number; y: number; w: number; h: number } | null = null;
   /** Roll and damage popups still on screen. */
   private floaters = new Set<Phaser.GameObjects.Text>();
+  /** The square cursor (D-254): follows the mouse, or the arrow keys; Enter acts on its square. */
+  private cursor!: Phaser.GameObjects.Graphics;
+  private cursorAt: Pos | null = null;
+  /** The hero who bobs in place while it is their turn. */
+  private bobbing: string | null = null;
+  private bannerRound = 0;
+  private cursorGlide: Phaser.Tweens.Tween | null = null;
 
   constructor() {
     super('battle');
@@ -157,6 +173,10 @@ export class BattleScene extends Phaser.Scene {
     this.mode = 'move';
     this.drag = null;
     this.pinch = null;
+    this.cursorAt = null;
+    this.bobbing = null;
+    this.bannerRound = 0;
+    this.cursorGlide = null;
   }
 
   /** What to restart this scene with for a new layout: the same battle, fight, hooks, looks and Avoid AoO setting. */
@@ -188,13 +208,18 @@ export class BattleScene extends Phaser.Scene {
     this.painter = new TilePainter(this);
     for (const p of b.map.squares()) this.paintTile(p);
     const grid = this.add.graphics();
-    grid.lineStyle(1, 0x000000, 0.12);
+    grid.lineStyle(1, 0x000000, 0.07);
     const MAP_W = this.mapW(), MAP_H = this.mapH();
     for (let x = 0; x <= MAP_W; x += TILE) grid.lineBetween(x, 0, x, MAP_H);
     for (let y = 0; y <= MAP_H; y += TILE) grid.lineBetween(0, y, MAP_W, y);
     this.fieldGfx = this.add.graphics().setDepth(2);
     this.overlay = this.add.graphics().setDepth(3);
     this.planGfx = this.add.graphics().setDepth(40);
+    this.cursor = this.add.graphics().setDepth(41).setVisible(false);
+    this.drawCursorShape();
+    this.tweens.add({ targets: this.cursor, scale: { from: 1, to: 1.08 }, duration: 420, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    // The reach colours breathe a little, so the board reads as live without moving anything.
+    this.tweens.add({ targets: this.overlay, alpha: { from: 1, to: 0.72 }, duration: 950, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     for (const u of b.units) this.addToken(u);
     this.drawFields();
 
@@ -215,6 +240,12 @@ export class BattleScene extends Phaser.Scene {
     this.input.on('pointerup', (p: Phaser.Input.Pointer) => this.onUp(p));
     this.input.on('wheel', (p: Phaser.Input.Pointer, _o: unknown, _dx: number, dy: number) => {
       if (this.inMap(p)) this.zoomAt(p.x, p.y, dy < 0 ? 1.15 : 1 / 1.15);
+    });
+    const onKey = (e: KeyboardEvent): void => this.onKey(e);
+    window.addEventListener('keydown', onKey);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      window.removeEventListener('keydown', onKey);
+      document.querySelector('#ui > .b-banner')?.remove();
     });
 
     const scene = this;
@@ -349,7 +380,9 @@ export class BattleScene extends Phaser.Scene {
     // a Haterade's, or the foe's (src/rpg/castSprites.ts). Old custom heroes with no figure keep their shape token.
     const figId = spr ? null : this.figureId(u);
     const c = this.add.container(u.pos.x * TILE + TILE / 2, u.pos.y * TILE + TILE / 2);
-    let img: Phaser.GameObjects.GameObject;
+    let img: Phaser.GameObjects.Image | Phaser.GameObjects.Container;
+    let imgs: Phaser.GameObjects.Image[] = [];
+    let turn: Token['turn'];
     if (spr) {
       // Standee: a coloured base under the feet, the figure rising above its square.
       const base = this.add.graphics();
@@ -359,14 +392,19 @@ export class BattleScene extends Phaser.Scene {
       fig.setScale(Math.min(60 / fig.height, 54 / fig.width));
       c.add(base);
       img = fig;
+      imgs = [fig];
     } else if (figId) {
-      img = addFigure(this, figId, ring)!.c;
+      const f = addFigure(this, figId, ring)!;
+      img = f.c;
+      imgs = [f.img];
+      turn = { id: figId, img: f.img, facing: 'down' };
     } else {
       const look = u.side === 'haterades' ? this.lookOf(u) : null;
       const tex = look ? `u-hero-${u.id}` : `u-${u.side}-${u.race}`;
       if (look) makeHeroTexture(this, tex, look.color, look.shape);
       else makeUnitTexture(this, tex, u.side, u.race);
       img = this.add.image(0, 0, tex);
+      imgs = [img as Phaser.GameObjects.Image];
     }
     // Heroes with a shape token carry their initials; foes carry a short tag (G1, G2) to tell them apart.
     const mine = u.side === 'haterades' && !spr && !figId;
@@ -379,7 +417,7 @@ export class BattleScene extends Phaser.Scene {
       .setOrigin(0.5).setVisible(false);
     c.add([img, label, hp, tag]);
     c.setDepth(10 + u.pos.y);
-    this.tokens.set(u.id, { c, hp, tag });
+    this.tokens.set(u.id, { c, hp, tag, body: img, imgs, turn, by: img.y });
     this.drawHp(u);
   }
 
@@ -450,19 +488,34 @@ export class BattleScene extends Phaser.Scene {
     if (!u) return;
     const b = this.battle;
 
-    // Squares foes threaten: a red edge. Leaving one provokes.
+    // Squares foes threaten: a red edge. Leaving one provokes. Only where the hero can go (and the hero's own square),
+    // so the board is not covered in red boxes far from the fight (D-254).
+    const reach = new Set<string>([key(u.pos)]);
+    if (this.mode === 'move') {
+      for (const [k] of this.doubles) reach.add(k);
+      for (const [k] of this.moves) reach.add(k);
+      for (const p of this.steps) reach.add(key(p));
+    } else if (this.mode === 'withdraw') for (const [k] of this.withdraws) reach.add(k);
     for (const k of b.threatened(u.side).keys()) {
+      if (!reach.has(k)) continue;
       const [x, y] = k.split(',').map(Number);
-      g.lineStyle(2, 0xff3b3b, 0.75).strokeRect(x * TILE + 3, y * TILE + 3, TILE - 6, TILE - 6);
+      g.lineStyle(2, 0xff3b3b, 0.7).strokeRect(x * TILE + 4, y * TILE + 4, TILE - 8, TILE - 8);
     }
 
     if (this.mode === 'move') {
-      for (const [k] of this.doubles) this.markReach(g, k, 0x7fb2ff, 0.2);
-      for (const [k, r] of this.moves) if (r.cost > 0) this.markReach(g, k, 0x3d8bfd, 0.4);
+      // Reach as areas with one outline each (a single move, then the double move around it), not a box per square.
+      const single = [...this.moves].filter(([, r]) => r.cost > 0).map(([k]) => k);
+      const double = [...this.doubles.keys()];
+      for (const k of double) this.markReach(g, k, 0x7fb2ff, 0.2);
+      for (const k of single) this.markReach(g, k, 0x3d8bfd, 0.36);
+      this.strokeArea(g, [...double, ...single, key(u.pos)], 0xdbeafe, 0.9);
+      this.strokeArea(g, [...single, key(u.pos)], 0xffffff, 0.95);
       // A 5-foot step never provokes: those squares get a cyan edge (the step keeps the full attack too).
       for (const p of this.steps) g.lineStyle(2, 0x67e8f9, 0.95).strokeRect(p.x * TILE + 5, p.y * TILE + 5, TILE - 10, TILE - 10);
     } else if (this.mode === 'withdraw') {
-      for (const [k, r] of this.withdraws) if (r.cost > 0) this.markReach(g, k, 0xa855f7, 0.35);
+      const ks = [...this.withdraws].filter(([, r]) => r.cost > 0).map(([k]) => k);
+      for (const k of ks) this.markReach(g, k, 0xa855f7, 0.35);
+      this.strokeArea(g, [...ks, key(u.pos)], 0xf3e8ff, 0.95);
     } else if (this.mode === 'spell' || this.mode === 'throw') {
       const spell = this.currentSpell(u);
       const range = this.mode === 'throw' ? 50 : spell ? SPELLS[spell].rangeFt : 0;
@@ -530,7 +583,107 @@ export class BattleScene extends Phaser.Scene {
   /** A square in reach. Provoking routes get their flags only on the previewed path (drawOverlay). */
   private markReach(g: Phaser.GameObjects.Graphics, k: string, color: number, alpha: number): void {
     const [x, y] = k.split(',').map(Number);
-    this.square(g, { x, y }, color, alpha, 0x9cc4ff);
+    g.fillStyle(color, alpha).fillRect(x * TILE, y * TILE, TILE, TILE);
+  }
+
+  /** One outline around a set of squares (juice.outline). */
+  private strokeArea(g: Phaser.GameObjects.Graphics, keys: string[], color: number, alpha: number): void {
+    g.lineStyle(2, color, alpha);
+    for (const e of outline(keys)) g.lineBetween(e.x1 * TILE, e.y1 * TILE, e.x2 * TILE, e.y2 * TILE);
+  }
+
+  // -------------------------------------------------------------------- cursor
+
+  /** Corner brackets, drawn about (0,0); the graphics object moves to the cursor's square. */
+  private drawCursorShape(): void {
+    const g = this.cursor;
+    const r = TILE / 2 - 1, l = 13;
+    g.clear();
+    for (const [w, c] of [[6, 0x1c2342], [3, 0xffe066]] as const) {
+      g.lineStyle(w, c, 1);
+      for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
+        g.beginPath();
+        g.moveTo(sx * r, sy * (r - l));
+        g.lineTo(sx * r, sy * r);
+        g.lineTo(sx * (r - l), sy * r);
+        g.strokePath();
+      }
+    }
+  }
+
+  /** Put the cursor on a square; it glides there unless told to jump. Null hides it. */
+  private setCursor(p: Pos | null, jump = false): void {
+    if (!p || !this.hero()) {
+      this.cursorAt = null;
+      this.cursor.setVisible(false);
+      return;
+    }
+    const x = p.x * TILE + TILE / 2, y = p.y * TILE + TILE / 2;
+    const was = this.cursorAt;
+    this.cursorAt = { x: p.x, y: p.y };
+    this.cursor.setVisible(true);
+    if (jump || !was || this.reducedMotion()) {
+      this.cursorGlide?.stop();
+      this.cursor.setPosition(x, y);
+    } else if (was.x !== p.x || was.y !== p.y) {
+      this.cursorGlide?.stop();
+      this.cursorGlide = this.tweens.add({ targets: this.cursor, x, y, duration: 70, ease: 'Sine.easeOut' });
+    }
+  }
+
+  private reducedMotion(): boolean {
+    return document.body.classList.contains('reduced-motion') || (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  }
+
+  /** Keyboard play in battle: arrows or WASD move the cursor, Enter acts on its square, Esc steps back (D-254). */
+  private onKey(e: KeyboardEvent): void {
+    const k = cursorKey(e.key);
+    if (!k || e.altKey || e.ctrlKey || e.metaKey) return;
+    const ui = document.getElementById('ui');
+    // A window or talk over the battle, or a focused page button (a tutorial hint), takes the key itself.
+    if (ui?.querySelector(':scope > .scrim, :scope > .dlg')) return;
+    const ae = document.activeElement;
+    if (ae instanceof HTMLElement && ae !== document.body && ae.tagName !== 'CANVAS' && (k === 'act' || ae.matches('input, textarea, select'))) return;
+    const u = this.hero();
+    if (!u) return;
+    e.preventDefault();
+    if (k === 'cancel') return this.cancel();
+    const at = this.cursorAt ?? u.pos;
+    if (k === 'act') return this.tapTile(at);
+    const next = cursorStep(at, k, this.battle.map.width, this.battle.map.height);
+    this.setCursor(next);
+    this.hoverTile(next);
+    this.keepInView(next);
+  }
+
+  /** Step back one level: close the More sheet, drop the preview, leave a picked mode, hide a danger area. */
+  private cancel(): void {
+    if (this.sheetOpen) this.showSheet(false);
+    else if (this.plan) this.plan = null;
+    else if (this.mode !== 'move') this.mode = 'move';
+    else if (this.dangerOf) this.dangerOf = null;
+    else return;
+    this.note = '';
+    this.drawOverlay();
+    this.refreshHud();
+  }
+
+  /** Pan (not zoom) so a square shows, when the player moved the cursor off the edge of a zoomed map. */
+  private keepInView(p: Pos): void {
+    const cam = this.cameras.main;
+    const v = cam.worldView;
+    const m = TILE * 0.6;
+    const cx = p.x * TILE + TILE / 2, cy = p.y * TILE + TILE / 2;
+    let sx = cam.scrollX, sy = cam.scrollY;
+    if (cx - m < v.x) sx -= v.x - (cx - m);
+    else if (cx + m > v.right) sx += cx + m - v.right;
+    if (cy - m < v.y) sy -= v.y - (cy - m);
+    else if (cy + m > v.bottom) sy += cy + m - v.bottom;
+    sx = clampAxis(sx, cam.zoom, cam.width, this.mapW());
+    sy = clampAxis(sy, cam.zoom, cam.height, this.mapH());
+    if (sx === cam.scrollX && sy === cam.scrollY) return;
+    this.tweens.killTweensOf(cam);
+    this.tweens.add({ targets: cam, scrollX: sx, scrollY: sy, duration: 160, ease: 'Sine.easeOut' });
   }
 
   // ---------------------------------------------------------------------- HUD
@@ -730,8 +883,19 @@ export class BattleScene extends Phaser.Scene {
     const label = this.add.text(x, y, '', { fontFamily: FONT, fontSize: '14px', color: C.text, fontStyle: 'bold', align: 'center' }).setOrigin(0.5);
     const bt: Button = { bg, label, enabled: true, w };
     this.fitLabel(bt, text);
+    // A press squeezes the button a little and lets go on release, so a tap feels taken (D-254).
+    const press = (on: boolean): void => {
+      if (this.reducedMotion()) return;
+      const s = on && bt.enabled && !this.busy ? 0.94 : 1;
+      this.tweens.add({ targets: bg, scale: s, duration: 70, ease: 'Quad.easeOut' });
+    };
+    bg.on('pointerdown', () => press(true));
+    bg.on('pointerout', () => press(false));
+    bg.on('pointerover', () => { if (bt.enabled && !this.busy) bg.setStrokeStyle(2, 0x2f6fd6); });
+    bg.on('pointerout', () => bg.setStrokeStyle(2, C.panelEdge));
     bg.on('pointerup', (_p: Phaser.Input.Pointer, _x: number, _y: number, ev: Phaser.Types.Input.EventData) => {
       ev.stopPropagation();
+      press(false);
       if (bt.enabled && !this.busy) fn();
     });
     this.buttons[name] = bt;
@@ -770,6 +934,9 @@ export class BattleScene extends Phaser.Scene {
       : [`Round ${b.round} · ${u.short}'s turn`, `Round ${b.round} · ${u.short}`, `${u.short}'s turn`]);
     if (out && !this.ended) {
       this.ended = true;
+      this.setBob(null);
+      this.setCursor(null);
+      this.banner(out === 'haterades' ? 'Victory' : 'Defeat', out === 'haterades' ? 'The field is yours' : 'The party falls back', out === 'haterades' ? 'win' : 'lose');
       this.emit(out === 'haterades' ? 'battle:won' : 'battle:lost');
       if (this.hooks.end) this.time.delayedCall(this.ms(1400), () => this.hooks.end?.(out, b));
     }
@@ -957,6 +1124,7 @@ export class BattleScene extends Phaser.Scene {
   /** The right-hand panel: what the pending command does, or how to use the current mode. */
   private writePanel(u: Unit | null): void {
     const b = this.battle;
+    const V = pointVerb(typeof matchMedia === 'function' && matchMedia('(pointer: fine)').matches);
     let title = '';
     const lines: string[] = [];
     const warn: string[] = [];
@@ -968,7 +1136,7 @@ export class BattleScene extends Phaser.Scene {
       else if (this.hooks.end) title = 'Battle over.';
       else {
         title = `${FIGHTS[this.fight].name}: ${out === 'haterades' ? 'the Haterades win' : 'the Haterades fall'}`;
-        lines.push(nextFight(this.fight, out) === this.fight ? 'Tap Play again for a new seed.' : `Next: ${FIGHTS[nextFight(this.fight, out)].name}. Tap the button to start it.`);
+        lines.push(nextFight(this.fight, out) === this.fight ? `${V} Play again for a new seed.` : `Next: ${FIGHTS[nextFight(this.fight, out)].name}. ${V} the button to start it.`);
       }
     } else if (pl?.kind === 'attack') {
       const t = b.unit(pl.target);
@@ -1042,23 +1210,24 @@ export class BattleScene extends Phaser.Scene {
       title = 'Break free of the web';
       lines.push(`Full round. Strength check d20 ${sgn(u.strMod)} vs DC 20.`);
     } else if (this.mode === 'move') {
-      title = b.canMove(u) || b.canStep(u) ? 'Tap a square to move, or a foe to attack' : 'Tap a red foe to attack, or end the turn';
+      title = b.canMove(u) || b.canStep(u) ? `${V} a square to move, or a foe to attack` : `${V} a red foe to attack, or end the turn`;
       if (b.canStep(u)) lines.push('Cyan edge: a 5-foot step. It never provokes.');
-      if (b.canMove(u) || b.canStep(u)) lines.push('A foe out of reach: you walk up to it first, then attack.');
-      if (this.doubles.size) lines.push('Light blue: double move (uses your attack).');
-      lines.push('Orange flag: leaving that square provokes. You may still go.');
-      lines.push('Tap a door or palisade next to you to open or smash it.');
+      if (b.canMove(u) || b.canStep(u)) lines.push('A foe out of reach: you walk up to it, then attack.');
+      if (this.doubles.size) lines.push('Light blue: double move (no attack after it).');
+      lines.push('Orange flag: leaving that square provokes.');
+      lines.push(`${V} a door or palisade next to you to open or smash it.`);
+      if (V === 'Click') lines.push('Keys: arrows move the cursor, Enter picks, Esc steps back.');
     } else if (this.mode === 'withdraw') {
-      title = 'Tap a purple square to withdraw (whole turn)';
+      title = `${V} a purple square to withdraw (whole turn)`;
     } else if (this.mode === 'spell') {
-      title = `Tap where to cast ${SPELLS[this.currentSpell(u) ?? 'grease'].name}`;
+      title = `${V} where to cast ${SPELLS[this.currentSpell(u) ?? 'grease'].name}`;
     } else if (this.mode === 'throw') {
-      title = 'Tap a square within 50 ft. for the flask';
+      title = `${V} a square within 50 ft. for the flask`;
     }
     if (this.note) {
       warn.unshift(this.note);
     }
-    if (pl) lines.splice(Math.min(1, lines.length), 0, 'Tap again or press Confirm.');
+    if (pl) lines.splice(Math.min(1, lines.length), 0, `${V} again or press Confirm.`);
     this.ui.fcTitle.setText(title);
     // Warnings come first, right under the title, so they always show before Confirm. Detail lines
     // follow and are cut from the end when they would run under the buttons.
@@ -1139,6 +1308,13 @@ export class BattleScene extends Phaser.Scene {
   private hover(p: Phaser.Input.Pointer): void {
     const t = this.tileAt(p);
     if (!t) return;
+    // The cursor follows a mouse; a finger has no hover, so on touch it moves with taps only.
+    if (!p.wasTouch) this.setCursor(t);
+    this.hoverTile(t);
+  }
+
+  /** The terrain line for a square (under the mouse or the keyboard cursor). */
+  private hoverTile(t: Pos): void {
     const b = this.battle;
     const ter = b.map.terrain(t);
     const bits = [ter.name];
@@ -1166,10 +1342,16 @@ export class BattleScene extends Phaser.Scene {
 
   private onTap(p: Phaser.Input.Pointer): void {
     const t = this.tileAt(p);
+    if (t) this.tapTile(t, p);
+  }
+
+  /** A tap, a click or Enter on a square: preview what it would do, or confirm the same preview. */
+  private tapTile(t: Pos, p?: Phaser.Input.Pointer): void {
     const u = this.hero();
-    if (!t || !u) return;
+    if (!u) return;
+    this.setCursor(t);
     if (this.sheetOpen) this.showSheet(false);
-    const next = this.planFor(u, t) ?? this.nearbyPlan(u, p);
+    const next = this.planFor(u, t) ?? (p ? this.nearbyPlan(u, p) : null);
     this.note = '';
     if (next && this.plan && this.samePlan(next, this.plan)) {
       this.confirm();
@@ -1354,8 +1536,14 @@ export class BattleScene extends Phaser.Scene {
     this.note = '';
     this.queue = [];
     this.attach(this.battle.undo());
+    this.bobbing = null;
     this.syncAll();
     this.refreshOptions();
+    const u = this.hero();
+    if (u) {
+      this.setCursor(u.pos, true);
+      this.setBob(u.id);
+    }
     this.drawOverlay();
     this.refreshHud();
   }
@@ -1376,6 +1564,9 @@ export class BattleScene extends Phaser.Scene {
       const t = this.tokens.get(u.id)!;
       this.tweens.killTweensOf(t.c);
       t.c.setPosition(u.pos.x * TILE + TILE / 2, u.pos.y * TILE + TILE / 2).setAlpha(u.down ? 0 : 1).setScale(1).setDepth(10 + u.pos.y);
+      this.tweens.killTweensOf(t.body);
+      t.body.y = t.by;
+      for (const i of t.imgs) i.clearTint();
       this.drawHp(u);
     }
     this.drawFields();
@@ -1423,6 +1614,8 @@ export class BattleScene extends Phaser.Scene {
 
   private async afterAction(moved = false): Promise<void> {
     this.busy = true;
+    this.setBob(null);
+    this.setCursor(null);
     this.drawOverlay();
     this.refreshHud();
     await this.play();
@@ -1438,6 +1631,10 @@ export class BattleScene extends Phaser.Scene {
     }
     if (moved && !b.outcome()) this.frameTurn(u, false);
     this.refreshOptions();
+    if (!b.outcome()) {
+      this.setCursor(u.pos, true);
+      this.setBob(u.id);
+    }
     this.drawOverlay();
     this.refreshHud();
   }
@@ -1445,12 +1642,17 @@ export class BattleScene extends Phaser.Scene {
   /** Run enemy and paralyzed turns until a Haterade can act. */
   private async runUntilPlayer(): Promise<void> {
     this.busy = true;
+    this.setBob(null);
+    this.setCursor(null);
     this.drawOverlay();
     await this.play();
     while (!this.battle.outcome()) {
       const u = this.battle.current();
+      await this.maybeRoundBanner();
       if (u.side === 'haterades' && u.paralyzedRounds === 0 && !u.down) break;
       this.refreshHud();
+      // The camera glides to a foe that acts out of sight (a zoomed phone map), so its move is seen.
+      this.showUnit(u);
       await this.wait(300);
       takeAiTurn(this.battle);
       await this.play();
@@ -1459,9 +1661,103 @@ export class BattleScene extends Phaser.Scene {
     this.mode = 'move';
     this.fullAttack = true;
     this.refreshOptions();
-    if (!this.battle.outcome()) this.frameTurn(this.battle.current());
+    if (!this.battle.outcome()) {
+      const u = this.battle.current();
+      this.frameTurn(u);
+      this.setCursor(u.pos, true);
+      this.setBob(u.id);
+    }
     this.drawOverlay();
     this.refreshHud();
+  }
+
+  /** A "Round N" band across the map when a new round starts (not at Instant speed). */
+  private async maybeRoundBanner(): Promise<void> {
+    const b = this.battle;
+    if (!roundBanner(b.round, this.bannerRound, this.hooks.speed?.() ?? 'normal')) {
+      this.bannerRound = Math.max(this.bannerRound, b.round);
+      return;
+    }
+    this.bannerRound = b.round;
+    this.banner(`Round ${b.round}`, b.round === 1 ? 'The battle begins' : '', 'round');
+    await this.wait(650);
+  }
+
+  /**
+   * A band across the map (D-254): HTML over the canvas, so it is sharp and needs no camera. It plays its
+   * own CSS animation and removes itself; it never takes a tap.
+   */
+  private banner(text: string, sub: string, tone: 'round' | 'win' | 'lose'): void {
+    const ui = document.getElementById('ui');
+    if (!ui || (this.hooks.speed?.() ?? 'normal') === 'instant') return;
+    ui.querySelector(':scope > .b-banner')?.remove();
+    const el = document.createElement('div');
+    el.className = `b-banner ${tone}`;
+    el.setAttribute('aria-hidden', 'true');
+    const dur = tone === 'round' ? this.ms(1100) : 1500;
+    el.style.setProperty('--dur', `${dur}ms`);
+    const t = document.createElement('div');
+    t.className = 'b-banner-text';
+    t.textContent = text;
+    el.append(t);
+    if (sub) {
+      const s2 = document.createElement('div');
+      s2.className = 'b-banner-sub';
+      s2.textContent = sub;
+      el.append(s2);
+    }
+    ui.append(el);
+    window.setTimeout(() => el.remove(), dur + 50);
+  }
+
+  /** Glide the camera to a unit that is out of view (only when the map is zoomed in). */
+  private showUnit(u: Unit): void {
+    const cam = this.cameras.main;
+    const v = cam.worldView;
+    const cx = u.pos.x * TILE + TILE / 2, cy = u.pos.y * TILE + TILE / 2;
+    if (cx > v.x + TILE / 2 && cx < v.right - TILE / 2 && cy > v.y + TILE / 2 && cy < v.bottom - TILE / 2) return;
+    const sx = clampAxis(cx - cam.width / 2, cam.zoom, cam.width, this.mapW());
+    const sy = clampAxis(cy - cam.height / 2, cam.zoom, cam.height, this.mapH());
+    this.tweens.killTweensOf(cam);
+    this.tweens.add({ targets: cam, scrollX: sx, scrollY: sy, duration: this.ms(260), ease: 'Sine.easeInOut' });
+  }
+
+  /** The hero whose turn it is bobs gently in place; null stops it. */
+  private setBob(id: string | null): void {
+    if (this.bobbing === id) return;
+    if (this.bobbing) {
+      const t = this.tokens.get(this.bobbing);
+      if (t) {
+        this.tweens.killTweensOf(t.body);
+        t.body.y = t.by;
+      }
+    }
+    this.bobbing = id;
+    const t = id ? this.tokens.get(id) : undefined;
+    if (!t || this.reducedMotion()) return;
+    this.tweens.add({ targets: t.body, y: { from: t.by, to: t.by - 3 }, duration: 420, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+  }
+
+  /** Turn a pixel figure to face a square (people turn; campaign art and creatures keep their pose). */
+  private face(id: string, to: Pos): void {
+    const t = this.tokens.get(id);
+    const u = this.battle.units.find((x) => x.id === id);
+    if (!t?.turn || !u) return;
+    const f = facingFor(u.pos, to, t.turn.facing);
+    if (f === t.turn.facing) return;
+    t.turn.facing = f;
+    turnFigure(this, t.turn.img, t.turn.id, f);
+  }
+
+  /** Flash a token's figure white for a moment (a hit lands). */
+  private flash(t: Token, times = 1): void {
+    if (this.reducedMotion()) return;
+    const on = (): void => { for (const i of t.imgs) i.setTintFill(0xffffff); };
+    const off = (): void => { for (const i of t.imgs) i.clearTint(); };
+    for (let n = 0; n < times; n++) {
+      this.time.delayedCall(this.ms(n * 130), on);
+      this.time.delayedCall(this.ms(n * 130 + 70), off);
+    }
   }
 
   // --------------------------------------------------------------- animation
@@ -1478,11 +1774,12 @@ export class BattleScene extends Phaser.Scene {
           break;
         case 'damage': {
           const t = this.tokens.get(e.unit)!;
-          this.floater(t.c.x, t.c.y - 4, `-${e.amount}`, e.cause.startsWith('fire') ? FL.warn : '#c4b5fd', 17);
+          this.floater(t.c.x, t.c.y - 4, `-${e.amount}`, e.cause.startsWith('fire') ? FL.warn : '#c4b5fd', 18);
+          this.flash(t);
           const u = this.battle.unit(e.unit);
           this.drawHp(u);
           await this.wait(260);
-          if (u.down) await this.tween({ targets: t.c, alpha: 0, scale: 0.4, duration: 240 });
+          if (u.down) await this.animDown(t);
           break;
         }
         case 'status': {
@@ -1535,36 +1832,81 @@ export class BattleScene extends Phaser.Scene {
     return new Promise((r) => this.tweens.add({ ...cfg, duration, onComplete: () => r() }));
   }
 
+  /** One square of a walk: the figure turns that way and glides there with a small hop (D-254). */
   private async animStep(id: string, to: Pos): Promise<void> {
     const t = this.tokens.get(id)!;
-    t.c.setDepth(10 + Math.max(to.y, Math.round((t.c.y - TILE / 2) / TILE)));
-    await this.tween({ targets: t.c, x: to.x * TILE + TILE / 2, y: to.y * TILE + TILE / 2, duration: 90 });
+    const from = { x: Math.round((t.c.x - TILE / 2) / TILE), y: Math.round((t.c.y - TILE / 2) / TILE) };
+    if (t.turn) {
+      const f = facingFor(from, to, t.turn.facing);
+      if (f !== t.turn.facing) {
+        t.turn.facing = f;
+        turnFigure(this, t.turn.img, t.turn.id, f);
+      }
+    }
+    t.c.setDepth(10 + Math.max(to.y, from.y));
+    if (!this.reducedMotion()) this.tween({ targets: t.body, y: { from: t.by, to: t.by - 4 }, duration: 55, yoyo: true, ease: 'Sine.easeOut' });
+    await this.tween({ targets: t.c, x: to.x * TILE + TILE / 2, y: to.y * TILE + TILE / 2, duration: 115 });
+    t.body.y = t.by;
     t.c.setDepth(10 + to.y);
   }
 
+  /** A downed unit: three white flashes, then it sinks and fades. */
+  private async animDown(t: Token): Promise<void> {
+    this.flash(t, 2);
+    await this.wait(260);
+    await this.tween({ targets: t.c, alpha: 0, scale: 0.6, y: t.c.y + 8, duration: 300, ease: 'Quad.easeIn' });
+  }
+
+  /**
+   * One attack (D-254): the attacker turns to the target, draws back and lunges. A hit flashes the target white and
+   * knocks it back a little; a crit shakes the camera; a miss makes the target sidestep. Then the number pops.
+   */
   private async animAttack(r: AttackResult): Promise<void> {
     const a = this.tokens.get(r.attacker)!;
     const tu = this.battle.unit(r.target);
     const t = this.tokens.get(r.target)!;
-    const dx = (t.c.x - a.c.x) * 0.25, dy = (t.c.y - a.c.y) * 0.25;
+    const au = this.battle.unit(r.attacker);
+    this.face(r.attacker, tu.pos);
+    this.face(r.target, au.pos);
+    const ax = a.c.x, ay = a.c.y;
+    const len = Math.max(1, Math.hypot(t.c.x - ax, t.c.y - ay));
+    const ux = (t.c.x - ax) / len, uy = (t.c.y - ay) / len;
+    const reach = Math.min(len * 0.3, TILE * 0.45);
     if (r.aoo) this.floater(a.c.x, a.c.y - 26, 'Attack of opportunity!', FL.warn, 13);
-    await this.tween({ targets: a.c, x: a.c.x + dx, y: a.c.y + dy, duration: 90, yoyo: true });
+    const calm = this.reducedMotion();
+    if (!calm) await this.tween({ targets: a.c, x: ax - ux * 5, y: ay - uy * 5, duration: 70, ease: 'Quad.easeOut' });
+    await this.tween({ targets: a.c, x: ax + ux * reach, y: ay + uy * reach, duration: 80, ease: 'Quad.easeIn' });
     // Only the damage floats over the target (D-253); the roll is in the forecast and the log.
     const pop = damagePopup(r);
-    if (r.hit) this.tweens.add({ targets: t.c, alpha: 0.3, duration: 70, yoyo: true, repeat: 1 });
-    this.floater(t.c.x, t.c.y - 4, pop.text, pop.tone === 'crit' ? FL.gold : pop.tone === 'hit' ? FL.bad : '#d8d8d8', 18);
+    const tx = t.c.x, ty = t.c.y;
+    if (r.hit && pop.tone !== 'none') {
+      this.flash(t);
+      if (!calm) this.tweens.add({ targets: t.c, x: tx + ux * 6, y: ty + uy * 6, duration: this.ms(60), yoyo: true, ease: 'Quad.easeOut', onComplete: () => t.c.setPosition(tx, ty) });
+      const shake = shakeFor(r);
+      if (shake && !calm) this.cameras.main.shake(this.ms(r.downed ? 240 : 170), shake);
+    } else if (!calm) {
+      // A miss: the target leans aside, across the line of the swing.
+      this.tweens.add({ targets: t.c, x: tx - uy * 8, y: ty + ux * 8, duration: this.ms(90), yoyo: true, ease: 'Sine.easeOut', onComplete: () => t.c.setPosition(tx, ty) });
+    }
+    this.floater(t.c.x, t.c.y - 4, pop.text, pop.tone === 'crit' ? FL.gold : pop.tone === 'hit' ? FL.bad : '#d8d8d8', pop.tone === 'crit' ? 24 : 20);
     if (r.paralysis?.paralyzed) this.floater(t.c.x, t.c.y + 16, 'Paralyzed!', '#b8a8ff', 15);
     this.drawHp(tu);
     this.refreshHud();
-    await this.wait(420);
-    if (r.downed) await this.tween({ targets: t.c, alpha: 0, scale: 0.4, duration: 260 });
+    await this.tween({ targets: a.c, x: ax, y: ay, duration: 130, ease: 'Quad.easeOut' });
+    await this.wait(320);
+    if (r.downed) await this.animDown(t);
   }
 
+  /** A number or word that pops over the map, bounces into place, then rises and fades (its time is not sped up: D-225). */
   private floater(x: number, y: number, text: string, color: string, size: number): void {
-    const f = this.add.text(x, y, text, { fontFamily: FONT, fontSize: `${size}px`, fontStyle: 'bold', color, stroke: '#000', strokeThickness: 4 })
+    const f = this.add.text(x, y, text, { fontFamily: FONT, fontSize: `${size}px`, fontStyle: 'bold', color, stroke: '#000', strokeThickness: 5 })
       .setOrigin(0.5).setDepth(50);
     this.floaters.add(f);
-    this.tweens.add({ targets: f, y: y - 26, alpha: 0, delay: 650, duration: 700, onComplete: () => this.dropFloater(f) });
+    if (!this.reducedMotion()) {
+      f.setScale(0.3);
+      this.tweens.add({ targets: f, scale: 1, y: y - 10, duration: 220, ease: 'Back.easeOut' });
+    }
+    this.tweens.add({ targets: f, y: y - 34, alpha: 0, delay: 650, duration: 700, ease: 'Sine.easeIn', onComplete: () => this.dropFloater(f) });
   }
 
   private dropFloater(f: Phaser.GameObjects.Text): void {
