@@ -49,5 +49,5 @@ flags:
   warned_haterades: { type: bool, default: false, about: "The party told the Haterades about the ghoul battalion before their run." }
 
   # Gravewatch crypt (the mummy fight after the ford)
-  crypt_door:      { type: enum, values: [none, entered, later], default: none, about: "What the party did at the crypt door across Gravewatch Ford: not there yet, went in, or left it for later." }
+  crypt_door:      { type: enum, values: [none, entered, later, resting], default: none, about: "What the party did at the crypt door across Gravewatch Ford: not there yet, went in, left it for later, or went to rest first." }
   crypt_cleared:   { type: bool, default: false, about: "The party beat the mummy in the Gravewatch crypt." }

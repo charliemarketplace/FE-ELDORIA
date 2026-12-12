@@ -337,8 +337,15 @@ choices:
         effects:
           - set: { crypt_door: entered }
           - battle: gravewatch_crypt
-        short_term: "A hard fight against a mummy. Its dread can freeze heroes, and weapons lose 5 damage a hit against it. Fire and Magic Missile hurt it fully, and Veras sells alchemist's fire."
+        short_term: "A hard fight against a mummy. Heroes go in with the hit points they have now. Its dread can freeze heroes, and weapons lose a few points of damage on each hit. Fire and Magic Missile hurt it fully, and Veras sells alchemist's fire."
         long_term: "A win puts the dead of Gravewatch to rest. A loss sends the party back to the riverbank, and the door stays open for another try."
+      - id: rest_first
+        text: "Rest at the campfire first, then come back."
+        when: { flag: crypt_door, is: none }
+        effects:
+          - set: { crypt_door: resting }
+        short_term: "The campfire is a few steps west of the bridge. Rest there, level up from Party in the menu, then talk to the crypt door to go in."
+        long_term: "The crypt door stays open until you face what is inside."
       - id: later
         text: "Leave it for now."
         when: { flag: crypt_door, not: later }

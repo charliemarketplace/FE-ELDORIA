@@ -10,6 +10,7 @@ import { supportTable } from './camp';
 import { partyUnitDefs } from './character';
 import type { Session } from './session';
 import type { GameState, Party, Settings } from './types';
+import type { UnitDef } from '../rules/units';
 import { fire } from '../story/engine';
 
 export interface FieldBattle {
@@ -104,19 +105,47 @@ const FORD_FOES = [
 
 /**
  * The mummy's hit points for a party. The prototype's 55 HP mummy was balanced for 7 Haterades. A party's fighting
- * strength grows about with the square of its size (more attacks, and more hit points to share the blows), so on
- * Normal a smaller party faces 55 x (size / 7)^2: 18 HP for four heroes, 55 for seven. Story mode takes off 40 percent
- * more; Hard scales only in a straight line (31 HP for four). Armor, damage reduction and despair stay as in the SRD.
+ * strength grows about with the square of its size (more attacks, and more hit points to share the blows), so a
+ * smaller party faces 55 x (size / 7)^2. Normal adds a fifth on top (22 HP for four heroes, 66 for seven), because the
+ * newly woken mummy below is softer than the SRD one; Story takes off 40 percent (11, min 12); Hard scales only in a
+ * straight line (31 HP for four). Decision D-262.
  */
 export function mummyHp(partySize: number, difficulty: Settings['difficulty']): number {
   const share = Math.min(7, Math.max(1, partySize)) / 7;
-  const hp = difficulty === 'hard' ? MUMMY.hp * share : MUMMY.hp * share * share * (difficulty === 'story' ? 0.6 : 1);
+  const hp = difficulty === 'hard' ? MUMMY.hp * share : MUMMY.hp * share * share * (difficulty === 'story' ? 0.6 : 1.2);
   return Math.max(12, Math.round(hp));
+}
+
+/**
+ * The crypt mummy has just woken after a century shut in: its wrappings are dry and brittle and its fists are stiff.
+ * On Normal and Story it is softer than the SRD mummy (house rule HR-MUMMY): lower armor and damage reduction and a
+ * lighter slam, so weapon hits count and one slam no longer drops a wizard. Hard keeps the SRD numbers. Its attack
+ * bonus, despair and fire weakness stay as in the SRD. Seeded runs (tests/mummy.balance.test.ts): the suggested
+ * party wins about 9 in 10 at level 3 and nearly always at level 4 on Normal, with a hero or two down on the way.
+ */
+export const CRYPT_MUMMY: Record<Settings['difficulty'], { ac: number; damageReduction: number; slamBonusDamage: number }> = {
+  story: { ac: 16, damageReduction: 2, slamBonusDamage: 4 },
+  normal: { ac: 17, damageReduction: 3, slamBonusDamage: 6 },
+  hard: { ac: MUMMY.ac, damageReduction: MUMMY.damageReduction ?? 5, slamBonusDamage: MUMMY.attacks[0].dmgMod },
+};
+
+/** The Gravewatch Crypt mummy for a party of this size on this difficulty. */
+export function cryptMummy(partySize: number, difficulty: Settings['difficulty']): UnitDef {
+  const base = monster(MUMMY, 'mummy', 'Mummy', 'M');
+  const t = CRYPT_MUMMY[difficulty] ?? CRYPT_MUMMY.normal;
+  return {
+    ...base,
+    hp: mummyHp(partySize, difficulty),
+    ac: t.ac,
+    flatFootedAc: t.ac,
+    damageReduction: t.damageReduction,
+    attacks: base.attacks.map((a) => ({ ...a, dmgMod: t.slamBonusDamage })),
+  };
 }
 
 /** The foes of a field battle on the ford map. The mummy waits in the graveyard, east of the river, as in the prototype's second fight. */
 export function foesFor(battleId: string, partySize: number, difficulty: Settings['difficulty']): typeof FORD_FOES {
-  if (battleId === 'gravewatch_crypt') return [{ def: { ...monster(MUMMY, 'mummy', 'Mummy', 'M'), hp: mummyHp(partySize, difficulty) }, pos: { x: 14, y: 2 } }];
+  if (battleId === 'gravewatch_crypt') return [{ def: cryptMummy(partySize, difficulty), pos: { x: 14, y: 2 } }];
   if (battleId === 'training') return FORD_FOES.filter((f) => f.def.race === FIRE_BEETLE.race);
   return FORD_FOES.slice(0, foeCount(partySize, difficulty));
 }

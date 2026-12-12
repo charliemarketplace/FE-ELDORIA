@@ -42,9 +42,10 @@ export const MONSTER_ENTRIES: CodexEntry[] = [
       'Each hero who sees it makes one DC 16 Will save. Fail, and the hero freezes in despair: paralyzed for 1d4 rounds. Pass or fail, that hero does not face this mummy\'s despair again in the fight.',
       'Its slam hits hard (1d6+10). Damage reduction 5 takes 5 off every weapon hit. Fire deals half again as much damage to it (+50%).',
       'It walks only 20 feet a turn and guards its chamber rather than chasing. Fight it from range, or with fire.',
+      'The mummy in the Gravewatch Crypt has just woken, so on Normal and Story it is softer than this. See The newly woken crypt mummy.',
     ],
     keywords: ['mummies', 'despair'],
-    see: ['rule.undead', 'condition.paralyzed', 'rule.saving-throw', 'item.alchemists-fire', 'place.gravewatch-crypt'],
+    see: ['house.mummy', 'rule.undead', 'condition.paralyzed', 'rule.saving-throw', 'item.alchemists-fire', 'place.gravewatch-crypt'],
     srd: 'Monsters: mummy',
   }),
   monster({

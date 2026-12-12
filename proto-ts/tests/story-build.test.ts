@@ -294,7 +294,7 @@ describe('4: the mummy fight is in the story path', () => {
     expect(s.state.story.flags.crypt_door).toBe('entered');
   });
 
-  it('builds the SRD mummy against the party, scaled to party size like the ford', () => {
+  it('builds the crypt mummy against the party, scaled to party size like the ford', () => {
     for (const mode of ['custom', 'haterades'] as const) {
       const p = party(mode);
       const setup = battleSetup('gravewatch_crypt', p, 'normal');
@@ -304,9 +304,10 @@ describe('4: the mummy fight is in the story path', () => {
       const b = startFieldBattle('gravewatch_crypt', p, 'normal', 3);
       expect(b.units.some((u) => u.race === 'Mummy')).toBe(true);
     }
-    expect(mummyHp(7, 'normal')).toBe(55);
+    // Normal: 55 x (size / 7)^2, plus a fifth for the softer, newly woken mummy (HR-MUMMY, D-262).
+    expect(mummyHp(7, 'normal')).toBe(66);
     expect(mummyHp(7, 'hard')).toBe(55);
-    expect(mummyHp(4, 'normal')).toBe(18);
+    expect(mummyHp(4, 'normal')).toBe(22);
     expect(mummyHp(4, 'hard')).toBeGreaterThan(mummyHp(4, 'normal'));
     expect(mummyHp(4, 'story')).toBeLessThan(mummyHp(4, 'normal'));
     expect(mummyHp(1, 'story')).toBe(12);

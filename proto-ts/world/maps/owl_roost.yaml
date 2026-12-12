@@ -40,6 +40,7 @@ objects:
   - id: camp
     kind: camp
     name: "Campfire"
+    label: true
     x: 9
     y: 5
   - id: roost_sign

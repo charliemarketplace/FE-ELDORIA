@@ -55,8 +55,8 @@ export interface NpcPlacement extends Pos {
   dialogue?: string;
 }
 
-export type ObjectKind = 'sign' | 'chest' | 'shrine' | 'shop' | 'camp';
-export const OBJECT_KINDS: ObjectKind[] = ['sign', 'chest', 'shrine', 'shop', 'camp'];
+export type ObjectKind = 'sign' | 'chest' | 'shrine' | 'shop' | 'camp' | 'inn';
+export const OBJECT_KINDS: ObjectKind[] = ['sign', 'chest', 'shrine', 'shop', 'camp', 'inn'];
 
 export interface Loot {
   gold?: number;

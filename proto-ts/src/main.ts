@@ -52,6 +52,7 @@ import { openNewParty } from './ui/creatorView';
 import { openParty } from './ui/partyView';
 import { openShop } from './ui/shopView';
 import { openRespec } from './ui/respecView';
+import { openRest } from './ui/restView';
 import { openDialogue, openNote } from './ui/dialogueView';
 import { openCutscene } from './ui/cutsceneView';
 import { openStagedCutscene } from './ui/stagedCutscene';
@@ -178,6 +179,12 @@ function boot(): void {
     battle: (id: string) => startBattle(id),
     menu: () => openGameMenu(),
     rest: () => rest(),
+    /** Use a field object on the current map by id, as walking up to it and pressing the button does. */
+    use: (id: string) => {
+      const obj = session && world.maps[session.state.world.map]?.objects.find((o) => o.id === id);
+      if (!obj) throw new Error(`no object ${id} on this map`);
+      fieldHooks().use(obj.id, obj.kind, obj.ref ?? '');
+    },
     cutscene: (id: string) => playCutscene(id),
     /** Lets the computer play both sides of the current battle to the end (tests only). */
     finishBattle: () => {
@@ -408,7 +415,10 @@ function boot(): void {
           openStall();
           break;
         case 'camp':
-          rest();
+          openRest(host, s, 'camp');
+          break;
+        case 'inn':
+          openRest(host, s, 'inn');
           break;
         default:
           resumeSoon();
@@ -477,6 +487,10 @@ function boot(): void {
     openShop(host, session, VERAS_STALL);
   };
 
+  /**
+   * Test hook only (window.__eldoria.rest): a full rest with no roll, so browser scripts can heal between fights.
+   * Players rest through the rest window at a campfire or the inn (src/ui/restView.ts, src/rpg/rest.ts).
+   */
   const rest = (): void => {
     const s = session;
     if (!s) return;
