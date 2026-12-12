@@ -13,7 +13,7 @@
  *   story on (the same as Enter). The d-pad moves the cursor between answers and buttons. B and Start close a menu
  *   or a talk (the same as Esc).
  * - Otherwise the field gets the press: the d-pad walks, A talks or opens, B held makes the party walk faster,
- *   Start opens the menu.
+ *   Start opens the menu. In a fight the L and R shoulder buttons show: L turns the action, R picks a target (D-270).
  */
 import { spatialNext } from './padNav';
 import type { Facing } from '../rpg/types';
@@ -28,6 +28,9 @@ export interface PadField {
   a(): void;
   b(down: boolean): void;
   start(): void;
+  /** L and R shoulder buttons: only a field that has them shows them (a fight, D-270). */
+  l?(): void;
+  r?(): void;
 }
 
 
@@ -164,6 +167,11 @@ function pressB(p: PadState, down: boolean): void {
   p.field?.b(down);
 }
 
+function pressShoulder(p: PadState, side: 'l' | 'r'): void {
+  if (overlay(p.root)) return;
+  p.field?.[side]?.();
+}
+
 function pressStart(p: PadState): void {
   const win = overlay(p.root);
   if (win) {
@@ -261,11 +269,13 @@ function build(p: Omit<PadState, 'el'>): HTMLElement {
   const b = button('pad-b', 'btn-b', 'B', 'B: back; hold to walk faster', () => pressB(st, true), () => pressB(st, false));
   const start = button('pad-start', 'btn-menu', '', 'Start: menu', () => pressStart(st));
   const menu = button('pad-menu', 'btn-menu-desk', 'Menu', 'Menu (Esc)', () => pressStart(st));
+  const l = button('pad-l', 'btn-l', 'L', 'L: next action', () => pressShoulder(st, 'l'));
+  const r = button('pad-r', 'btn-r', 'R', 'R: next target', () => pressShoulder(st, 'r'));
   return h(
     'div.gba-pad',
     { 'data-testid': 'gba-pad' },
-    h('div.pad-left', {}, cross),
-    h('div.pad-right', {}, h('div.pad-ab', {}, b, a)),
+    h('div.pad-left', {}, l, cross),
+    h('div.pad-right', {}, r, h('div.pad-ab', {}, b, a)),
     h('div.pad-mid', {}, h('div.pad-start-wrap', {}, start, h('span.pad-cap', {}, 'START'))),
     menu,
   );
@@ -290,6 +300,7 @@ export function setPadLayout(kind: PadKind): { deck: number; wing: number } {
   if (!p) return { deck: 0, wing: 0 };
   p.kind = kind;
   p.el.className = `gba-pad ${kind}`;
+  p.el.classList.toggle('has-lr', !!(p.field?.l || p.field?.r));
   const deck = kind === 'deck' ? p.el.getBoundingClientRect().height || DECK_CSS : 0;
   const wing = kind === 'wings' || kind === 'side' ? WING_CSS - 10 : 0;
   p.root.style.setProperty('--pad-b', `${Math.round(deck)}px`);
@@ -303,6 +314,7 @@ export function setPadField(field: PadField | null): void {
   if (!p) return;
   if (p.field && p.field !== field) p.field.dir(null);
   p.field = field;
+  p.el.classList.toggle('has-lr', !!(field?.l || field?.r));
 }
 
 /**
