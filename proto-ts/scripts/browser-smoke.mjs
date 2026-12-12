@@ -132,7 +132,7 @@ for (const sz of sizes) {
     for (const id of ['btn-l', 'btn-r', 'btn-a', 'btn-b', 'pad-up', 'pad-down', 'pad-left', 'pad-right']) await box(id);
     // A portrait phone gets the pad deck (D-275): a line that says what A, B, L and R do, and the shortcut column.
     if (sz.mobile) {
-      for (const id of ['pad-sc-weapon', 'pad-sc-end']) await box(id);
+      for (const id of ['pad-sc-weapon', 'pad-sc-end', 'pad-sc-speed']) await box(id);
       const hint = await page.locator('[data-testid="pad-hint"]').textContent();
       if (!/A/.test(hint ?? '')) throw new Error(`the pad deck has no button line: ${hint}`);
       steps.push(`     pad deck line: ${hint}`);
@@ -143,6 +143,40 @@ for (const sz of sizes) {
     const c0 = (await st()).cursor;
     s = await cross('right');
     expect(s.cursor && s.cursor !== c0, 'the cross moves the cursor', s);
+    // D-277: the map menu's Units, Status and Options windows, the hero's Equip window, and the speed shortcut.
+    if (sz.mobile) {
+      const vp = page.viewportSize();
+      const win = async (open, id, rowSel) => {
+        await ev(open);
+        const w = page.locator(`[data-testid="${id}-close"]`);
+        await w.waitFor({ timeout: 3000 });
+        const n = rowSel ? await page.locator(rowSel).count() : 0;
+        if (rowSel) {
+          if (!n) throw new Error(`${id} shows no rows`);
+          const r = await page.locator(rowSel).first().boundingBox();
+          if (!r || r.height < 36 || r.x < 0 || r.x + r.width > vp.width) throw new Error(`${id} row does not fit: ${JSON.stringify(r)}`);
+        }
+        const text = (await page.locator('.scrim').last().textContent()) ?? '';
+        await w.click();
+        await page.waitForTimeout(150);
+        return { n, text };
+      };
+      const units = await win(() => window.__proto.scene.openUnits(), 'battle-units', '[data-testid^="battle-unit-"]');
+      const status = await win(() => window.__proto.scene.openStatus(), 'battle-status');
+      if (!/Round/.test(status.text) || !/Win/.test(status.text)) throw new Error(`Status lacks round or win: ${status.text}`);
+      const opts = await win(() => window.__proto.scene.openOptions(), 'battle-options', '[data-testid^="battle-opt-"]');
+      const equip = await win(() => window.__proto.scene.openEquip(window.__proto.scene.hero()), 'battle-equip', '[data-testid^="battle-equip-"]');
+      steps.push(`     windows: ${units.n} units, status, ${opts.n} option buttons, ${equip.n} weapons`);
+      const speed0 = await page.getByTestId('pad-sc-speed').textContent();
+      await press('pad-sc-speed');
+      const speed1 = await page.getByTestId('pad-sc-speed').textContent();
+      if (speed1 === speed0) throw new Error(`the speed shortcut did not change: ${speed0}`);
+      await press('pad-sc-speed');
+      await press('pad-sc-speed');
+      const speed3 = await page.getByTestId('pad-sc-speed').textContent();
+      if (speed3 !== speed0) throw new Error(`three taps should come back to ${speed0}, got ${speed3}`);
+      steps.push(`     speed: ${speed0} -> ${speed1} -> back to ${speed3}`);
+    }
     let attacked = false;
     for (let turn = 0; turn < 4 && !attacked; turn++) {
       await heroTurn();
@@ -190,6 +224,9 @@ for (const sz of sizes) {
       await page.waitForFunction((h) => window.__proto.battle.history.length > h, h0, { timeout: 5000 });
       attacked = true;
       steps.push('     pad: A attacked');
+      // D-277: the roll line shows the d20, the total and the AC.
+      await page.waitForFunction(() => /d20 \d+ [+-]\d+ = \d+ vs AC \d+/.test(document.querySelector('[data-testid="roll-line"]')?.textContent ?? ''), null, { timeout: 5000 });
+      steps.push(`     roll line: ${await page.getByTestId('roll-line').textContent()}`);
     }
     if (!attacked && !(await st()).over) throw new Error('no attack by the pad in 4 turns');
     await shot('15b-battle-pad');

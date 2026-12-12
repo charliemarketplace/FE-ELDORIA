@@ -613,6 +613,17 @@ function boot(): void {
         live = b;
       },
       speed: () => s.state.settings.battleSpeed,
+      // The speed choice on the pad and in Options (D-277). It is the same setting as on the settings screen.
+      setSpeed: (sp) => {
+        s.update((st) => {
+          st.settings.battleSpeed = sp;
+        });
+        try {
+          storeSettings(store, s.state.settings);
+        } catch {
+          // The choice still lasts for this game.
+        }
+      },
       view: {
         get: () => s.state.settings.fightView === 'expanded',
         set: (on) => {
@@ -632,7 +643,7 @@ function boot(): void {
     wipe(ui, 'battle', s.state.settings.battleSpeed);
     const defs = partyUnitDefs(s.state.party);
     const looks = Object.fromEntries(s.state.party.members.map((m, i) => [defs[i]?.id ?? m.id, m.look]));
-    game.scene.add('battle', BattleScene, true, { battle, layout, hooks, avoidAoO: s.state.settings.avoidAoO, leftHand: s.state.settings.leftHand, sideName, looks });
+    game.scene.add('battle', BattleScene, true, { battle, layout, hooks, title: FIELD_BATTLES[battleId]?.title, avoidAoO: s.state.settings.avoidAoO, leftHand: s.state.settings.leftHand, sideName, looks });
     tut('battle:started');
   };
 

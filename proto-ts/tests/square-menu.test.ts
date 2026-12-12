@@ -63,15 +63,15 @@ describe('square menu', () => {
   it('a square nobody can reach and no spell lands on gives the map menu (D-275)', () => {
     const b = rigged(Array(20).fill('....................'), [{ def: brannoc, pos: at(1, 1) }, { def: beetle, pos: at(19, 19) }]);
     const u = b.current();
-    expect(squareMenu(b, u, at(18, 1), opts, sword).map((i) => i.id)).toEqual(['hero', 'danger', 'end']);
+    expect(squareMenu(b, u, at(18, 1), opts, sword).map((i) => i.id)).toEqual(['hero', 'units', 'status', 'danger', 'options', 'end']);
   });
 
   it('an ally square gives the map menu, with Undo once there is something to undo', () => {
     const b = rigged(Array(9).fill('.........'), [{ def: brannoc, pos: at(1, 1) }, { def: tamsin, pos: at(2, 1) }, { def: beetle, pos: at(8, 8) }]);
     const u = b.current();
     const ally = b.units.find((x) => x.side === u.side && x !== u)!;
-    expect(squareMenu(b, u, ally.pos, opts, sword).map((i) => i.id)).toEqual(['hero', 'danger', 'end']);
+    expect(squareMenu(b, u, ally.pos, opts, sword).map((i) => i.id)).toEqual(['hero', 'units', 'status', 'danger', 'options', 'end']);
     b.exec({ t: 'move', to: at(1, 3) });
-    expect(squareMenu(b, u, ally.pos, opts, sword).map((i) => i.id)).toEqual(['hero', 'danger', 'undo', 'end']);
+    expect(squareMenu(b, u, ally.pos, opts, sword).map((i) => i.id)).toEqual(['hero', 'units', 'status', 'danger', 'options', 'undo', 'end']);
   });
 });
