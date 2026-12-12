@@ -34,13 +34,16 @@ The deploy does not wait for checks, so do not merge a pull request with a red o
 
 ## What runs on a pull request
 
-Three workflows run on every pull request. All three must pass.
+Three GitHub workflows run on every pull request. All three must pass.
 
 | Workflow | What it checks | When it does work |
 | --- | --- | --- |
 | `TypeScript game (proto-ts)` (`proto-ts.yml`) | Type check, unit tests, build, browser scripts for the game. | Depends on the files you changed (table below). |
 | `Smoke test` (`smoke-test.yml`) | The classic Python game: data loads, content references resolve, engine modules import. | Every push and pull request. |
 | `Behaviour tests` (`behaviour-tests.yml`) | The classic Python game: headless playthroughs and state checks. | Every push and pull request. |
+
+Cloudflare also builds each pull request branch and reports it as the `Workers Builds: eldoria` check.
+That build does not change the live site. Only a push to `main` does.
 
 The `proto-ts` workflow starts with a `changes` job that reads the changed files and picks the jobs to
 run. The `proto-ts result` job always runs and fails if any job that ran failed.
