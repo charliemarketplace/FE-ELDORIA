@@ -21,8 +21,8 @@
   background: var(--panel); border: 2px solid var(--gold); border-radius: 10px; padding: 4px 4px 4px 10px;
   box-shadow: 0 6px 20px rgba(0,0,0,.5); z-index: 30;
 }
-.tut-tip .tut-text { line-height: 1.3; font-size: .95em; }
-.tut-tip-label { color: var(--gold); font-weight: bold; font-size: .85em; text-transform: uppercase; letter-spacing: .05em; }
+.tut-tip .tut-text { line-height: 1.3; font-size: var(--fs-md); }
+.tut-tip-label { color: var(--gold); font-weight: bold; font-size: var(--fs-sm); text-transform: uppercase; letter-spacing: .05em; }
 .tut-tip button { padding: .2em .6em; flex: 0 0 auto; }
 
 .tut-ask p { margin: 0; line-height: 1.45; }

@@ -18,18 +18,18 @@
 @media (prefers-reduced-motion: reduce) { .wm-ring { animation: none; } }
 .wm-news { fill: #f4d35e; stroke: #1d1f2b; stroke-width: 2; }
 .wm-news-text { fill: #1d1f2b; font-size: 14px; font-weight: bold; }
-.wm-key { margin: 0; font-size: .85em; color: var(--dim); line-height: 1.35; }
+.wm-key { margin: 0; font-size: var(--fs-sm); color: var(--dim); line-height: 1.35; }
 .wm-cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr; gap: 10px; }
 @media (min-width: 760px) { .wm-cards { grid-template-columns: 1fr 1fr; } }
 .wm-card { background: var(--panel2); border: 2px solid var(--edge); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
 .wm-card.is-here { border-color: var(--gold); }
 .wm-card-head { display: flex; align-items: center; gap: 8px; justify-content: space-between; }
-.wm-here { font-size: .8em; color: var(--gold); border: 1px solid var(--gold); border-radius: 999px; padding: 1px 8px; white-space: nowrap; }
+.wm-here { font-size: var(--fs-xs); color: var(--gold); border: 1px solid var(--gold); border-radius: 999px; padding: 1px 8px; white-space: nowrap; }
 .wm-sites { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
 .wm-site { display: flex; gap: 6px; line-height: 1.35; }
 .wm-site.is-done { color: var(--good); }
 .wm-mark { flex: none; width: 1em; text-align: center; }
-.wm-people { margin: 0; font-size: .88em; color: var(--dim); }
+.wm-people { margin: 0; font-size: var(--fs-sm); color: var(--dim); }
 .wm-about { align-self: flex-start; }
 /* Short landscape screens (a phone on its side): drawing and place cards side by side, so the drawing gets the
    window's height and its names stay readable (at 46vh it was about 170 px high, names about 5 px). */

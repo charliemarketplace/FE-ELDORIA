@@ -24,7 +24,7 @@ button:active:not(:disabled) { transform: scale(.96); }
 /* List buttons (menus, shops, saves): a gold ▶ slides in on the button under the pointer or the cursor. */
 .list button { position: relative; padding-left: 1.6em; }
 .list button::before {
-  content: '▶'; position: absolute; left: .5em; top: 50%; font-size: .72em; color: var(--gold);
+  content: '▶'; position: absolute; left: .5em; top: 50%; font-size: var(--fs-xs); color: var(--gold);
   opacity: 0; transform: translate(-6px, -50%); transition: opacity .12s, transform .12s ease-out; pointer-events: none;
 }
 .list button:hover:not(:disabled), .list button:focus-visible { background: var(--on); }
