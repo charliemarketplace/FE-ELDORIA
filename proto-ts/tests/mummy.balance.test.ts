@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { autoBattle, takeAiTurn } from '../src/rules/ai';
 import { startFieldBattle } from '../src/rpg/battles';
-import { levelUp, startingBag, suggestedParty, xpForLevel } from '../src/rpg/character';
+import { levelUp, premadeParty, startingBag, suggestedParty, xpForLevel } from '../src/rpg/character';
 import type { Party } from '../src/rpg/types';
 import { newBattle } from '../src/scenario';
 
@@ -38,6 +38,18 @@ describe('balance: the Gravewatch Crypt in the story (HR-MUMMY)', () => {
     expect(l3).toBeGreaterThanOrEqual(24);
     expect(l3).toBeLessThanOrEqual(29);
     expect(wins(4, 'normal')).toBeGreaterThanOrEqual(27);
+  });
+
+  it('given each four-hero group of the Haterades on Normal (D-264), then they usually win, with some risk', () => {
+    const all = premadeParty();
+    let w = 0;
+    let n = 0;
+    for (let a = 0; a < 7; a++) for (let b = a + 1; b < 7; b++) for (let c = b + 1; c < 7; c++) for (let d = c + 1; d < 7; d++) {
+      const m = [all[a], all[b], all[c], all[d]];
+      for (let s = 1; s <= 10; s++, n++) if (autoBattle(startFieldBattle('gravewatch_crypt', { mode: 'haterades', members: m, bag: startingBag(m) }, 'normal', s)) === 'haterades') w++;
+    }
+    expect(w / n).toBeGreaterThanOrEqual(0.75);
+    expect(w / n).toBeLessThanOrEqual(0.97);
   });
 
   it('given Hard, then the SRD mummy beats the level-3 party more often than not', () => {

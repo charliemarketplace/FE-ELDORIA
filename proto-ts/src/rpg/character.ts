@@ -492,6 +492,24 @@ export function premadeParty(): Character[] {
   });
 }
 
+/** How many Haterades the player leads when playing as them: the four the field shows (decision D-264). */
+export const HATERADES_PLAYED = 4;
+
+/**
+ * HATERADES_PLAYED of the seven Haterades, picked at random, in stat block order. A new game as the Haterades
+ * starts with these; the other three stay out of the party.
+ */
+export function randomHaterades(random: () => number = Math.random): Character[] {
+  const all = premadeParty();
+  const order = all.map((c) => c.id);
+  for (let i = order.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [order[i], order[j]] = [order[j], order[i]];
+  }
+  const keep = new Set(order.slice(0, HATERADES_PLAYED));
+  return all.filter((c) => keep.has(c.id));
+}
+
 // ------------------------------------------------------------------ new heroes
 
 /** Skills a class trains first, most useful first. Other class skills follow in SRD order. */
