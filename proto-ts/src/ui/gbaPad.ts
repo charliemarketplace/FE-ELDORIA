@@ -15,6 +15,7 @@
  * - Otherwise the field gets the press: the d-pad walks, A talks or opens, B held makes the party walk faster,
  *   Start opens the menu.
  */
+import { spatialNext } from './padNav';
 import type { Facing } from '../rpg/types';
 import { h } from './dom';
 import { DECK_CSS, WING_CSS } from '../world/camera';
@@ -107,11 +108,18 @@ function onFocusIn(e: FocusEvent): void {
   if (win && win.contains(el) && el.matches(FOCUSABLE)) markCursor(el);
 }
 
-function moveCursor(win: HTMLElement, step: 1 | -1): void {
+function moveCursor(win: HTMLElement, d: Facing): void {
   const list = stops(win);
   if (!list.length) return;
+  const step = d === 'up' || d === 'left' ? -1 : 1;
   const i = list.indexOf(document.activeElement as HTMLElement);
-  const next = i < 0 ? (step > 0 ? 0 : list.length - 1) : (i + step + list.length) % list.length;
+  // The control that lies that way on screen (D-260); at an edge, the next one in order, as before.
+  const boxes = list.map((e) => {
+    const r = e.getBoundingClientRect();
+    return { x: r.left, y: r.top, w: r.width, h: r.height };
+  });
+  const near = i < 0 ? -1 : spatialNext(boxes, i, d);
+  const next = near >= 0 ? near : i < 0 ? (step > 0 ? 0 : list.length - 1) : (i + step + list.length) % list.length;
   seen.add(list[next]);
   putCursor(list[next]);
 }
@@ -173,11 +181,10 @@ function setDir(p: PadState, d: Facing | null): void {
   const win = overlay(p.root);
   if (win) {
     if (!d) return;
-    const step = d === 'up' || d === 'left' ? -1 : 1;
-    moveCursor(win, step);
+    moveCursor(win, d);
     const again = (): void => {
       if (p.dir !== d || !overlay(p.root)) return;
-      moveCursor(overlay(p.root)!, step);
+      moveCursor(overlay(p.root)!, d);
       p.repeat = window.setTimeout(again, REPEAT_MS);
     };
     p.repeat = window.setTimeout(again, REPEAT_FIRST_MS);
