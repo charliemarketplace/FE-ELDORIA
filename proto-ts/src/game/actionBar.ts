@@ -78,3 +78,13 @@ export function actLabel(u: Unit, act: Act, compact = false): string {
   const p = actParts(u, act);
   return compact ? `${p.icon} ${p.name} · ${p.reach} ▸` : `${p.icon} ${p.name} · ${p.reach} · ${p.effect} ▸`;
 }
+
+/** What B or Esc does in a fight, in this order (D-262). It never changes the action on the bar. */
+export type BackStep = 'clear' | 'leaveWithdraw' | 'hideDanger' | 'undo' | 'none';
+
+export function backStep(s: { preview: boolean; route: boolean; withdraw: boolean; danger: boolean; canUndo: boolean }): BackStep {
+  if (s.preview || s.route) return 'clear';
+  if (s.withdraw) return 'leaveWithdraw';
+  if (s.danger) return 'hideDanger';
+  return s.canUndo ? 'undo' : 'none';
+}
