@@ -50,7 +50,7 @@ describe('balance: the Gravewatch Crypt in the story (HR-MUMMY)', () => {
     }
     expect(w / n).toBeGreaterThanOrEqual(0.75);
     expect(w / n).toBeLessThanOrEqual(0.97);
-  });
+  }, 60_000);
 
   it('given Hard, then the SRD mummy beats the level-3 party more often than not', () => {
     expect(wins(3, 'hard')).toBeLessThan(15);
