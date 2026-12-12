@@ -33,8 +33,8 @@ export function fieldGameSize(winW: number, winH: number): { w: number; h: numbe
 }
 
 /** The game pad's areas in CSS pixels (src/ui/gbaPad.ts and pad.css draw it at these sizes). */
-export const DECK_CSS = 204;
-export const WING_CSS = 140;
+export const DECK_CSS = 236;
+export const WING_CSS = 164;
 
 /** The player's choice in Settings: split screen (DS style), buttons over the map, or the default for the screen. */
 export type ControlsPref = 'auto' | 'split' | 'over';

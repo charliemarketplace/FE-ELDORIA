@@ -73,14 +73,47 @@ function key(k: string): void {
   target.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
 }
 
+/**
+ * Put the pad's cursor on a control: focus it and mark it with .pad-cur, so the highlight shows even after a touch
+ * (a browser hides its own focus ring after a tap). The mark goes when the control loses focus (D-256).
+ */
+let marked: HTMLElement | null = null;
+function markCursor(el: HTMLElement): void {
+  if (marked === el) return;
+  marked?.classList.remove('pad-cur');
+  marked = el;
+  el.classList.add('pad-cur');
+  el.addEventListener('blur', () => {
+    el.classList.remove('pad-cur');
+    if (marked === el) marked = null;
+  }, { once: true });
+}
+
+function putCursor(el: HTMLElement): void {
+  el.focus({ preventScroll: false });
+  markCursor(el);
+  el.scrollIntoView?.({ block: 'nearest' });
+}
+
+/**
+ * A window that opens puts focus on its first button, and A presses the focused button. With the pad on screen,
+ * show that cursor at once, so the player sees what A will press before touching the d-pad.
+ */
+function onFocusIn(e: FocusEvent): void {
+  const p = pad;
+  const el = e.target;
+  if (!p || p.kind === 'desk' || !(el instanceof HTMLElement) || el.closest('.gba-pad')) return;
+  const win = overlay(p.root);
+  if (win && win.contains(el) && el.matches(FOCUSABLE)) markCursor(el);
+}
+
 function moveCursor(win: HTMLElement, step: 1 | -1): void {
   const list = stops(win);
   if (!list.length) return;
   const i = list.indexOf(document.activeElement as HTMLElement);
   const next = i < 0 ? (step > 0 ? 0 : list.length - 1) : (i + step + list.length) % list.length;
   seen.add(list[next]);
-  list[next].focus({ preventScroll: false });
-  list[next].scrollIntoView?.({ block: 'nearest' });
+  putCursor(list[next]);
 }
 
 function pressA(p: PadState): void {
@@ -106,12 +139,12 @@ function pressA(p: PadState): void {
   const answers = list.filter((e) => e.matches('.dlg-opt, [data-testid^="cutscene-choice-"]'));
   if (answers.length) {
     // An answer is showing but has no cursor yet: put the cursor on the first one (a second A picks it).
-    answers[0].focus();
+    putCursor(answers[0]);
     seen.add(answers[0]);
     return;
   }
   if (win.classList.contains('dlg')) key('Enter');
-  else if (list.length) list[0].focus();
+  else if (list.length) putCursor(list[0]);
 }
 
 function pressB(p: PadState, down: boolean): void {
@@ -239,6 +272,8 @@ function ensure(): PadState | null {
   const el = build(base);
   pad = Object.assign(base, { el }) as PadState;
   root.append(el);
+  document.removeEventListener('focusin', onFocusIn);
+  document.addEventListener('focusin', onFocusIn);
   return pad;
 }
 
@@ -261,6 +296,20 @@ export function setPadField(field: PadField | null): void {
   if (!p) return;
   if (p.field && p.field !== field) p.field.dir(null);
   p.field = field;
+}
+
+/**
+ * A scene that takes the pad for a while (a battle over the sleeping field). Returns a function that gives the pad
+ * back to whatever had it before, unless something else took it since.
+ */
+export function pushPadField(field: PadField): () => void {
+  const p = ensure();
+  if (!p) return () => {};
+  const before = p.field;
+  setPadField(field);
+  return () => {
+    if (pad && pad.field === field) setPadField(before);
+  };
 }
 
 /** Screen centre of a pad control, for tests. */

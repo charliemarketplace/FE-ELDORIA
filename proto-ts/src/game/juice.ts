@@ -80,3 +80,8 @@ export function shakeFor(r: { hit: boolean; critConfirmed: boolean; downed?: boo
 export function pointVerb(fine: boolean): 'Click' | 'Tap' {
   return fine ? 'Click' : 'Tap';
 }
+
+/** The speed the foes' turns switch to when the player taps to hurry them (D-256): one step faster, never slower. */
+export function rushSpeed(speed: 'normal' | 'fast' | 'instant'): 'normal' | 'fast' | 'instant' {
+  return speed === 'normal' ? 'fast' : 'instant';
+}
