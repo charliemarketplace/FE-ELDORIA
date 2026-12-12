@@ -14,7 +14,7 @@ import { ACTION, clampScroll as clampAxis, COMMANDS, damagePopup, deskHud, flagS
 import { actLabel, backStep, damageText, heroActs, nextAct, nextTarget, type Act } from './actionBar';
 import { squareMenu, type MenuItem } from './squareMenu';
 import { h } from '../ui/dom';
-import { goRoundPlan, noAttackReason, noStepReason, planCommands, plansFullAttack, planTap, type Plan, type TapMode } from './tapPlan';
+import { approachAt, approachOptions, goRoundPlan, nextApproach, noAttackReason, noStepReason, planCommands, plansFullAttack, planTap, type Plan, type TapMode } from './tapPlan';
 import { Layout, TILE } from './layout';
 import { extendTrail } from './route';
 import { FIGHTS, FightId, newBattle, nextFight } from '../scenario';
@@ -525,10 +525,10 @@ export class BattleScene extends Phaser.Scene {
     if (edge !== undefined) g.lineStyle(1, edge, 0.8).strokeRect(p.x * TILE + 2, p.y * TILE + 2, TILE - 4, TILE - 4);
   }
 
-  /** Orange corner flag: leaving here, or this move, provokes an attack of opportunity. */
+  /** Red corner flag: leaving here, or this move, provokes an attack of opportunity (D-272). */
   private flag(g: Phaser.GameObjects.Graphics, p: Pos): void {
     const X = p.x * TILE + TILE, Y = p.y * TILE;
-    g.fillStyle(0xff8c1a, 1).fillTriangle(X - 16, Y + 2, X - 2, Y + 2, X - 2, Y + 16);
+    g.fillStyle(0xff3b3b, 1).fillTriangle(X - 16, Y + 2, X - 2, Y + 2, X - 2, Y + 16);
     g.fillStyle(0x2b1600, 1).fillRect(X - 6, Y + 3, 2, 6).fillRect(X - 6, Y + 10, 2, 2);
   }
 
@@ -636,9 +636,10 @@ export class BattleScene extends Phaser.Scene {
       pg.beginPath();
       walk.path.forEach((p, i) => (i ? pg.lineTo(p.x * TILE + TILE / 2, p.y * TILE + TILE / 2) : pg.moveTo(p.x * TILE + TILE / 2, p.y * TILE + TILE / 2)));
       pg.strokePath();
-      // Squares along this path where leaving provokes: orange fill and flag.
+      // Squares along this path where leaving provokes: red fill, a red edge and a flag (D-272).
       for (const p of flagSquares(walk.kind, walk.path, (q) => b.provokersAt(u, q).length > 0)) {
-        this.square(pg, p, 0xff8c1a, 0.45);
+        this.square(pg, p, 0xe0303a, 0.5);
+        pg.lineStyle(3, 0xff3b3b, 1).strokeRect(p.x * TILE + 3, p.y * TILE + 3, TILE - 6, TILE - 6);
         this.flag(pg, p);
       }
       pg.lineStyle(3, 0xffffff, 1).strokeCircle(walk.to.x * TILE + TILE / 2, walk.to.y * TILE + TILE / 2, TILE / 2 - 4);
@@ -647,6 +648,11 @@ export class BattleScene extends Phaser.Scene {
     if (pl.kind === 'attack') {
       const t = b.unit(pl.target);
       pg.lineStyle(4, 0xffffff, 1).strokeRect(t.pos.x * TILE - 2, t.pos.y * TILE - 2, TILE + 4, TILE + 4);
+      // The other sides the hero could strike from (D-272): a ring each, red when the walk there provokes.
+      for (const w of this.sides(u, pl)) {
+        if (pl.approach && samePos(w.to, pl.approach.to)) continue;
+        pg.lineStyle(2, w.provokers.length ? 0xff3b3b : 0xffffff, 0.85).strokeCircle(w.to.x * TILE + TILE / 2, w.to.y * TILE + TILE / 2, TILE / 2 - 10);
+      }
     } else if (pl.kind === 'cast') {
       for (const p of pl.area) this.square(pg, p, 0xf4d35e, 0.5, 0xffffff);
     } else if (pl.kind === 'throw') {
@@ -781,6 +787,8 @@ export class BattleScene extends Phaser.Scene {
     }
     // An attack picked from the menu: left and right turn the weapon or spell, as L and R do.
     if ((k === 'left' || k === 'right') && this.actStage()) return this.cycleAct(k === 'left' ? -1 : 1);
+    // An attack that walks first: up and down pick the side of the foe to strike from (D-272).
+    if ((k === 'up' || k === 'down') && this.actStage() && this.pickSide(k === 'up' ? -1 : 1)) return;
     const at = this.cursorAt ?? u.pos;
     if (k === 'act') {
       // A on the square of the preview confirms it; A on any other square opens the square menu (D-271).
@@ -827,6 +835,27 @@ export class BattleScene extends Phaser.Scene {
   private actStage(): boolean {
     const k = this.plan?.kind;
     return !!this.menuFrom && (k === 'attack' || k === 'cast' || k === 'throw');
+  }
+
+  /** The sides of the foe an attack preview could walk to first (D-272); empty with no walk or one side open. */
+  private sides(u: Unit, pl: Plan) {
+    if (pl.kind !== 'attack' || !pl.approach) return [];
+    const all = approachOptions(this.battle, u, this.battle.unit(pl.target), pl.weapon, this.tapOptions(u));
+    return all.length > 1 ? all : [];
+  }
+
+  /** Strike from the next side of the foe, clockwise (step 1) or the other way (D-272). False when there is none. */
+  private pickSide(step: number, to?: Pos): boolean {
+    const u = this.hero();
+    if (!u || !this.plan || this.busy) return false;
+    const next = to ? approachAt(this.battle, u, this.plan, this.tapOptions(u), to) : nextApproach(this.battle, u, this.plan, this.tapOptions(u), step);
+    if (!next) return false;
+    this.plan = next;
+    this.note = '';
+    if (next.kind === 'attack' && next.approach?.provokers.length) this.emit('battle:aoo-warned');
+    this.drawOverlay();
+    this.refreshHud();
+    return true;
   }
 
   /** The square a preview acts on: A with the cursor there confirms it. */
@@ -1331,8 +1360,11 @@ export class BattleScene extends Phaser.Scene {
     const next = nextAct(heroActs(this.battle, u), this.currentAct(u), step);
     if (!next) return;
     const target = this.plan?.kind === 'attack' ? this.battle.unit(this.plan.target).pos : this.plan?.kind === 'cast' || this.plan?.kind === 'throw' ? this.plan.at : null;
+    const side = this.plan?.kind === 'attack' && this.plan.approach?.picked ? this.plan.approach.to : null;
     this.applyAct(u, next);
     this.plan = target ? this.planFor(u, target) : this.plan && 'path' in this.plan && this.mode !== 'withdraw' ? this.planFor(u, this.plan.to) : null;
+    // A side the player picked stays picked when the weapon changes, if the new weapon can strike from it (D-272).
+    if (side && this.plan) this.plan = approachAt(this.battle, u, this.plan, this.tapOptions(u), side) ?? this.plan;
     this.note = '';
     this.emit('battle:act');
     this.drawOverlay();
@@ -1664,6 +1696,8 @@ export class BattleScene extends Phaser.Scene {
       lines.push(`${f.odds}${f.attacks > 1 ? ' each' : ''} · damage ${f.min}-${f.max}`);
       if (pl.approach) {
         lines.push(pl.approach.kind === 'step' ? 'First a 5-foot step next to it (never provokes).' : `First move ${pl.approach.feet} ft. next to it. No full attack after a move.`);
+        const n = this.sides(u, pl).length;
+        if (n) lines.push(`${n} sides open. ${this.actStage() ? 'Up or down' : `${V} a ring`} picks the side.`);
         if (pl.approach.provokers.length) warn.push(`The walk provokes attacks of opportunity: ${names(pl.approach.provokers)}`);
       }
       if (this.powerOn.has(u.id) && b.powerAttackMax(u, a) > 0) {
@@ -1743,7 +1777,7 @@ export class BattleScene extends Phaser.Scene {
         if (b.canMove(u) || b.canStep(u)) lines.push('A foe out of reach: you walk up to it, then attack.');
         if (b.canMove(u)) lines.push('White dot: you can walk there and still act.');
         if (this.doubles.size) lines.push('Pale ring: double move (no attack after it).');
-        lines.push('Orange flag: leaving that square provokes.');
+        lines.push('Red flag: leaving that square provokes.');
         lines.push(`${V} a door or palisade next to you to open or smash it.`);
         if (V === 'Click') lines.push('Keys: arrows move the cursor, Enter picks, Esc cancels or undoes.');
       }
@@ -1763,8 +1797,9 @@ export class BattleScene extends Phaser.Scene {
     if (this.note) {
       warn.unshift(this.note);
     }
-    if (pl) lines.splice(Math.min(1, lines.length), 0, V === 'Tap' ? 'A or tap again to confirm. B goes back.' : `${V} again or press Confirm.`);
-    if (this.actStage() && V === 'Tap') lines.splice(Math.min(1, lines.length), 1, 'A confirms. L/R or left/right turns the weapon or spell. B goes back.');
+    const many = !!u && !!pl && this.sides(u, pl).length > 0;
+    if (pl) lines.splice(Math.min(1, lines.length), 0, V === 'Tap' ? `A or tap again to confirm.${many ? ' Tap a ring for another side.' : ''} B goes back.` : `${V} again or press Confirm.${many ? ` ${V} a ring for another side.` : ''}`);
+    if (this.actStage() && V === 'Tap') lines.splice(Math.min(1, lines.length), 1, `A confirms. L/R or left/right turns the weapon or spell.${many ? ' Up or down picks the side.' : ''} B goes back.`);
     this.ui.fcTitle.setText(title);
     if (this.details) this.renderDetails(title);
     else if (this.detailEl) this.closeDetails();
@@ -1918,6 +1953,11 @@ export class BattleScene extends Phaser.Scene {
   private tapTile(t: Pos, p?: Phaser.Input.Pointer): void {
     const u = this.hero();
     if (!u) return;
+    // A tap on a ring beside the foe of an attack preview: strike from that side (D-272).
+    if (!this.menu && this.plan?.kind === 'attack' && this.plan.approach && this.sides(u, this.plan).some((w) => samePos(w.to, t))) {
+      if (!samePos(this.plan.approach.to, t)) this.pickSide(0, t);
+      return;
+    }
     this.closeMenu();
     this.closeDetails();
     this.menuFrom = null;

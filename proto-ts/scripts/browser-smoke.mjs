@@ -93,6 +93,96 @@ for (const sz of sizes) {
     await shot('14-battle');
   });
   await step('battle tap', async () => { const c = page.locator('canvas'); const bb = await c.boundingBox(); await page.mouse.click(bb.x + bb.width * 0.3, bb.y + bb.height * 0.4); await page.waitForTimeout(500); await shot('15-battle-tap'); });
+  // Phone only: the fight runs from the on-screen pad (D-270, D-271, D-272). R picks a foe, A opens the square menu,
+  // L and R move the pick, A takes Attack, L turns the weapon, the cross picks the side, B goes back, A attacks.
+  await step('battle pad', async () => {
+    if (!sz.mobile) return;
+    const cdp = await ctx.newCDPSession(page);
+    const st = () => ev(() => {
+      const p = window.__proto, sc = p.scene, b = p.battle, u = sc.hero(), pl = sc.plan;
+      return {
+        hero: !!u, idle: p.isIdle(), menu: sc.menu ? sc.menu.items.map((i) => i.id) : null, sel: sc.menu ? sc.menu.sel : -1,
+        plan: pl ? pl.kind : null, side: pl && pl.approach ? `${pl.approach.to.x},${pl.approach.to.y}` : null, sides: u && pl ? sc.sides(u, pl).length : 0,
+        cursor: sc.cursorAt ? `${sc.cursorAt.x},${sc.cursorAt.y}` : null, foes: b.units.filter((f) => f.side !== 'haterades' && !f.down).map((f) => `${f.pos.x},${f.pos.y}`),
+        act: u ? JSON.stringify(sc.currentAct(u)) : '', hist: b.history.length, over: !!b.outcome(),
+      };
+    });
+    const box = async (id) => {
+      const r = await page.locator(`.gba-pad [data-testid="${id}"]`).first().boundingBox();
+      if (!r) throw new Error(`${id} is not on screen`);
+      const vp = page.viewportSize();
+      if (r.width < 36 || r.height < 30) throw new Error(`${id} is ${Math.round(r.width)}x${Math.round(r.height)}, too small to tap`);
+      if (r.x < 0 || r.y < 0 || r.x + r.width > vp.width || r.y + r.height > vp.height) throw new Error(`${id} is off screen: ${JSON.stringify(r)}`);
+      return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+    };
+    const press = async (id) => { const c = await box(id); await page.touchscreen.tap(c.x, c.y); await page.waitForTimeout(180); return st(); };
+    const cross = async (dir) => {
+      const c = await box(`pad-${dir}`);
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: c.x, y: c.y, id: 1 }] });
+      await page.waitForTimeout(120);
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await page.waitForTimeout(150);
+      return st();
+    };
+    const heroTurn = () => page.waitForFunction(() => { const p = window.__proto; return !!p && (!!p.battle.outcome() || (!!p.scene.hero() && p.isIdle())); }, null, { timeout: 30000 });
+    const expect = (ok, what, s) => { if (!ok) throw new Error(`${what}: ${JSON.stringify(s)}`); };
+    await heroTurn();
+    while (await page.locator('.win-close').count()) await page.locator('.win-close').last().click();
+    if (await ev(() => !!document.querySelector('#ui > .dlg, #ui > .scrim'))) throw new Error('a window covers the fight, so the pad cannot act');
+    for (const id of ['btn-l', 'btn-r', 'btn-a', 'btn-b', 'pad-up', 'pad-down', 'pad-left', 'pad-right']) await box(id);
+    let s = await st();
+    if (s.plan) s = await press('btn-b');
+    expect(!s.plan && !s.menu, 'B clears the preview from the tap before', s);
+    let attacked = false;
+    for (let turn = 0; turn < 4 && !attacked; turn++) {
+      await heroTurn();
+      s = await st();
+      if (s.over) break;
+      s = await press('btn-r');
+      expect(s.foes.includes(s.cursor), 'R puts the cursor on a foe', s);
+      s = await press('btn-a');
+      expect(s.menu && s.menu.length > 0, 'A on the foe opens the square menu', s);
+      if (s.menu.length > 1) {
+        const r = await press('btn-r');
+        expect(r.sel === 1, 'R moves the menu pick down', r);
+        s = await press('btn-l');
+        expect(s.sel === 0, 'L moves the menu pick back up', s);
+      }
+      if (s.menu[0] !== 'attack') {
+        s = await press('btn-b');
+        expect(!s.menu, 'B closes the square menu', s);
+        steps.push(`     pad: no foe in reach on turn ${turn + 1}, ending the turn`);
+        const e = await ev(() => window.__proto.buttonToClient('end'));
+        await page.touchscreen.tap(e.x, e.y);
+        await page.waitForTimeout(400);
+        continue;
+      }
+      s = await press('btn-a');
+      expect(s.plan === 'attack' && !s.menu, 'A on Attack shows the attack preview', s);
+      const act0 = s.act;
+      const turned = await press('btn-l');
+      steps.push(`     pad: L turned ${act0} to ${turned.act}`);
+      s = await press('btn-r');
+      expect(s.plan, 'L and R keep a preview', s);
+      if (s.sides > 1) {
+        const side0 = s.side;
+        s = await cross('down');
+        expect(s.side && s.side !== side0, 'the cross picks another side of the foe', s);
+        steps.push(`     pad: side ${side0} to ${s.side} of ${s.sides}`);
+      }
+      s = await press('btn-b');
+      expect(!!s.menu, 'B goes back to the square menu', s);
+      s = await press('btn-a');
+      expect(s.plan && !s.menu, 'A takes the pick again', s);
+      const h0 = s.hist;
+      s = await press('btn-a');
+      await page.waitForFunction((h) => window.__proto.battle.history.length > h, h0, { timeout: 5000 });
+      attacked = true;
+      steps.push('     pad: A attacked');
+    }
+    if (!attacked && !(await st()).over) throw new Error('no attack by the pad in 4 turns');
+    await shot('15b-battle-pad');
+  });
   await step('battle end', async () => { const o = await ev('window.__eldoria.finishBattle()'); await see('battle-result'); await page.waitForTimeout(300); await shot('16-result'); steps.push(`     outcome ${o}`); await tap('result-ok'); await page.waitForTimeout(400); });
   await step('back in field', async () => { const m = await ev('window.__eldoria.mode'); if (m !== 'field') throw new Error('mode ' + m); const p = await ev('window.__eldoria.game.scene.getScene("world").isPaused'); if (p) throw new Error('field paused after result'); await shot('17-after-battle'); });
   await step('camp rest', async () => { await ev('window.__eldoria.rest()'); await see('camp-ok'); await tap('camp-ok'); });

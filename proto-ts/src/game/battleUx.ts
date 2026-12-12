@@ -293,7 +293,7 @@ export function clampScroll(scroll: number, zoom: number, size: number, world: n
 // ------------------------------------------------- attack of opportunity flags
 
 /**
- * Squares that get an orange flag. With a previewed path: the squares along it where leaving provokes
+ * Squares that get a red flag. With a previewed path: the squares along it where leaving provokes
  * (a 5-foot step never does; a withdraw's first square does not). With no plan ('overview', path = [hero square]):
  * one flag on the hero's own square if leaving it provokes.
  */

@@ -24,6 +24,8 @@ export interface Approach {
   path: Pos[];
   provokers: string[];
   feet: number;
+  /** The player picked this side (D-272): the move follows this path, not the one the engine would pick. */
+  picked?: boolean;
 }
 
 export type Plan =
@@ -122,7 +124,16 @@ export function attackPlan(b: Battle, u: Unit, foe: Unit, o: TapOptions): Plan |
 
 /** The walk next to a foe that provokes the fewest attacks of opportunity: a 5-foot step first, then the shortest move. */
 function bestApproach(b: Battle, u: Unit, foe: Unit, weapon: number, o: TapOptions): Approach | null {
+  return approachOptions(b, u, foe, weapon, o)[0] ?? null;
+}
+
+/**
+ * Every square next to the foe the hero can walk to and attack from with this melee weapon, one walk per square,
+ * best first: fewest attacks of opportunity, then a 5-foot step before a move, then the shortest walk.
+ */
+export function approachOptions(b: Battle, u: Unit, foe: Unit, weapon: number, o: TapOptions): Approach[] {
   const a = u.attacks[weapon];
+  if (!a || a.mode !== 'melee') return [];
   const walks: Approach[] = [];
   for (const p of stepsOf(b, u, o)) {
     if (b.canAttack(u, foe, a, p)) walks.push({ kind: 'step', to: p, path: [u.pos, p], provokers: [], feet: 5 });
@@ -136,7 +147,32 @@ function bestApproach(b: Battle, u: Unit, foe: Unit, weapon: number, o: TapOptio
   }
   const score = (w: Approach) => w.provokers.length * 1000 + (w.kind === 'step' ? 0 : 100) + w.feet / 5;
   walks.sort((x, y) => score(x) - score(y) || x.to.y - y.to.y || x.to.x - y.to.x);
-  return walks[0] ?? null;
+  const seen = new Set<string>();
+  return walks.filter((w) => !seen.has(key(w.to)) && !!seen.add(key(w.to)));
+}
+
+/**
+ * The attack from another side of the foe (D-272): step +1 goes clockwise round the foe, -1 the other way. Null when
+ * the plan has no walk first or only one side is open.
+ */
+export function nextApproach(b: Battle, u: Unit, pl: Plan, o: TapOptions, step: number): Plan | null {
+  if (pl.kind !== 'attack' || !pl.approach) return null;
+  const foe = b.unit(pl.target);
+  const all = approachOptions(b, u, foe, pl.weapon, o);
+  if (all.length < 2) return null;
+  const ang = (p: Pos) => Math.atan2(p.y - foe.pos.y, p.x - foe.pos.x);
+  const ring = [...all].sort((x, y) => ang(x.to) - ang(y.to));
+  const cur = pl.approach.to;
+  const i = ring.findIndex((w) => samePos(w.to, cur));
+  const next = ring[(((i < 0 ? 0 : i) + step) % ring.length + ring.length) % ring.length];
+  return { ...pl, approach: { ...next, picked: true } };
+}
+
+/** The same attack from square `to` when that side is open, else null (D-272). */
+export function approachAt(b: Battle, u: Unit, pl: Plan, o: TapOptions, to: Pos): Plan | null {
+  if (pl.kind !== 'attack' || !pl.approach) return null;
+  const w = approachOptions(b, u, b.unit(pl.target), pl.weapon, o).find((x) => samePos(x.to, to));
+  return w ? { ...pl, approach: { ...w, picked: true } } : null;
 }
 
 /** Why a tap on this foe plans nothing: one sentence for the forecast panel. */
@@ -196,7 +232,8 @@ export function planCommands(b: Battle, u: Unit, pl: Plan, o: { avoid: boolean; 
     case 'withdraw':
       return [{ t: 'withdraw', to: pl.to, avoid: o.avoid }];
     case 'attack': {
-      const walk: Command[] = !pl.approach ? [] : pl.approach.kind === 'step' ? [{ t: 'step', to: pl.approach.to }] : [{ t: 'move', to: pl.approach.to, avoid: o.avoid }];
+      const w = pl.approach;
+      const walk: Command[] = !w ? [] : w.kind === 'step' ? [{ t: 'step', to: w.to }] : [{ t: 'move', to: w.to, avoid: o.avoid, ...(w.picked ? { path: w.path } : {}) }];
       const power = o.power ?? 0;
       return [...walk, { t: 'attack', target: pl.target, weapon: pl.weapon, full: plansFullAttack(b, u, pl, o.full), ...(power > 0 ? { power } : {}) }];
     }
