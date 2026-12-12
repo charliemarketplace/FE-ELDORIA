@@ -25,11 +25,18 @@ export interface Layout {
   hud: Rect;
   /** Touch screen layout: zoom to the move range at the start of each turn. */
   phone: boolean;
+  /**
+   * Portrait phone with the game pad deck (D-275): game px at the bottom that the HTML pad covers. The canvas draws
+   * nothing there; the HUD above it is a compact info panel without buttons. 0 or missing: no deck.
+   */
+  deck?: number;
 }
 
 /** Portrait phone HUD height: the full HUD with two log lines, and the shortest that still fits every control (battleUx.phoneHud). */
 const PORTRAIT_HUD_FULL = 380;
 const PORTRAIT_HUD_MIN = 362;
+/** Portrait phone with the pad deck (D-275): the info panel between map and deck (battleUx.phoneHud compact). */
+export const PORTRAIT_INFO_H = 222;
 
 /**
  * Desktop: game pixels are css pixels (grown up to 1.6x on big screens), so HUD text keeps its real size;
@@ -39,7 +46,7 @@ const PORTRAIT_HUD_MIN = 362;
  * Landscape phone (short and wide): about 400 high, so the game is drawn near 1:1; map on the left,
  * HUD panel on the right.
  */
-export function layoutFor(winW: number, winH: number): Layout {
+export function layoutFor(winW: number, winH: number, deckCss = 0): Layout {
   const ar = winW / winH;
   if (ar > 1.3 && winH < 600) {
     const h = 400;
@@ -51,6 +58,12 @@ export function layoutFor(winW: number, winH: number): Layout {
   // As wide as the screen in css px (320-480), so one game pixel is one css pixel and text sizes are real sizes.
   const w = Math.max(320, Math.min(480, Math.round(winW)));
   const h = Math.round((w * winH) / winW);
+  if (deckCss > 0) {
+    // The pad deck has the bottom of the screen; the info panel sits on it and the map gets the rest (D-275).
+    const deck = Math.round((deckCss * w) / winW);
+    const mapH = h - deck - PORTRAIT_INFO_H;
+    return { kind: 'portrait', w, h, map: { x: 0, y: 0, w, h: mapH }, hud: { x: 0, y: mapH, w, h: PORTRAIT_INFO_H }, phone: true, deck };
+  }
   const hudH = Math.max(PORTRAIT_HUD_MIN, Math.min(PORTRAIT_HUD_FULL, h - 240));
   const mapH = h - hudH;
   return { kind: 'portrait', w, h, map: { x: 0, y: 0, w, h: mapH }, hud: { x: 0, y: mapH, w, h: hudH }, phone: true };

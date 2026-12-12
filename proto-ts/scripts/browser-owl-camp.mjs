@@ -178,15 +178,15 @@ for (const sz of [{ name: 'phone', w: 390, h: 844, mobile: true, path: 'lure' },
       let w = await who();
       for (let i = 0; i < 12 && !w.pa; i++) {
         if (w.hero) {
-          if (!(await ev('window.__proto.sheetOpen()'))) { const m = await ev("window.__proto.buttonToClient('view')"); await page.mouse.click(m.x, m.y); await page.waitForTimeout(150); }
-          const at = await ev("window.__proto.buttonToClient('auto')"); await page.mouse.click(at.x, at.y);
+          if (!(await ev('window.__proto.sheetOpen()'))) { const m = await ev("window.__proto.buttonToClient('view')"); if (m) await page.mouse.click(m.x, m.y); else await ev("window.__proto.command('view')"); await page.waitForTimeout(150); }
+          const at = await ev("window.__proto.buttonToClient('auto')"); if (at) await page.mouse.click(at.x, at.y); else await ev("window.__proto.command('auto')");
         }
         await page.waitForTimeout(400); await idle(); w = await who();
       }
       if (!w.pa) throw new Error('no hero with Power Attack came up');
-      const label = () => ev('window.__proto.scene.buttons.act.label.text');
+      const label = () => ev("window.__proto.label('act')");
       for (let i = 0; i < 8 && !/Power/.test(await label()); i++) {
-        const at = await ev("window.__proto.buttonToClient('act')"); await page.mouse.click(at.x, at.y); await page.waitForTimeout(200);
+        const at = await ev("window.__proto.buttonToClient('act')"); if (at) await page.mouse.click(at.x, at.y); else await ev("window.__proto.command('act')"); await page.waitForTimeout(200);
       }
       if (!/Power/.test(await label())) throw new Error('action bar: ' + (await label()));
       const trade = await ev(`(() => { const b = window.__proto.battle; const u = b.current(); const a = u.attacks.find((x) => b.powerAttackMax(u, x) > 0); const f = b.foesOf(u).filter((x) => !x.down)[0]; return { max: b.powerAttackMax(u, a), best: b.bestPower(u, f, a, false), foe: f.short, ac: f.ac }; })()`);
@@ -204,8 +204,9 @@ for (const sz of [{ name: 'phone', w: 390, h: 844, mobile: true, path: 'lure' },
       if ((await ev('window.__eldoria.mode')) !== 'battle') throw new Error('mode ' + (await ev('window.__eldoria.mode')));
       await page.waitForFunction(() => window.__proto && window.__proto.isIdle(), null, { timeout: 8000 });
       const at = await ev(`(() => ({ kind: window.__proto.layout(), zoom: window.__proto.buttonToClient('zoomFit'), confirm: window.__proto.buttonToClient('confirm') }))()`);
-      steps.push(`     ${at.kind}: zoom Fit at x ${Math.round(at.zoom.x)}, Confirm at x ${Math.round(at.confirm.x)}`);
-      if (at.kind === 'portrait' && !(at.zoom.x < sz.w / 2 && at.confirm.x < sz.w / 2)) throw new Error('buttons not on the left');
+      steps.push(`     ${at.kind}: zoom Fit at x ${Math.round(at.zoom.x)}${at.confirm ? `, Confirm at x ${Math.round(at.confirm.x)}` : ''}`);
+      steps.push(`     ${at.confirm ? '' : 'pad deck: no Confirm button on the map (A confirms)'}`);
+      if (at.kind === 'portrait' && !(at.zoom.x < sz.w / 2 && (!at.confirm || at.confirm.x < sz.w / 2))) throw new Error('buttons not on the left');
       await shot('10-left-hand');
     });
   }

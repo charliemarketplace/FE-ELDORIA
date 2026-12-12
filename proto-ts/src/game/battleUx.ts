@@ -102,6 +102,7 @@ export function phoneHud(L: Layout, leftHand = false): PhoneHud {
 }
 
 function rightHandPhoneHud(L: Layout): PhoneHud {
+  if (L.deck) return deckPhoneHud(L);
   const W = L.hud.w;
   const mapH = L.map.h;
   const hudH = L.hud.h;
@@ -146,6 +147,53 @@ function rightHandPhoneHud(L: Layout): PhoneHud {
     logY,
     logLines: Math.max(1, Math.floor((hudH - logY - 2) / 16)),
     logLineH: 16,
+    buttonMin: PHONE_MIN_TEXT,
+  };
+}
+
+/**
+ * Portrait phone with the pad deck under the HUD (D-275): a compact info panel and no command buttons, because the
+ * pad does their work (A confirms, B undoes, L turns the action, Start opens the Expanded sheet, the shortcut column
+ * ends the turn). Only the Expanded sheet's rare choices and the zoom buttons stay as canvas buttons.
+ */
+function deckPhoneHud(L: Layout): PhoneHud {
+  const W = L.hud.w;
+  const hudH = L.hud.h;
+  const pad = 12;
+  const p = { x: pad, y: 34, size: 48 };
+  const nx = p.x + p.size + 10;
+  const bh = 44, gap = 6;
+  const sheetTop = 30;
+  const zs = 44, zg = 6, edge = 8;
+  const overlay: Box[] = [['zoomOut', '−'], ['zoomIn', '+'], ['zoomFit', 'Fit']].map(([name, label], i) => ({
+    name, label, w: zs, h: zs,
+    x: L.map.w - edge - zs / 2 - (2 - i) * (zs + zg),
+    y: L.map.h - edge - zs / 2,
+  }));
+  const logLineH = 16;
+  const logY = hudH - logLineH - 4;
+  return {
+    text: { banner: 16, name: 16, label: 13, hp: 13, budget: 13, status: 13, terrain: 13, fcTitle: 14, fc: 13, warn: 13, log: 13, button: 15 },
+    at: {
+      banner: { x: pad, y: 8, w: W - pad * 2 },
+      name: { x: nx, y: 32, w: W - nx - pad },
+      label: { x: nx, y: 51, w: W - nx - pad },
+      hp: { x: nx, y: 67, w: W - nx - pad },
+      budget: { x: pad, y: 90, w: W - pad * 2 },
+      status: { x: pad, y: 108, w: W - pad * 2 },
+      terrain: { x: pad, y: 108, w: W - pad * 2 },
+      fcTitle: { x: pad, y: 128, w: W - pad * 2 },
+      fc: { x: pad, y: 147, w: W - pad * 2 },
+      warn: { x: pad, y: 147, w: W - pad * 2 },
+    },
+    portrait: p,
+    hpBar: { x: nx, y: 84, w: Math.min(200, W - nx - pad) },
+    buttons: grid(MORE, pad, sheetTop, W - pad * 2, 3, bh, gap),
+    sheetCovers: [...UNIT_CARD, 'budget'],
+    overlay,
+    logY,
+    logLines: 1,
+    logLineH,
     buttonMin: PHONE_MIN_TEXT,
   };
 }
