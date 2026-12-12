@@ -49,7 +49,7 @@
 .gba-pad.deck .pad-cross { --arm: 64px; }
 .gba-pad.deck .pad-right { grid-area: right; }
 .gba-pad.deck .pad-mid { grid-area: mid; align-self: end; justify-self: center; padding-bottom: 12px; }
-@media (max-width: 400px) { .gba-pad.deck .pad-cross { --arm: 58px; } .gba-pad.deck .pad-ab { transform: scale(.92); transform-origin: right center; } }
+@media (max-width: 400px) { .gba-pad.deck .pad-cross { --arm: 62px; } .gba-pad.deck .pad-ab { transform: scale(.92); transform-origin: right center; } }
 @media (max-width: 350px) { .gba-pad.deck .pad-cross { --arm: 52px; } .gba-pad.deck .pad-ab { transform: scale(.84); } }
 
 /* ---------- wings: split screen with the phone on its side; a column each side of the map ---------- */
@@ -125,37 +125,50 @@ body.hc .pad-cur { outline-color: #ff0; }
 #ui[data-mode="battle"][data-bmap="short"] .gba-pad:not(.deck) .pad-l, #ui[data-mode="battle"][data-bmap="short"] .gba-pad:not(.deck) .pad-r { width: 58px; height: 30px; font-size: 1em; }
 #ui[data-mode="battle"][data-bmap="short"] .gba-pad:not(.deck) .pad-r { bottom: calc(156px * .56 + 6px); }
 
-/* ---------- battle on a portrait phone (D-275): the pad has the bottom of the screen to itself ----------
-   One control area, as on a DS: a context line (what each button does now), L and R over the cross and over A / B,
-   a short column of shortcuts (Weapon, End turn) between them, and Start under it. The canvas map and info panel sit
-   above it (layout.ts deck). The canvas draws no command buttons on this layout. */
-#ui[data-mode="battle"] .gba-pad.deck { height: calc(var(--bdeck, 248px) + env(safe-area-inset-bottom)); padding: 0 10px env(safe-area-inset-bottom);
-  grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: 30px minmax(0, 1fr); grid-template-areas: 'hint hint hint' 'left mid right'; align-items: stretch; }
-#ui[data-mode="battle"] .gba-pad.deck .pad-hint { grid-area: hint; display: flex; gap: 12px; align-items: center; justify-content: center; margin: 0 -10px;
+/* ---------- battle on a portrait phone (D-275, D-278): the pad has the bottom of the screen to itself ----------
+   One control area, as on a DS. Top: the context line (what each button does now) with Start at its right end.
+   Next: L and R at the two ends of a strip with the shortcuts between them (Weapon, End turn, Speed); End turn is in
+   the middle, away from the cross and A, and runs only on a hold. Bottom: a large cross on the left, A and B on the
+   right. The wrappers use display: contents so every piece takes its own place in one grid. The canvas map and info
+   panel sit above (layout.ts deck reads this height). */
+#ui[data-mode="battle"] .gba-pad.deck {
+  --barm: 68px; --ab-w: 150px; --ab-h: 140px; --a: 78px; --b: 66px; --lr: 64px;
+  height: calc(30px + 50px + 8px + var(--barm) * 3 + 10px + env(safe-area-inset-bottom)); padding: 0 10px env(safe-area-inset-bottom);
+  grid-template-columns: var(--lr) calc(var(--barm) * 3 - var(--lr)) minmax(0, 1fr) calc(var(--ab-w) - var(--lr)) var(--lr);
+  grid-template-rows: 30px 50px calc(var(--barm) * 3 + 8px);
+  grid-template-areas: 'hint hint hint hint start' 'l short short short r' 'cross cross . ab ab';
+  align-items: center; column-gap: 0; }
+#ui[data-mode="battle"] .gba-pad.deck .pad-left, #ui[data-mode="battle"] .gba-pad.deck .pad-right, #ui[data-mode="battle"] .gba-pad.deck .pad-mid { display: contents; }
+#ui[data-mode="battle"] .gba-pad.deck .pad-hint { grid-area: hint; display: flex; gap: 12px; align-items: center; justify-content: center; margin: 0 0 0 -10px; align-self: stretch;
   background: #1f2650; color: #fff; font-size: 13px; white-space: nowrap; overflow: hidden; }
 #ui[data-mode="battle"] .gba-pad.deck .pad-hint b { color: #ffd7de; }
-#ui[data-mode="battle"] .gba-pad.deck .pad-left, #ui[data-mode="battle"] .gba-pad.deck .pad-right { display: flex; flex-direction: column; justify-content: center; gap: 6px; }
-#ui[data-mode="battle"] .gba-pad.deck .pad-left { align-items: flex-start; }
-#ui[data-mode="battle"] .gba-pad.deck .pad-right { align-items: flex-end; }
-#ui[data-mode="battle"] .gba-pad.deck.has-lr .pad-l, #ui[data-mode="battle"] .gba-pad.deck.has-lr .pad-r { display: block; width: 84px; height: 36px; }
-#ui[data-mode="battle"] .gba-pad.deck .pad-cross { --arm: 52px; }
-#ui[data-mode="battle"] .gba-pad.deck .pad-ab { width: 150px; height: 136px; }
-#ui[data-mode="battle"] .gba-pad.deck .pad-a { width: 74px; height: 74px; }
-#ui[data-mode="battle"] .gba-pad.deck .pad-b { width: 64px; height: 64px; }
-#ui[data-mode="battle"] .gba-pad.deck .pad-mid { display: flex; flex-direction: column; align-items: stretch; justify-content: center; gap: 8px; align-self: stretch; justify-self: stretch; padding: 8px 4px; }
-#ui[data-mode="battle"] .gba-pad.deck .pad-start-wrap { margin-top: 4px; }
+#ui[data-mode="battle"] .gba-pad.deck .pad-start-wrap { grid-area: start; align-self: stretch; margin: 0 -10px 0 0; flex-direction: row; justify-content: center; gap: 0; background: #1f2650; }
+#ui[data-mode="battle"] .gba-pad.deck .pad-start { width: 56px; height: 24px; transform: none; font: 800 11px/1 var(--font); letter-spacing: .08em; color: #1f2650; }
+#ui[data-mode="battle"] .gba-pad.deck .pad-start::after { content: 'START'; }
+#ui[data-mode="battle"] .gba-pad.deck .pad-start.on { transform: scale(.94); }
+#ui[data-mode="battle"] .gba-pad.deck .pad-cap { display: none; }
+#ui[data-mode="battle"] .gba-pad.deck.has-lr .pad-l { grid-area: l; display: block; width: var(--lr); height: 40px; }
+#ui[data-mode="battle"] .gba-pad.deck.has-lr .pad-r { grid-area: r; display: block; width: var(--lr); height: 40px; justify-self: end; }
+#ui[data-mode="battle"] .gba-pad.deck .pad-cross { --arm: var(--barm); grid-area: cross; align-self: start; margin-top: 4px; }
+#ui[data-mode="battle"] .gba-pad.deck .pad-ab { grid-area: ab; justify-self: end; align-self: center; width: var(--ab-w); height: var(--ab-h); transform: none; }
+#ui[data-mode="battle"] .gba-pad.deck .pad-a { width: var(--a); height: var(--a); }
+#ui[data-mode="battle"] .gba-pad.deck .pad-b { width: var(--b); height: var(--b); }
 .pad-short { display: none; }
-#ui[data-mode="battle"] .gba-pad.deck.has-short .pad-short { display: flex; flex-direction: column; gap: 8px; }
-/* Three shortcuts (Weapon, End turn, Speed, D-277) share the column: a little tighter so Start still fits. */
-#ui[data-mode="battle"] .gba-pad.deck.has-short .pad-short { gap: 6px; }
-#ui[data-mode="battle"] .gba-pad.deck .pad-sc { min-height: 40px; }
-#ui[data-mode="battle"] .gba-pad.deck .pad-mid { gap: 6px; padding: 6px 4px; }
-.pad-sc { min-height: 44px; padding: 2px 4px; border-radius: 10px; border: 2px solid #1f2650; background: #fbf5e4; color: #1f2650;
+#ui[data-mode="battle"] .gba-pad.deck.has-short .pad-short { grid-area: short; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; padding: 0 6px; }
+.pad-sc { position: relative; min-height: 44px; padding: 2px 4px; border-radius: 10px; border: 2px solid #1f2650; background: #fbf5e4; color: #1f2650;
   font: 700 13px/1.1 var(--font); cursor: pointer; overflow: hidden; text-overflow: ellipsis; word-break: break-word; -webkit-tap-highlight-color: transparent; }
 .pad-sc:active { transform: translateY(1px); }
 .pad-sc.armed { background: #e8b52a; border-color: #8a5a00; }
-@media (max-width: 370px) { #ui[data-mode="battle"] .gba-pad.deck .pad-cross { --arm: 46px; } #ui[data-mode="battle"] .gba-pad.deck .pad-ab { transform: scale(.88); transform-origin: right center; }
-  #ui[data-mode="battle"] .gba-pad.deck.has-lr .pad-l, #ui[data-mode="battle"] .gba-pad.deck.has-lr .pad-r { width: 72px; } }
+/* End turn (D-278): a hold fills the button from the left; letting go early shows "Hold to end turn". */
+.pad-sc[data-hold] { border-style: dashed; }
+.pad-sc[data-hold]::before { content: ''; position: absolute; inset: 0; background: rgba(232, 181, 42, .75); transform: scaleX(0); transform-origin: left center; z-index: -1; }
+.pad-sc[data-hold] { isolation: isolate; }
+.pad-sc.holding::before { transform: scaleX(1); transition: transform var(--hold-ms, 700ms) linear; }
+.pad-sc.told { background: #ffe9b0; font-size: 12px; }
+#ui[data-mode="battle"] .gba-pad.deck .pad-sc { min-height: 44px; font-size: 12px; }
+@media (max-width: 380px) { #ui[data-mode="battle"] .gba-pad.deck { --barm: 62px; --ab-w: 144px; --ab-h: 134px; --a: 74px; --b: 62px; --lr: 60px; } }
+@media (max-width: 359px) { #ui[data-mode="battle"] .gba-pad.deck { --barm: 56px; --ab-w: 132px; --ab-h: 124px; --a: 68px; --b: 58px; --lr: 54px; } }
+@media (max-width: 335px) { #ui[data-mode="battle"] .gba-pad.deck { --barm: 52px; --ab-w: 124px; --ab-h: 116px; --a: 64px; --b: 54px; --lr: 50px; } }
 .pad-hint { display: none; }
 #ui[data-mode="battle"] .gba-pad.deck .pad-hint { display: flex; }
 

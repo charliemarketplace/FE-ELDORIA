@@ -42,11 +42,19 @@ export interface PadField {
 export interface PadShortcut {
   id: string;
   label: string;
+  /** Keyboard and assistive clicks: the first press shows this text, a second press within a few seconds runs it. */
   confirm?: string;
+  /**
+   * Hold to run (D-278): a finger must stay on the button for HOLD_MS while it fills. A short tap runs nothing and
+   * shows this text for a moment, so a thumb that brushes the button does not end the turn.
+   */
+  hold?: string;
 }
 
 /** How long an armed shortcut (End turn) waits for its second press. */
 const CONFIRM_MS = 2600;
+/** How long a finger holds a hold shortcut (End turn) before it runs. */
+export const HOLD_MS = 700;
 
 
 const REPEAT_FIRST_MS = 340;
@@ -355,9 +363,48 @@ function renderShortcuts(p: PadState): void {
       b.classList.remove('armed');
       b.textContent = sc.label;
     };
-    b.addEventListener('pointerdown', (e) => e.preventDefault());
-    b.addEventListener('click', () => {
+    if (sc.hold) {
+      b.style.setProperty('--hold-ms', `${HOLD_MS}ms`);
+      b.dataset.hold = '1';
+    }
+    let lastPointer = -1e9;
+    let holding = 0;
+    let told = 0;
+    const tell = (): void => {
+      clearTimeout(told);
+      b.classList.add('told');
+      b.textContent = sc.hold!;
+      told = window.setTimeout(() => { b.classList.remove('told'); b.textContent = sc.label; }, 1400);
+    };
+    const stopHold = (early: boolean): void => {
+      if (!holding) return;
+      clearTimeout(holding);
+      holding = 0;
+      b.classList.remove('holding');
+      if (early) tell();
+    };
+    b.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      lastPointer = performance.now();
+      if (!sc.hold || overlay(p.root) || !p.field) return;
+      b.setPointerCapture?.(e.pointerId);
+      clearTimeout(told);
+      b.classList.remove('told');
+      b.textContent = sc.label;
+      b.classList.add('holding');
+      holding = window.setTimeout(() => {
+        holding = 0;
+        b.classList.remove('holding');
+        if (!overlay(p.root) && p.field) p.field.shortcut?.(sc.id);
+      }, HOLD_MS);
+    });
+    b.addEventListener('pointerup', () => stopHold(true));
+    b.addEventListener('pointercancel', () => stopHold(false));
+    b.addEventListener('lostpointercapture', () => stopHold(true));
+    b.addEventListener('click', (e) => {
       if (overlay(p.root) || !p.field) return;
+      // A hold shortcut runs only from the hold; a click after a touch or mouse press is that same press.
+      if (sc.hold && (performance.now() - lastPointer < 1500 || (e as MouseEvent).detail > 0)) return;
       if (sc.confirm && !armed) {
         b.classList.add('armed');
         b.textContent = sc.confirm;
