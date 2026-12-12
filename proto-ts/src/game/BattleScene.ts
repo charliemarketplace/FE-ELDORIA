@@ -9,7 +9,7 @@ import { cursorKey, cursorStep, facingFor, outline, pointVerb, roundBanner, rush
 import { pushPadField } from '../ui/gbaPad';
 import { unitFigure } from '../rpg/castSprites';
 import { ACTION, clampScroll as clampAxis, COMMANDS, damagePopup, deskHud, flagSquares, frameUnits, MORE, phoneHud, type PhoneHud } from './battleUx';
-import { actLabel, heroActs, nextAct, type Act } from './actionBar';
+import { actLabel, backStep, heroActs, nextAct, type Act } from './actionBar';
 import { noAttackReason, noStepReason, planCommands, plansFullAttack, planTap, type Plan, type TapMode } from './tapPlan';
 import { Layout, TILE } from './layout';
 import { extendTrail } from './route';
@@ -263,8 +263,8 @@ export class BattleScene extends Phaser.Scene {
     });
     const onKey = (e: KeyboardEvent): void => this.onKey(e);
     window.addEventListener('keydown', onKey);
-    // The on-screen pad drives the same cursor on a phone: the cross moves it, A acts, B steps back (or picks the
-    // next action when there is nothing to step back from), Start switches Simple and Expanded (D-256, D-257). The field gets the pad back when the battle ends.
+    // The on-screen pad drives the same cursor on a phone: the cross moves it, A acts (A on the hero's own square picks
+    // the next action), B steps back or undoes, Start switches Simple and Expanded (D-256, D-257, D-262). The field gets the pad back when the battle ends.
     const givePadBack = pushPadField({
       dir: (d) => this.padDir(d),
       a: () => this.cursorCmd('act'),
@@ -686,7 +686,7 @@ export class BattleScene extends Phaser.Scene {
     return document.body.classList.contains('reduced-motion') || (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
   }
 
-  /** Keyboard play in battle: arrows or WASD move the cursor, Enter acts on its square, Esc steps back (D-254). */
+  /** Keyboard play in battle: arrows or WASD move the cursor, Enter acts on its square, Esc cancels or undoes (D-254, D-262). */
   private onKey(e: KeyboardEvent): void {
     // Tab picks the next action on the bar, Shift+Tab the one before (D-257).
     if (e.key === 'Tab' && this.hero() && !this.busy && !document.querySelector('#ui > .scrim, #ui > .dlg')) {
@@ -718,7 +718,11 @@ export class BattleScene extends Phaser.Scene {
     }
     if (k === 'cancel') return this.cancel();
     const at = this.cursorAt ?? u.pos;
-    if (k === 'act') return this.tapTile(at);
+    if (k === 'act') {
+      // A (or Enter) on the hero's own square, with nothing to do there: the next weapon, spell or flask (D-262).
+      if (samePos(at, u.pos) && !this.plan && !this.busy && !this.planFor(u, at)) return this.cycleAct(1);
+      return this.tapTile(at);
+    }
     const next = cursorStep(at, k, this.battle.map.width, this.battle.map.height);
     this.trace(u, next);
     this.setCursor(next);
@@ -757,13 +761,28 @@ export class BattleScene extends Phaser.Scene {
     again(340);
   }
 
-  /** Step back one level: drop the preview, leave withdraw, hide a danger area. With nothing to undo, B picks the next action. */
+  /**
+   * B and Esc: cancel or undo, never a change of action (D-262). Drop the preview or the drawn route, leave withdraw,
+   * hide a danger area; with none of these, undo the last command this turn, like the Undo button.
+   */
   private cancel(): void {
-    if (this.plan) this.plan = null;
-    else if (this.mode === 'withdraw') this.mode = 'move';
-    else if (this.dangerOf) this.dangerOf = null;
-    else return this.cycleAct(1);
+    if (this.busy) return;
+    const u = this.hero();
+    const step = backStep({ preview: !!this.plan, route: !!this.trail, withdraw: this.mode === 'withdraw', danger: !!this.dangerOf, canUndo: this.battle.canUndo() });
+    if (step === 'undo') return this.undo();
+    if (step === 'none') {
+      this.note = 'Nothing to undo this turn.';
+      this.refreshHud();
+      return;
+    }
+    if (step === 'clear') {
+      this.plan = null;
+      this.trail = null;
+      if (u) this.setCursor(u.pos);
+    } else if (step === 'leaveWithdraw') this.mode = 'move';
+    else this.dangerOf = null;
     this.note = '';
+    this.emit('battle:cancel');
     this.drawOverlay();
     this.refreshHud();
   }
@@ -1385,7 +1404,7 @@ export class BattleScene extends Phaser.Scene {
         if (this.doubles.size) lines.push('Light blue: double move (no attack after it).');
         lines.push('Orange flag: leaving that square provokes.');
         lines.push(`${V} a door or palisade next to you to open or smash it.`);
-        if (V === 'Click') lines.push('Keys: arrows move the cursor, Enter picks, Esc steps back.');
+        if (V === 'Click') lines.push('Keys: arrows move the cursor, Enter picks, Esc cancels or undoes.');
       }
     } else if (this.mode === 'withdraw') {
       title = `${V} a purple square to withdraw (whole turn)`;

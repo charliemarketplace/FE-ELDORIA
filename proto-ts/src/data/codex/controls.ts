@@ -14,7 +14,7 @@ export const CONTROL_ENTRIES: CodexEntry[] = [
       'Tap a square one step away for a 5-foot step (cyan edge). It never provokes.',
       'Pick the route yourself: drag from your hero across the squares you want to walk, then lift your finger; or step the yellow cursor square by square. A gold line shows the route, and the preview takes it when it fits one move. A tap elsewhere keeps the route the game picks.',
       'Like it? Tap the same square again, or press Confirm. Changed your mind? Tap somewhere else.',
-      'With a keyboard: the arrow keys (or WASD) move the yellow cursor, Enter or Space acts on its square like a tap, Esc steps back (drops the preview or leaves Withdraw), and Tab picks the next action on the bar.',
+      'With a keyboard: the arrow keys (or WASD) move the yellow cursor, Enter or Space acts on its square like a tap, Esc cancels or undoes (drops the preview or the route, leaves Withdraw, else undoes your last action this turn), and Tab picks the next action on the bar.',
     ],
     keywords: ['preview', 'tap again', 'Confirm', 'keyboard', 'cursor', 'arrow keys', 'pick the route'],
     see: ['control.confirm-setting', 'rule.aoo', 'control.map-colors'],
@@ -62,7 +62,7 @@ export const CONTROL_ENTRIES: CodexEntry[] = [
     summary: 'The bar over the buttons shows what a tap on a foe uses. Tap the bar to switch weapon, spell or flask.',
     body: [
       'Most turns need only taps on the map: tap a square to move, tap a foe to use the action on the bar.',
-      'The action bar shows the weapon, spell or flask, how far it reaches and what it does, for example "Magic Missile ×3 · 130 ft.". Tap it, press B with nothing to step back from, or press Tab for the next one. A spell hits any foe in range and sight, the one next to you too.',
+      'The action bar shows the weapon, spell or flask, how far it reaches and what it does, for example "Magic Missile ×3 · 130 ft.". Tap it, press A with the cursor on your own hero, or press Tab for the next one. A spell hits any foe in range and sight, the one next to you too.',
       'With a spell or the flask on the bar, tap an open square to walk there first; the spell stays picked for after the move.',
       'Simple (the default) shows the hit chance and the damage. Expanded, from the button left of Undo or Start on the pad, adds Full attack, Withdraw, Stand up, Avoid AoO and Auto turn, and every bonus behind the numbers. Settings, Fight menu keeps your choice.',
     ],
@@ -147,7 +147,7 @@ export const CONTROL_ENTRIES: CodexEntry[] = [
     summary: 'D-pad walks, A talks and goes on, B goes back, Start opens the menu.',
     body: [
       'D-pad (or the arrow keys and WASD): walk. In a talk or a menu it moves the cursor between answers and buttons; the button under the cursor has a gold ring.',
-      'In battle on a phone the cross and A and B sit over the map corners: the cross moves the yellow cursor, A acts on its square, B steps back (or picks the next action when there is nothing to step back from), Start switches Simple and Expanded. Taps on the map and the buttons work as before.',
+      'In battle on a phone the cross and A and B sit over the map corners: the cross moves the yellow cursor, A acts on its square (on your own hero it picks the next action), B cancels the preview or undoes your last action this turn, Start switches Simple and Expanded. Taps on the map and the buttons work as before.',
       'A (or Enter, Space, E): talk to the person in front of you, open a chest or door, go on to the next line, or pick the answer under the cursor.',
       'B (or Escape): close a talk or a window. On the field, hold B (or Shift) to walk faster.',
       'Start (or Escape, M): open the menu.',
