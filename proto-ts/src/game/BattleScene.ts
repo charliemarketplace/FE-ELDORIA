@@ -73,6 +73,8 @@ export interface BattleHooks {
   event?(name: string): void;
   /** The fight ended. Called once, a moment after the outcome shows. */
   end?(outcome: Outcome, battle: Battle): void;
+  /** Undo rebuilt the fight as a new Battle object: the game must follow it, or the end of the fight goes unseen. */
+  replaced?(battle: Battle): void;
   /** The Battle speed setting, read each time so a change in Settings counts at once. Default normal. */
   speed?(): BattleSpeed;
   /** The Fight menu setting: Expanded (true) or Simple. The View button and Start change it (D-257). */
@@ -323,7 +325,9 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private attach(b: Battle): void {
+    const swap = !!this.battle && this.battle !== b;
     this.battle = b;
+    if (swap) this.hooks.replaced?.(b);
     b.onEvent = (e) => this.queue.push(e);
   }
 

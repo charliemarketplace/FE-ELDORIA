@@ -600,9 +600,16 @@ function boot(): void {
     // The field gives back the canvas size it found, which may be from before the window last changed shape.
     layout = layoutFor(window.innerWidth, window.innerHeight);
     if (game.scale.width !== layout.w || game.scale.height !== layout.h) game.scale.setGameSize(layout.w, layout.h);
+    // Undo rebuilds the fight as a new Battle object. Follow it, so the end of the fight is seen (the game stuck
+    // on the fight screen after an undo).
+    let live = battle;
     const hooks: BattleHooks = {
       event: (name) => tut(name as TutorialEvent),
       end: (outcome, b) => endBattle(battleId, outcome, b),
+      replaced: (b) => {
+        if (currentBattle === live) currentBattle = b;
+        live = b;
+      },
       speed: () => s.state.settings.battleSpeed,
       view: {
         get: () => s.state.settings.fightView === 'expanded',
