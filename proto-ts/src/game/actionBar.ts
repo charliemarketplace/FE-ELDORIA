@@ -41,9 +41,9 @@ export function nextAct(acts: Act[], cur: Act, step = 1): Act | undefined {
 
 const sgn = (n: number): string => (n >= 0 ? `+${n}` : `${n}`);
 
-/** Damage of one hit as dice text: "1d8+2". */
-export function damageText(a: Attack): string {
-  const m = a.dice.mod + a.dmgMod;
+/** Damage of one hit as dice text: "1d8+2". extra: flat damage on top (Power Attack). */
+export function damageText(a: Attack, extra = 0): string {
+  const m = a.dice.mod + a.dmgMod + extra;
   return `${a.dice.count}d${a.dice.sides}${m ? sgn(m) : ''}`;
 }
 
@@ -53,15 +53,25 @@ export function reachText(a: Attack): string {
   return `${a.rangeIncrement ?? 0} ft.`;
 }
 
+/**
+ * Power Attack points the player takes with a weapon (D-274): the full amount the feat allows, the hero's base
+ * attack bonus, on a melee weapon only. 0 when the action is not Power Attack.
+ */
+export function powerPoints(u: Unit, act: Act): number {
+  if (act.kind !== 'weapon' || !act.power) return 0;
+  return u.attacks[act.index].mode === 'melee' ? Math.max(0, u.bab ?? 0) : 0;
+}
+
 /** What the bar shows for one action: an icon, the name, how far it reaches and what it does. */
 export function actParts(u: Unit, act: Act): { icon: string; name: string; reach: string; effect: string } {
   if (act.kind === 'weapon') {
     const a = u.attacks[act.index];
+    const pw = powerPoints(u, act);
     return {
       icon: a.mode === 'melee' ? '⚔' : '➶',
-      name: `${a.name}${act.power ? ': Power' : ''}`,
+      name: `${a.name}${act.power ? `: Power ${pw}` : ''}`,
       reach: reachText(a),
-      effect: `${sgn(a.bonus)} to hit, ${damageText(a)}`,
+      effect: `${sgn(a.bonus - pw)} to hit, ${damageText(a, pw * (a.twoHanded ? 2 : 1))}`,
     };
   }
   if (act.kind === 'spell') {
