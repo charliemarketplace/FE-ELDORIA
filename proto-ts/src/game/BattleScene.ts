@@ -11,7 +11,9 @@ import { cursorKey, cursorStep, facingFor, outline, pointVerb, roundBanner, rush
 import { pushPadField } from '../ui/gbaPad';
 import { unitFigure } from '../rpg/castSprites';
 import { ACTION, clampScroll as clampAxis, COMMANDS, damagePopup, deskHud, flagSquares, frameUnits, MORE, phoneHud, type PhoneHud } from './battleUx';
-import { actLabel, backStep, heroActs, nextAct, nextTarget, type Act } from './actionBar';
+import { actLabel, backStep, damageText, heroActs, nextAct, nextTarget, type Act } from './actionBar';
+import { squareMenu, type MenuItem } from './squareMenu';
+import { h } from '../ui/dom';
 import { goRoundPlan, noAttackReason, noStepReason, planCommands, plansFullAttack, planTap, type Plan, type TapMode } from './tapPlan';
 import { Layout, TILE } from './layout';
 import { extendTrail } from './route';
@@ -133,6 +135,15 @@ export class BattleScene extends Phaser.Scene {
   private buttons: Record<string, Button> = {};
   private hoverText = '';
   private note = '';
+  /** The square menu (D-271): A on a square lists what the hero can do there. */
+  private menu: { at: Pos; items: MenuItem[]; sel: number; el: HTMLElement } | null = null;
+  /** The square whose menu made the preview: B goes back to that menu. */
+  private menuFrom: Pos | null = null;
+  /** Details from the square menu: the preview with every number, in a card by the square. */
+  private details = false;
+  private detailEl: HTMLElement | null = null;
+  /** The panel's lines for the preview before Simple cuts them: the Details card shows them all. */
+  private fullLines: string[] = [];
   /** The foe whose danger area is shaded (tapped while out of reach), or null. */
   private dangerOf: string | null = null;
   private leftHand = false;
@@ -278,12 +289,14 @@ export class BattleScene extends Phaser.Scene {
       b: (down) => { if (down) this.cursorCmd('cancel'); },
       start: () => { if (this.hero() && !this.busy) this.pressView(); },
       // L and R (D-270): L turns the action bar (weapon, spell, flask), R moves the cursor to the next foe in reach.
-      l: () => { if (this.hero() && !this.busy) this.cycleAct(1); },
-      r: () => this.pickTarget(1),
+      l: () => this.shoulder('l'),
+      r: () => this.shoulder('r'),
     });
     this.onGone(() => {
       givePadBack();
       this.padDir(null);
+      this.closeMenu();
+      this.closeDetails();
       window.removeEventListener('keydown', onKey);
       document.querySelector('#ui > .b-banner')?.remove();
     });
@@ -725,16 +738,16 @@ export class BattleScene extends Phaser.Scene {
   private onKey(e: KeyboardEvent): void {
     // Tab picks the next action on the bar, Shift+Tab the one before (D-257). Q and E are the pad's L and R (D-270).
     const free = this.hero() && !this.busy && !document.querySelector('#ui > .scrim, #ui > .dlg') && !(e.altKey || e.ctrlKey || e.metaKey);
-    if (free && (e.key === 'Tab' || e.key === 'q' || e.key === 'Q')) {
-      if (document.activeElement?.matches('input, textarea, select')) return;
+    if (free && e.key === 'Tab') {
       e.preventDefault();
+      if (this.menu) return this.menuMove(e.shiftKey ? -1 : 1);
       this.cycleAct(e.shiftKey ? -1 : 1);
       return;
     }
-    if (free && (e.key === 'e' || e.key === 'E')) {
+    if (free && (e.key === 'q' || e.key === 'Q' || e.key === 'e' || e.key === 'E')) {
       if (document.activeElement?.matches('input, textarea, select')) return;
       e.preventDefault();
-      this.pickTarget(e.shiftKey ? -1 : 1);
+      this.shoulder(e.key.toLowerCase() === 'q' ? 'l' : 'r', e.shiftKey ? -1 : 1);
       return;
     }
     const k = cursorKey(e.key);
@@ -760,10 +773,19 @@ export class BattleScene extends Phaser.Scene {
       return;
     }
     if (k === 'cancel') return this.cancel();
+    if (this.busy) return;
+    // The square menu is open: the cross (and L, R) moves the pick, A takes it (D-271).
+    if (this.menu) {
+      if (k === 'act') return this.menuPick();
+      return this.menuMove(k === 'up' || k === 'left' ? -1 : 1);
+    }
+    // An attack picked from the menu: left and right turn the weapon or spell, as L and R do.
+    if ((k === 'left' || k === 'right') && this.actStage()) return this.cycleAct(k === 'left' ? -1 : 1);
     const at = this.cursorAt ?? u.pos;
     if (k === 'act') {
-      // A (or Enter) on the hero's own square, with nothing to do there: the next weapon, spell or flask (D-262).
-      if (samePos(at, u.pos) && !this.plan && !this.busy && !this.planFor(u, at)) return this.cycleAct(1);
+      // A on the square of the preview confirms it; A on any other square opens the square menu (D-271).
+      if (this.plan && samePos(at, this.planSquare(u, this.plan))) return this.confirm();
+      if (this.openMenu(at)) return;
       return this.tapTile(at);
     }
     // The cursor only points (D-264): A on a square previews the direct route there. A drag from the hero draws a route.
@@ -786,6 +808,195 @@ export class BattleScene extends Phaser.Scene {
     const next = extendTrail(from, t);
     this.trail = next.length - 1 > this.battle.speedSquares(u) * 2 ? extendTrail([u.pos], t) : next;
     this.drawOverlay();
+  }
+
+  /**
+   * L and R (Q and E). With the square menu open they move the pick. On an attack picked from the menu they turn
+   * the weapon or spell (L back, R on). Else L turns the action and R goes to the next foe in reach (D-270, D-271).
+   */
+  private shoulder(which: 'l' | 'r', step = 1): void {
+    if (!this.hero() || this.busy) return;
+    const dir = which === 'l' ? -step : step;
+    if (this.menu) return this.menuMove(dir);
+    if (this.actStage()) return this.cycleAct(dir);
+    if (which === 'l') this.cycleAct(step);
+    else this.pickTarget(step);
+  }
+
+  /** An attack, spell or flask picked from the square menu is waiting for A. */
+  private actStage(): boolean {
+    const k = this.plan?.kind;
+    return !!this.menuFrom && (k === 'attack' || k === 'cast' || k === 'throw');
+  }
+
+  /** The square a preview acts on: A with the cursor there confirms it. */
+  private planSquare(u: Unit, pl: Plan): Pos {
+    if (pl.kind === 'attack') return this.battle.unit(pl.target).pos;
+    if (pl.kind === 'cast' || pl.kind === 'throw' || pl.kind === 'door' || pl.kind === 'smash') return pl.at;
+    if ('to' in pl) return pl.to;
+    return u.pos;
+  }
+
+  /** Open the square menu on square t. False when the hero can do nothing there. */
+  private openMenu(t: Pos): boolean {
+    const u = this.hero();
+    if (!u || this.busy) return false;
+    const items = squareMenu(this.battle, u, t, this.tapOptions(u), this.currentAct(u));
+    if (!items.length) return false;
+    this.closeMenu();
+    this.closeDetails();
+    this.plan = null;
+    this.trail = null;
+    this.menuFrom = null;
+    this.dangerOf = null;
+    this.note = '';
+    if (this.mode === 'withdraw') this.mode = 'move';
+    this.setCursor(t);
+    this.hoverTile(t);
+    this.keepInView(t);
+    const el = h('div.b-menu', { 'data-testid': 'square-menu', role: 'menu' });
+    (document.getElementById('ui') ?? document.body).append(el);
+    this.menu = { at: { x: t.x, y: t.y }, items, sel: 0, el };
+    this.renderMenu();
+    this.emit('battle:menu');
+    this.drawOverlay();
+    this.refreshHud();
+    return true;
+  }
+
+  private closeMenu(): void {
+    this.menu?.el.remove();
+    this.menu = null;
+  }
+
+  private closeDetails(): void {
+    this.detailEl?.remove();
+    this.detailEl = null;
+    this.details = false;
+  }
+
+  /** Where a card by square t goes: beside it, inside the map's box on screen. */
+  private placeCard(el: HTMLElement, t: Pos): void {
+    const p = this.toClient(...this.worldToGame(t.x * TILE + TILE / 2, t.y * TILE + TILE / 2));
+    const half = (this.toClient(...this.worldToGame((t.x + 1) * TILE, t.y * TILE)).x - this.toClient(...this.worldToGame(t.x * TILE, t.y * TILE)).x) / 2;
+    const w = el.offsetWidth, hh = el.offsetHeight;
+    const vw = window.innerWidth, vh = window.innerHeight;
+    let x = p.x + half + 8;
+    if (x + w > vw - 6) x = p.x - half - 8 - w;
+    x = Math.max(6, Math.min(vw - w - 6, x));
+    const y = Math.max(6, Math.min(vh - hh - 6, p.y - hh / 2));
+    el.style.left = `${Math.round(x)}px`;
+    el.style.top = `${Math.round(y)}px`;
+  }
+
+  private padText(pad: string, key: string): string {
+    return typeof matchMedia === 'function' && matchMedia('(pointer: fine)').matches ? key : pad;
+  }
+
+  private renderMenu(): void {
+    const m = this.menu;
+    const u = this.hero();
+    if (!m || !u) return;
+    const there = this.battle.unitAt(m.at);
+    const head = there && there !== u ? there.short : samePos(m.at, u.pos) ? u.short : (this.hoverText.split(',')[0] || 'Square');
+    m.el.replaceChildren(
+      h('div.b-menu-head', {}, head),
+      ...m.items.map((it, i) => {
+        const sub = it.act ? actLabel(u, it.act, true) : '';
+        const b = h(`button.b-menu-item${i === m.sel ? '.sel' : ''}`, { type: 'button', tabindex: '-1', role: 'menuitem', 'data-testid': `menu-${it.id}` },
+          h('span.b-menu-label', {}, it.label), sub ? h('span.b-menu-sub', {}, sub) : '');
+        b.addEventListener('pointerdown', (e) => e.preventDefault());
+        b.addEventListener('click', () => {
+          if (!this.menu) return;
+          this.menu.sel = i;
+          this.menuPick();
+        });
+        return b;
+      }),
+      h('div.b-menu-hint', {}, this.padText('A picks · B closes · L/R moves', 'Enter picks · Esc closes · arrows move')),
+    );
+    this.placeCard(m.el, m.at);
+  }
+
+  private menuMove(step: number): void {
+    const m = this.menu;
+    if (!m) return;
+    m.sel = (m.sel + step + m.items.length) % m.items.length;
+    this.renderMenu();
+  }
+
+  /** Take the picked item of the square menu. */
+  private menuPick(): void {
+    const m = this.menu;
+    const u = this.hero();
+    if (!m || !u || this.busy) return;
+    const it = m.items[m.sel];
+    const at = m.at;
+    this.closeMenu();
+    this.emit(`battle:menu-${it.id}`);
+    switch (it.id) {
+      case 'withdraw':
+        this.setMode('withdraw');
+        return;
+      case 'undo':
+        return this.undo();
+      case 'end':
+        return this.endPlayerTurn();
+      case 'danger': {
+        const f = this.battle.unitAt(at);
+        this.dangerOf = f?.id ?? null;
+        this.note = f ? (this.dangerEverywhere(f) ? `${f.short} can strike almost anywhere on this field next turn.` : `Pink squares: where ${f.short} can strike next turn.`) : '';
+        this.menuFrom = at;
+        this.drawOverlay();
+        this.refreshHud();
+        return;
+      }
+    }
+    if (it.act) this.applyAct(u, it.act);
+    // Aim again after the pick: the action bar now holds the item's action, so the preview matches what A runs.
+    const again = it.act ? this.planFor(u, at) : null;
+    this.plan = again && again.kind === it.plan?.kind ? again : it.plan ?? null;
+    this.trail = null;
+    this.menuFrom = at;
+    this.note = '';
+    if (it.id === 'details') {
+      this.details = true;
+      if (!this.plan) {
+        const f = this.battle.unitAt(at);
+        if (f) this.note = noAttackReason(this.battle, u, f, this.tapOptions(u));
+      }
+    }
+    if (this.plan) {
+      this.clearFloaters();
+      this.emit('battle:previewed');
+      if ('provokers' in this.plan && this.plan.provokers.length) this.emit('battle:aoo-warned');
+    }
+    this.drawOverlay();
+    this.refreshHud();
+  }
+
+  /** The Details card: what the preview does with every number, and the foe's defences (D-271). */
+  private renderDetails(title: string): void {
+    const at = this.menuFrom;
+    const u = this.hero();
+    if (!this.details || !at || !u) return this.closeDetails();
+    const f = this.battle.unitAt(at);
+    const foe: string[] = [];
+    if (f && f !== u) {
+      foe.push(`${f.name}: AC ${f.ac}, ${f.hp} of ${f.maxHp} hp.`);
+      for (const a of f.attacks) foe.push(`${a.name}: ${a.bonus >= 0 ? '+' : ''}${a.bonus} to hit, ${damageText(a)}.`);
+    }
+    if (!this.detailEl) {
+      this.detailEl = h('div.b-menu.b-details', { 'data-testid': 'square-details' });
+      (document.getElementById('ui') ?? document.body).append(this.detailEl);
+    }
+    const lines = [...(this.note ? [this.note] : []), ...this.fullLines];
+    this.detailEl.replaceChildren(
+      h('div.b-menu-head', {}, title || 'Details'),
+      h('div.b-details-body', {}, ...lines.map((l) => h('p', {}, l)), ...(foe.length ? [h('p.b-details-foe', {}, foe.join(' '))] : [])),
+      h('div.b-menu-hint', {}, this.plan ? this.padText('A confirms · L/R turns the weapon · B goes back', 'Enter confirms · Q/E turns the weapon · Esc goes back') : this.padText('B goes back', 'Esc goes back')),
+    );
+    this.placeCard(this.detailEl, at);
   }
 
   /**
@@ -836,6 +1047,20 @@ export class BattleScene extends Phaser.Scene {
    */
   private cancel(): void {
     if (this.busy) return;
+    // The square menu closes; a preview or Details picked from it goes back to that menu (D-271).
+    if (this.menu) {
+      this.closeMenu();
+      this.menuFrom = null;
+      this.emit('battle:cancel');
+      this.refreshHud();
+      return;
+    }
+    if (this.menuFrom && (this.plan || this.details || this.dangerOf)) {
+      const back = this.menuFrom;
+      if (this.openMenu(back)) return;
+      this.menuFrom = null;
+    }
+    this.closeDetails();
     const u = this.hero();
     const step = backStep({ preview: !!this.plan, route: !!this.trail, withdraw: this.mode === 'withdraw', danger: !!this.dangerOf, canUndo: this.battle.canUndo() });
     if (step === 'undo') return this.undo();
@@ -1106,6 +1331,16 @@ export class BattleScene extends Phaser.Scene {
     const next = nextAct(heroActs(this.battle, u), this.currentAct(u), step);
     if (!next) return;
     const target = this.plan?.kind === 'attack' ? this.battle.unit(this.plan.target).pos : this.plan?.kind === 'cast' || this.plan?.kind === 'throw' ? this.plan.at : null;
+    this.applyAct(u, next);
+    this.plan = target ? this.planFor(u, target) : this.plan && 'path' in this.plan && this.mode !== 'withdraw' ? this.planFor(u, this.plan.to) : null;
+    this.note = '';
+    this.emit('battle:act');
+    this.drawOverlay();
+    this.refreshHud();
+  }
+
+  /** Put one action on the bar: the weapon (and Power Attack), the spell or the flask. */
+  private applyAct(u: Unit, next: Act): void {
     if (next.kind === 'weapon') {
       this.weapon.set(u.id, next.index);
       if (next.power) this.powerOn.add(u.id);
@@ -1116,11 +1351,6 @@ export class BattleScene extends Phaser.Scene {
       this.spellPick.set(u.id, Math.max(0, ready.findIndex((s) => s.id === next.id)));
       this.mode = 'spell';
     } else this.mode = 'throw';
-    this.plan = target ? this.planFor(u, target) : this.plan && 'path' in this.plan && this.mode !== 'withdraw' ? this.planFor(u, this.plan.to) : null;
-    this.note = '';
-    this.emit('battle:act');
-    this.drawOverlay();
-    this.refreshHud();
   }
 
   /** The hover line: terrain under the pointer, cut to one line. On a portrait phone it shares its line with the status. */
@@ -1187,6 +1417,11 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private refreshHud(): void {
+    if ((this.menu || this.detailEl) && (!this.hero() || this.busy)) {
+      this.closeMenu();
+      this.closeDetails();
+      this.menuFrom = null;
+    }
     const b = this.battle;
     const u = b.current();
     const out = b.outcome();
@@ -1522,13 +1757,17 @@ export class BattleScene extends Phaser.Scene {
       title = `${V} a square within 50 ft. for the flask`;
       lines.push(`${V} an open square out of range to move first.`);
     }
+    this.fullLines = [...warn, ...lines];
     // Simple view: the plan's headline numbers only; Expanded shows every modifier (D-257).
     if (pl && !this.expanded) lines.splice(1);
     if (this.note) {
       warn.unshift(this.note);
     }
     if (pl) lines.splice(Math.min(1, lines.length), 0, V === 'Tap' ? 'A or tap again to confirm. B goes back.' : `${V} again or press Confirm.`);
+    if (this.actStage() && V === 'Tap') lines.splice(Math.min(1, lines.length), 1, 'A confirms. L/R or left/right turns the weapon or spell. B goes back.');
     this.ui.fcTitle.setText(title);
+    if (this.details) this.renderDetails(title);
+    else if (this.detailEl) this.closeDetails();
     // Warnings come first, right under the title, so they always show before Confirm. Detail lines
     // follow and are cut from the end when they would run under the buttons.
     const bottom = HUD_Y + this.geo.btnTop - 4;
@@ -1679,6 +1918,9 @@ export class BattleScene extends Phaser.Scene {
   private tapTile(t: Pos, p?: Phaser.Input.Pointer): void {
     const u = this.hero();
     if (!u) return;
+    this.closeMenu();
+    this.closeDetails();
+    this.menuFrom = null;
     this.setCursor(t);
     const next = this.planFor(u, t) ?? (p ? this.nearbyPlan(u, p) : null);
     this.note = '';
@@ -1798,6 +2040,9 @@ export class BattleScene extends Phaser.Scene {
     const pl = this.plan;
     const u = this.hero();
     if (!pl || !u) return;
+    this.closeMenu();
+    this.closeDetails();
+    this.menuFrom = null;
     if (pl.kind === 'cast') this.lastAct.set(u.id, 'spell');
     else if (pl.kind === 'attack') this.lastAct.set(u.id, 'weapon');
     this.plan = null;
@@ -1848,6 +2093,9 @@ export class BattleScene extends Phaser.Scene {
 
   private undo(): void {
     if (!this.battle.canUndo()) return;
+    this.closeMenu();
+    this.closeDetails();
+    this.menuFrom = null;
     this.plan = null;
     this.note = '';
     this.queue = [];
@@ -1897,6 +2145,9 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private endPlayerTurn(): void {
+    this.closeMenu();
+    this.closeDetails();
+    this.menuFrom = null;
     const out = this.battle.outcome();
     if (out) {
       if (this.hooks.end) return; // the game takes over after a battle

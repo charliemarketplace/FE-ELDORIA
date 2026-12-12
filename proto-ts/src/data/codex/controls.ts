@@ -62,7 +62,7 @@ export const CONTROL_ENTRIES: CodexEntry[] = [
     summary: 'The bar over the buttons shows what a tap on a foe uses. Tap the bar to switch weapon, spell or flask.',
     body: [
       'Most turns need only taps on the map: tap a square to move, tap a foe to use the action on the bar.',
-      'The action bar shows the weapon, spell or flask, how far it reaches and what it does, for example "Magic Missile ×3 · 130 ft.". Tap it, press A with the cursor on your own hero, or press Tab for the next one. A spell hits any foe in range and sight, the one next to you too.',
+      'The action bar shows the weapon, spell or flask, how far it reaches and what it does, for example "Magic Missile ×3 · 130 ft.". Tap it, press L on the pad, or press Tab or Q for the next one. A spell hits any foe in range and sight, the one next to you too.',
       'With a spell or the flask on the bar, tap an open square to walk there first; the spell stays picked for after the move.',
       'Simple (the default) shows the hit chance and the damage. Expanded, from the button left of Undo or Start on the pad, adds Full attack, Withdraw, Stand up, Avoid AoO and Auto turn, and every bonus behind the numbers. Settings, Fight menu keeps your choice.',
     ],
@@ -147,13 +147,15 @@ export const CONTROL_ENTRIES: CodexEntry[] = [
     summary: 'D-pad walks, A talks and goes on, B goes back, Start opens the menu. In a fight, L turns the action and R picks a target.',
     body: [
       'D-pad (or the arrow keys and WASD): walk. In a talk or a menu it moves the cursor between answers and buttons; the button under the cursor has a gold ring.',
-      'In battle on a phone the pad leads: L turns the action (weapon, spell, flask), R puts the yellow cursor on the next foe in reach, nearest first, and the cross moves the cursor one square. A on the cursor shows the preview; A again confirms it. B cancels the preview or undoes your last action this turn. Start switches Simple and Expanded, or offers Go round on a risky move. Taps on the map and the buttons work as before. On a keyboard, Q is L and E is R.',
+      'In battle the pad leads. The cross moves the yellow cursor; R jumps it to the next foe in reach, nearest first. A on a square opens the square menu: Attack, Details and Danger area on a foe; Move here, or a spell or flask that lands there, on an open square; Withdraw, Undo and End turn on your own hero. The cross, L and R move the pick and A takes it.',
+      'Attack shows the forecast with the weapon or spell you used last. L and R (or left and right) turn it, A attacks, B goes back to the menu. So most turns are: cursor to the foe, A, A, A. Details shows every number: your bonus, the damage, the foe\'s AC and hit points.',
+      'Outside the menu, L turns the action on the bar and B cancels the preview or undoes your last action this turn. Start switches Simple and Expanded, or offers Go round on a risky move. Taps on the map and the buttons work as before. On a keyboard, Enter is A, Esc is B, Q is L and E is R.',
       'A (or Enter, Space, E): talk to the person in front of you, open a chest or door, go on to the next line, or pick the answer under the cursor.',
       'B (or Escape): close a talk or a window. On the field, hold B (or Shift) to walk faster.',
       'Start (or Escape, M): open the menu.',
       'Settings, Screen layout: Auto puts the pad under the map on a phone held upright, over the map on a phone on its side, and shows only a Menu button on a computer. Split (DS) keeps the map and the pad apart: the pad below the map, or beside it on a phone on its side. Over map lets the map fill the screen with the pad over it.',
     ],
-    keywords: ['game pad', 'd-pad', 'A button', 'B button', 'L button', 'R button', 'Start', 'keys', 'keyboard', 'run', 'screen layout', 'split', 'DS'],
+    keywords: ['game pad', 'd-pad', 'A button', 'B button', 'L button', 'R button', 'square menu', 'Start', 'keys', 'keyboard', 'run', 'screen layout', 'split', 'DS'],
     see: ['control.menu'],
   }),
   control({
