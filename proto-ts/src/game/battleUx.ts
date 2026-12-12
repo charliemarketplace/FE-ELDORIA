@@ -32,8 +32,13 @@ export interface PhoneHud {
   at: Record<string, TextSpot>;
   portrait: { x: number; y: number; size: number };
   hpBar: { x: number; y: number; w: number };
-  /** The main row (COMMANDS), the More sheet (MORE) and, on a desktop, the zoom buttons, in HUD coordinates. */
+  /**
+   * The action bar (ACTION), the main row (COMMANDS), the Expanded sheet (MORE) and, on a desktop, the zoom buttons,
+   * in HUD coordinates. The sheet shows in Expanded view in place of the unit card (sheetCovers), so the forecast keeps its room.
+   */
   buttons: Box[];
+  /** Expanded view: the sheet sits over these text spots, the portrait and the HP bar, which hide while it shows. Empty: it sits over the forecast. */
+  sheetCovers: string[];
   /** Zoom buttons, drawn over the bottom-right corner of the map view, in map-view coordinates. */
   overlay: Box[];
   logY: number;
@@ -46,18 +51,24 @@ export interface PhoneHud {
 
 /**
  * The buttons always on screen. A turn needs only these: tap the map to move (one square is a 5-foot step)
- * or tap a foe to attack (the hero walks up first when it must), then Confirm or tap again.
- * BattleScene binds each name to its action.
+ * or tap a foe to use the action on the bar (the hero walks up first when it must), then Confirm or tap again.
+ * View switches between the Simple and the Expanded fight menu (D-257). BattleScene binds each name to its action.
  */
 export const COMMANDS: Array<[string, string]> = [
-  ['more', 'More'], ['undo', 'Undo'], ['confirm', 'Confirm'], ['end', 'End turn'],
+  ['view', 'Expanded'], ['undo', 'Undo'], ['confirm', 'Confirm'], ['end', 'End turn'],
 ];
 
-/** The rare actions, behind More: a sheet of two rows over the forecast, shown only while it is open. */
+/** The action bar over the main row: the weapon, spell or flask the next tap uses, with its reach and damage. A tap picks the next one. */
+export const ACTION: Array<[string, string]> = [['act', 'Action']];
+
+/** The rare choices, in Expanded view only, with the forecast's full numbers. */
 export const MORE: Array<[string, string]> = [
-  ['weapon', 'Weapon'], ['full', 'Full attack'], ['withdraw', 'Withdraw'], ['spell', 'Spell'],
-  ['flask', 'Fire flask'], ['rise', 'Stand up'], ['avoid', 'Avoid AoO'], ['auto', 'Auto turn'],
+  ['full', 'Full attack'], ['withdraw', 'Withdraw'], ['rise', 'Stand up'],
+  ['avoid', 'Avoid AoO'], ['auto', 'Auto turn'],
 ];
+
+/** The unit card a sheet over the top of the HUD covers in Expanded view. */
+const UNIT_CARD = ['name', 'label', 'hp'];
 
 /** Boxes for names laid out in a grid of cols columns from (x0, y0). */
 function grid(names: Array<[string, string]>, x0: number, y0: number, w: number, cols: number, bh: number, gap: number): Box[] {
@@ -99,9 +110,12 @@ function rightHandPhoneHud(L: Layout): PhoneHud {
   const nx = p.x + p.size + 10;
   const cols = 4, gap = 6, bh = 44;
   const by0 = 290;
+  // Expanded view: the sheet takes the unit card's place under the banner (portrait, name, HP and the budget line).
+  const sheetTop = 40;
   const buttons: Box[] = [
+    ...grid(ACTION, pad, by0 - gap - bh, W - pad * 2, 1, bh, gap),
     ...grid(COMMANDS, pad, by0, W - pad * 2, cols, bh, gap),
-    ...grid(MORE, pad, by0 - gap - gridHeight(MORE.length, cols, bh, gap), W - pad * 2, cols, bh, gap),
+    ...grid(MORE, pad, sheetTop, W - pad * 2, 3, bh, gap),
   ];
   const zs = 44, zg = 6, edge = 8;
   const overlay: Box[] = [['zoomOut', '−'], ['zoomIn', '+'], ['zoomFit', 'Fit']].map(([name, label], i) => ({
@@ -127,6 +141,7 @@ function rightHandPhoneHud(L: Layout): PhoneHud {
     portrait: p,
     hpBar: { x: nx, y: 110, w: Math.min(200, W - nx - pad) },
     buttons,
+    sheetCovers: [...UNIT_CARD, 'budget'],
     overlay,
     logY,
     logLines: Math.max(1, Math.floor((hudH - logY - 2) / 16)),
@@ -172,15 +187,19 @@ export function deskHud(L: Layout): PhoneHud {
   const fcY = fTitleY + 24;
   // Command row and log. The More sheet sits right above the command row, over the forecast, while it is open.
   const cols = side ? 2 : 4, gap = 8, bh = 44;
-  const gridH = gridHeight(COMMANDS.length, cols, bh, gap);
+  // Side panel: the action bar sits right above the command rows, so it counts with them.
+  const gridH = gridHeight(COMMANDS.length, cols, bh, gap) + (side ? bh + gap : 0);
   const logLineH = 18;
   const fcMin = 5 * 20; // five forecast lines
   const logLines = side
     ? Math.max(2, Math.min(5, Math.floor((H - 8 - 6 - gridH - fcY - fcMin) / logLineH)))
     : Math.max(2, Math.floor((H - 4 - (ctlTop + ctlH + 12 + gridH + 6)) / logLineH));
   const btnTop = side ? H - 8 - logLines * logLineH - 6 - gridH : ctlTop + ctlH + 12;
-  const commands = grid(COMMANDS, pad, btnTop, W - pad * 2, cols, bh, gap);
-  const sheet = grid(MORE, pad, btnTop - gap - gridHeight(MORE.length, cols, bh, gap), W - pad * 2, cols, bh, gap);
+  // Side panel: the bar spans the panel over the command rows. Bottom panel: it closes the forecast column.
+  const action = side ? grid(ACTION, pad, btnTop, cw, 1, bh, gap) : grid(ACTION, fx, btnTop - gap - bh, fw, 1, bh, gap);
+  const commands = grid(COMMANDS, pad, side ? btnTop + bh + gap : btnTop, W - pad * 2, cols, bh, gap);
+  // Expanded view: the sheet covers the unit card (name, class, HP) at the top of the first column, in one row.
+  const sheet = grid(MORE, pad, 40, cw, MORE.length, bh, 6);
   return {
     text,
     at: {
@@ -197,9 +216,10 @@ export function deskHud(L: Layout): PhoneHud {
     },
     portrait,
     hpBar: { x: nx, y: 113, w: Math.min(220, colW - nx - pad) },
-    buttons: [...zoomBoxes, ...commands, ...sheet],
+    buttons: [...zoomBoxes, ...action, ...commands, ...sheet],
+    sheetCovers: UNIT_CARD,
     overlay: [],
-    logY: btnTop + gridH + 6,
+    logY: (side ? btnTop + gridH : btnTop + gridHeight(COMMANDS.length, cols, bh, gap)) + 6,
     logLines,
     logLineH,
     buttonMin: DESK_MIN_TEXT,

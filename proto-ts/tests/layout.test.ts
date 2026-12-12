@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { layoutFor, MAP_H, MAP_W, PHONE_MIN_ZOOM, squareOnScreen, TILE } from '../src/game/layout';
-import { COMMANDS, deskHud, DESK_MIN_BUTTON, DESK_MIN_TEXT, MORE } from '../src/game/battleUx';
+import { ACTION, COMMANDS, deskHud, DESK_MIN_BUTTON, DESK_MIN_TEXT, MORE } from '../src/game/battleUx';
 
 const COMMAND_NAMES = COMMANDS.map(([n]) => n);
+const ACTION_NAMES = ACTION.map(([n]) => n);
 const SHEET = new Set(MORE.map(([n]) => n));
 
 const fits = (r: { x: number; y: number; w: number; h: number }, w: number, h: number) => r.x >= 0 && r.y >= 0 && r.x + r.w <= w && r.y + r.h <= h;
@@ -61,7 +62,7 @@ describe('desktop HUD size', () => {
       for (const k of ['banner', 'name', 'fcTitle']) expect(g.text[k], `${at} ${k}`).toBeGreaterThan(Math.max(g.text.label, g.text.fc, g.text.log));
       for (const b of g.buttons) expect(b.h * s, `${at} ${b.name}`).toBeGreaterThanOrEqual(DESK_MIN_BUTTON);
       expect(g.overlay, at).toEqual([]);
-      expect(g.buttons.map((b) => b.name).sort(), at).toEqual(['zoomFit', 'zoomIn', 'zoomOut', ...COMMAND_NAMES, ...SHEET].sort());
+      expect(g.buttons.map((b) => b.name).sort(), at).toEqual(['zoomFit', 'zoomIn', 'zoomOut', ...ACTION_NAMES, ...COMMAND_NAMES, ...SHEET].sort());
     }
   });
 
@@ -81,8 +82,8 @@ describe('desktop HUD size', () => {
       expect(b.y - b.h / 2, `${at} ${b.name}`).toBeGreaterThanOrEqual(0);
       expect(b.y + b.h / 2, `${at} ${b.name}`).toBeLessThanOrEqual(H);
       for (const c of g.buttons) {
-        // The More sheet opens over the forecast and the zoom row, so it only has to keep clear of the command row and itself.
-        if (b === c || (SHEET.has(b.name) !== SHEET.has(c.name) && (SHEET.has(b.name) ? !COMMAND_NAMES.includes(c.name) : !COMMAND_NAMES.includes(b.name)))) continue;
+        // The Expanded sheet sits over the unit card, so it keeps clear of every other button (D-257).
+        if (b === c) continue;
         const sep = Math.abs(b.x - c.x) >= (b.w + c.w) / 2 || Math.abs(b.y - c.y) >= (b.h + c.h) / 2;
         expect(sep, `${at} ${b.name} / ${c.name}`).toBe(true);
       }
@@ -94,7 +95,8 @@ describe('desktop HUD size', () => {
       expect(a.x, `${at} ${k}`).toBeGreaterThanOrEqual(0);
       expect(a.x + a.w, `${at} ${k}`).toBeLessThanOrEqual(W);
       const box = { x0: a.x, x1: a.x + a.w, y0: a.y, y1: a.y + lineH(g.text[k]) };
-      for (const b of g.buttons.filter((x) => !SHEET.has(x.name))) {
+      // The sheet may cover the unit card (it hides while the sheet shows), nothing else.
+      for (const b of g.buttons.filter((x) => !SHEET.has(x.name) || !g.sheetCovers.includes(k))) {
         const sep = box.x1 <= b.x - b.w / 2 || box.x0 >= b.x + b.w / 2 || box.y1 <= b.y - b.h / 2 || box.y0 >= b.y + b.h / 2;
         expect(sep, `${at} ${k} / ${b.name}`).toBe(true);
       }
@@ -109,7 +111,8 @@ describe('desktop HUD size', () => {
     expect(g.portrait.x + g.portrait.size, at).toBeLessThanOrEqual(g.at.name.x);
     expect(g.portrait.y + g.portrait.size, at).toBeLessThanOrEqual(g.at.status.y);
     // The forecast has room for at least five lines above the command buttons; the log for at least two below them.
-    const cmdTop = Math.min(...g.buttons.filter((b) => COMMAND_NAMES.includes(b.name)).map((b) => b.y - b.h / 2));
+    // In the bottom panel the action bar closes the forecast column; in the side panel it sits over the command rows.
+    const cmdTop = Math.min(...g.buttons.filter((b) => COMMAND_NAMES.includes(b.name) || ACTION_NAMES.includes(b.name)).map((b) => b.y - b.h / 2));
     expect(cmdTop - g.at.fc.y, at).toBeGreaterThanOrEqual(5 * lineH(g.text.fc));
     expect(g.logY, at).toBeGreaterThanOrEqual(Math.max(...g.buttons.map((b) => b.y + b.h / 2)));
     expect(g.logLines, at).toBeGreaterThanOrEqual(2);

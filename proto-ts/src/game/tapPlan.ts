@@ -10,7 +10,7 @@
  * - A square one step away: a 5-foot step (SRD: moving only 5 ft. in a round is the 5-foot step). It never provokes.
  * - Any other square in reach: a move, or a double move.
  */
-import type { Battle, Command } from '../rules/battle';
+import { SPELLS, type Battle, type Command } from '../rules/battle';
 import { adjacent, key, Pos, Reach, samePos } from '../rules/grid';
 import type { SpellId, Unit } from '../rules/units';
 
@@ -50,19 +50,37 @@ export interface TapOptions {
 const movesOf = (b: Battle, u: Unit, o: TapOptions) => o.moves ?? b.moveOptions(u, o.avoid);
 const stepsOf = (b: Battle, u: Unit, o: TapOptions) => o.steps ?? b.stepOptions(u);
 
-/** What a tap on square t would do, or null when it does nothing. */
+/**
+ * What a tap on square t would do, or null when it does nothing.
+ * With a spell or the flask picked, a tap on a target aims it; a tap on an open square walks there and keeps the
+ * pick, so the hero can move first and cast after (D-257).
+ */
 export function planTap(b: Battle, u: Unit, t: Pos, o: TapOptions): Plan | null {
-  if (o.mode === 'spell') {
-    const area = o.spell ? b.spellArea(u, o.spell, t) : null;
-    return o.spell && area && b.canStandard(u) ? { kind: 'cast', spell: o.spell, at: t, area } : null;
+  if (o.mode === 'spell' || o.mode === 'throw') {
+    const aimed = o.mode === 'spell' ? castPlan(b, u, t, o.spell) : b.canThrow(u, t) && b.canStandard(u) ? { kind: 'throw' as const, at: t } : null;
+    if (aimed) return aimed;
+    return b.unitAt(t) ? null : walkPlan(b, u, t, o);
   }
-  if (o.mode === 'throw') return b.canThrow(u, t) && b.canStandard(u) ? { kind: 'throw', at: t } : null;
   const there = b.unitAt(t);
-  if (there && there.side !== u.side) return there.down ? null : attackPlan(b, u, there, o);
+  // A foe no weapon reaches: Magic Missile, when the hero has it ready, hits any foe in range and sight, next to the caster too.
+  if (there && there.side !== u.side) return there.down ? null : attackPlan(b, u, there, o) ?? castPlan(b, u, t, readyMissile(u));
   if (o.mode === 'withdraw') {
     const r = (o.withdraws ?? b.withdrawOptions(u, o.avoid)).get(key(t));
     return r && r.cost > 0 ? { kind: 'withdraw', to: t, path: r.path, provokers: r.provokers, feet: r.cost * 5 } : null;
   }
+  return walkPlan(b, u, t, o);
+}
+
+/** A spell aimed at square t, or null when it cannot be cast there now. */
+function castPlan(b: Battle, u: Unit, t: Pos, spell: SpellId | undefined): Plan | null {
+  const area = spell ? b.spellArea(u, spell, t) : null;
+  return spell && area && b.canStandard(u) ? { kind: 'cast', spell, at: t, area } : null;
+}
+
+const readyMissile = (u: Unit): SpellId | undefined => (u.spells?.some((s) => s.id === 'magicMissile' && s.uses > 0) ? 'magicMissile' : undefined);
+
+/** A tap on a square that is not a foe: open a door, smash a palisade, a 5-foot step, a move or a double move. */
+function walkPlan(b: Battle, u: Unit, t: Pos, o: TapOptions): Plan | null {
   const ter = b.map.terrain(t);
   if (ter.door === 'closed' && b.doorAt(u, t) && (b.budget.move || b.budget.standard) && !b.budget.fullRound) return { kind: 'door', at: t };
   if (!ter.passable && b.smashable(u, t) && b.canStandard(u)) return { kind: 'smash', at: t };
@@ -114,6 +132,8 @@ function bestApproach(b: Battle, u: Unit, foe: Unit, weapon: number, o: TapOptio
 /** Why a tap on this foe plans nothing: one sentence for the forecast panel. */
 export function noAttackReason(b: Battle, u: Unit, foe: Unit, o: TapOptions): string {
   if (!b.canStandard(u)) return 'No attack left this turn.';
+  if (o.mode === 'spell' && o.spell) return `${foe.short} is out of range or out of sight of ${SPELLS[o.spell].name}.`;
+  if (o.mode === 'throw') return `${foe.short} is out of range of the flask (50 ft.) or out of sight.`;
   const a = u.attacks[o.weapon];
   if (!u.attacks.some((x) => x.mode === 'melee')) return `${foe.short} is out of range of the ${a.name}.`;
   return b.canMove(u) || b.canStep(u)

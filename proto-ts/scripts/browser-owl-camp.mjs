@@ -170,7 +170,7 @@ for (const sz of [{ name: 'phone', w: 390, h: 844, mobile: true, path: 'lure' },
     await closeWindows();
   });
   if (sz.path === 'fight') {
-    await step('Power Attack: the Weapon button offers it and the forecast shows the trade', async () => {
+    await step('Power Attack: the action bar offers it and the forecast shows the trade', async () => {
       await ev('window.__eldoria.battle("gravewatch_ford")'); await page.waitForTimeout(1500);
       const idle = () => page.waitForFunction(() => window.__proto && window.__proto.isIdle(), null, { timeout: 15000 });
       await idle();
@@ -178,20 +178,19 @@ for (const sz of [{ name: 'phone', w: 390, h: 844, mobile: true, path: 'lure' },
       let w = await who();
       for (let i = 0; i < 12 && !w.pa; i++) {
         if (w.hero) {
-          if (!(await ev('window.__proto.sheetOpen()'))) { const m = await ev("window.__proto.buttonToClient('more')"); await page.mouse.click(m.x, m.y); await page.waitForTimeout(150); }
+          if (!(await ev('window.__proto.sheetOpen()'))) { const m = await ev("window.__proto.buttonToClient('view')"); await page.mouse.click(m.x, m.y); await page.waitForTimeout(150); }
           const at = await ev("window.__proto.buttonToClient('auto')"); await page.mouse.click(at.x, at.y);
         }
         await page.waitForTimeout(400); await idle(); w = await who();
       }
       if (!w.pa) throw new Error('no hero with Power Attack came up');
-      const label = () => ev('window.__proto.scene.buttons.weapon.label.text');
-      if (!(await ev('window.__proto.sheetOpen()'))) { const m = await ev("window.__proto.buttonToClient('more')"); await page.mouse.click(m.x, m.y); await page.waitForTimeout(150); }
-      for (let i = 0; i < 4 && !/Power/.test(await label()); i++) {
-        const at = await ev("window.__proto.buttonToClient('weapon')"); await page.mouse.click(at.x, at.y); await page.waitForTimeout(200);
+      const label = () => ev('window.__proto.scene.buttons.act.label.text');
+      for (let i = 0; i < 8 && !/Power/.test(await label()); i++) {
+        const at = await ev("window.__proto.buttonToClient('act')"); await page.mouse.click(at.x, at.y); await page.waitForTimeout(200);
       }
-      if (!/Power/.test(await label())) throw new Error('weapon button: ' + (await label()));
+      if (!/Power/.test(await label())) throw new Error('action bar: ' + (await label()));
       const trade = await ev(`(() => { const b = window.__proto.battle; const u = b.current(); const a = u.attacks.find((x) => b.powerAttackMax(u, x) > 0); const f = b.foesOf(u).filter((x) => !x.down)[0]; return { max: b.powerAttackMax(u, a), best: b.bestPower(u, f, a, false), foe: f.short, ac: f.ac }; })()`);
-      steps.push(`     ${w.name}: button "${(await label()).replace(/\s+/g, ' ')}", up to ${trade.max} points, best ${trade.best} against ${trade.foe} (AC ${trade.ac})`);
+      steps.push(`     ${w.name}: bar "${(await label()).replace(/\s+/g, ' ')}", up to ${trade.max} points, best ${trade.best} against ${trade.foe} (AC ${trade.ac})`);
       await shot('11-power-attack');
     });
   }

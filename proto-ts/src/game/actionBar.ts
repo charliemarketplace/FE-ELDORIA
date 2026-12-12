@@ -1,0 +1,80 @@
+/**
+ * The fight menu's action bar (D-257): what the hero uses on the next tap, in one line, and the list it cycles
+ * through. No Phaser here, so the tests can check it. BattleScene draws the bar and keeps the pick per hero.
+ *
+ * - Each weapon, then the same melee weapon with Power Attack when the hero has the feat.
+ * - Each spell with uses left (Magic Missile hits any foe in range and sight, the one next to the caster too).
+ * - Alchemist's fire, while the hero carries a flask.
+ */
+import { SPELLS, type Battle } from '../rules/battle';
+import type { Attack, SpellId, Unit } from '../rules/units';
+
+export type Act =
+  | { kind: 'weapon'; index: number; power: boolean }
+  | { kind: 'spell'; id: SpellId }
+  | { kind: 'flask' };
+
+/** Every action the hero can pick, in the order the bar cycles them. */
+export function heroActs(b: Battle, u: Unit): Act[] {
+  const out: Act[] = [];
+  u.attacks.forEach((a, index) => {
+    out.push({ kind: 'weapon', index, power: false });
+    if (b.powerAttackMax(u, a) > 0) out.push({ kind: 'weapon', index, power: true });
+  });
+  for (const s of u.spells ?? []) if (s.uses > 0) out.push({ kind: 'spell', id: s.id });
+  if ((u.alchemistsFire ?? 0) > 0) out.push({ kind: 'flask' });
+  return out;
+}
+
+export const sameAct = (a: Act, b: Act): boolean =>
+  a.kind === b.kind &&
+  (a.kind !== 'weapon' || (b.kind === 'weapon' && a.index === b.index && a.power === b.power)) &&
+  (a.kind !== 'spell' || (b.kind === 'spell' && a.id === b.id));
+
+/** The action after `cur` in the list (the first one when `cur` is not in it). `step` -1 goes back. */
+export function nextAct(acts: Act[], cur: Act, step = 1): Act | undefined {
+  if (!acts.length) return undefined;
+  const i = acts.findIndex((a) => sameAct(a, cur));
+  if (i < 0) return acts[0];
+  return acts[(i + step + acts.length) % acts.length];
+}
+
+const sgn = (n: number): string => (n >= 0 ? `+${n}` : `${n}`);
+
+/** Damage of one hit as dice text: "1d8+2". */
+export function damageText(a: Attack): string {
+  const m = a.dice.mod + a.dmgMod;
+  return `${a.dice.count}d${a.dice.sides}${m ? sgn(m) : ''}`;
+}
+
+/** How far a weapon reaches, as the bar shows it. */
+export function reachText(a: Attack): string {
+  if (a.mode === 'melee') return 'next to you';
+  return `${a.rangeIncrement ?? 0} ft.`;
+}
+
+/** What the bar shows for one action: an icon, the name, how far it reaches and what it does. */
+export function actParts(u: Unit, act: Act): { icon: string; name: string; reach: string; effect: string } {
+  if (act.kind === 'weapon') {
+    const a = u.attacks[act.index];
+    return {
+      icon: a.mode === 'melee' ? '⚔' : '➶',
+      name: `${a.name}${act.power ? ': Power' : ''}`,
+      reach: reachText(a),
+      effect: `${sgn(a.bonus)} to hit, ${damageText(a)}`,
+    };
+  }
+  if (act.kind === 'spell') {
+    const s = SPELLS[act.id];
+    const uses = u.spells?.find((x) => x.id === act.id)?.uses ?? 0;
+    const effect = act.id === 'magicMissile' ? '2 × 1d4+1, never misses' : act.id === 'grease' ? `${s.area}, foes may fall` : `${s.area}, foes stick`;
+    return { icon: '✦', name: `${s.name} ×${uses}`, reach: `${s.rangeFt} ft.`, effect };
+  }
+  return { icon: '♨', name: `Fire flask ×${u.alchemistsFire ?? 0}`, reach: '50 ft.', effect: '1d6 fire, splash 1' };
+}
+
+/** One line for the bar button: "⚔ Longsword · next to you · +7 to hit, 1d8+2 ▸". */
+export function actLabel(u: Unit, act: Act, compact = false): string {
+  const p = actParts(u, act);
+  return compact ? `${p.icon} ${p.name} · ${p.reach} ▸` : `${p.icon} ${p.name} · ${p.reach} · ${p.effect} ▸`;
+}

@@ -402,6 +402,7 @@ export function normalizeSettings(raw: unknown): Settings {
   const bool = (v: unknown): boolean => typeof v === 'boolean';
   const oneOf = (...vals: unknown[]) => (v: unknown): boolean => vals.includes(v);
   pick('uiMode', oneOf('simple', 'informative'));
+  pick('fightView', oneOf('simple', 'expanded'));
   pick('screen', oneOf('dual', 'single'));
   pick('controls', oneOf('auto', 'split', 'over'));
   pick('confirmMoves', bool);

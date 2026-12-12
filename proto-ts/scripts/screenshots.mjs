@@ -61,9 +61,8 @@ for (const v of views) {
     await tap(await button('confirm'));
     await idle();
   }
-  if (plan.weapon) await tap(await button('more'));
-  for (let w = 0; w < plan.weapon; w++) await tap(await button('weapon'));
-  if (plan.weapon) await tap(await button('more'));
+  // The action bar cycles weapons (and Power Attack after a melee weapon that has it) until the plan's weapon shows.
+  for (let i = 0; i < 8 && plan.weapon !== (await page.evaluate(() => { const s = window.__proto.scene; return s.weapon.get(s.battle.current().id) ?? 0; })); i++) await tap(await button('act'));
   const foe = await page.evaluate((id) => window.__proto.battle.unit(id).pos, plan.foe);
   await tap(await tileAt(foe));
   await page.waitForTimeout(200);

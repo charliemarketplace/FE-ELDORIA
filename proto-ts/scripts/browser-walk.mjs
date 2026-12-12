@@ -327,7 +327,7 @@ async function run(sz) {
       else {
         const token = () => ev(() => { const b = window.__proto.battle; return `${b.round}:${b.current().id}:${b.log.length}`; });
         const before = await token();
-        if (!(await ev(() => window.__proto.sheetOpen()))) await hudButton('more');
+        if (!(await ev(() => window.__proto.sheetOpen()))) await hudButton('view');
         await hudButton('auto'); counts.auto++;
         const moved = await page.waitForFunction((b) => { const e = window.__eldoria, x = window.__proto?.battle; return e.mode !== 'battle' || !x || `${x.round}:${x.current().id}:${x.log.length}` !== b; }, before, { timeout: 3000 }).then(() => true, () => false);
         if (!moved) counts.missed = (counts.missed ?? 0) + 1;
