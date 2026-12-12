@@ -1,7 +1,7 @@
 import { Bonus, bonus, stack, total } from './bonus';
 import { DiceExpr, rollDice } from './dice';
 import {
-  adjacent, distanceFeet, fromKey, GridMap, hasCover, key, lineOfSight, neighbors, orthogonal, Pos, Reach, reachable, samePos, spreadSquares,
+  adjacent, distanceFeet, fromKey, GridMap, hasCover, key, lineOfSight, neighbors, orthogonal, Pos, Reach, reachable, samePos, spreadSquares, walkPath,
 } from './grid';
 import { Rng } from './rng';
 import { aooLimit, Attack, hasMelee, makeUnit, Side, SpellId, SpellKnown, Unit, UnitDef } from './units';
@@ -10,7 +10,8 @@ import { aooLimit, Attack, hasMelee, makeUnit, Side, SpellId, SpellKnown, Unit, 
 
 /** Every change to a battle is one of these. The list of commands plus the seed is the whole game. */
 export type Command =
-  | { t: 'move'; to: Pos; avoid?: boolean }
+  /** path: a route the player picked (D-261); without it the game picks the route. */
+  | { t: 'move'; to: Pos; avoid?: boolean; path?: Pos[] }
   | { t: 'step'; to: Pos }
   | { t: 'withdraw'; to: Pos; avoid?: boolean }
   | { t: 'attack'; target: string; weapon: number; full: boolean; power?: number }
@@ -349,6 +350,15 @@ export class Battle {
   }
 
   /**
+   * One move action along a route the player picked (D-261): it must start where the hero stands and fit one move.
+   * Null when the route is not a legal move. The rules are the same as for the game's own routes.
+   */
+  pathReach(u: Unit, path: Pos[]): Reach | null {
+    if (!this.canMove(u) || !path.length || !samePos(path[0], u.pos)) return null;
+    return walkPath(this.map, path, this.speedSquares(u), this.moveRules(u));
+  }
+
+  /**
    * Squares that two move actions reach this turn (SRD double move), beyond the first move's range.
    * Each entry gives the square where the first move ends. The planner provokes as few attacks
    * of opportunity as it can over both moves when avoid is on, else the shortest route.
@@ -535,7 +545,9 @@ export class Battle {
     if (c.t !== 'end' && !this.able(u)) throw new Error(`${u.short} cannot act now`);
     switch (c.t) {
       case 'move': {
-        const r = this.moveOptions(u, c.avoid).get(key(c.to));
+        const picked = c.path ? this.pathReach(u, c.path) : null;
+        if (c.path && (!picked || !samePos(picked.path[picked.path.length - 1], c.to))) throw new Error(`${u.short} cannot take that route to ${key(c.to)}`);
+        const r = picked ?? this.moveOptions(u, c.avoid).get(key(c.to));
         if (!r || r.cost === 0) throw new Error(`${u.short} cannot reach ${key(c.to)}`);
         if (this.budget.move) this.budget.move = false;
         else this.budget.standard = false; // SRD double move: the standard action used as a move action
