@@ -41,7 +41,7 @@ body.reduced-motion #ui > .b-banner { clip-path: none; }
 .b-menu {
   position: fixed; z-index: 16; min-width: 150px; pointer-events: auto; max-width: min(290px, calc(100vw - 12px));
   background: #1c2342; color: #fffdf6; border: 2px solid #f4d35e; border-radius: 10px;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, .45); padding: 6px; font-size: var(--fs-md, 15px);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .45); padding: 6px; font-family: var(--font, system-ui, sans-serif); font-size: 15px;
   animation: b-menu-in .12s ease-out both;
 }
 .b-details { max-width: min(320px, calc(100vw - 12px)); max-height: calc(100vh - 12px); overflow-y: auto; }
