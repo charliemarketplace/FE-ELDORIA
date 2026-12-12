@@ -9,7 +9,7 @@ export const CONTROL_ENTRIES: CodexEntry[] = [
     title: 'Tap to preview',
     summary: 'The first tap shows what will happen. Nothing moves until you tap again or press Confirm.',
     body: [
-      'Tap a blue square to preview a move. The path appears, with orange flags on squares that provoke and on the foes that get an attack of opportunity.',
+      'Tap a blue square with a white dot to preview a move. The path appears, with orange flags on squares that provoke and on the foes that get an attack of opportunity.',
       'Tap a foe to see the forecast for the action on the bar: the chance to hit and the damage (Expanded view adds every bonus that counts). If the foe is out of reach, the preview walks your hero up to it first, then attacks.',
       'Tap a square one step away for a 5-foot step (cyan edge). It never provokes.',
       'Pick the route yourself: drag from your hero across the squares you want to walk, then lift your finger; or step the yellow cursor square by square. A gold line shows the route, and the preview takes it when it fits one move. A tap elsewhere keeps the route the game picks.',
@@ -33,9 +33,9 @@ export const CONTROL_ENTRIES: CodexEntry[] = [
   control({
     id: 'control.map-colors',
     title: 'Map colors',
-    summary: 'Blue: move. Light blue: double move. Red edge: threatened. Orange flag: provokes.',
+    summary: 'Blue with a white dot: move. Light blue with a ring: double move. Red edge: threatened. Orange flag: provokes.',
     body: [
-      'Blue squares are in reach with one move action. Light blue squares need a double move, which uses your attack.',
+      'Blue squares with a white dot are in reach with one move action. Light blue squares with a pale ring need a double move, which uses your attack.',
       'A red edge marks a square a foe threatens, inside your reach (where your hero could go). Orange flags on a preview mark the squares where the move provokes an attack of opportunity.',
       'Red tokens are foes. Tap one to see the forecast.',
       'Tap a foe you cannot reach, and pink squares show where it can strike on its next turn: one move, then a melee attack. Tap it again to hide them.',

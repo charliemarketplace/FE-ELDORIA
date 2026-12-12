@@ -536,10 +536,13 @@ export class BattleScene extends Phaser.Scene {
       // Reach as areas with one outline each (a single move, then the double move around it), not a box per square.
       const single = [...this.moves].filter(([, r]) => r.cost > 0).map(([k]) => k);
       const double = [...this.doubles.keys()];
-      for (const k of double) this.markReach(g, k, 0x7fb2ff, 0.2);
-      for (const k of single) this.markReach(g, k, 0x3d8bfd, 0.36);
+      for (const k of double) this.markReach(g, k, 0x7fb2ff, 0.26);
+      for (const k of single) this.markReach(g, k, 0x3d8bfd, 0.46);
       this.strokeArea(g, [...double, ...single, key(u.pos)], 0xdbeafe, 0.9);
       this.strokeArea(g, [...single, key(u.pos)], 0xffffff, 0.95);
+      // A mark in each square the hero can walk to (D-263): a dot for one move, a ring for a double move, so the walk
+      // squares read at a glance next to the red attack squares.
+      this.walkMarks(g, single, double);
       // A 5-foot step never provokes: those squares get a cyan edge (the step keeps the full attack too).
       for (const p of this.steps) g.lineStyle(2, 0x67e8f9, 0.95).strokeRect(p.x * TILE + 5, p.y * TILE + 5, TILE - 10, TILE - 10);
     } else if (this.mode === 'withdraw') {
@@ -552,9 +555,10 @@ export class BattleScene extends Phaser.Scene {
       for (const p of b.map.squares()) {
         if (distanceFeet(u.pos, p) <= range && lineOfSight(b.map, u.pos, p, (q) => b.map.blocksSight(q))) this.square(g, p, 0xf4d35e, 0.12);
       }
-      // Where the hero can walk first: the move reach as an outline only, so the range stays readable.
+      // Where the hero can walk first: an outline and the walk dots, so the range stays readable.
       const single = [...this.moves].filter(([, r]) => r.cost > 0).map(([k]) => k);
       if (single.length) this.strokeArea(g, [...single, key(u.pos)], 0xffffff, 0.7);
+      this.walkMarks(g, single, []);
       // Foes the spell or flask can hit from here: filled red, the foe next to the caster too.
       if (b.canStandard(u)) {
         for (const f of b.foesOf(u)) {
@@ -632,6 +636,27 @@ export class BattleScene extends Phaser.Scene {
   }
 
   /** A square in reach. Provoking routes get their flags only on the previewed path (drawOverlay). */
+  /** Walk marks (D-263): a white dot in each square one move reaches, a pale ring in each square a double move reaches. */
+  private walkMarks(g: Phaser.GameObjects.Graphics, single: string[], double: string[]): void {
+    const b = this.battle;
+    const r = Math.max(4, Math.round(TILE * 0.11));
+    const at = (k: string): [number, number] | null => {
+      const [x, y] = k.split(',').map(Number);
+      return b.unitAt({ x, y }) ? null : [x * TILE + TILE / 2, y * TILE + TILE / 2];
+    };
+    const one = new Set(single);
+    for (const k of double) {
+      const c = one.has(k) ? null : at(k);
+      if (c) g.lineStyle(2, 0xdbeafe, 0.9).strokeCircle(c[0], c[1], r);
+    }
+    for (const k of single) {
+      const c = at(k);
+      if (!c) continue;
+      g.fillStyle(0x0b1a3a, 0.55).fillCircle(c[0], c[1] + 1, r + 1);
+      g.fillStyle(0xffffff, 0.95).fillCircle(c[0], c[1], r);
+    }
+  }
+
   private markReach(g: Phaser.GameObjects.Graphics, k: string, color: number, alpha: number): void {
     const [x, y] = k.split(',').map(Number);
     g.fillStyle(color, alpha).fillRect(x * TILE, y * TILE, TILE, TILE);
@@ -1393,7 +1418,7 @@ export class BattleScene extends Phaser.Scene {
       title = 'Break free of the web';
       lines.push(`Full round. Strength check d20 ${sgn(u.strMod)} vs DC 20.`);
     } else if (this.mode === 'move') {
-      title = b.canMove(u) || b.canStep(u) ? `${V} a square to move, or a foe to attack` : `${V} a red foe to attack, or end the turn`;
+      title = b.canMove(u) || b.canStep(u) ? `${V} a white dot to move, or a red foe to attack` : `${V} a red foe to attack, or end the turn`;
       // The map key shows in round 1 only; after that the board speaks for itself and the panel stays quiet (D-256).
       // The Encyclopedia's map colours entry keeps the full key.
       if (b.round <= 1) {
@@ -1401,7 +1426,8 @@ export class BattleScene extends Phaser.Scene {
         if (b.canMove(u)) lines.push('Drag from your hero to draw its route; the yellow cursor draws one too.');
         if (b.canStep(u)) lines.push('Cyan edge: a 5-foot step. It never provokes.');
         if (b.canMove(u) || b.canStep(u)) lines.push('A foe out of reach: you walk up to it, then attack.');
-        if (this.doubles.size) lines.push('Light blue: double move (no attack after it).');
+        if (b.canMove(u)) lines.push('White dot: you can walk there and still act.');
+        if (this.doubles.size) lines.push('Pale ring: double move (no attack after it).');
         lines.push('Orange flag: leaving that square provokes.');
         lines.push(`${V} a door or palisade next to you to open or smash it.`);
         if (V === 'Click') lines.push('Keys: arrows move the cursor, Enter picks, Esc cancels or undoes.');
