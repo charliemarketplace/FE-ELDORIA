@@ -88,7 +88,7 @@ export interface ViewIn {
   maxZoom?: number;
   tile?: number;
   /**
-   * Keep the leader in the middle of the band on every square, also next to a map edge (D-265): the bounds grow
+   * Keep the leader in the middle of the band on every square, also next to a map edge (D-269): the bounds grow
    * past the edges and the dimmed border fills the rest. On for the touch layouts; off on a desktop, where the
    * whole map often fits.
    */

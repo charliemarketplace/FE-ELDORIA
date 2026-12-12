@@ -166,7 +166,7 @@ describe('name labels', () => {
   });
 });
 
-describe('field camera keeps the leader centred on a phone (D-265)', () => {
+describe('field camera keeps the leader centred on a phone (D-269)', () => {
   it('on a corner square the camera can still put the leader in the middle of the band', () => {
     const m = world.maps.eldoria_market;
     const c = controlsLayout(PHONE.w, PHONE.h, true);
