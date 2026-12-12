@@ -69,7 +69,10 @@ export interface Party {
 }
 
 export interface Settings {
+  /** Character sheets: the main numbers only, or every part of each number. */
   uiMode: 'simple' | 'informative';
+  /** Fight menu (D-257): Simple shows the action and its headline numbers; Expanded adds the rare choices and every modifier. */
+  fightView: 'simple' | 'expanded';
   /** Kept for old saves; it never changed the screen. The pad layout is `controls`. */
   screen: 'dual' | 'single';
   /** Field pad layout: auto (split screen on a phone held upright), split screen (DS style), or over the map. */
@@ -100,6 +103,7 @@ export function animMs(ms: number, speed: BattleSpeed): number {
 
 export const DEFAULT_SETTINGS: Settings = {
   uiMode: 'informative',
+  fightView: 'simple',
   screen: 'dual',
   controls: 'auto',
   confirmMoves: true,

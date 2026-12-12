@@ -133,10 +133,16 @@ export function openSettings(host: Host, session: Session | null, opts: Settings
         { value: 'normal', label: 'Normal' },
         { value: 'hard', label: 'Hard' },
       ], DIFFICULTY_TEXT[cur.difficulty]),
-      segmented('uiMode', 'Battle info', [
+      segmented('fightView', 'Fight menu', [
+        { value: 'simple', label: 'Simple' },
+        { value: 'expanded', label: 'Expanded' },
+      ], cur.fightView === 'simple'
+        ? 'The action bar and the hit chance and damage. The button under the map switches in a fight too.'
+        : 'Adds Full attack, Withdraw, Avoid AoO, Stand up and Auto turn, and every bonus behind a hit chance.'),
+      segmented('uiMode', 'Character sheets', [
         { value: 'simple', label: 'Simple' },
         { value: 'informative', label: 'Informative' },
-      ], cur.uiMode === 'simple' ? 'Shows hit chances and the main numbers only.' : 'Shows every bonus and roll that goes into a hit chance.'),
+      ], cur.uiMode === 'simple' ? 'Shows the main numbers only.' : 'Shows every part of each number.'),
       segmented('controls', 'Screen layout', [
         { value: 'auto', label: 'Auto' },
         { value: 'split', label: 'Split (DS)' },

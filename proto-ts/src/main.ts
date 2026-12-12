@@ -590,6 +590,19 @@ function boot(): void {
       event: (name) => tut(name as TutorialEvent),
       end: (outcome, b) => endBattle(battleId, outcome, b),
       speed: () => s.state.settings.battleSpeed,
+      view: {
+        get: () => s.state.settings.fightView === 'expanded',
+        set: (on) => {
+          s.update((st) => {
+            st.settings.fightView = on ? 'expanded' : 'simple';
+          });
+          try {
+            storeSettings(store, s.state.settings);
+          } catch {
+            // The choice still lasts for this game.
+          }
+        },
+      },
     };
     const sideName = s.state.party.mode === 'haterades' ? 'The Haterades' : 'Your party';
     ui.classList.add('in-battle');
