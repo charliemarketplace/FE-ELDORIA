@@ -1679,9 +1679,7 @@ export class BattleScene extends Phaser.Scene {
         if (pl.approach.provokers.length) warn.push(`The walk provokes attacks of opportunity: ${names(pl.approach.provokers)}`);
       }
       if (this.powerOn.has(u.id) && b.powerAttackMax(u, a) > 0) {
-        lines.push(power > 0
-          ? `Power Attack ${power}: -${power} to hit, +${power * (a.twoHanded ? 2 : 1)} damage (the best trade against this foe)`
-          : 'Power Attack: no trade helps against this foe, so none is taken');
+        lines.push(`Power Attack ${power}: -${power} to hit, +${power * (a.twoHanded ? 2 : 1)} damage. L turns it off.`);
       }
       lines.push(`d20 ${f.mods.map((m, i) => (i === 0 ? sgn(m.value) : `${sgn(m.value)} ${m.label.toLowerCase()}`)).join(' ')} vs AC ${f.ac}`);
       const acx = f.acMods.slice(1).map((m) => `${sgn(m.value)} ${m.label.toLowerCase()}`);
@@ -2022,9 +2020,12 @@ export class BattleScene extends Phaser.Scene {
     return ready[(this.spellPick.get(u.id) ?? 0) % ready.length].id;
   }
 
-  /** Power Attack points for a planned attack: the best trade when the hero chose Power Attack, else 0. */
-  private plannedPower(u: Unit, t: Unit, a: Attack, full: boolean): number {
-    return this.powerOn.has(u.id) ? this.battle.bestPower(u, t, a, full) : 0;
+  /**
+   * Power Attack points for a planned attack (D-274): the full amount the feat allows when the hero picked Power Attack,
+   * else 0. It used to take only the best trade against the foe, often none, so the pick seemed to do nothing.
+   */
+  private plannedPower(u: Unit, _t: Unit, a: Attack, _full: boolean): number {
+    return this.powerOn.has(u.id) ? this.battle.powerAttackMax(u, a) : 0;
   }
 
   /** Optional: plan routes that dodge attacks of opportunity where a route exists. Off: the shortest route, with a warning. */
