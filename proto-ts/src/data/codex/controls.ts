@@ -14,7 +14,7 @@ export const CONTROL_ENTRIES: CodexEntry[] = [
       'Tap a square one step away for a 5-foot step (cyan edge). It never provokes.',
       'A move takes the shortest route. When that route provokes, the preview offers Go round (the button left of Undo, or Start on the pad): the same square by a route that provokes fewer foes. Confirm to keep the shortest route and take the risk. To pick the route yourself, drag from your hero across the squares you want to walk, then lift your finger. A gold line shows the route, and the preview takes it when it fits one move.',
       'Like it? Tap the same square again, or press Confirm. Changed your mind? Tap somewhere else.',
-      'With a keyboard: the arrow keys (or WASD) move the yellow cursor, Enter or Space acts on its square like a tap, Esc cancels or undoes (drops the preview or the route, leaves Withdraw, else undoes your last action this turn), and Tab picks the next action on the bar.',
+      'With a keyboard: the arrow keys (or WASD) move the yellow cursor, Enter or Space acts on its square like a tap, Esc cancels or undoes (drops the preview or the route, leaves Withdraw, else undoes your last action this turn), Tab or Q picks the next action on the bar, and E puts the cursor on the next foe in reach.',
     ],
     keywords: ['preview', 'tap again', 'Confirm', 'keyboard', 'cursor', 'arrow keys', 'pick the route', 'Go round'],
     see: ['control.confirm-setting', 'rule.aoo', 'control.map-colors'],
@@ -144,16 +144,16 @@ export const CONTROL_ENTRIES: CodexEntry[] = [
   control({
     id: 'control.pad',
     title: 'Game pad and keys',
-    summary: 'D-pad walks, A talks and goes on, B goes back, Start opens the menu.',
+    summary: 'D-pad walks, A talks and goes on, B goes back, Start opens the menu. In a fight, L turns the action and R picks a target.',
     body: [
       'D-pad (or the arrow keys and WASD): walk. In a talk or a menu it moves the cursor between answers and buttons; the button under the cursor has a gold ring.',
-      'In battle on a phone the cross and A and B sit over the map corners: the cross moves the yellow cursor, A acts on its square (on your own hero it picks the next action), B cancels the preview or undoes your last action this turn, Start switches Simple and Expanded. Taps on the map and the buttons work as before.',
+      'In battle on a phone the pad leads: L turns the action (weapon, spell, flask), R puts the yellow cursor on the next foe in reach, nearest first, and the cross moves the cursor one square. A on the cursor shows the preview; A again confirms it. B cancels the preview or undoes your last action this turn. Start switches Simple and Expanded, or offers Go round on a risky move. Taps on the map and the buttons work as before. On a keyboard, Q is L and E is R.',
       'A (or Enter, Space, E): talk to the person in front of you, open a chest or door, go on to the next line, or pick the answer under the cursor.',
       'B (or Escape): close a talk or a window. On the field, hold B (or Shift) to walk faster.',
       'Start (or Escape, M): open the menu.',
       'Settings, Screen layout: Auto puts the pad under the map on a phone held upright, over the map on a phone on its side, and shows only a Menu button on a computer. Split (DS) keeps the map and the pad apart: the pad below the map, or beside it on a phone on its side. Over map lets the map fill the screen with the pad over it.',
     ],
-    keywords: ['game pad', 'd-pad', 'A button', 'B button', 'Start', 'keys', 'keyboard', 'run', 'screen layout', 'split', 'DS'],
+    keywords: ['game pad', 'd-pad', 'A button', 'B button', 'L button', 'R button', 'Start', 'keys', 'keyboard', 'run', 'screen layout', 'split', 'DS'],
     see: ['control.menu'],
   }),
   control({

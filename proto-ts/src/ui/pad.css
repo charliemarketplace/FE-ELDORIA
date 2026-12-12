@@ -29,6 +29,10 @@
 .pad-a { width: 84px; height: 84px; right: 0; top: 6px; font-size: 1.6em; background: radial-gradient(circle at 35% 30%, #ee7a93, #c9395a 70%); }
 .pad-b { width: 76px; height: 76px; left: 4px; bottom: 4px; font-size: 1.45em; background: radial-gradient(circle at 35% 30%, #9d8ff0, #6150c4 70%); }
 .pad-a.on, .pad-b.on { transform: scale(.92); filter: brightness(1.12); }
+/* L and R shoulder buttons: only a field that has them shows them (a fight, D-270). */
+.pad-l, .pad-r { display: none; width: 72px; height: 38px; border-radius: 14px 14px 8px 8px; border: 0; color: #fff; font-weight: 800; font-size: 1.15em;
+  background: linear-gradient(180deg, #8a93b4, #555e82); box-shadow: 0 3px 0 #3a4160, 0 4px 10px rgba(28, 35, 66, .3); touch-action: none; cursor: pointer; }
+.pad-l.on, .pad-r.on { transform: translateY(2px); box-shadow: 0 1px 0 #3a4160; filter: brightness(1.12); }
 
 /* ---------- Start ---------- */
 .pad-start-wrap { display: flex; flex-direction: column; align-items: center; gap: 3px; }
@@ -114,4 +118,10 @@ body.hc .pad-cur { outline-color: #ff0; }
 #ui[data-mode="battle"] .gba-pad .pad-ab { transform: scale(.78); transform-origin: right bottom; opacity: .92; }
 #ui[data-mode="battle"][data-bmap="short"] .gba-pad .pad-cross { --arm: 34px; }
 #ui[data-mode="battle"][data-bmap="short"] .gba-pad .pad-ab { transform: scale(.56); }
+/* L over the cross, R over A and B (D-270). */
+#ui[data-mode="battle"] .gba-pad.has-lr:not(.desk) .pad-l, #ui[data-mode="battle"] .gba-pad.has-lr:not(.desk) .pad-r { display: block; position: absolute; pointer-events: auto; opacity: .94; }
+#ui[data-mode="battle"] .gba-pad .pad-l { left: 0; bottom: calc(100% + 8px); }
+#ui[data-mode="battle"] .gba-pad .pad-r { right: 4px; bottom: calc(156px * .78 + 8px); }
+#ui[data-mode="battle"][data-bmap="short"] .gba-pad .pad-l, #ui[data-mode="battle"][data-bmap="short"] .gba-pad .pad-r { width: 58px; height: 30px; font-size: 1em; }
+#ui[data-mode="battle"][data-bmap="short"] .gba-pad .pad-r { bottom: calc(156px * .56 + 6px); }
 #ui[data-mode="battle"]:has(> .scrim) .gba-pad, #ui[data-mode="battle"]:has(> .dlg) .gba-pad { display: none; }

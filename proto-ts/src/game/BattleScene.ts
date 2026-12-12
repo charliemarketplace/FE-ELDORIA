@@ -11,7 +11,7 @@ import { cursorKey, cursorStep, facingFor, outline, pointVerb, roundBanner, rush
 import { pushPadField } from '../ui/gbaPad';
 import { unitFigure } from '../rpg/castSprites';
 import { ACTION, clampScroll as clampAxis, COMMANDS, damagePopup, deskHud, flagSquares, frameUnits, MORE, phoneHud, type PhoneHud } from './battleUx';
-import { actLabel, backStep, heroActs, nextAct, type Act } from './actionBar';
+import { actLabel, backStep, heroActs, nextAct, nextTarget, type Act } from './actionBar';
 import { goRoundPlan, noAttackReason, noStepReason, planCommands, plansFullAttack, planTap, type Plan, type TapMode } from './tapPlan';
 import { Layout, TILE } from './layout';
 import { extendTrail } from './route';
@@ -277,6 +277,9 @@ export class BattleScene extends Phaser.Scene {
       a: () => this.cursorCmd('act'),
       b: (down) => { if (down) this.cursorCmd('cancel'); },
       start: () => { if (this.hero() && !this.busy) this.pressView(); },
+      // L and R (D-270): L turns the action bar (weapon, spell, flask), R moves the cursor to the next foe in reach.
+      l: () => { if (this.hero() && !this.busy) this.cycleAct(1); },
+      r: () => this.pickTarget(1),
     });
     this.onGone(() => {
       givePadBack();
@@ -720,10 +723,18 @@ export class BattleScene extends Phaser.Scene {
 
   /** Keyboard play in battle: arrows or WASD move the cursor, Enter acts on its square, Esc cancels or undoes (D-254, D-262). */
   private onKey(e: KeyboardEvent): void {
-    // Tab picks the next action on the bar, Shift+Tab the one before (D-257).
-    if (e.key === 'Tab' && this.hero() && !this.busy && !document.querySelector('#ui > .scrim, #ui > .dlg')) {
+    // Tab picks the next action on the bar, Shift+Tab the one before (D-257). Q and E are the pad's L and R (D-270).
+    const free = this.hero() && !this.busy && !document.querySelector('#ui > .scrim, #ui > .dlg') && !(e.altKey || e.ctrlKey || e.metaKey);
+    if (free && (e.key === 'Tab' || e.key === 'q' || e.key === 'Q')) {
+      if (document.activeElement?.matches('input, textarea, select')) return;
       e.preventDefault();
       this.cycleAct(e.shiftKey ? -1 : 1);
+      return;
+    }
+    if (free && (e.key === 'e' || e.key === 'E')) {
+      if (document.activeElement?.matches('input, textarea, select')) return;
+      e.preventDefault();
+      this.pickTarget(e.shiftKey ? -1 : 1);
       return;
     }
     const k = cursorKey(e.key);
@@ -775,6 +786,32 @@ export class BattleScene extends Phaser.Scene {
     const next = extendTrail(from, t);
     this.trail = next.length - 1 > this.battle.speedSquares(u) * 2 ? extendTrail([u.pos], t) : next;
     this.drawOverlay();
+  }
+
+  /**
+   * R (or E): put the cursor on the next foe the current action can reach, nearest first; with none in reach, the next
+   * live foe. The cursor only points: A then previews, A again confirms, B goes back (D-270).
+   */
+  private pickTarget(step: number): void {
+    const u = this.hero();
+    if (!u || this.busy) return;
+    const foes = this.battle.foesOf(u).filter((f) => !f.down);
+    const reach = foes.filter((f) => {
+      const k = this.planFor(u, f.pos)?.kind;
+      return k === 'attack' || k === 'cast' || k === 'throw';
+    });
+    const t = nextTarget(u.pos, (reach.length ? reach : foes).map((f) => f.pos), this.cursorAt, step);
+    if (!t) return;
+    if (this.plan) {
+      this.plan = null;
+      this.trail = null;
+      this.drawOverlay();
+    }
+    this.setCursor(t);
+    this.hoverTile(t);
+    this.keepInView(t);
+    this.emit('battle:target');
+    this.refreshHud();
   }
 
   /** The pad's cross is held: step once, then again while held (the field's walk pace). */
@@ -1490,7 +1527,7 @@ export class BattleScene extends Phaser.Scene {
     if (this.note) {
       warn.unshift(this.note);
     }
-    if (pl) lines.splice(Math.min(1, lines.length), 0, `${V} again or press Confirm.`);
+    if (pl) lines.splice(Math.min(1, lines.length), 0, V === 'Tap' ? 'A or tap again to confirm. B goes back.' : `${V} again or press Confirm.`);
     this.ui.fcTitle.setText(title);
     // Warnings come first, right under the title, so they always show before Confirm. Detail lines
     // follow and are cut from the end when they would run under the buttons.

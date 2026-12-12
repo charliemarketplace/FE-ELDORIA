@@ -88,3 +88,16 @@ export function backStep(s: { preview: boolean; route: boolean; withdraw: boolea
   if (s.danger) return 'hideDanger';
   return s.canUndo ? 'undo' : 'none';
 }
+
+/**
+ * R on the pad (D-270): the square the cursor goes to next among the targets, nearest the hero first (ties top to
+ * bottom, then left to right). From a square that is not a target, the nearest one. step -1 goes the other way.
+ */
+export function nextTarget(hero: { x: number; y: number }, targets: { x: number; y: number }[], at: { x: number; y: number } | null, step = 1): { x: number; y: number } | null {
+  if (!targets.length) return null;
+  const d = (p: { x: number; y: number }): number => Math.max(Math.abs(p.x - hero.x), Math.abs(p.y - hero.y));
+  const order = [...targets].sort((a, b) => d(a) - d(b) || a.y - b.y || a.x - b.x);
+  const i = at ? order.findIndex((p) => p.x === at.x && p.y === at.y) : -1;
+  if (i < 0) return order[step < 0 ? order.length - 1 : 0];
+  return order[(i + step + order.length) % order.length];
+}
