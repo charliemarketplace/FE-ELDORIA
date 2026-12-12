@@ -1,5 +1,10 @@
 # Eldoria capability skills — index
 
+> **Classic game only.** This document is about the older Python (Lex Talionis) version of Eldoria,
+> which the live site still serves at `/classic/`. The main game is the TypeScript game in
+> [`proto-ts/`](../../proto-ts/). For the current setup, see the [README](../../README.md) and
+> [CONTRIBUTING.md](../../CONTRIBUTING.md).
+
 One skill per authorable capability. Each answers: what the feature is, how to
 add one, which files it touches, a working example already in this repo, and a
 test that proves it works.

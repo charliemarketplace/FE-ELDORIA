@@ -1,5 +1,10 @@
 # LT content authoring guide — for programmatic / AI editing
 
+> **Classic game only.** This document is about the older Python (Lex Talionis) version of Eldoria,
+> which the live site still serves at `/classic/`. The main game is the TypeScript game in
+> [`proto-ts/`](proto-ts/). For the current setup, see the [README](README.md) and
+> [CONTRIBUTING.md](CONTRIBUTING.md).
+
 **Audience: an LLM (or human) starting with zero context.** This document is
 self-contained: it explains what this repo is, where every kind of game data
 lives, how the pieces reference each other, how to verify your changes, and

@@ -1,18 +1,25 @@
-# FE-ELDORIA: TypeScript + Phaser prototype
+# FE-ELDORIA: the TypeScript game
 
-One map (Gravewatch Ford), seven level-3 Haterades from the Eldoria D&D campaign, and two D&D 3.5e d20 fights: ghouls and giant fire beetles at the ford, then the mummy in the graveyard. It runs in a desktop or phone browser with mouse or touch.
+This folder is the game that the live site serves at `/`. It is a tactics RPG with D&D 3.5e d20 fights,
+built with TypeScript, Phaser 3 and Vite. It started as a one-map prototype (Gravewatch Ford, seven
+level-3 Haterades, two fights) and now has a story layer: a party creator, a field map, townsfolk,
+quests, cutscenes, shops, camp talks, a journal, an encyclopedia and saves.
 
-This folder is separate from the Python game. Nothing here changes the live build.
+For setup, the pull request checks and the code conventions, see the [README](../README.md) and
+[CONTRIBUTING.md](../CONTRIBUTING.md) at the top of the repo.
 
 ## Run it
 
 ```
 cd proto-ts
-npm install
-npm run dev        # http://localhost:5173, add ?seed=123 for another fight, ?fight=mummy for the second fight
-npm test           # rules tests, under 1 second
-npm run build      # static site in dist/
+npm ci
+npm run dev        # http://localhost:5173
+npm test           # unit tests
+npm run build      # type check, then a static site in dist/
 ```
+
+Add `?seed=123` for a fixed run seed. `?mode=battle` opens the plain prototype battle;
+add `&fight=mummy` for the second fight.
 
 ## New game
 
@@ -65,18 +72,19 @@ Stats: `src/data/haterades-l3.json` comes from `roll20/npcs/build.py` in dnd-eld
 
 ## Tests
 
-- `tests/map.test.ts`: every square has a known terrain, every unit starts on its own passable square, the bridge is the only crossing.
+Unit tests are in `tests/*.test.ts`, one file for each area (rules, map, layout, save, story, shop and so on).
+Some that guard the rules core:
+
 - `tests/rules.test.ts`: dice, movement costs, line of sight, crits, sneak attack, concealment, paralysis, range.
-- `tests/layout.test.ts`: desktop, portrait and landscape layouts; squares at least 44 px on a phone at the start of a turn.
 - `tests/house-rules.test.ts`: one test for each house rule in `src/rules/houseRules.ts`.
-- `tests/mummy.test.ts`: DR, fire vulnerability, despair (and a wall blocking it), the mummy's guard AI, the AI's flask throw, the fight order, and a balance band over 20 seeded mummy fights.
-- `tests/prologue.test.ts`: the 12 figures, the training party and fight, a legal level-3 hero from a figure and class, one story role each, the switch to your own party, and saves with and without the opening.
+- `tests/mummy.test.ts`: DR, fire vulnerability, despair (and a wall blocking it), the mummy's guard AI, the AI's flask throw and the fight order.
 - `tests/golden.test.ts`: seed 20261211 plays a full AI-vs-AI fight and must end in the recorded state hash.
 - `tests/codex-clips.test.ts`: each Encyclopedia fight clip (`src/data/codex/clips.ts`) still shows what its caption explains. After a rule change, `npx vite-node scripts/clip-seeds.ts write` finds new seeds for the clips that fail.
+- `tests/story.test.ts` (`npm run story:check`): every story and world reference resolves, and the given/when/then cases in `story/tests/` pass.
+
+Win-rate runs over many seeded fights are in `tests/*.balance.test.ts`. `npm test` leaves them out; `npm run test:balance` runs them.
 
 `npx vite-node scripts/simulate.ts [seed] [ghouls|mummy]` prints a full fight log. `npx vite-node scripts/balance.ts [seeds]` prints win counts and Haterades down for each fight.
-
-Balance over 500 seeds, both sides on the AI: the ghoul fight is a warm-up (497 wins, 0.5 Haterades down on average). The mummy fight is the hard one (389 wins, 111 losses, about 4 Haterades down).
 
 ## Screenshots
 

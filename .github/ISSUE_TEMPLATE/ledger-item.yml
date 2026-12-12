@@ -14,13 +14,17 @@ body:
       label: Category
       description: Matches the labels used in the Expansion Ledger.
       options:
-        - content (level/unit/item/skill authoring)
-        - engine (Python, app/)
+        - game (TypeScript, proto-ts/src)
+        - story or world data (YAML, proto-ts/story or proto-ts/world)
+        - art (sprites, tiles, portraits)
+        - balance (d20 rules, foes, win rates)
+        - content (classic Python game: level/unit/item/skill authoring)
+        - engine (classic Python game, app/)
         - content + engine (authoring change that needs new engine support)
         - bug-watch (recurring or latent bug class)
         - testing (smoke test / CI / verification)
         - infra (deploy, CI, Cloudflare, wrangler)
-        - docs (CONTENT_GUIDE.md, case studies, skills)
+        - docs (README, CONTRIBUTING, story and art guides, classic game guides)
         - mobile-ux
     validations:
       required: true
@@ -43,8 +47,8 @@ body:
     id: surface-area
     attributes:
       label: Files or systems likely touched
-      description: Best guess at surface area — data files (lion_throne.ltproj/game_data/*.json), engine modules (app/engine/...), the codegen'd component systems, event scripts, CI workflows, etc. Doesn't need to be exact — it's here so the eventual fix's actual footprint can be compared against the guess.
-      placeholder: e.g. app/engine/skill_components/advanced_components.py, lion_throne.ltproj/game_data/skills.json
+      description: Best guess at surface area — for the TypeScript game, proto-ts/src/... modules, story or world YAML, art in proto-ts/public; for the classic game, data files (lion_throne.ltproj/game_data/*.json), engine modules (app/engine/...), the codegen'd component systems, event scripts, CI workflows, etc. Doesn't need to be exact — it's here so the eventual fix's actual footprint can be compared against the guess.
+      placeholder: e.g. proto-ts/src/rules/battle.ts, proto-ts/story/quests.yaml
 
   - type: textarea
     id: skill
@@ -57,7 +61,7 @@ body:
     id: test-plan
     attributes:
       label: Narrow test plan
-      description: How will we know this actually works, without doing a full manual playtest? A smoke_test.py addition, a headless repro script, a specific `?level=<nid>&debug=1` jump, a BFS reachability check, a targeted unit/engine test — name the concrete, scoped check this issue's fix should be provable against.
+      description: How will we know this actually works, without doing a full manual playtest? A Vitest test in proto-ts/tests, a seeded fight, a browser script, a smoke_test.py addition, a headless repro script, a specific `?level=<nid>&debug=1` jump, a BFS reachability check, a targeted unit/engine test — name the concrete, scoped check this issue's fix should be provable against.
     validations:
       required: true
 

@@ -1,97 +1,137 @@
-# Eldoria — a Lex Talionis browser game
+# FE-ELDORIA
 
-> **This repo is a fork of `lt_web` (which runs *The Lion Throne*).** Eldoria
-> was created by cloning that project, trimming its content down to just the
-> EMBER campaign (7 levels: `CAPITAL`, `S1`, `S2`, `SHUB`, `S3`, `S4`, `S5`),
-> and rebranding (`title`/`game_nid` → "Eldoria"/"ELDORIA"). The engine and
-> workflow are shared with `lt_web`; only the game content and a handful of
-> engine patches (`app/engine/equations.py` SAFE-zone movement, dialogue
-> timing fixes, interactable-region highlighting) are Eldoria-specific.
->
-> **Editing game content (units, items, skills, levels, events)?**
-> Read [`CONTENT_GUIDE.md`](CONTENT_GUIDE.md) first — it documents the whole
-> .ltproj data model, cross-references, discovery recipes, and the
-> edit→test→rebuild workflow. Then [`AUTHORING_CASE_STUDY.md`](AUTHORING_CASE_STUDY.md)
-> for the proven end-to-end process (incl. headless browser verification and
-> AI-generated map art). **Both of those docs were written for the original
-> `lt_web`/Lion Throne project and describe its content (13 levels, demo
-> chapters `TRIAL`/`TOWN`/`RIVER`/`DEBUG`, 243 events, etc.) — those specific
-> facts do not apply to Eldoria's actual content.** Re-verify any concrete
-> number or nid against the live files (`lion_throne.ltproj/game_data/*.json`)
-> rather than trusting either doc; the *techniques* they describe (JSON model,
-> event authoring, AI art pipeline) still apply as-is. API keys for
-> generation tooling live in `.env` (gitignored, never committed).
+A tactics RPG that runs in the browser, on a phone or a desktop. Fights use D&D 3.5e d20 rules on a
+square grid, in the style of the GBA Fire Emblem games. The story comes from the Eldoria D&D campaign:
+you make a party of four (or play as the premade Haterades), walk the field, talk to townsfolk, take on
+quests, and fight.
 
-A WebAssembly (pygbag) build of the Lex Talionis engine running *Eldoria*,
-with no editor and no embedded audio. Engine source is the game-runtime slice of
-LT-Maker build `83ddbf13` (release 2025.03.13a), taken from the packaged
-distribution in `../LT_Engine/lion-throne/`.
+The game is written in TypeScript with [Phaser 3](https://phaser.io/). Menus and dialogue are HTML over
+the Phaser canvas. The code is in [`proto-ts/`](proto-ts/).
 
-## Run
+The repo also holds an older Python version of the game, built on the Lex Talionis engine. It is no
+longer the main game. See [The classic Python game](#the-classic-python-game).
+
+## Play
+
+- Live build: <https://eldoria.carlos-rafael-mercado4.workers.dev/>. It updates on every push to `main`.
+- The classic Python game: the same address with `/classic/` at the end.
+
+Controls:
+
+- **Field:** arrow keys or WASD walk, Space, Enter or E talk and open, Esc or M opens the menu, Shift
+  walks faster. Phones get an on-screen game pad.
+- **Battle:** tap or click a square to move, tap a foe to see the attack forecast, then tap again or
+  press Confirm to act. The mouse wheel or pinch zooms.
+- **Rules:** the in-game Encyclopedia explains each rule.
+
+## Run it on your computer
+
+You need [Node.js](https://nodejs.org/) 22 (the version CI uses) and npm.
 
 ```sh
-uvx pygbag --ume_block 0 --template lt.tmpl .    # build + serve at http://localhost:8000
-uvx pygbag --build --template lt.tmpl .          # build only; static output in build/web/
+cd proto-ts
+npm ci
+npm run dev        # http://localhost:5173
 ```
 
-## Cloudflare site
+Useful address options:
 
-`npx wrangler deploy` runs `tools/build-site.mjs` first. It builds the
-TypeScript game in `proto-ts/` and serves it at `/`. When `build/web/` exists
-(Cloudflare's build runs pygbag first), the Python game is served at `/classic/`.
-To serve only the Python game again, set `assets.directory` in `wrangler.jsonc`
-to `./build/web` and remove its `build` block.
+| Address | Opens |
+| --- | --- |
+| `http://localhost:5173/` | The full game, from the title screen. |
+| `?seed=123` | A fixed seed for the run, so fights replay the same. |
+| `?mode=battle` | One plain battle with no story (the first prototype). |
+| `?mode=battle&seed=123&fight=mummy` | That battle with a seed, and the second fight (`ghouls` or `mummy`). |
 
-`lt.tmpl` is a customized pygbag page template (dark theme, controls card,
-`?` help button). Without `--template` you get pygbag's stock gray page.
+## Tests and checks
 
-`--ume_block 0` skips pygbag's audio-unlock click gate (this build ships no
-audio, so there is nothing to unlock; without the flag the page can hang at
-"MEDIA USER ACTION REQUIRED").
-
-Native desktop run (for fast iteration on game data edits):
+Run these from `proto-ts/`. CI runs the same commands.
 
 ```sh
+npx tsc --noEmit        # type check (also: npm run typecheck)
+npm test                # unit tests (Vitest)
+npm run test:balance    # win-rate runs over many seeded fights (slower)
+npm run story:check     # only the story and world data checks
+npm run build           # type check, then a static build in dist/
+```
+
+The browser scripts in `proto-ts/scripts/browser-*.mjs` play the built game in headless Chromium with
+Playwright. To run one:
+
+```sh
+npm run build
+npx playwright install chromium     # once
+npx vite preview --port 4173 &
+node scripts/browser-smoke.mjs http://localhost:4173/ shots
+```
+
+Set `CHROMIUM_PATH` to use a Chromium binary of your own instead of Playwright's download.
+Set `BATTLE_SPEED=instant` to skip fight animations.
+
+[CONTRIBUTING.md](CONTRIBUTING.md) lists which checks run on a pull request.
+
+## Repo layout
+
+| Path | What it holds |
+| --- | --- |
+| `proto-ts/` | **The game.** TypeScript, Phaser, Vite, Vitest. See [`proto-ts/README.md`](proto-ts/README.md). |
+| `proto-ts/src/rules/` | The d20 rules core: dice, grid, movement, attacks, AI. No rendering code. |
+| `proto-ts/src/rpg/` | Game state: party, characters, items, shops, saves, journal, encyclopedia. |
+| `proto-ts/src/story/` | The story engine that reads `proto-ts/story/`. |
+| `proto-ts/src/world/` | Field map logic: camera, dialogue, gates. |
+| `proto-ts/src/game/` | Phaser scenes (`BattleScene`, `WorldScene`) and drawing. |
+| `proto-ts/src/ui/` | HTML menus, dialogue and windows, with their CSS. |
+| `proto-ts/story/` | Story data in YAML: flags, choices, quests, cutscenes, battle maps, camp talks. See [`proto-ts/story/README.md`](proto-ts/story/README.md). |
+| `proto-ts/world/` | Field data in YAML: maps, NPCs, dialogue, field flags. |
+| `proto-ts/public/` | Committed art: sprite sheets (`sprites/`) and the map tile atlas (`tiles/`). |
+| `proto-ts/sprites-src/`, `proto-ts/art-src/` | Source art from Muse that the art scripts turn into `public/`. |
+| `proto-ts/tests/` | Unit tests (`*.test.ts`) and win-rate runs (`*.balance.test.ts`). |
+| `proto-ts/scripts/` | Browser scripts, simulation and balance tools, art scripts. |
+| `docs/decisions.md` | The decision log: one row for each design or code decision, with its reason. |
+| `tools/build-site.mjs` | Builds the folder that Cloudflare serves. |
+| `wrangler.jsonc` | Cloudflare Worker settings. |
+| `.github/workflows/` | CI. |
+| `app/`, `lion_throne.ltproj/`, `main.py`, `smoke_test.py`, `tools/*.py`, `resources/`, `sprites/`, `lt.tmpl` | The classic Python game. |
+
+## How deploys work
+
+The site is a Cloudflare Worker that serves static files. Cloudflare's Git integration watches `main`.
+On each push to `main`, Cloudflare:
+
+1. Builds the classic Python game with pygbag into `build/web/`.
+2. Runs `npx wrangler deploy`. Wrangler first runs `node tools/build-site.mjs`, which builds `proto-ts/`
+   (`npm run build`) into `site/`, and copies `build/web/` into `site/classic/`.
+3. Uploads `site/`.
+
+The Cloudflare build does not wait for the GitHub checks. A merge to `main` goes live even if a check
+later fails, so wait for green checks before you merge.
+
+`.github/workflows/deploy.yml` is a manual fallback deploy. Only the repo owner can run it, because it
+needs the owner's Cloudflare token.
+
+## The classic Python game
+
+The first version of Eldoria was a fork of `lt_web`, a WebAssembly (pygbag) build of the
+[Lex Talionis](https://gitlab.com/rainlash/lt-maker) engine. It is still served at `/classic/` and its
+tests still run in CI, but new work goes into `proto-ts/`.
+
+Run it on your computer with [uv](https://docs.astral.sh/uv/):
+
+```sh
+uvx pygbag --ume_block 0 --template lt.tmpl .     # build and serve at http://localhost:8000
 uv run --no-project --python 3.12 --with pygame-ce --with typing-extensions python smoke_test.py
 ```
 
-## Layout
+These docs are about the classic game only:
+[`CONTENT_GUIDE.md`](CONTENT_GUIDE.md), [`AUTHORING_CASE_STUDY.md`](AUTHORING_CASE_STUDY.md),
+[`BACKLOG_AUDIT.md`](BACKLOG_AUDIT.md), [`TODO.md`](TODO.md),
+[`cloudflare_review.md`](cloudflare_review.md) and the skills in `.claude/skills/`.
 
-- `main.py` — pygbag entry point (async bootstrap, WASM shims). Notable:
-  top-level `import pygame` is required (pygbag scans main.py's imports to
-  decide which WASM wheels to load); `threading.Thread`/`Timer` are shimmed
-  (no real threads in WASM); boot milestones mirror to the JS console as
-  `LT_BOOT:` lines for headless debugging
-- `app/` — engine source (editor and map_maker excluded; `app/editor/lib/math` kept — the engine imports it)
-- `lion_throne.ltproj/` — game data; all `.ogg` files stripped, manifests kept
-- `resources/`, `sprites/` — engine-level UI assets
-- `web_config.json` — `music_base_url`: null (silent) or an https URL serving the
-  project's `.ogg` files by filename; external streaming in-browser is future work
-- `smoke_test.py` — headless load + import + silent-audio regression test
+Engine changes from upstream: `app/engine/driver.py` (async `run()` that yields to the browser each
+frame), `app/engine/sound.py` (missing sound files play as silence), `app/engine/equations.py`
+(SAFE-zone movement), dialogue timing fixes and highlighted interactable regions. `?level=<nid>` jumps to a
+chapter (`CAPITAL`, `S1`, `S2`, `SHUB`, `S3`, `S4`, `S5`).
 
-## Web-only features
+## Contributing
 
-- Level jump for testing: `http://localhost:8000/?level=<nid>` boots
-  directly into that chapter (editor test-play path), skipping the title
-  screen — e.g. `?level=CAPITAL` opens the hub level, `?level=S1` opens the
-  first EMBER chapter, in ~9 s. Eldoria's levels are `CAPITAL`, `S1`, `S2`,
-  `SHUB`, `S3`, `S4`, `S5`. Wrong nids log the valid list to the JS console
-  and fall back to the title screen. (`lt_web`'s demo/test chapters —
-  `DEBUG`/`TRIAL`/`TOWN`/`RIVER` — were trimmed out of this fork and do not
-  exist here.)
-- Default controls (GBA-style QWAS, rebindable in-game): arrows move,
-  S/Space/Enter confirm (A), A cancel (B), W info (R), Q cycle units (L),
-  Tab options menu (Start); full mouse support unchanged
-- Fast-forward: number keys **1 / 2 / 5** set game speed ×1/×2/×5 (scaled
-  game clock in `engine.update_time`; `get_true_time` stays real-time)
-- Save persistence: `saves/` is mirrored into browser localStorage after
-  every game save / settings write (hooks on `save.save_io` and
-  `config.save_config` in main.py) and restored at boot, so saves and
-  keybinds survive page reloads. The 💾 button downloads all saves as
-  `lion_throne_saves.json`; 📂 imports one (then reloads). localStorage
-  is per-browser/per-origin, ~5 MB quota
-
-## Local modifications to engine source
-
-- `app/engine/driver.py` — `run()` is async, yields to the browser every frame; icon load guarded
-- `app/engine/sound.py` — `SoundDict.get` degrades missing sfx files to silence
+See [CONTRIBUTING.md](CONTRIBUTING.md).

@@ -1,5 +1,10 @@
 # TODO
 
+> **Classic game only.** This document is about the older Python (Lex Talionis) version of Eldoria,
+> which the live site still serves at `/classic/`. The main game is the TypeScript game in
+> [`proto-ts/`](proto-ts/). For the current setup, see the [README](README.md) and
+> [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## Shipped
 
 All on `main`. Thirteen behaviour suites plus `smoke_test.py` run in `.github/workflows/behaviour-tests.yml`.
