@@ -87,6 +87,12 @@ export interface ViewIn {
   minZoom?: number;
   maxZoom?: number;
   tile?: number;
+  /**
+   * Keep the leader in the middle of the band on every square, also next to a map edge (D-269): the bounds grow
+   * past the edges and the dimmed border fills the rest. On for the touch layouts; off on a desktop, where the
+   * whole map often fits.
+   */
+  center?: boolean;
 }
 
 export interface FieldView {
@@ -126,6 +132,18 @@ export function fieldView(v: ViewIn): FieldView {
     bounds.h = tall;
   }
   const followY = (bandMid - v.canvasH / 2) / zoom;
+  if (v.center) {
+    // Camera centre = leader - followY; scroll = centre - half the view. Room for that on the edge squares.
+    const half = tile / 2;
+    const left = Math.min(bounds.x, half - vw / 2);
+    const right = Math.max(bounds.x + bounds.w, v.mapW - half + vw / 2);
+    const top = Math.min(bounds.y, half - followY - vh / 2);
+    const bottom = Math.max(bounds.y + bounds.h, v.mapH - half - followY + vh / 2);
+    bounds.x = left;
+    bounds.w = right - left;
+    bounds.y = top;
+    bounds.h = bottom - top;
+  }
   const sq = (px: number) => Math.max(0, Math.ceil(px / tile)) + 1;
   return {
     zoom,
