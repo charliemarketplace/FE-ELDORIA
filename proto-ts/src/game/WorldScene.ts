@@ -246,7 +246,7 @@ export class WorldScene extends Phaser.Scene {
     });
     const mapW = this.field.w * TILE;
     const mapH = this.field.h * TILE;
-    this.view = fieldView({ canvasW: W, canvasH: H, mapW, mapH, top: this.controls.top, bottom: this.controls.bottom, tile: TILE });
+    this.view = fieldView({ canvasW: W, canvasH: H, mapW, mapH, top: this.controls.top, bottom: this.controls.bottom, tile: TILE, center: this.controls.kind !== 'desk' });
 
     // The map, and a border of its own edge squares (dimmed) so the view is never empty.
     const m = this.view.margin;

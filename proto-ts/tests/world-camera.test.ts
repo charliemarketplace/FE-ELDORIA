@@ -165,3 +165,28 @@ describe('name labels', () => {
     expect(placeLabels(items, { w: 960, h: 720 })).toEqual(placeLabels(items, { w: 960, h: 720 }));
   });
 });
+
+describe('field camera keeps the leader centred on a phone (D-265)', () => {
+  it('on a corner square the camera can still put the leader in the middle of the band', () => {
+    const m = world.maps.eldoria_market;
+    const c = controlsLayout(PHONE.w, PHONE.h, true);
+    const mapW = m.tiles[0].length * TILE;
+    const mapH = m.tiles.length * TILE;
+    const v = fieldView({ canvasW: PHONE.w, canvasH: PHONE.h, mapW, mapH, top: c.top, bottom: c.bottom, center: true });
+    const vw = PHONE.w / v.zoom;
+    const vh = PHONE.h / v.zoom;
+    for (const [lx, ly] of [[TILE / 2, TILE / 2], [mapW - TILE / 2, mapH - TILE / 2]]) {
+      const sx = lx - vw / 2;
+      const sy = ly - v.followY - vh / 2;
+      expect(sx).toBeGreaterThanOrEqual(v.bounds.x - 0.01);
+      expect(sx + vw).toBeLessThanOrEqual(v.bounds.x + v.bounds.w + 0.01);
+      expect(sy).toBeGreaterThanOrEqual(v.bounds.y - 0.01);
+      expect(sy + vh).toBeLessThanOrEqual(v.bounds.y + v.bounds.h + 0.01);
+    }
+    // The dimmed border covers everything the bounds can show.
+    expect(v.margin.top * TILE).toBeGreaterThanOrEqual(-v.bounds.y);
+    expect(v.margin.left * TILE).toBeGreaterThanOrEqual(-v.bounds.x);
+    expect(v.margin.bottom * TILE).toBeGreaterThanOrEqual(v.bounds.y + v.bounds.h - mapH);
+    expect(v.margin.right * TILE).toBeGreaterThanOrEqual(v.bounds.x + v.bounds.w - mapW);
+  });
+});
