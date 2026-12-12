@@ -106,11 +106,15 @@ export function sheetView(c: Character, sheet: Sheet, informative: boolean): HTM
 }
 
 const SLOT_NAMES: Record<keyof Equipment, string> = { weapon: 'Melee weapon', ranged: 'Ranged weapon', armor: 'Armor', shield: 'Shield' };
+const SLOT_ICONS: Record<keyof Equipment, string> = { weapon: '⚔', ranged: '➹', armor: '▣', shield: '◈' };
 
 /** Open the party window. Returns a close function. */
 export function openParty(host: Host, session: Session): () => void {
   let selected: string | null = null;
   let panel: 'sheet' | 'equip' | 'level' = 'sheet';
+  /** Equip panel: the bag item shown in the compare card, and the slot the bag list is limited to. */
+  let preview: string | null = null;
+  let slotFilter: keyof Equipment | null = null;
   let off = (): void => {};
   const { body, close } = openWindow(host, { title: 'Party', id: 'party', wide: true, onClose: () => off() });
   body.classList.add('ch-body');
@@ -148,7 +152,7 @@ export function openParty(host: Host, session: Session): () => void {
       `Rebuild heroes at ${SHRINE.name}: ${SHRINE.where}. ${PRICE_RULE} For ${c.name.split(' ')[0]}: ${priceText(c).toLowerCase()}.`);
     return h('div.col', {},
       h('div.row.ch-actions', {},
-        h('button', { 'data-testid': 'party-equip', onclick: () => { panel = 'equip'; render(); } }, 'Equip'),
+        h('button', { 'data-testid': 'party-equip', onclick: () => { panel = 'equip'; preview = null; slotFilter = null; render(); } }, 'Equip'),
         h('button', {
           'data-testid': 'party-potion', disabled: potions < 1 || c.hp >= max, onclick: () => {
             try {
@@ -171,49 +175,109 @@ export function openParty(host: Host, session: Session): () => void {
     );
   };
 
+  /** One gear slot beside the hero figure: what is worn, or a dashed open slot (D-259). */
+  const slotTile = (c: Character, slot: keyof Equipment, incoming?: string): HTMLElement => {
+    const id = c.equipment[slot];
+    const on = slotFilter === slot;
+    const tile = h(`div.eq-slot.eq-${slot}${id ? '' : '.open'}${incoming ? '.incoming' : ''}${on ? '.on' : ''}`, { 'data-testid': `party-slot-${slot}` },
+      h('button.eq-slot-pick', {
+        'data-testid': `party-slot-pick-${slot}`, 'aria-pressed': on ? 'true' : 'false',
+        'aria-label': `${SLOT_NAMES[slot]}: ${id ? ITEMS[id]?.name ?? id : 'empty'}. Show bag items for this slot.`,
+        onclick: () => { slotFilter = on ? null : slot; preview = null; render(); },
+      },
+      h('span.eq-icon', { 'aria-hidden': 'true' }, SLOT_ICONS[slot]),
+      h('span.eq-name', {}, SLOT_NAMES[slot]),
+      incoming
+        ? h('span.eq-item', {}, id ? h('s.dim', {}, ITEMS[id]?.name ?? id) : null, h('b.eq-new', {}, ITEMS[incoming]?.name ?? incoming))
+        : h('b.eq-item', {}, id ? ITEMS[id]?.name ?? id : 'Empty')));
+    if (id && !incoming) {
+      tile.append(h('button.eq-off', { 'data-testid': `party-unequip-${slot}`, disabled: !!c.premadeId, onclick: () => {
+        try {
+          unequip(session, c.id, slot);
+        } catch (e) {
+          toast(host, (e as Error).message);
+        }
+      } }, 'Take off'));
+    }
+    return tile;
+  };
+
+  /** The swap as rows of before, after and a green or red step (D-259). */
+  const compareCard = (c: Character, id: string): HTMLElement => {
+    const it = ITEMS[id];
+    const changes = equipChanges(c, id);
+    const card = h('div.eq-compare', { 'data-testid': 'party-compare', role: 'status' },
+      h('div.eq-compare-head', {}, h('b', {}, it.name), h('span.dim', {}, ` into ${SLOT_NAMES[slotFor(it)!].toLowerCase()}`)));
+    if (!changes.length) card.append(h('p.dim', {}, 'No number changes for this hero.'));
+    for (const ch of changes) {
+      const tone = ch.worse ? 'bad' : 'good';
+      if (ch.text) {
+        const [a, b] = ch.text.split(' → ');
+        card.append(h(`div.eq-row.${tone}`, {}, h('span.eq-stat', {}, ch.stat), h('span.eq-before', {}, a), h('span.eq-arrow', { 'aria-hidden': 'true' }, '▸'), h('b.eq-after', {}, b),
+          h('span.eq-delta', {}, ch.worse ? '▼ worse' : '▲ better')));
+        continue;
+      }
+      const d = ch.after - ch.before;
+      const unit = ch.stat === 'Speed' ? ' ft.' : '';
+      const max = Math.max(Math.abs(ch.before), Math.abs(ch.after), 1);
+      card.append(h(`div.eq-row.${tone}`, {}, h('span.eq-stat', {}, ch.stat), h('span.eq-before', {}, `${ch.before}${unit}`), h('span.eq-arrow', { 'aria-hidden': 'true' }, '▸'), h('b.eq-after', {}, `${ch.after}${unit}`),
+        h('span.eq-delta', {}, `${ch.worse ? '▼' : '▲'} ${d > 0 ? '+' : ''}${d}`),
+        h('span.eq-bars', { 'aria-hidden': 'true' },
+          h('span.eq-bar.was', { style: `width:${Math.round((Math.abs(ch.before) / max) * 100)}%` }),
+          h('span.eq-bar.now', { style: `width:${Math.round((Math.abs(ch.after) / max) * 100)}%` }))));
+    }
+    card.append(h('div.row', {},
+      h('button.primary', { 'data-testid': 'party-compare-equip', onclick: () => equipNow(c, id) }, `Equip ${it.name}`),
+      h('button', { 'data-testid': 'party-compare-close', onclick: () => { preview = null; render(); } }, 'Keep current')));
+    return card;
+  };
+
+  const equipNow = (c: Character, id: string): void => {
+    const changes = equipChanges(c, id);
+    try {
+      preview = null;
+      const line = equip(session, c.id, id);
+      toast(host, changes.length ? `${line} ${changes.map(formatChange).join(', ')}.` : line, 3500);
+    } catch (e) {
+      toast(host, (e as Error).message);
+    }
+  };
+
   const equipPanel = (c: Character): HTMLElement => {
     const wrap = h('div.col', { 'data-testid': 'party-equip-panel' }, h('h3', {}, `Equip ${c.name}`));
     if (c.premadeId) wrap.append(h('p.ch-note', {}, `${c.name} uses a fixed campaign stat block, so the gear cannot change. Rebuild ${c.name.split(' ')[0]} at ${SHRINE.name} first.`));
     const s = derive(c);
-    wrap.append(h('p.dim', { 'data-testid': 'party-equip-now' }, `Now: AC ${s.ac.total}, speed ${s.speed} ft., check penalty ${s.armorCheck}.`));
-    const worn = h('div.ch-equip-list', {});
-    for (const slot of Object.keys(SLOT_NAMES) as Array<keyof Equipment>) {
-      const id = c.equipment[slot];
-      worn.append(h('div.ch-equip-row', { 'data-testid': `party-slot-${slot}` },
-        h('div.ch-equip-text', {}, h('span.dim.ch-equip-slot', {}, SLOT_NAMES[slot]), h('b', {}, id ? ITEMS[id]?.name ?? id : 'Nothing')),
-        id
-          ? h('button', { 'data-testid': `party-unequip-${slot}`, disabled: !!c.premadeId, onclick: () => {
-            try {
-              unequip(session, c.id, slot);
-            } catch (e) {
-              toast(host, (e as Error).message);
-            }
-          } }, 'Take off')
-          : h('span.ch-equip-gap', { 'aria-hidden': 'true' })));
-    }
-    wrap.append(worn, h('h4', {}, 'From the bag'));
+    const incoming = preview && ITEMS[preview] ? slotFor(ITEMS[preview]) : undefined;
+    // The paper doll: the hero's figure with its four gear slots around it.
+    wrap.append(h('div.eq-doll', { 'data-testid': 'party-doll' },
+      slotTile(c, 'weapon', incoming === 'weapon' ? preview! : undefined),
+      slotTile(c, 'ranged', incoming === 'ranged' ? preview! : undefined),
+      h('div.eq-hero', {}, token(c, 96), h('span.eq-hero-stats', { 'data-testid': 'party-equip-now' }, `AC ${s.ac.total} · ${s.speed} ft.${s.armorCheck ? ` · check ${s.armorCheck}` : ''}`)),
+      slotTile(c, 'armor', incoming === 'armor' ? preview! : undefined),
+      slotTile(c, 'shield', incoming === 'shield' ? preview! : undefined)));
+    if (preview && ITEMS[preview] && (session.state.party.bag[preview] ?? 0) > 0 && !equipProblem(c, ITEMS[preview])) wrap.append(compareCard(c, preview));
+    else preview = null;
     const usable = Object.entries(session.state.party.bag).filter(([id, n]) => n > 0 && ITEMS[id] && slotFor(ITEMS[id]));
-    if (!usable.length) wrap.append(h('p.dim', {}, 'Nothing to wear in the bag. Buy gear at a shop.'));
+    const shown = slotFilter ? usable.filter(([id]) => slotFor(ITEMS[id]) === slotFilter) : usable;
+    wrap.append(h('div.row.eq-bag-head', {}, h('h4', {}, slotFilter ? `From the bag: ${SLOT_NAMES[slotFilter].toLowerCase()}` : 'From the bag'),
+      slotFilter ? h('button', { 'data-testid': 'party-bag-all', onclick: () => { slotFilter = null; render(); } }, 'Show all') : null));
+    if (!shown.length) wrap.append(h('p.dim', {}, slotFilter ? 'Nothing for this slot in the bag.' : 'Nothing to wear in the bag. Buy gear at a shop.'));
     const bag = h('div.ch-equip-list', {});
-    for (const [id] of usable) {
+    for (const [id] of shown) {
       const it = ITEMS[id];
       const problem = equipProblem(c, it);
       const slot = slotFor(it)!;
       const old = c.equipment[slot];
       const changes = problem ? [] : equipChanges(c, id);
-      bag.append(h('div.ch-equip-row', { 'data-testid': `party-bag-${id}` },
-        h('div.ch-equip-text', {}, h('span.dim.ch-equip-slot', {}, `${SLOT_NAMES[slot]}${old && !problem ? `, replaces ${ITEMS[old]?.name ?? old}` : ''}`), h('b', {}, it.name),
+      bag.append(h(`div.ch-equip-row${preview === id ? '.on' : ''}`, { 'data-testid': `party-bag-${id}` },
+        h('button.ch-equip-text.eq-peek', {
+          'data-testid': `party-preview-${id}`, disabled: !!problem, 'aria-pressed': preview === id ? 'true' : 'false',
+          onclick: () => { preview = preview === id ? null : id; render(); (document.querySelector('[data-testid="party-compare-equip"]') as HTMLElement | null)?.focus(); },
+        }, h('span.dim.ch-equip-slot', {}, `${SLOT_ICONS[slot]} ${SLOT_NAMES[slot]}${old && !problem ? `, replaces ${ITEMS[old]?.name ?? old}` : ''}`), h('b', {}, it.name),
           problem ? h('span.bad.ch-why', {}, problem) : h('span.ch-why', { 'data-testid': `party-changes-${id}` }, changeLine(changes))),
-        h('button', { 'data-testid': `party-equip-${id}`, disabled: !!problem, onclick: () => {
-          try {
-            const line = equip(session, c.id, id);
-            toast(host, changes.length ? `${line} ${changes.map(formatChange).join(', ')}.` : line, 3500);
-          } catch (e) {
-            toast(host, (e as Error).message);
-          }
-        } }, 'Equip')));
+        h('button', { 'data-testid': `party-equip-${id}`, disabled: !!problem, onclick: () => equipNow(c, id) }, 'Equip')));
     }
-    wrap.append(bag, h('button', { 'data-testid': 'party-equip-done', onclick: () => { panel = 'sheet'; render(); } }, 'Done'));
+    wrap.append(bag, h('button', { 'data-testid': 'party-equip-done', onclick: () => { panel = 'sheet'; preview = null; slotFilter = null; render(); } }, 'Done'));
     return wrap;
   };
 

@@ -175,3 +175,39 @@
 .fp-opt { display: flex; flex-direction: column; align-items: flex-start; text-align: left; gap: 2px; }
 .fp-opt .dim { font-size: var(--fs-sm); }
 .fp-opt.on { border-color: var(--gold); background: var(--on); }
+
+/* ---- Equip panel paper doll (D-259): the hero figure with its four gear slots, and a visual compare ---- */
+.eq-doll { display: grid; grid-template-columns: 1fr minmax(104px, auto) 1fr; grid-template-areas: "weapon hero armor" "ranged hero shield"; gap: 8px; align-items: stretch;
+  padding: 10px; border: 2px solid var(--edge); border-radius: 12px; background: radial-gradient(ellipse at center, var(--on), var(--panel2) 70%); }
+.eq-hero { grid-area: hero; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; }
+.eq-hero .ch-figure, .eq-hero .ch-portrait, .eq-hero .ch-token { --s: 96px; width: 96px; height: 96px; }
+.eq-hero-stats { font-size: var(--fs-sm); font-weight: 700; text-align: center; }
+.eq-weapon { grid-area: weapon; } .eq-ranged { grid-area: ranged; } .eq-armor { grid-area: armor; } .eq-shield { grid-area: shield; }
+.eq-slot { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.eq-slot-pick { flex: 1; display: flex; flex-direction: column; align-items: flex-start; text-align: left; gap: 1px; padding: .45em .6em; min-width: 0; background: var(--panel); }
+.eq-slot.open .eq-slot-pick { border-style: dashed; background: transparent; }
+.eq-slot.open .eq-item { color: var(--dim); font-weight: 400; font-style: italic; }
+.eq-slot.on .eq-slot-pick { border-color: var(--gold); background: var(--on); }
+.eq-slot.incoming .eq-slot-pick { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(162, 111, 0, .25); }
+.eq-icon { font-size: var(--fs-lg); line-height: 1; color: var(--accent); font-family: "Segoe UI Symbol", "DejaVu Sans", var(--font); }
+.eq-name { font-size: var(--fs-xs); color: var(--dim); }
+.eq-item { font-size: var(--fs-sm); overflow-wrap: anywhere; display: flex; flex-direction: column; }
+.eq-new { color: var(--gold); }
+.eq-off { min-height: 36px; padding: .2em .5em; font-size: var(--fs-sm); }
+.eq-compare { border: 2px solid var(--gold); border-radius: 12px; padding: 8px 10px; background: var(--panel); display: flex; flex-direction: column; gap: 6px; }
+.eq-row { display: grid; grid-template-columns: 6.5em auto auto auto 1fr; grid-template-areas: "stat before arrow after delta" "bars bars bars bars bars"; gap: 2px 6px; align-items: baseline; }
+.eq-stat { grid-area: stat; color: var(--dim); font-size: var(--fs-sm); }
+.eq-before { grid-area: before; color: var(--dim); }
+.eq-arrow { grid-area: arrow; color: var(--dim); }
+.eq-after { grid-area: after; }
+.eq-delta { grid-area: delta; justify-self: end; font-weight: 700; font-size: var(--fs-sm); }
+.eq-row.good .eq-after, .eq-row.good .eq-delta { color: var(--good); }
+.eq-row.bad .eq-after, .eq-row.bad .eq-delta { color: var(--bad); }
+.eq-bars { grid-area: bars; display: flex; flex-direction: column; gap: 2px; }
+.eq-bar { display: block; height: 5px; border-radius: 3px; background: var(--edge); opacity: .5; }
+.eq-row.good .eq-bar.now { background: var(--good); opacity: 1; }
+.eq-row.bad .eq-bar.now { background: var(--bad); opacity: 1; }
+.eq-bag-head { justify-content: space-between; }
+.eq-peek { align-items: flex-start; text-align: left; background: transparent; border-color: transparent; padding: .3em .4em; min-width: 0; }
+.ch-equip-row.on { border-color: var(--gold); background: var(--on); border-radius: 10px; }
+@media (max-width: 380px) { .eq-doll { grid-template-columns: 1fr 1fr; grid-template-areas: "hero hero" "weapon armor" "ranged shield"; } }
