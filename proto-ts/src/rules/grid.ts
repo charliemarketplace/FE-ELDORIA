@@ -185,6 +185,47 @@ export function reachable(map: GridMap, start: Pos, budgetSquares: number, rules
 }
 
 /**
+ * The cost of one route the player picked, square by square (D-261), or null when it is not a legal move.
+ * Same SRD rules as reachable: diagonals cost 1, 2, 1, 2...; difficult terrain costs 2 (3 on a diagonal);
+ * no diagonal past the corner of an impassable square; allies can be passed but not ended on; enemies block;
+ * a square may not be entered twice. A foe counts once however many of its squares the route leaves.
+ */
+export function walkPath(map: GridMap, path: Pos[], budgetSquares: number, rules: MoveRules): Reach | null {
+  if (path.length < 2) return null;
+  const enterCost = rules.enterCost ?? ((p: Pos) => map.terrain(p).cost);
+  const seen = new Set<string>([key(path[0])]);
+  let cost = 0;
+  let parity = 0;
+  let hazards = 0;
+  const prov: string[] = [];
+  for (let i = 1; i < path.length; i++) {
+    const a = path[i - 1];
+    const b = path[i];
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    if (Math.abs(dx) > 1 || Math.abs(dy) > 1 || (!dx && !dy)) return null;
+    if (seen.has(key(b)) || !map.inBounds(b) || !map.passable(b) || rules.blocked(b) === 'enemy') return null;
+    seen.add(key(b));
+    const m = enterCost(b);
+    if (!Number.isFinite(m)) return null;
+    const diagonal = dx !== 0 && dy !== 0;
+    if (diagonal && (!map.passable({ x: a.x + dx, y: a.y }) || !map.passable({ x: a.x, y: a.y + dy }))) return null;
+    if (diagonal) {
+      cost += m > 1 ? Math.ceil(m * 1.5) : parity ? 2 : 1;
+      parity = parity ? 0 : 1;
+    } else {
+      cost += m;
+    }
+    if (cost > budgetSquares) return null;
+    const leaving = i === 1 && rules.exemptStart ? [] : (rules.provokers ?? (() => []))(a);
+    for (const id of leaving) if (!prov.includes(id)) prov.push(id);
+    hazards += (rules.hazard ?? (() => 0))(b);
+  }
+  if (rules.blocked(path[path.length - 1]) !== null) return null;
+  return { cost, path: path.map((p) => ({ x: p.x, y: p.y })), provokers: prov, hazards };
+}
+
+/**
  * Does the segment p0-p1 pass through the unit square at (sx, sy)?
  * Open: through its inside only. Closed: through its inside or along its border (SRD cover counts
  * borders), but not when it only touches one corner point.

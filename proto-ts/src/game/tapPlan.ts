@@ -13,6 +13,7 @@
 import { SPELLS, type Battle, type Command } from '../rules/battle';
 import { adjacent, key, Pos, Reach, samePos } from '../rules/grid';
 import type { SpellId, Unit } from '../rules/units';
+import { trailTo } from './route';
 
 export type TapMode = 'move' | 'withdraw' | 'spell' | 'throw';
 
@@ -26,7 +27,8 @@ export interface Approach {
 }
 
 export type Plan =
-  | { kind: 'move'; to: Pos; path: Pos[]; provokers: string[]; mid?: Pos; feet: number }
+  /** route: the player drew this path (D-261); without it the game picked the route. */
+  | { kind: 'move'; to: Pos; path: Pos[]; provokers: string[]; mid?: Pos; feet: number; route?: boolean }
   | { kind: 'step' | 'withdraw'; to: Pos; path: Pos[]; provokers: string[]; feet: number }
   | { kind: 'attack'; target: string; weapon: number; approach?: Approach }
   | { kind: 'cast'; spell: SpellId; at: Pos; area: Pos[] }
@@ -45,6 +47,8 @@ export interface TapOptions {
   doubles?: Map<string, { mid: Pos; first: Reach; second: Reach }>;
   steps?: Pos[];
   withdraws?: Map<string, Reach>;
+  /** The route the player drew with the cursor or a drag from the hero (D-261). */
+  trail?: Pos[] | null;
 }
 
 const movesOf = (b: Battle, u: Unit, o: TapOptions) => o.moves ?? b.moveOptions(u, o.avoid);
@@ -86,7 +90,13 @@ function walkPlan(b: Battle, u: Unit, t: Pos, o: TapOptions): Plan | null {
   if (!ter.passable && b.smashable(u, t) && b.canStandard(u)) return { kind: 'smash', at: t };
   if (stepsOf(b, u, o).some((q) => samePos(q, t))) return { kind: 'step', to: t, path: [u.pos, t], provokers: [], feet: 5 };
   const r = movesOf(b, u, o).get(key(t));
-  if (r && r.cost > 0) return { kind: 'move', to: t, path: r.path, provokers: r.provokers, feet: r.cost * 5 };
+  if (r && r.cost > 0) {
+    // A route the player drew to this square wins when it is a legal move (D-261).
+    const drawn = trailTo(o.trail ?? null, u.pos, t);
+    const own = drawn ? b.pathReach(u, drawn) : null;
+    if (own && own.path.some((p, i) => !r.path[i] || !samePos(p, r.path[i]))) return { kind: 'move', to: t, path: own.path, provokers: own.provokers, feet: own.cost * 5, route: true };
+    return { kind: 'move', to: t, path: r.path, provokers: r.provokers, feet: r.cost * 5 };
+  }
   const d = (o.doubles ?? b.doubleMoveOptions(u, o.avoid)).get(key(t));
   if (d) {
     const path = [...d.first.path, ...d.second.path.slice(1)];
@@ -158,7 +168,7 @@ export function plansFullAttack(b: Battle, u: Unit, pl: Extract<Plan, { kind: 'a
 export function planCommands(b: Battle, u: Unit, pl: Plan, o: { avoid: boolean; full: boolean; power?: number }): Command[] {
   switch (pl.kind) {
     case 'move':
-      return pl.mid ? [{ t: 'move', to: pl.mid, avoid: o.avoid }, { t: 'move', to: pl.to, avoid: o.avoid }] : [{ t: 'move', to: pl.to, avoid: o.avoid }];
+      return pl.mid ? [{ t: 'move', to: pl.mid, avoid: o.avoid }, { t: 'move', to: pl.to, avoid: o.avoid }] : [{ t: 'move', to: pl.to, avoid: o.avoid, ...(pl.route ? { path: pl.path } : {}) }];
     case 'step':
       return [{ t: 'step', to: pl.to }];
     case 'withdraw':

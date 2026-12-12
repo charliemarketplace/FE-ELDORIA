@@ -12,6 +12,7 @@ import { ACTION, clampScroll as clampAxis, COMMANDS, damagePopup, deskHud, flagS
 import { actLabel, heroActs, nextAct, type Act } from './actionBar';
 import { noAttackReason, noStepReason, planCommands, plansFullAttack, planTap, type Plan, type TapMode } from './tapPlan';
 import { Layout, TILE } from './layout';
+import { extendTrail } from './route';
 import { FIGHTS, FightId, newBattle, nextFight } from '../scenario';
 import { animMs, type BattleSpeed, type Facing } from '../rpg/types';
 
@@ -135,6 +136,10 @@ export class BattleScene extends Phaser.Scene {
   private portraitFrame!: Phaser.GameObjects.Graphics;
   private drag: { x: number; y: number; sx: number; sy: number; moved: boolean } | null = null;
   private pinch: { dist: number; zoom: number } | null = null;
+  /** The route the player draws with the d-pad cursor or a drag that starts on the hero (D-261). */
+  private trail: Pos[] | null = null;
+  /** A finger or mouse went down on the hero: the drag draws a route instead of moving the camera. */
+  private routeDrag = false;
   /** Hero token looks (colour, shape) by unit id, for heroes with no art. */
   private looks: Record<string, { color: string; shape: string; sprite?: string }> = {};
   private portraitDisc!: Phaser.GameObjects.Graphics;
@@ -587,6 +592,16 @@ export class BattleScene extends Phaser.Scene {
     if (!pl || !('path' in pl)) {
       if (this.mode === 'move') for (const p of flagSquares('overview', [u.pos], (q) => b.provokersAt(u, q).length > 0)) this.flag(pg, p);
     }
+    // The route being drawn (D-261): a gold line with a dot on each square, until a preview takes it up.
+    const tr = this.trail;
+    if (tr && tr.length > 1 && !(pl && 'path' in pl && samePos(pl.path[pl.path.length - 1], tr[tr.length - 1]))) {
+      const fits = !!b.pathReach(u, tr) || !!this.doubles.get(key(tr[tr.length - 1]));
+      pg.lineStyle(3, fits ? 0xf4d35e : 0xbfc3cf, 0.95);
+      pg.beginPath();
+      tr.forEach((p, i) => (i ? pg.lineTo(p.x * TILE + TILE / 2, p.y * TILE + TILE / 2) : pg.moveTo(p.x * TILE + TILE / 2, p.y * TILE + TILE / 2)));
+      pg.strokePath();
+      for (const p of tr.slice(1)) pg.fillStyle(fits ? 0xf4d35e : 0xbfc3cf, 1).fillCircle(p.x * TILE + TILE / 2, p.y * TILE + TILE / 2, 3);
+    }
     if (!pl) return;
     const walk = 'path' in pl ? pl : pl.kind === 'attack' ? pl.approach : undefined;
     if (walk) {
@@ -705,9 +720,25 @@ export class BattleScene extends Phaser.Scene {
     const at = this.cursorAt ?? u.pos;
     if (k === 'act') return this.tapTile(at);
     const next = cursorStep(at, k, this.battle.map.width, this.battle.map.height);
+    this.trace(u, next);
     this.setCursor(next);
     this.hoverTile(next);
     this.keepInView(next);
+  }
+
+  /**
+   * The cursor or a drag moved to square t: grow the drawn route (D-261). Back onto the route cuts the loop; a route
+   * longer than a double move starts over from the hero.
+   */
+  private trace(u: Unit, t: Pos): void {
+    if (this.mode === 'withdraw' || !this.battle.canMove(u)) {
+      this.trail = null;
+      return;
+    }
+    const from = this.trail && samePos(this.trail[0], u.pos) ? this.trail : [u.pos];
+    const next = extendTrail(from, t);
+    this.trail = next.length - 1 > this.battle.speedSquares(u) * 2 ? extendTrail([u.pos], t) : next;
+    this.drawOverlay();
   }
 
   /** The pad's cross is held: step once, then again while held (the field's walk pace). */
@@ -1294,6 +1325,8 @@ export class BattleScene extends Phaser.Scene {
       if (f.provokes.length) warn.push(`Provokes attacks of opportunity: ${names(f.provokes)}`);
     } else if (pl && 'path' in pl) {
       title = pl.kind === 'step' ? '5-foot step' : pl.kind === 'withdraw' ? `Withdraw ${pl.feet} ft.` : pl.kind === 'move' && pl.mid ? `Double move ${pl.feet} ft.` : `Move ${pl.feet} ft.`;
+      // Route picking (D-261): say whose route it is and how to change it, first, so the Simple view keeps it.
+      if (pl.kind === 'move' && !pl.mid) lines.push(pl.route ? 'Your route. Drag from the hero again to change it.' : 'Drag from the hero, or step the cursor, to pick another route.');
       if (pl.kind === 'move' && pl.mid) lines.push('Uses the standard action: no attack after it.');
       if (pl.kind === 'withdraw') lines.push('Whole turn. Leaving the start square provokes nothing.');
       if (pl.kind === 'step') lines.push('Never provokes. Attack or full attack after it.');
@@ -1346,6 +1379,7 @@ export class BattleScene extends Phaser.Scene {
       // The Encyclopedia's map colours entry keeps the full key.
       if (b.round <= 1) {
         lines.push('The bar above the buttons shows what a tap on a foe uses. Tap the bar to switch.');
+        if (b.canMove(u)) lines.push('Drag from your hero to draw its route; the yellow cursor draws one too.');
         if (b.canStep(u)) lines.push('Cyan edge: a 5-foot step. It never provokes.');
         if (b.canMove(u) || b.canStep(u)) lines.push('A foe out of reach: you walk up to it, then attack.');
         if (this.doubles.size) lines.push('Light blue: double move (no attack after it).');
@@ -1392,6 +1426,14 @@ export class BattleScene extends Phaser.Scene {
       return;
     }
     if (this.inOverlay(p)) return; // a zoom button, not the map
+    const hero = this.busy ? null : this.hero();
+    const t0 = this.tileAt(p);
+    if (hero && t0 && samePos(t0, hero.pos) && this.mode !== 'withdraw' && this.battle.canMove(hero)) {
+      // A drag that starts on the hero draws its route (D-261); the camera stays put.
+      this.routeDrag = true;
+      this.trail = [{ ...hero.pos }];
+      return;
+    }
     if (this.inMap(p)) {
       this.tweens.killTweensOf(this.cameras.main); // the player takes the camera
       this.drag = { x: p.x, y: p.y, sx: this.cameras.main.scrollX, sy: this.cameras.main.scrollY, moved: false };
@@ -1414,6 +1456,17 @@ export class BattleScene extends Phaser.Scene {
       }
       return;
     }
+    if (this.routeDrag && p.isDown) {
+      const u = this.hero();
+      const t = this.tileAt(p);
+      const end = this.trail?.[this.trail.length - 1];
+      if (u && t && (!end || !samePos(end, t))) {
+        this.trace(u, t);
+        this.setCursor(t);
+        this.hoverTile(t);
+      }
+      return;
+    }
     if (this.drag && p.isDown) {
       const dx = p.x - this.drag.x, dy = p.y - this.drag.y;
       if (!this.drag.moved && Math.hypot(dx, dy) > 10) this.drag.moved = true;
@@ -1429,6 +1482,15 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private onUp(p: Phaser.Input.Pointer): void {
+    if (this.routeDrag) {
+      this.routeDrag = false;
+      const end = this.trail && this.trail.length > 1 ? this.trail[this.trail.length - 1] : null;
+      // The finger lifts at the end of a drawn route: preview the move along it (a tap there, or A, confirms).
+      if (end) {
+        this.tapTile(end);
+        return;
+      }
+    }
     const wasDrag = this.drag?.moved || !!this.pinch;
     if (!this.input.pointer1.isDown && !this.input.pointer2.isDown) {
       this.pinch = null;
@@ -1498,6 +1560,9 @@ export class BattleScene extends Phaser.Scene {
       return;
     }
     this.plan = next;
+    // A tap away from the drawn route: further d-pad steps go on from the route the game picked to that square.
+    const end = this.trail?.[this.trail.length - 1];
+    if (!end || !samePos(end, t)) this.trail = next && 'path' in next && next.kind !== 'withdraw' ? next.path.map((q) => ({ ...q })) : null;
     if (next) {
       this.clearFloaters();
       this.emit('battle:previewed');
@@ -1549,7 +1614,7 @@ export class BattleScene extends Phaser.Scene {
   private tapOptions(u: Unit) {
     return {
       mode: this.mode, weapon: this.weapon.get(u.id) ?? 0, avoid: this.avoid, spell: this.currentSpell(u),
-      moves: this.moves, doubles: this.doubles, steps: this.steps, withdraws: this.withdraws,
+      moves: this.moves, doubles: this.doubles, steps: this.steps, withdraws: this.withdraws, trail: this.trail,
     };
   }
 
@@ -1730,6 +1795,7 @@ export class BattleScene extends Phaser.Scene {
       this.withdraws = new Map();
       return;
     }
+    if (!this.trail || !samePos(this.trail[0], u.pos)) this.trail = null;
     this.moves = b.moveOptions(u, this.avoid);
     this.doubles = b.doubleMoveOptions(u, this.avoid);
     this.steps = b.stepOptions(u);

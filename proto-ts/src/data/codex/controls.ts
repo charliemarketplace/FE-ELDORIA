@@ -12,10 +12,11 @@ export const CONTROL_ENTRIES: CodexEntry[] = [
       'Tap a blue square to preview a move. The path appears, with orange flags on squares that provoke and on the foes that get an attack of opportunity.',
       'Tap a foe to see the forecast for the action on the bar: the chance to hit and the damage (Expanded view adds every bonus that counts). If the foe is out of reach, the preview walks your hero up to it first, then attacks.',
       'Tap a square one step away for a 5-foot step (cyan edge). It never provokes.',
+      'Pick the route yourself: drag from your hero across the squares you want to walk, then lift your finger; or step the yellow cursor square by square. A gold line shows the route, and the preview takes it when it fits one move. A tap elsewhere keeps the route the game picks.',
       'Like it? Tap the same square again, or press Confirm. Changed your mind? Tap somewhere else.',
       'With a keyboard: the arrow keys (or WASD) move the yellow cursor, Enter or Space acts on its square like a tap, Esc steps back (drops the preview or leaves Withdraw), and Tab picks the next action on the bar.',
     ],
-    keywords: ['preview', 'tap again', 'Confirm', 'keyboard', 'cursor', 'arrow keys'],
+    keywords: ['preview', 'tap again', 'Confirm', 'keyboard', 'cursor', 'arrow keys', 'pick the route'],
     see: ['control.confirm-setting', 'rule.aoo', 'control.map-colors'],
   }),
   control({
