@@ -13,8 +13,9 @@ export const CONTROL_ENTRIES: CodexEntry[] = [
       'Tap a foe to see the attack forecast: the chance to hit, the damage, and every bonus that counts. If the foe is out of reach, the preview walks your hero up to it first, then attacks.',
       'Tap a square one step away for a 5-foot step (cyan edge). It never provokes.',
       'Like it? Tap the same square again, or press Confirm. Changed your mind? Tap somewhere else.',
+      'With a keyboard: the arrow keys (or WASD) move the yellow cursor, Enter or Space acts on its square like a tap, and Esc steps back (closes More, drops the preview, or leaves a picked action).',
     ],
-    keywords: ['preview', 'tap again', 'Confirm'],
+    keywords: ['preview', 'tap again', 'Confirm', 'keyboard', 'cursor', 'arrow keys'],
     see: ['control.confirm-setting', 'rule.aoo', 'control.map-colors'],
   }),
   control({
@@ -34,7 +35,7 @@ export const CONTROL_ENTRIES: CodexEntry[] = [
     summary: 'Blue: move. Light blue: double move. Red edge: threatened. Orange flag: provokes.',
     body: [
       'Blue squares are in reach with one move action. Light blue squares need a double move, which uses your attack.',
-      'A red edge marks a square a foe threatens. Orange flags on a preview mark the squares where the move provokes an attack of opportunity.',
+      'A red edge marks a square a foe threatens, inside your reach (where your hero could go). Orange flags on a preview mark the squares where the move provokes an attack of opportunity.',
       'Red tokens are foes. Tap one to see the forecast.',
       'Tap a foe you cannot reach, and pink squares show where it can strike on its next turn: one move, then a melee attack. Tap it again to hide them.',
     ],

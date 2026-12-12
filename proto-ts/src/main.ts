@@ -12,6 +12,7 @@ import './ui/dialogue.css';
 import './ui/pad.css';
 import './ui/camp.css';
 import './ui/map.css';
+import './ui/battle.css';
 import { BattleScene, layoutFor, type BattleHooks } from './game/BattleScene';
 import { WorldScene, type WorldHooks } from './game/WorldScene';
 import { hiDpiCanvas } from './game/hidpi';
