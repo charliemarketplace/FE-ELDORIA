@@ -1,0 +1,34 @@
+{
+  "layouts": {
+    "grass": {"cells": ["grass-pale", "grass-light", "grass-mid", "grass-dark", "grass-white-flowers", "grass-yellow-flowers", "grass-clover", "grass-tufts", "grass-pebbles", "grass-moss", "grass-dry", "grass-lush", "grass-leaves", "grass-pink-flowers", "grass-lawn", "grass-meadow"], "sample": "median"},
+    "water": {"cells": ["water-deep", "water-shallow", "water-ripples", "water-sparkles", "water-lilies", "water-over-sand", "water-current", "water-pool", "water-reeds", "water-foam", "water-lagoon", "water-glint", "water-choppy", "water-murky", "water-pebbles", "water-icy"], "sample": "median"},
+    "earth": {"cells": ["sand", "sand-ripples", "sand-shells", "dirt", "dirt-pebbles", "soil-tilled", "mud", "earth-cracked", "gravel", "ash", "ash-embers", "rubble", "clay", "dirt-tufts", "rocky", "cave-floor"], "sample": "median"},
+    "road": {"cells": ["cobbles", "sandstone-paving", "flagstones", "brick-herringbone", "dirt-ruts", "gravel-path", "stepping-stones", "boardwalk", "cobbles-mossy", "marble", "hex-paving", "shell-path", "dirt-track", "bridge-rope", "bridge-stone", "mosaic"], "sample": "median"},
+    "build": {"cells": ["wall-brick", "wall-sandstone", "roof-red", "roof-slate", "roof-thatch", "wall-plaster", "wall-timber", "floor-planks", "floor-checkered", "palisade", "door", "wall-mossy", "wall-fieldstone", "carpet", "floor-kitchen", "roof-shingles"], "sample": "median"},
+    "props": {"kind": "props", "cells": ["tree", "pine", "bush-berries", "bush-flowers", "boulder", "rocks", "stump", "gravestone", "grave-cross", "grave-mound", "hill", "fence", "hay", "well", "signpost", "flowerbed"], "sample": "median"},
+    "road16": {"tag": "c", "sample": "median", "seamless": false, "cells": ["cobbles", "sandstone-paving", "flagstones", "brick-paving", "dirt-road", "gravel", "marble", "hex-paving", "cobbles-mossy", "floor-planks", "bridge", "bridge-stone", "shell-path", "straw", "boardwalk", "terracotta"]},
+    "build16": {"tag": "c", "sample": "median", "seamless": false, "cells": ["wall-brick", "wall-sandstone", "roof-red", "roof-slate", "roof-thatch", "wall-plaster-beam", "palisade", "wall-mossy", "wall-fieldstone", "roof-shingles", "roof-copper", "door", "doorway", "archway", "window", "chimney"]}
+  },
+  "terrain": {
+    "grass": {"variants": [["grass-light.1", 6], [{"base": "grass-light.2", "match": "grass-light.1"}, 6], [{"base": "grass-white-flowers.1", "match": "grass-light.1"}, 1], [{"base": "grass-yellow-flowers.2", "match": "grass-light.1"}, 1], [{"base": "grass-clover.1", "match": "grass-light.1"}, 1], [{"base": "grass-pebbles.2", "match": "grass-light.1"}, 1], [{"base": "grass-pink-flowers.2", "match": "grass-light.1"}, 1]]},
+    "forest": {"variants": [{"base": "grass-light.1", "prop": "tree.1"}, {"base": "grass-light.2", "prop": "tree.2"}, {"base": "grass-light.1", "prop": "pine.1"}, {"base": "grass-light.2", "prop": "pine.2"}]},
+    "shrub": {"variants": [{"base": "grass-light.1", "prop": "bush-berries.1"}, {"base": "grass-light.2", "prop": "bush-flowers.2"}]},
+    "hill": {"variants": [{"base": "hill.1@ground", "match": "grass-light.1"}, {"base": "hill.2@ground", "match": "grass-light.1"}]},
+    "grave": {"variants": [{"base": "grass-light.1", "prop": "gravestone.1"}, {"base": "grass-light.2", "prop": "grave-cross.1"}, {"base": "grass-light.1", "prop": "grave-mound.1"}, {"base": "grass-light.2", "prop": "gravestone.2"}]},
+    "rubble": {"variants": [{"base": "grass-light.1", "prop": "rocks.1"}, {"base": "grass-light.2", "prop": "rocks.2"}, {"base": "grass-light.1", "prop": "boulder.2"}]},
+    "road": {"variants": [["dirt.1", 3], ["dirt.2", 3], [{"base": "dirt-pebbles.1", "match": "dirt.1"}, 1]], "edge": {"material": "grass-light.1", "same": ["bridge", "charredBridge", "doorOpen", "doorway", "floor", "door"], "depth": [1, 2]}},
+    "water": {"variants": [["water-ripples.1", 3], ["water-ripples.2", 3], [{"base": "water-sparkles.1", "match": "water-ripples.1"}, 1], [{"base": "water-glint.1", "match": "water-ripples.1"}, 1]], "edge": {"material": "sand.1", "rim": [236, 250, 255], "same": ["bridge", "charredBridge"], "depth": [2, 4]}},
+    "bridge": {"variants": ["bridge.c1"]},
+    "charredBridge": {"variants": [{"base": "bridge.c1", "tint": [40, 22, 14, 170], "holes_from": "water-ripples.1", "holes": [[6, 5], [6, 6], [7, 5], [7, 6], [8, 6], [9, 10], [9, 11], [10, 10]]}]},
+    "wall": {"variants": [["wall-brick.c1", 3], [{"base": "wall-fieldstone.c1", "match": "wall-brick.c1"}, 1]]},
+    "woodwall": {"variants": [{"base": "grass-light.1", "over": "palisade.c1"}, {"base": "grass-light.2", "over": "palisade.c1"}]},
+    "doorClosed": {"variants": ["door.c1"]},
+    "doorOpen": {"variants": [{"base": "dirt.1", "strip": ["door.c1", 0, 4]}]},
+    "doorway": {"variants": [{"base": "dirt-pebbles.1", "match": "dirt.1"}]},
+    "ash": {"variants": [["ash.1", 2], ["ash.2", 2], ["ash-embers.1", 1]]},
+    "floor": {"variants": [["sandstone-paving.c1", 3], [{"base": "flagstones.c1", "match": "sandstone-paving.c1"}, 1]]},
+    "building": {"variants": ["roof-red.c1"]},
+    "door": {"variants": ["door.c1"]}
+  },
+  "aliases": {"tree": "forest"}
+}
