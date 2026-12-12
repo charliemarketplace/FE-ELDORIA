@@ -140,10 +140,11 @@ export const CONTROL_ENTRIES: CodexEntry[] = [
   }),
   control({
     id: 'control.pad',
-    title: 'Game pad and keys on the field',
+    title: 'Game pad and keys',
     summary: 'D-pad walks, A talks and goes on, B goes back, Start opens the menu.',
     body: [
-      'D-pad (or the arrow keys and WASD): walk. In a talk or a menu it moves the cursor between answers and buttons.',
+      'D-pad (or the arrow keys and WASD): walk. In a talk or a menu it moves the cursor between answers and buttons; the button under the cursor has a gold ring.',
+      'In battle on a phone the cross and A and B sit over the map corners: the cross moves the yellow cursor, A acts on its square, B steps back. Taps on the map work as before.',
       'A (or Enter, Space, E): talk to the person in front of you, open a chest or door, go on to the next line, or pick the answer under the cursor.',
       'B (or Escape): close a talk or a window. On the field, hold B (or Shift) to walk faster.',
       'Start (or Escape, M): open the menu.',

@@ -5,7 +5,8 @@ import { distanceFeet, key, lineOfSight, Pos, Reach, samePos } from '../rules/gr
 import { Attack, SpellId, Unit } from '../rules/units';
 import { preloadTiles, TilePainter, type TileSlot } from './tiles';
 import { addFigure, figurePortrait, HATERADE_GREEN, makeHeroTexture, makeTerrainTextures, makeUnitTexture, preloadSpriteSheets, turnFigure } from './art';
-import { cursorKey, cursorStep, facingFor, outline, pointVerb, roundBanner, shakeFor } from './juice';
+import { cursorKey, cursorStep, facingFor, outline, pointVerb, roundBanner, shakeFor, type CursorKey } from './juice';
+import { pushPadField } from '../ui/gbaPad';
 import { unitFigure } from '../rpg/castSprites';
 import { clampScroll as clampAxis, COMMANDS, damagePopup, deskHud, flagSquares, frameUnits, MORE, phoneHud, type PhoneHud } from './battleUx';
 import { noAttackReason, noStepReason, planCommands, plansFullAttack, planTap, type Plan, type TapMode } from './tapPlan';
@@ -100,6 +101,8 @@ export class BattleScene extends Phaser.Scene {
   private planGfx!: Phaser.GameObjects.Graphics;
   private queue: BattleEvent[] = [];
   private busy = false;
+  /** Repeat timer while the pad's cross is held. */
+  private padTimer = 0;
   private mode: Mode = 'move';
   private plan: Plan | null = null;
   private moves = new Map<string, Reach>();
@@ -243,7 +246,17 @@ export class BattleScene extends Phaser.Scene {
     });
     const onKey = (e: KeyboardEvent): void => this.onKey(e);
     window.addEventListener('keydown', onKey);
+    // The on-screen pad drives the same cursor on a phone: the cross moves it, A acts, B steps back,
+    // Start opens More (D-256). The field gets the pad back when the battle ends.
+    const givePadBack = pushPadField({
+      dir: (d) => this.padDir(d),
+      a: () => this.cursorCmd('act'),
+      b: (down) => { if (down) this.cursorCmd('cancel'); },
+      start: () => { if (this.hero() && !this.busy) this.showSheet(!this.sheetOpen); },
+    });
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      givePadBack();
+      this.padDir(null);
       window.removeEventListener('keydown', onKey);
       document.querySelector('#ui > .b-banner')?.remove();
     });
@@ -644,9 +657,15 @@ export class BattleScene extends Phaser.Scene {
     if (ui?.querySelector(':scope > .scrim, :scope > .dlg')) return;
     const ae = document.activeElement;
     if (ae instanceof HTMLElement && ae !== document.body && ae.tagName !== 'CANVAS' && (k === 'act' || ae.matches('input, textarea, select'))) return;
+    if (!this.hero()) return;
+    e.preventDefault();
+    this.cursorCmd(k);
+  }
+
+  /** One cursor command, from a key or the on-screen pad: move the cursor a square, act on its square, or step back. */
+  private cursorCmd(k: CursorKey | 'act' | 'cancel'): void {
     const u = this.hero();
     if (!u) return;
-    e.preventDefault();
     if (k === 'cancel') return this.cancel();
     const at = this.cursorAt ?? u.pos;
     if (k === 'act') return this.tapTile(at);
@@ -654,6 +673,22 @@ export class BattleScene extends Phaser.Scene {
     this.setCursor(next);
     this.hoverTile(next);
     this.keepInView(next);
+  }
+
+  /** The pad's cross is held: step once, then again while held (the field's walk pace). */
+  private padDir(d: Facing | null): void {
+    if (this.padTimer) clearTimeout(this.padTimer);
+    this.padTimer = 0;
+    if (!d) return;
+    this.cursorCmd(d);
+    const again = (ms: number): void => {
+      this.padTimer = window.setTimeout(() => {
+        if (!this.sys.isActive()) return;
+        this.cursorCmd(d);
+        again(150);
+      }, ms);
+    };
+    again(340);
   }
 
   /** Step back one level: close the More sheet, drop the preview, leave a picked mode, hide a danger area. */
