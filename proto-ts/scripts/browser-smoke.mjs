@@ -136,6 +136,10 @@ for (const sz of sizes) {
       const hint = await page.locator('[data-testid="pad-hint"]').textContent();
       if (!/A/.test(hint ?? '')) throw new Error(`the pad deck has no button line: ${hint}`);
       steps.push(`     pad deck line: ${hint}`);
+      const size = async (sel) => { const r = await page.locator(sel).first().boundingBox(); return r ? `${Math.round(r.width)}x${Math.round(r.height)}` : 'none'; };
+      steps.push(`     pad sizes: cross ${await size('.gba-pad .pad-cross')}, A ${await size('[data-testid="btn-a"]')}, B ${await size('[data-testid="btn-b"]')}, End turn ${await size('[data-testid="pad-sc-end"]')}`);
+      const cr = await page.locator('.gba-pad .pad-cross').boundingBox();
+      if (!cr || cr.width < 180) throw new Error(`the cross is too small on a phone: ${JSON.stringify(cr)}`);
     }
     let s = await st();
     if (s.plan) s = await press('btn-b');
@@ -200,9 +204,15 @@ for (const sz of sizes) {
         if (e) await page.touchscreen.tap(e.x, e.y);
         else {
           // The pad deck (D-275): End turn sits beside the cross and asks once before it ends the turn.
+          // D-278: a tap on End turn does nothing but say to hold; a hold ends the turn.
+          const h0 = (await st()).hist;
           await press('pad-sc-end');
-          expect(/Tap to end/.test(await page.getByTestId('pad-sc-end').textContent()), 'End turn on the pad asks once', {});
-          await press('pad-sc-end');
+          expect(/Hold to end/.test(await page.getByTestId('pad-sc-end').textContent()), 'a tap on End turn says to hold', {});
+          expect((await st()).hist === h0, 'a tap on End turn does not end the turn', {});
+          const c = await box('pad-sc-end');
+          await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: c.x, y: c.y, id: 1 }] });
+          await page.waitForTimeout(950);
+          await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
         }
         await page.waitForTimeout(400);
         continue;
