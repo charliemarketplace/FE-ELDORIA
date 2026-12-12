@@ -56,6 +56,22 @@ export const HOUSE_RULES: HouseRule[] = [
       'A flask of alchemist\'s fire sets its target square on fire if the square is flammable. A missed flask lands in the target square: no direct hit, but the splash still applies.',
     srd: 'SRD: a miss lands 1d8 directions away (Splash weapons); the SRD does not say that terrain ignites.',
   },
+  {
+    id: 'HR-MUMMY',
+    title: 'The newly woken crypt mummy',
+    rule:
+      'The mummy in the Gravewatch Crypt has just woken after a century shut in. On Normal it has AC 17, damage reduction 3/- and a 1d6+6 slam; ' +
+      'on Story AC 16, DR 2/- and a 1d6+4 slam. Its hit points scale with the party size. Hard uses the SRD numbers. Attack bonus, despair and fire weakness are as in the SRD.',
+    srd: 'SRD mummy: AC 20, DR 5/-, slam 1d6+10, 55 hit points (CR 5).',
+  },
+  {
+    id: 'HR-REST',
+    title: 'Resting between fights',
+    rule:
+      'At a campfire the party heals for free: the best healer makes a Heal check, DC 15. On a success every hero is back to full; on a miss each hero gets back half the hit points they lost. ' +
+      'The party can camp once between fights. A night at the Lantern Inn costs 10 gp a hero and heals fully. A rest coin heals fully at a campfire or the inn. Spells are prepared again after any rest.',
+    srd: 'SRD natural healing: 8 hours of rest restore 1 hit point per character level; long-term care (Heal DC 15) doubles it.',
+  },
 ];
 
 export const houseRule = (id: string): HouseRule => {

@@ -37,6 +37,7 @@ objects:
   - id: camp
     kind: camp
     name: "Campfire"
+    label: true
     x: 4
     y: 7
   - id: road_chest

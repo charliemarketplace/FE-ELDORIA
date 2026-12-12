@@ -91,6 +91,15 @@ tests:
       flags: { crypt_door: entered, crypt_cleared: false }
       options: { crypt_door: [face_it, later] }
 
+  - name: "Resting first starts no fight and keeps the crypt on offer, without the rest option again"
+    given: { flags: { ford_cleared: true } }
+    when:
+      - choose: crypt_door.rest_first
+    then:
+      flags: { crypt_door: resting }
+      battles: []
+      options: { crypt_door: [face_it, later] }
+
   - name: "Leaving the crypt for later keeps it on offer, without asking twice"
     given: { flags: { ford_cleared: true } }
     when:

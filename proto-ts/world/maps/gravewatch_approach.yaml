@@ -35,6 +35,7 @@ objects:
   - id: camp
     kind: camp
     name: "Campfire"
+    label: true
     x: 4
     y: 4
   - id: ford_sign

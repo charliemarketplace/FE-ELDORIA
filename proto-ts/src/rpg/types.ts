@@ -195,6 +195,10 @@ export interface GameState {
    * Cleared when the battle ends. Absent in older saves.
    */
   pendingBattle?: string;
+  /** The party made camp and has not fought since (src/rpg/rest.ts): one camp between fights. Absent in older saves. */
+  campedSinceFight?: true;
+  /** The one-time line on how to heal (src/rpg/rest.ts REST_HINT) has been shown. */
+  restHintShown?: true;
 }
 
 export const SAVE_VERSION = 1;

@@ -973,6 +973,15 @@ export class WorldScene extends Phaser.Scene {
         g.fillStyle(0xff7a30).fillTriangle(-9, 6, 9, 6, 0, -16);
         g.fillStyle(0xf4d35e).fillTriangle(-5, 6, 5, 6, 0, -7);
         break;
+      case 'inn':
+        // A hanging inn sign with a lantern: post, arm, board, warm light.
+        g.fillStyle(0x5e3b1a).fillRect(-14, -22, 4, 36).fillRect(-14, -22, 26, 4);
+        g.fillStyle(0x8a5a2b).fillRoundedRect(-6, -16, 20, 14, 3);
+        g.lineStyle(2, 0x3b2410).strokeRoundedRect(-6, -16, 20, 14, 3);
+        g.fillStyle(0xf2efe6).fillRect(-3, -11, 14, 4);
+        g.fillStyle(0xf4d35e, 0.45).fillCircle(4, 6, 8);
+        g.fillStyle(0xf4d35e).fillRect(1, 2, 6, 8);
+        break;
     }
     c.add(g);
   }

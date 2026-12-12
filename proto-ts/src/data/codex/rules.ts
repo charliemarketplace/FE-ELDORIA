@@ -270,10 +270,10 @@ export const RULES: CodexEntry[] = [
     body: [
       'Hit points (hp) measure how much punishment a creature can take. Each hit takes some away.',
       'In this game a creature at 0 hit points or less is down and out of the battle. That is a house rule; see Down at 0 hit points.',
-      'Out of battle, heroes keep their hit points between fights until they rest or heal.',
+      'Out of battle, heroes keep their hit points between fights until they rest or heal. Rest at a campfire or at the Lantern Inn in Eldoria Market; see Resting between fights.',
     ],
     keywords: ['hp', 'hit point'],
-    see: ['house.down', 'rule.d20'],
+    see: ['house.down', 'house.rest', 'rule.d20'],
     srd: 'Combat: hit points',
   }),
   rule({
@@ -334,7 +334,7 @@ export const RULES: CodexEntry[] = [
       'Every entry that is a house rule carries a "House rule" tag and says what the SRD does instead.',
     ],
     keywords: ['house rule', 'System Reference Document'],
-    see: ['house.down', 'house.fire', 'house.grease', 'house.web', 'house.wall', 'house.splash'],
+    see: ['house.down', 'house.fire', 'house.grease', 'house.web', 'house.wall', 'house.splash', 'house.mummy', 'house.rest'],
     srd: 'System Reference Document',
   }),
   rule({
@@ -357,7 +357,7 @@ export const RULES: CodexEntry[] = [
       'Open Camp from the menu to see how close each pair of heroes is.',
       'A gold card means a talk is ready: tap Talk, then tap or press Next to hear it. Each rank opens one talk, and each talk plays once. Tap Later to save it for another time.',
     ],
-    keywords: ['camp', 'camp talk', 'talks', 'campfire'],
+    keywords: ['camp', 'camp talk', 'talks'],
     see: ['rule.supports'],
   }),
 ];

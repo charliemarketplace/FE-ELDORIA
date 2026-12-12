@@ -24,6 +24,7 @@ import { bondAfterWin } from './camp';
 import { applyBattleResult, canLevelUp } from './character';
 import { Session } from './session';
 import type { GameState } from './types';
+import { partyHurt, REST_HINT } from './rest';
 
 export interface BattleAftermath {
   /** The game after the battle. A new object: the state passed in is not changed. */
@@ -57,10 +58,19 @@ export function battleAftermath(state: GameState, story: Story, world: World | n
       bonds = changes.length <= 2 ? changes.map((b) => b.text) : [`${changes.length} pairs of heroes grew closer. See Camp in the menu.`];
     }
     for (const m of st.party.members) m.hp = Math.max(1, m.hp);
+    // A fight, won or lost, lets the party camp again (src/rpg/rest.ts).
+    delete st.campedSinceFight;
     for (const e of storyEventsFor(battleId, won)) fire(story, st.story, e.map, e.on, () => s.d20());
   });
   const lines = battleResultLines(battleId, battle, won);
   if (won) lines.push(...bonds);
+  // Once, after the first fight that leaves a hero hurt: how to heal. Not after the training fight (not the party).
+  if (battleId !== 'training' && !s.state.restHintShown && partyHurt(s.state.party)) {
+    lines.push(REST_HINT);
+    s.update((st) => {
+      st.restHintShown = true;
+    });
+  }
   let levelUp: string[] = [];
   if (won) {
     if (def.gold > 0) s.addGold(def.gold, `${def.title} victory`);

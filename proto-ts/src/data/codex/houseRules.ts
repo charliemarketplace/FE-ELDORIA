@@ -39,6 +39,18 @@ const EXTRA: Record<string, Pick<CodexEntry, 'summary' | 'keywords' | 'see' | 's
     see: ['item.alchemists-fire', 'house.fire'],
     srd: 'Combat: throw splash weapon',
   },
+  'HR-MUMMY': {
+    summary: 'The Gravewatch Crypt mummy has just woken: on Normal and Story its armor, damage reduction and slam are lower. Hard uses the SRD mummy.',
+    keywords: ['newly woken mummy', 'crypt mummy'],
+    see: ['monster.mummy', 'place.gravewatch-crypt'],
+    srd: 'Monsters: mummy',
+  },
+  'HR-REST': {
+    summary: 'Heal at a campfire (free, a Heal check, once between fights), at the Lantern Inn (10 gp a hero, always full), or with a rest coin.',
+    keywords: ['rest', 'resting', 'campfire', 'campfires', 'Lantern Inn', 'inn', 'rest coin', 'rest coins', 'make camp'],
+    see: ['rule.hit-points', 'place.market'],
+    srd: 'Special abilities: natural healing; Skills: Heal (long-term care)',
+  },
 };
 
 const slug = (id: string): string => id.replace(/^HR-/, '').toLowerCase();

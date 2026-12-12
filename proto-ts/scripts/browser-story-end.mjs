@@ -102,6 +102,27 @@ for (const sz of [{ name: 'phone', w: 390, h: 844, mobile: true, later: false },
     const open = await ev('window.__eldoria.session.state.story.flags.gate_open'); if (open !== true) throw new Error('gate shut');
     await page.waitForTimeout(400); await shot('06-gate-open');
   });
+  await step('rest at the Lantern Inn and at a campfire', async () => {
+    const hurt = `(() => { const s = window.__eldoria.session; s.update((st) => { for (const m of st.party.members) m.hp = 1; st.story.flags.gold = 500; delete st.campedSinceFight; }); })()`;
+    const allFull = `(() => { const s = window.__eldoria.session; return s.state.party.members.every((m) => m.hp > 1); })()`;
+    await ev(hurt);
+    await ev(`(() => { const s = window.__eldoria.session; s.state.world = { map: 'eldoria_market', x: 17, y: 7, facing: 'up' }; })()`);
+    await ev('window.__eldoria.use("lantern_inn")'); await see('rest-inn'); await shot('06a-inn');
+    const g0 = await ev('window.__eldoria.session.gold');
+    await tap('rest-inn'); await see('rest-result'); await shot('06b-inn-result'); await tap('camp-ok');
+    const g1 = await ev('window.__eldoria.session.gold');
+    if (!(await ev(allFull))) throw new Error('inn did not heal');
+    if (!(g1 < g0)) throw new Error(`inn took no gold: ${g0} -> ${g1}`);
+    await ev(hurt);
+    await ev(`(() => { const s = window.__eldoria.session; s.state.world = { map: 'gravewatch_approach', x: 7, y: 3, facing: 'up' }; })()`);
+    await ev('window.__eldoria.use("camp")'); await see('rest-camp'); await shot('06c-camp');
+    await tap('rest-camp'); await see('rest-result'); await shot('06d-camp-result'); await tap('camp-ok');
+    if (!(await ev(allFull))) throw new Error('camp did not heal');
+    await ev('window.__eldoria.use("camp")'); await see('rest-camp');
+    if (!(await page.locator('[data-testid="rest-camp"]').first().isDisabled())) throw new Error('second camp allowed before a fight');
+    await tap('rest-leave'); await page.waitForTimeout(200);
+    if (await page.locator('[data-testid="rest-result"], [data-testid="rest-camp"]').count()) throw new Error('rest window still open');
+  });
   await step('to Gravewatch Approach (save, continue)', async () => {
     await ev(`(() => { const s = window.__eldoria.session; s.state.world = { map: 'gravewatch_approach', x: 7, y: 3, facing: 'up' }; })()`);
     await ev('window.__eldoria.rest()'); await tap('camp-ok');

@@ -2,6 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { HOUSE_RULES } from '../src/rules/houseRules';
 import { TERRAIN } from '../src/rules/terrain';
 import self from './house-rules.test.ts?raw';
+import { cryptMummy } from '../src/rpg/battles';
+import { startingBag, suggestedParty } from '../src/rpg/character';
+import { campRest, CAMP_HEAL_DC } from '../src/rpg/rest';
+import type { GameState } from '../src/rpg/types';
+import { MUMMY } from '../src/data/roster';
 import { at, beetle, brannoc, ghoul, ilsabet, OPEN, pell, rigged, tamsin } from './helpers';
 
 /** One test per house rule. Each test name starts with the rule id. */
@@ -77,6 +82,32 @@ describe('house rules', () => {
     expect(b.unit('g').hp).toBe(12);
     expect(b.unit('b').hp).toBe(3);
     expect(b.field(at(2, 0)).fire).toBeDefined();
+  });
+
+  it('HR-MUMMY: the crypt mummy is softer on Normal and Story, and SRD on Hard', () => {
+    const n = cryptMummy(4, 'normal');
+    expect([n.ac, n.damageReduction, n.attacks[0].dmgMod, n.attacks[0].bonus]).toEqual([17, 3, 6, MUMMY.attacks[0].bonus]);
+    const st = cryptMummy(4, 'story');
+    expect([st.ac, st.damageReduction, st.attacks[0].dmgMod]).toEqual([16, 2, 4]);
+    const h = cryptMummy(4, 'hard');
+    expect([h.ac, h.damageReduction, h.attacks[0].dmgMod]).toEqual([MUMMY.ac, MUMMY.damageReduction, MUMMY.attacks[0].dmgMod]);
+    expect(n.despair).toEqual(MUMMY.despair);
+    expect(n.vulnerableToFire).toBe(true);
+  });
+
+  it('HR-REST: a camp Heal check at DC 15 heals fully on a success, half the loss on a miss, once between fights', () => {
+    const members = suggestedParty();
+    const state = { party: { mode: 'custom', members, bag: startingBag(members) }, story: { flags: { gold: 0 } } } as unknown as GameState;
+    for (const m of state.party.members) m.hp = 1;
+    const r = campRest(state, () => 1);
+    expect(r.check!.dc).toBe(CAMP_HEAL_DC);
+    expect(r.check!.success).toBe(r.check!.total >= 15);
+    const fighter = r.healed[0];
+    expect(fighter.gained).toBe(Math.ceil((fighter.max - 1) / 2));
+    expect(() => campRest(state, () => 20)).toThrow(/already camped/);
+    delete state.campedSinceFight;
+    campRest(state, () => 20);
+    expect(state.party.members.every((m, i) => m.hp === r.healed[i].max)).toBe(true);
   });
 
   it('every house rule has a test named after it', () => {
