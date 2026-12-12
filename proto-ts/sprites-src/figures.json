@@ -1,0 +1,41 @@
+{
+  "_about": "Figures for scripts/make_sprites.py. 'person' figures get four views (down, up, left, right); 'creature' figures get one (down). The right view is the left view mirrored; \"sides\": \"mirror-right\" mirrors the right view instead. Each 'look' goes into the Muse prompt. The colours follow the code-drawn figures in src/rpg/sprites.ts and src/rpg/castSprites.ts.",
+  "figures": {
+    "human-1": { "kind": "person", "look": "young human adventurer, peach skin, short brown hair, blue tunic, brown belt and boots" },
+    "human-2": { "kind": "person", "look": "human adventurer, tan skin, long straight black hair, red tunic, brown belt and boots" },
+    "human-3": { "kind": "person", "look": "human adventurer, deep brown skin, black hair in a neat bun, teal tunic, brown belt and boots" },
+    "elf-1": { "kind": "person", "look": "elf adventurer with long pointed ears, fair skin, long golden blond hair, green tunic, brown boots" },
+    "elf-2": { "kind": "person", "look": "elf adventurer with long pointed ears, olive skin, short silver hair, violet tunic, brown boots" },
+    "halfelf-1": { "kind": "person", "look": "half-elf adventurer with small pointed ears, peach skin, red hair in a bun, golden yellow tunic, brown boots" },
+    "dwarf-1": { "kind": "person", "short": true, "look": "short stocky dwarf, bald head, long braided red beard, tan skin, steel blue tunic, brown boots" },
+    "dwarf-2": { "kind": "person", "short": true, "look": "short stocky dwarf, short black hair and full black beard, brown skin, brown leather tunic, dark boots" },
+    "halfling-1": { "kind": "person", "short": true, "look": "small halfling, curly brown hair, fair skin, orange tunic, bare feet" },
+    "gnome-1": { "kind": "person", "short": true, "look": "small gnome with a big nose, white hair in a tall crest, peach skin, pink-purple tunic, brown boots" },
+    "halforc-1": { "kind": "person", "look": "half-orc adventurer, grey-green skin, small lower tusks, black hair in a crest, olive green tunic, brown boots" },
+    "halforc-2": { "kind": "person", "look": "half-orc adventurer, grey skin, small lower tusks, long dark red-brown hair, slate grey tunic, brown boots" },
+
+    "npc-veras": { "kind": "person", "look": "friendly market trader woman, peach skin, brown hair in a bun, rust red cap, mustard yellow dress" },
+    "npc-theodogre": { "kind": "person", "look": "burly bald blacksmith, tan skin, short dark beard, red shirt, brown leather apron, holding a hammer" },
+    "npc-saldana": { "kind": "person", "look": "guild master woman, deep brown skin, long black hair, gold circlet, long purple robe with gold trim" },
+    "npc-lost-boy": { "kind": "person", "short": true, "look": "small lost boy child, fair skin, short brown hair, light blue shirt, worried face" },
+    "npc-oriel": { "kind": "person", "look": "mysterious mage, olive skin, long silver hair, dark teal hood, teal robe with silver trim" },
+    "npc-hesper": { "kind": "person", "sides": "mirror-right", "look": "beast-keeper woman, tan skin, long golden hair, brown cap, tan field coat, leather gloves" },
+    "npc-oswin": { "kind": "person", "look": "kind pilgrim monk, peach skin, bald, brown hood, cream white robe with brown trim, walking staff" },
+    "npc-edda": { "kind": "person", "look": "gravedigger woman, fair skin, short grey hair, grey-brown work clothes, dark apron, holding a shovel" },
+    "npc-wren": { "kind": "person", "look": "hunter, brown skin, short brown hair, moss green hooded cloak, tan leather clothes, bow on the back" },
+
+    "npc-tamsin": { "kind": "person", "look": "half-elf bard woman, small pointed ears, peach skin, long red hair, dark navy clothes, green cloak, lute" },
+    "npc-gorza": { "kind": "person", "look": "tough half-orc warrior woman, grey-green skin, lower tusks, black crest of hair, slate grey armour, acid green sash" },
+    "hat-brannoc": { "kind": "person", "look": "human fighter man, peach skin, short brown hair, steel blue armour, acid green sash, sword and shield" },
+    "hat-pell": { "kind": "person", "short": true, "look": "halfling rogue, fair skin, brown hair, dark olive hood and cloak, olive clothes, small dagger" },
+    "hat-wren": { "kind": "person", "look": "human ranger woman, tan skin, long black hair, brown leather clothes, forest green cloak, longbow" },
+    "hat-durgan": { "kind": "person", "short": true, "look": "dwarf cleric, bald, long grey beard, tan skin, grey plate armour, acid green sash, holy symbol and mace" },
+    "hat-ilsabet": { "kind": "person", "look": "human sorcerer woman, fair skin, long black hair, plum purple robe, acid green sash" },
+
+    "npc-foe": { "kind": "person", "look": "enemy soldier, tan skin, steel helmet, dark red armour with bright red trim, sword" },
+    "ghoul": { "kind": "creature", "look": "ghoul undead, hunched grey-violet skin, glowing yellow eyes, long claws, torn red-brown rags" },
+    "mummy": { "kind": "creature", "look": "mummy undead wrapped in pale cream bandages, glowing eyes, arms forward" },
+    "fire-beetle": { "kind": "creature", "look": "giant fire beetle seen from above at an angle, shiny red shell, two glowing orange spots, black legs" },
+    "giant-owl": { "kind": "creature", "look": "giant owl, brown and cream feathers, big round amber eyes, wings folded, standing" }
+  }
+}
