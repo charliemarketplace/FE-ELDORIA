@@ -38,13 +38,13 @@ body.reduced-motion #ui > .b-banner { clip-path: none; }
 
 /* The square menu and the Details card (D-271): A on a square lists what the hero can do there. BattleScene puts the
    card beside the square, inside the screen. The cross, L and R move the pick; A takes it; B closes or goes back. */
-#ui > .b-menu {
-  position: absolute; z-index: 16; min-width: 150px; max-width: min(290px, calc(100vw - 12px));
+.b-menu {
+  position: fixed; z-index: 16; min-width: 150px; pointer-events: auto; max-width: min(290px, calc(100vw - 12px));
   background: #1c2342; color: #fffdf6; border: 2px solid #f4d35e; border-radius: 10px;
   box-shadow: 0 6px 18px rgba(0, 0, 0, .45); padding: 6px; font-size: var(--fs-md, 15px);
   animation: b-menu-in .12s ease-out both;
 }
-#ui > .b-details { max-width: min(320px, calc(100vw - 12px)); max-height: calc(100vh - 12px); overflow-y: auto; }
+.b-details { max-width: min(320px, calc(100vw - 12px)); max-height: calc(100vh - 12px); overflow-y: auto; }
 .b-menu-head { font-weight: 800; padding: 2px 6px 6px; color: #f4d35e; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .b-menu-item { display: flex; flex-direction: column; align-items: flex-start; width: 100%; min-height: 44px; margin: 2px 0; padding: 6px 10px 6px 22px;
   position: relative; text-align: left; border: 0; border-radius: 7px; background: rgba(255, 253, 246, .08); color: inherit; font: inherit; cursor: pointer; }
@@ -55,6 +55,6 @@ body.reduced-motion #ui > .b-banner { clip-path: none; }
 .b-menu-hint { font-size: .78em; opacity: .75; padding: 6px 6px 2px; }
 .b-details-body p { margin: 0 6px 5px; line-height: 1.3; }
 .b-details-foe { opacity: .85; border-top: 1px solid rgba(244, 211, 94, .4); padding-top: 5px; }
-body.hc #ui > .b-menu { background: #000; border-color: #ff0; }
+body.hc .b-menu { background: #000; border-color: #ff0; }
 @keyframes b-menu-in { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: none; } }
-body.reduced-motion #ui > .b-menu { animation: none; }
+body.reduced-motion .b-menu { animation: none; }

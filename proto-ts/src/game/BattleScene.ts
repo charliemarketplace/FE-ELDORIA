@@ -855,7 +855,7 @@ export class BattleScene extends Phaser.Scene {
     this.hoverTile(t);
     this.keepInView(t);
     const el = h('div.b-menu', { 'data-testid': 'square-menu', role: 'menu' });
-    document.getElementById('ui')?.append(el);
+    (document.getElementById('ui') ?? document.body).append(el);
     this.menu = { at: { x: t.x, y: t.y }, items, sel: 0, el };
     this.renderMenu();
     this.emit('battle:menu');
@@ -988,7 +988,7 @@ export class BattleScene extends Phaser.Scene {
     }
     if (!this.detailEl) {
       this.detailEl = h('div.b-menu.b-details', { 'data-testid': 'square-details' });
-      document.getElementById('ui')?.append(this.detailEl);
+      (document.getElementById('ui') ?? document.body).append(this.detailEl);
     }
     const lines = [...(this.note ? [this.note] : []), ...this.fullLines];
     this.detailEl.replaceChildren(
