@@ -39,6 +39,12 @@ export function crispTexture(scene: Phaser.Scene, key: string): void {
   }
 }
 
+/**
+ * Loaded pixel art that is drawn larger than its source (figure sheets, battle sprites, map tile atlases).
+ * Their textures get nearest-neighbour filtering as soon as they load. Painted portraits are left smooth.
+ */
+export const CRISP_PREFIXES = ['sheet-', 'spr-', 'tiles'];
+
 /** The canvas scale now in use (1 until the game has booted with WebGL). */
 export function canvasScale(): number {
   return R;
@@ -114,6 +120,9 @@ export function hiDpiCanvas(): { canvas: HTMLCanvasElement; attach: (game: Phase
   } as typeof canvas.getContext;
 
   const attach = (game: Phaser.Game): void => {
+    game.textures.on(Phaser.Textures.Events.ADD, (key: string, tex: Phaser.Textures.Texture) => {
+      if (CRISP_PREFIXES.some((p) => key.startsWith(p))) tex.setFilter(Phaser.Textures.FilterMode.NEAREST);
+    });
     const update = (): void => {
       if (!enabled || !webgl) return;
       const rect = canvas.getBoundingClientRect();
