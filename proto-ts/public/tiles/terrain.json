@@ -1,0 +1,296 @@
+{
+ "ash": {
+  "variants": [
+   [
+    "ash/0",
+    2
+   ],
+   [
+    "ash/1",
+    2
+   ],
+   [
+    "ash/2",
+    1
+   ]
+  ]
+ },
+ "bridge": {
+  "variants": [
+   [
+    "bridge/0",
+    1
+   ]
+  ]
+ },
+ "building": {
+  "variants": [
+   [
+    "building/0",
+    1
+   ]
+  ]
+ },
+ "charredBridge": {
+  "variants": [
+   [
+    "charredBridge/0",
+    1
+   ]
+  ]
+ },
+ "door": {
+  "variants": [
+   [
+    "door/0",
+    1
+   ]
+  ]
+ },
+ "doorClosed": {
+  "variants": [
+   [
+    "doorClosed/0",
+    1
+   ]
+  ]
+ },
+ "doorOpen": {
+  "variants": [
+   [
+    "doorOpen/0",
+    1
+   ]
+  ]
+ },
+ "doorway": {
+  "variants": [
+   [
+    "doorway/0",
+    1
+   ]
+  ]
+ },
+ "floor": {
+  "variants": [
+   [
+    "floor/0",
+    3
+   ],
+   [
+    "floor/1",
+    1
+   ]
+  ]
+ },
+ "forest": {
+  "variants": [
+   [
+    "forest/0",
+    1
+   ],
+   [
+    "forest/1",
+    1
+   ],
+   [
+    "forest/2",
+    1
+   ],
+   [
+    "forest/3",
+    1
+   ]
+  ]
+ },
+ "grass": {
+  "variants": [
+   [
+    "grass/0",
+    6
+   ],
+   [
+    "grass/1",
+    6
+   ],
+   [
+    "grass/2",
+    1
+   ],
+   [
+    "grass/3",
+    1
+   ],
+   [
+    "grass/4",
+    1
+   ],
+   [
+    "grass/5",
+    1
+   ],
+   [
+    "grass/6",
+    1
+   ]
+  ]
+ },
+ "grave": {
+  "variants": [
+   [
+    "grave/0",
+    1
+   ],
+   [
+    "grave/1",
+    1
+   ],
+   [
+    "grave/2",
+    1
+   ],
+   [
+    "grave/3",
+    1
+   ]
+  ]
+ },
+ "hill": {
+  "variants": [
+   [
+    "hill/0",
+    1
+   ],
+   [
+    "hill/1",
+    1
+   ]
+  ]
+ },
+ "road": {
+  "edge": {
+   "prefix": "road/edge-",
+   "same": [
+    "bridge",
+    "charredBridge",
+    "doorOpen",
+    "doorway",
+    "floor",
+    "door"
+   ]
+  },
+  "variants": [
+   [
+    "road/0",
+    3
+   ],
+   [
+    "road/1",
+    3
+   ],
+   [
+    "road/2",
+    1
+   ]
+  ]
+ },
+ "rubble": {
+  "variants": [
+   [
+    "rubble/0",
+    1
+   ],
+   [
+    "rubble/1",
+    1
+   ],
+   [
+    "rubble/2",
+    1
+   ]
+  ]
+ },
+ "shrub": {
+  "variants": [
+   [
+    "shrub/0",
+    1
+   ],
+   [
+    "shrub/1",
+    1
+   ]
+  ]
+ },
+ "tree": {
+  "variants": [
+   [
+    "forest/0",
+    1
+   ],
+   [
+    "forest/1",
+    1
+   ],
+   [
+    "forest/2",
+    1
+   ],
+   [
+    "forest/3",
+    1
+   ]
+  ]
+ },
+ "wall": {
+  "variants": [
+   [
+    "wall/0",
+    3
+   ],
+   [
+    "wall/1",
+    1
+   ]
+  ]
+ },
+ "water": {
+  "edge": {
+   "prefix": "water/edge-",
+   "same": [
+    "bridge",
+    "charredBridge"
+   ]
+  },
+  "variants": [
+   [
+    "water/0",
+    3
+   ],
+   [
+    "water/1",
+    3
+   ],
+   [
+    "water/2",
+    1
+   ],
+   [
+    "water/3",
+    1
+   ]
+  ]
+ },
+ "woodwall": {
+  "variants": [
+   [
+    "woodwall/0",
+    1
+   ],
+   [
+    "woodwall/1",
+    1
+   ]
+  ]
+ }
+}

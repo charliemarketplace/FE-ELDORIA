@@ -3,6 +3,7 @@ import { takeAiTurn } from '../rules/ai';
 import { AttackResult, Battle, BattleEvent, Command, Outcome, SPELLS } from '../rules/battle';
 import { distanceFeet, key, lineOfSight, Pos, Reach, samePos } from '../rules/grid';
 import { Attack, SpellId, Unit } from '../rules/units';
+import { preloadTiles, TilePainter, type TileSlot } from './tiles';
 import { addFigure, figurePortrait, HATERADE_GREEN, makeHeroTexture, makeTerrainTextures, makeUnitTexture, preloadSpriteSheets } from './art';
 import { unitFigure } from '../rpg/castSprites';
 import { clampScroll as clampAxis, COMMANDS, deskHud, flagSquares, frameUnits, MORE, phoneHud, type PhoneHud } from './battleUx';
@@ -81,7 +82,8 @@ export class BattleScene extends Phaser.Scene {
   private ended = false;
   private L!: Layout;
   private tokens = new Map<string, Token>();
-  private tiles = new Map<string, Phaser.GameObjects.Image>();
+  private tiles = new Map<string, TileSlot>();
+  private painter!: TilePainter;
   private fieldGfx!: Phaser.GameObjects.Graphics;
   private overlay!: Phaser.GameObjects.Graphics;
   private planGfx!: Phaser.GameObjects.Graphics;
@@ -167,6 +169,7 @@ export class BattleScene extends Phaser.Scene {
 
   preload(): void {
     preloadSpriteSheets(this);
+    preloadTiles(this);
     // Load only art that this build has; a unit without art keeps its code-drawn token.
     const have = artFiles();
     const slugs = new Set(this.battle.units.map((u) => u.art).filter((a): a is string => !!a));
@@ -180,9 +183,8 @@ export class BattleScene extends Phaser.Scene {
     makeTerrainTextures(this);
     this.publishMapRect();
     const b = this.battle;
-    for (const p of b.map.squares()) {
-      this.tiles.set(key(p), this.add.image(p.x * TILE + TILE / 2, p.y * TILE + TILE / 2, `t-${b.map.terrainId(p)}`));
-    }
+    this.painter = new TilePainter(this);
+    for (const p of b.map.squares()) this.paintTile(p);
     const grid = this.add.graphics();
     grid.lineStyle(1, 0x000000, 0.12);
     const MAP_W = this.mapW(), MAP_H = this.mapH();
@@ -1356,10 +1358,18 @@ export class BattleScene extends Phaser.Scene {
     this.refreshHud();
   }
 
+  /** Draw one map square: a Muse tile with its edge, or the code-drawn texture. */
+  private paintTile(p: Pos): void {
+    const map = this.battle.map;
+    const id = map.terrainId(p);
+    const at = (x: number, y: number): string | null => (map.inBounds({ x, y }) ? map.terrainId({ x, y }) : null);
+    this.tiles.set(key(p), this.painter.paint(this.tiles.get(key(p)) ?? null, id, p.x, p.y, at, p.x * TILE + TILE / 2, p.y * TILE + TILE / 2, `t-${id}`));
+  }
+
   /** Put every tile, token and field back in line with the battle (after undo). */
   private syncAll(): void {
     const b = this.battle;
-    for (const p of b.map.squares()) this.tiles.get(key(p))!.setTexture(`t-${b.map.terrainId(p)}`);
+    for (const p of b.map.squares()) this.paintTile(p);
     for (const u of b.units) {
       const t = this.tokens.get(u.id)!;
       this.tweens.killTweensOf(t.c);
@@ -1481,7 +1491,11 @@ export class BattleScene extends Phaser.Scene {
           break;
         }
         case 'terrain':
-          this.tiles.get(key(e.at))!.setTexture(`t-${this.battle.map.terrainId(e.at)}`);
+          // The square and its neighbours: their edges may change (a burnt bridge, an open door).
+          for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+            const q = { x: e.at.x + dx, y: e.at.y + dy };
+            if (this.battle.map.inBounds(q)) this.paintTile(q);
+          }
           break;
         case 'fields':
           this.drawFields();
