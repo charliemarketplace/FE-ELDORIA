@@ -80,7 +80,7 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
     where: 'battle',
     waitFor: 'battle:aoo-warned',
     optional: true,
-    text: 'A red edge marks a square a foe threatens. Leave it and the foe gets a free swing, so watch for orange flags on your preview.',
+    text: 'A red edge marks a square a foe threatens. Leave it and the foe gets a free swing, so watch for red flags on your preview.',
     codex: 'rule.aoo',
   },
   { id: 'attack', where: 'battle', waitFor: 'battle:attacked', text: 'Tap a red foe to see your chance to hit, then tap again or press Confirm to attack.', desktopText: 'Click a red foe to see your chance to hit, then click again or press Confirm to attack.', codex: 'rule.attack-roll' },
@@ -103,7 +103,7 @@ export const TUTORIAL_DONE: Hint = {
  */
 export const TIPS: Partial<Record<TutorialEvent, Hint>> = {
   'battle:started': { id: 'tip-zoom', where: 'battle', text: 'Pinch or use + and - to zoom. Tap a hero or foe to see its details.', desktopText: 'Use the mouse wheel or + and - to zoom. Click a hero or foe to see its details.', codex: 'control.zoom' },
-  'battle:aoo-warned': { id: 'tip-aoo', where: 'battle', text: 'Orange flags: this move gives a foe a free attack. A 5-foot step never does.', codex: 'rule.aoo' },
+  'battle:aoo-warned': { id: 'tip-aoo', where: 'battle', text: 'Red flags: this move gives a foe a free attack. A 5-foot step never does.', codex: 'rule.aoo' },
   'battle:flanking': { id: 'tip-flank', where: 'battle', text: 'Flanking! An ally on the far side of this foe gives you +2 to hit.', codex: 'rule.flanking' },
   'battle:crit-threat': { id: 'tip-crit', where: 'battle', text: 'A threat! A second roll decides if this is a critical hit.', codex: 'rule.critical-hit' },
   'battle:concealment-miss': { id: 'tip-conceal', where: 'battle', text: 'The leaves hid the target: undergrowth gives a 20% miss chance.', codex: 'rule.concealment' },

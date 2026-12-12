@@ -216,11 +216,11 @@ export const RULES: CodexEntry[] = [
     body: [
       'Some actions let a foe next to you make a free melee attack, out of turn: leaving a square it threatens, making a ranged attack, casting a spell, throwing a flask, or standing up from prone.',
       'Each creature gets one attack of opportunity per round (more with the feat Combat Reflexes). Flat-footed and paralyzed creatures get none.',
-      'The game warns you before you commit. When you preview a move, orange flags mark the squares that provoke and the foes that would get a free attack. Moves take the shortest route; when it provokes, the preview offers Go round, a route that provokes fewer foes, and you choose.',
+      'The game warns you before you commit. When you preview a move, red flags mark the squares that provoke and the foes that would get a free attack. Moves take the shortest route; when it provokes, the preview offers Go round, a route that provokes fewer foes, and you choose.',
       'Turn on Avoid AoO (in the Expanded fight menu, or in Settings) to make moves route around threatened squares whenever such a route exists.',
       'Safe ways out: a 5-foot step never provokes. Withdraw lets you leave your first square without provoking.',
     ],
-    keywords: ['AoO', 'attacks of opportunity', 'opportunity attack', 'provoke', 'provokes', 'Avoid AoO', 'orange flag', 'Combat Reflexes', 'free attack'],
+    keywords: ['AoO', 'attacks of opportunity', 'opportunity attack', 'provoke', 'provokes', 'Avoid AoO', 'red flag', 'Combat Reflexes', 'free attack'],
     see: ['rule.threatened', 'action.five-foot-step', 'action.withdraw', 'control.avoid-aoo', 'rule.concentration'],
     srd: 'Combat: attacks of opportunity',
   }),

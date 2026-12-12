@@ -525,10 +525,10 @@ export class BattleScene extends Phaser.Scene {
     if (edge !== undefined) g.lineStyle(1, edge, 0.8).strokeRect(p.x * TILE + 2, p.y * TILE + 2, TILE - 4, TILE - 4);
   }
 
-  /** Orange corner flag: leaving here, or this move, provokes an attack of opportunity. */
+  /** Red corner flag: leaving here, or this move, provokes an attack of opportunity (D-272). */
   private flag(g: Phaser.GameObjects.Graphics, p: Pos): void {
     const X = p.x * TILE + TILE, Y = p.y * TILE;
-    g.fillStyle(0xff8c1a, 1).fillTriangle(X - 16, Y + 2, X - 2, Y + 2, X - 2, Y + 16);
+    g.fillStyle(0xff3b3b, 1).fillTriangle(X - 16, Y + 2, X - 2, Y + 2, X - 2, Y + 16);
     g.fillStyle(0x2b1600, 1).fillRect(X - 6, Y + 3, 2, 6).fillRect(X - 6, Y + 10, 2, 2);
   }
 
@@ -585,7 +585,13 @@ export class BattleScene extends Phaser.Scene {
       // Foes the spell or flask can hit from here: filled red, the foe next to the caster too.
       if (b.canStandard(u)) {
         for (const f of b.foesOf(u)) {
-          if (f.down || this.planFor(u, f.pos)?.kind !== (this.mode === 'spell' ? 'cast' : 'throw')) continue;
+          const fp = f.down ? null : this.planFor(u, f.pos);
+          if (fp?.kind !== (this.mode === 'spell' ? 'cast' : 'throw')) continue;
+          // A walk into range first: the red outline only, as for a melee foe a move away (D-272).
+          if (fp.kind === 'cast' && fp.approach) {
+            g.lineStyle(3, 0xff6b5b, 1).strokeRect(f.pos.x * TILE + 2, f.pos.y * TILE + 2, TILE - 4, TILE - 4);
+            continue;
+          }
           g.fillStyle(0xe5533d, 0.45).fillRect(f.pos.x * TILE + 1, f.pos.y * TILE + 1, TILE - 2, TILE - 2);
           g.lineStyle(3, 0xff6b5b, 1).strokeRect(f.pos.x * TILE + 2, f.pos.y * TILE + 2, TILE - 4, TILE - 4);
         }
@@ -630,15 +636,16 @@ export class BattleScene extends Phaser.Scene {
       for (const p of tr.slice(1)) pg.fillStyle(fits ? 0xf4d35e : 0xbfc3cf, 1).fillCircle(p.x * TILE + TILE / 2, p.y * TILE + TILE / 2, 3);
     }
     if (!pl) return;
-    const walk = 'path' in pl ? pl : pl.kind === 'attack' ? pl.approach : undefined;
+    const walk = 'path' in pl ? pl : pl.kind === 'attack' || pl.kind === 'cast' ? pl.approach : undefined;
     if (walk) {
       pg.lineStyle(4, 0xffffff, 0.9);
       pg.beginPath();
       walk.path.forEach((p, i) => (i ? pg.lineTo(p.x * TILE + TILE / 2, p.y * TILE + TILE / 2) : pg.moveTo(p.x * TILE + TILE / 2, p.y * TILE + TILE / 2)));
       pg.strokePath();
-      // Squares along this path where leaving provokes: orange fill and flag.
+      // Squares along this path where leaving provokes: red fill, a red edge and a flag (D-272).
       for (const p of flagSquares(walk.kind, walk.path, (q) => b.provokersAt(u, q).length > 0)) {
-        this.square(pg, p, 0xff8c1a, 0.45);
+        this.square(pg, p, 0xe0303a, 0.5);
+        pg.lineStyle(3, 0xff3b3b, 1).strokeRect(p.x * TILE + 3, p.y * TILE + 3, TILE - 6, TILE - 6);
         this.flag(pg, p);
       }
       pg.lineStyle(3, 0xffffff, 1).strokeCircle(walk.to.x * TILE + TILE / 2, walk.to.y * TILE + TILE / 2, TILE / 2 - 4);
@@ -1629,7 +1636,7 @@ export class BattleScene extends Phaser.Scene {
       if (pl.approach?.provokers.length) return true;
       return u.attacks[pl.weapon].mode !== 'melee' && this.fromSquare(u, pl, () => b.provokersHere(u).length > 0);
     }
-    if (pl.kind === 'cast') return !this.avoid && b.provokersHere(u).length > 0;
+    if (pl.kind === 'cast') return !!pl.approach?.provokers.length || (!this.avoid && this.fromSquare(u, pl, () => b.provokersHere(u).length > 0));
     if (pl.kind === 'throw' || pl.kind === 'standUp') return b.provokersHere(u).length > 0;
     return false;
   }
@@ -1663,7 +1670,8 @@ export class BattleScene extends Phaser.Scene {
       title = `${a.name}${full ? ` full attack x${f.attacks}` : ''} → ${t.short}`;
       lines.push(`${f.odds}${f.attacks > 1 ? ' each' : ''} · damage ${f.min}-${f.max}`);
       if (pl.approach) {
-        lines.push(pl.approach.kind === 'step' ? 'First a 5-foot step next to it (never provokes).' : `First move ${pl.approach.feet} ft. next to it. No full attack after a move.`);
+        const into = a.mode === 'melee' ? 'next to it' : 'into range';
+        lines.push(pl.approach.kind === 'step' ? `First a 5-foot step ${into} (never provokes).` : `First move ${pl.approach.feet} ft. ${into}, the nearest square. No full attack after a move.`);
         if (pl.approach.provokers.length) warn.push(`The walk provokes attacks of opportunity: ${names(pl.approach.provokers)}`);
       }
       if (this.powerOn.has(u.id) && b.powerAttackMax(u, a) > 0) {
@@ -1703,7 +1711,11 @@ export class BattleScene extends Phaser.Scene {
       if (pl.spell === 'magicMissile') lines.push('2 missiles, 1d4+1 force each, no attack roll');
       else lines.push(`Caught: ${hit.length ? hit.map((x) => x.short).join(', ') : 'nobody yet'}`);
       if (hit.some((x) => x.side === u.side)) warn.push('Your own allies are in the area');
-      const pv = b.provokersHere(u);
+      if (pl.approach) {
+        lines.push(pl.approach.kind === 'step' ? 'First a 5-foot step into range (never provokes).' : `First move ${pl.approach.feet} ft. into range, the nearest square.`);
+        if (pl.approach.provokers.length) warn.push(`The walk provokes attacks of opportunity: ${names(pl.approach.provokers)}`);
+      }
+      const pv = this.fromSquare(u, pl, () => b.provokersHere(u));
       if (pv.length && this.avoid) {
         const d = b.defensiveCast(u, pl.spell);
         lines.push(`Cast defensively: Concentration ${sgn(d.bonus)}${d.feat ? ' (Combat Casting +4)' : ''} vs DC ${d.dc}, ${d.pct}% to keep the spell`);
@@ -1743,7 +1755,7 @@ export class BattleScene extends Phaser.Scene {
         if (b.canMove(u) || b.canStep(u)) lines.push('A foe out of reach: you walk up to it, then attack.');
         if (b.canMove(u)) lines.push('White dot: you can walk there and still act.');
         if (this.doubles.size) lines.push('Pale ring: double move (no attack after it).');
-        lines.push('Orange flag: leaving that square provokes.');
+        lines.push('Red flag: leaving that square provokes.');
         lines.push(`${V} a door or palisade next to you to open or smash it.`);
         if (V === 'Click') lines.push('Keys: arrows move the cursor, Enter picks, Esc cancels or undoes.');
       }
@@ -2050,7 +2062,7 @@ export class BattleScene extends Phaser.Scene {
     const power = pl.kind === 'attack' ? this.attackPower(u, pl) : 0;
     const cmds = planCommands(this.battle, u, pl, { avoid: this.avoid, full: this.fullAttack, power });
     this.emit(pl.kind === 'attack' ? 'battle:attacked' : 'path' in pl ? 'battle:moved' : `battle:${pl.kind}`);
-    void this.run(cmds, 'path' in pl || (pl.kind === 'attack' && !!pl.approach));
+    void this.run(cmds, 'path' in pl || ((pl.kind === 'attack' || pl.kind === 'cast') && !!pl.approach));
   }
 
   /** Power Attack points for an attack plan, worked out from the square the hero attacks from. */
@@ -2059,7 +2071,7 @@ export class BattleScene extends Phaser.Scene {
   }
 
   /** Run f with the hero standing where the plan attacks from (after its approach), then put the hero back. */
-  private fromSquare<T>(u: Unit, pl: Extract<Plan, { kind: 'attack' }>, f: () => T): T {
+  private fromSquare<T>(u: Unit, pl: Extract<Plan, { kind: 'attack' | 'cast' }>, f: () => T): T {
     const home = u.pos;
     if (pl.approach) u.pos = pl.approach.to;
     try {

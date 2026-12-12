@@ -31,7 +31,8 @@ export type Plan =
   | { kind: 'move'; to: Pos; path: Pos[]; provokers: string[]; mid?: Pos; feet: number; route?: boolean; goRound?: boolean }
   | { kind: 'step' | 'withdraw'; to: Pos; path: Pos[]; provokers: string[]; feet: number }
   | { kind: 'attack'; target: string; weapon: number; approach?: Approach }
-  | { kind: 'cast'; spell: SpellId; at: Pos; area: Pos[] }
+  /** approach: a walk into range first (D-272). */
+  | { kind: 'cast'; spell: SpellId; at: Pos; area: Pos[]; approach?: Approach }
   | { kind: 'throw'; at: Pos }
   | { kind: 'door' | 'smash'; at: Pos }
   | { kind: 'standUp' | 'breakFree' };
@@ -63,7 +64,10 @@ export function planTap(b: Battle, u: Unit, t: Pos, o: TapOptions): Plan | null 
   if (o.mode === 'spell' || o.mode === 'throw') {
     const aimed = o.mode === 'spell' ? castPlan(b, u, t, o.spell) : b.canThrow(u, t) && b.canStandard(u) ? { kind: 'throw' as const, at: t } : null;
     if (aimed) return aimed;
-    return b.unitAt(t) ? null : walkPlan(b, u, t, o);
+    const there = b.unitAt(t);
+    // A foe out of range of the spell: walk to the nearest square in range, then cast (D-272).
+    if (there && o.mode === 'spell' && there.side !== u.side && !there.down) return castFrom(b, u, t, o.spell, o);
+    return there ? null : walkPlan(b, u, t, o);
   }
   const there = b.unitAt(t);
   // A foe no weapon reaches: Magic Missile, when the hero has it ready, hits any foe in range and sight, next to the caster too.
@@ -79,6 +83,25 @@ export function planTap(b: Battle, u: Unit, t: Pos, o: TapOptions): Plan | null 
 function castPlan(b: Battle, u: Unit, t: Pos, spell: SpellId | undefined): Plan | null {
   const area = spell ? b.spellArea(u, spell, t) : null;
   return spell && area && b.canStandard(u) ? { kind: 'cast', spell, at: t, area } : null;
+}
+
+/** A spell at square t after the shortest walk that brings t into range and sight (D-272). */
+function castFrom(b: Battle, u: Unit, t: Pos, spell: SpellId | undefined, o: TapOptions): Plan | null {
+  if (!spell || !b.canStandard(u)) return null;
+  const w = walksTo(b, u, o, (p) => !!standing(u, p, () => b.spellArea(u, spell, t)))[0];
+  const area = w && standing(u, w.to, () => b.spellArea(u, spell, t));
+  return w && area ? { kind: 'cast', spell, at: t, area, approach: w } : null;
+}
+
+/** Run f with u standing on p, then put it back. */
+function standing<T>(u: Unit, p: Pos, f: () => T): T {
+  const home = u.pos;
+  u.pos = p;
+  try {
+    return f();
+  } finally {
+    u.pos = home;
+  }
 }
 
 const readyMissile = (u: Unit): SpellId | undefined => (u.spells?.some((s) => s.id === 'magicMissile' && s.uses > 0) ? 'magicMissile' : undefined);
@@ -113,30 +136,40 @@ export function attackPlan(b: Battle, u: Unit, foe: Unit, o: TapOptions): Plan |
   if (!b.canStandard(u)) return null;
   const at = (i: number): Plan | null => (b.canAttack(u, foe, u.attacks[i]) ? { kind: 'attack', target: foe.id, weapon: i } : null);
   const walk = (i: number): Plan | null => {
-    const w = u.attacks[i].mode === 'melee' ? bestApproach(b, u, foe, i, o) : null;
+    const w = approachOptions(b, u, foe, i, o)[0];
     return w ? { kind: 'attack', target: foe.id, weapon: i, approach: w } : null;
   };
   const others = u.attacks.map((_, i) => i).filter((i) => i !== o.weapon);
   return at(o.weapon) ?? walk(o.weapon) ?? others.map(at).find(Boolean) ?? others.map(walk).find(Boolean) ?? null;
 }
 
-/** The walk next to a foe that provokes the fewest attacks of opportunity: a 5-foot step first, then the shortest move. */
-function bestApproach(b: Battle, u: Unit, foe: Unit, weapon: number, o: TapOptions): Approach | null {
+/**
+ * The squares the hero can walk to and attack the foe from with this weapon, nearest first (D-272): next to it for a
+ * melee weapon, in range and sight for a bow or sling.
+ */
+export function approachOptions(b: Battle, u: Unit, foe: Unit, weapon: number, o: TapOptions): Approach[] {
   const a = u.attacks[weapon];
+  if (!a) return [];
+  return walksTo(b, u, o, (p) => (a.mode !== 'melee' || adjacent(p, foe.pos)) && b.canAttack(u, foe, a, p));
+}
+
+/**
+ * Every square a 5-foot step or one move reaches where ok holds, one walk per square: the shortest walk first, then
+ * the one that provokes fewer attacks of opportunity, then a 5-foot step before a move. A move only while the move
+ * action is unused, so the standard action is left for the attack or the spell.
+ */
+function walksTo(b: Battle, u: Unit, o: TapOptions, ok: (p: Pos) => boolean): Approach[] {
   const walks: Approach[] = [];
-  for (const p of stepsOf(b, u, o)) {
-    if (b.canAttack(u, foe, a, p)) walks.push({ kind: 'step', to: p, path: [u.pos, p], provokers: [], feet: 5 });
-  }
-  // A move that leaves the standard action for the attack: only while the move action is unused.
+  for (const p of stepsOf(b, u, o)) if (ok(p)) walks.push({ kind: 'step', to: p, path: [u.pos, p], provokers: [], feet: 5 });
   if (b.budget.move && b.canMove(u)) {
     for (const r of movesOf(b, u, o).values()) {
       const p = r.path[r.path.length - 1];
-      if (r.cost > 0 && adjacent(p, foe.pos) && b.canAttack(u, foe, a, p)) walks.push({ kind: 'move', to: p, path: r.path, provokers: r.provokers, feet: r.cost * 5 });
+      if (r.cost > 0 && ok(p)) walks.push({ kind: 'move', to: p, path: r.path, provokers: r.provokers, feet: r.cost * 5 });
     }
   }
-  const score = (w: Approach) => w.provokers.length * 1000 + (w.kind === 'step' ? 0 : 100) + w.feet / 5;
-  walks.sort((x, y) => score(x) - score(y) || x.to.y - y.to.y || x.to.x - y.to.x);
-  return walks[0] ?? null;
+  walks.sort((x, y) => x.feet - y.feet || x.provokers.length - y.provokers.length || (x.kind === 'step' ? 0 : 1) - (y.kind === 'step' ? 0 : 1) || x.to.y - y.to.y || x.to.x - y.to.x);
+  const seen = new Set<string>();
+  return walks.filter((w) => !seen.has(key(w.to)) && !!seen.add(key(w.to)));
 }
 
 /** Why a tap on this foe plans nothing: one sentence for the forecast panel. */
@@ -196,12 +229,15 @@ export function planCommands(b: Battle, u: Unit, pl: Plan, o: { avoid: boolean; 
     case 'withdraw':
       return [{ t: 'withdraw', to: pl.to, avoid: o.avoid }];
     case 'attack': {
-      const walk: Command[] = !pl.approach ? [] : pl.approach.kind === 'step' ? [{ t: 'step', to: pl.approach.to }] : [{ t: 'move', to: pl.approach.to, avoid: o.avoid }];
+      const walk = walkCommands(pl.approach, o.avoid);
       const power = o.power ?? 0;
       return [...walk, { t: 'attack', target: pl.target, weapon: pl.weapon, full: plansFullAttack(b, u, pl, o.full), ...(power > 0 ? { power } : {}) }];
     }
-    case 'cast':
-      return [{ t: 'cast', spell: pl.spell, at: pl.at, ...(o.avoid && b.provokersHere(u).length ? { defensive: true } : {}) }];
+    case 'cast': {
+      const from = pl.approach?.to ?? u.pos;
+      const defensive = o.avoid && standing(u, from, () => b.provokersHere(u)).length > 0;
+      return [...walkCommands(pl.approach, o.avoid), { t: 'cast', spell: pl.spell, at: pl.at, ...(defensive ? { defensive: true } : {}) }];
+    }
     case 'throw':
       return [{ t: 'throw', at: pl.at }];
     case 'door':
@@ -213,4 +249,10 @@ export function planCommands(b: Battle, u: Unit, pl: Plan, o: { avoid: boolean; 
     case 'breakFree':
       return [{ t: 'breakFree' }];
   }
+}
+
+/** The walk before an attack or a spell, by the path the preview showed. */
+function walkCommands(w: Approach | undefined, avoid: boolean): Command[] {
+  if (!w) return [];
+  return w.kind === 'step' ? [{ t: 'step', to: w.to }] : [{ t: 'move', to: w.to, avoid, path: w.path }];
 }
