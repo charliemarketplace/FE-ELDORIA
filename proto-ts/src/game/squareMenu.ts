@@ -5,9 +5,9 @@
  * - A live foe: Attack (with the action used last when it reaches, else the first one that does), Details, Danger.
  * - An open square: Move here (or 5-foot step), each area spell that can land there, the flask.
  * - A door or palisade next to the hero: Open door or Smash.
- * - The hero's own square: Stand up or Break free, Withdraw, Undo, End turn (End turn first once the hero has moved).
+ * - The hero's own square: Stand up or Break free, Withdraw, Equip, Undo, End turn (End turn first once the hero has moved).
  * - Any other square (an ally, a wall, out of reach): the map menu, as in Fire Emblem (D-275): Back to hero, Danger
- *   area (every foe), Undo, End turn.
+ *   area (every foe), Undo, End turn; with Units, Status and Options as in Lex Talionis (D-277).
  */
 import { SPELLS, type Battle } from '../rules/battle';
 import { samePos, type Pos } from '../rules/grid';
@@ -15,7 +15,7 @@ import type { Unit } from '../rules/units';
 import { heroActs, sameAct, type Act } from './actionBar';
 import { planTap, type Plan, type TapMode, type TapOptions } from './tapPlan';
 
-export type MenuId = 'attack' | 'move' | 'cast' | 'throw' | 'door' | 'smash' | 'rise' | 'withdraw' | 'undo' | 'end' | 'details' | 'danger' | 'hero';
+export type MenuId = 'attack' | 'move' | 'cast' | 'throw' | 'door' | 'smash' | 'rise' | 'withdraw' | 'undo' | 'end' | 'details' | 'danger' | 'hero' | 'units' | 'status' | 'options' | 'equip';
 
 export interface MenuItem {
   id: MenuId;
@@ -56,7 +56,11 @@ export function squareMenu(b: Battle, u: Unit, t: Pos, o: TapOptions, cur: Act):
 
 /** The map menu: what A gives where the square itself offers nothing. */
 export function mapMenu(b: Battle): MenuItem[] {
-  const items: MenuItem[] = [{ id: 'hero', label: 'Back to hero' }, { id: 'danger', label: 'Danger area (all foes)' }];
+  // As the Lex Talionis map menu (Unit, Objective, Options, End), with the hero and the danger area first.
+  const items: MenuItem[] = [
+    { id: 'hero', label: 'Back to hero' }, { id: 'units', label: 'Units' }, { id: 'status', label: 'Status' },
+    { id: 'danger', label: 'Danger area (all foes)' }, { id: 'options', label: 'Options' },
+  ];
   if (b.canUndo()) items.push({ id: 'undo', label: 'Undo' });
   items.push({ id: 'end', label: 'End turn' });
   return items;
@@ -76,6 +80,7 @@ function squareItems(b: Battle, u: Unit, t: Pos, o: TapOptions, cur: Act): MenuI
   if (samePos(t, u.pos)) {
     if ((u.prone && !u.stuck) || (u.stuck && b.canFullAttack(u))) items.push({ id: 'rise', label: u.stuck ? 'Break free' : 'Stand up', plan: u.stuck ? { kind: 'breakFree' } : { kind: 'standUp' } });
     if (b.canWithdraw(u)) items.push({ id: 'withdraw', label: 'Withdraw' });
+    items.push({ id: 'equip', label: 'Equip' });
     if (b.canUndo()) items.push({ id: 'undo', label: 'Undo' });
     // After a move, End turn comes first, as Wait does in Fire Emblem (D-276): A A ends the turn.
     if (b.budget.moved) items.unshift({ id: 'end', label: 'End turn' });

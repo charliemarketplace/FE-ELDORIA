@@ -12,9 +12,10 @@ import { pushPadField, setPadHint, setPadShortcutLabel, type PadShortcut } from 
 import { unitFigure } from '../rpg/castSprites';
 import { ACTION, clampScroll as clampAxis, COMMANDS, damagePopup, deskHud, flagSquares, frameUnits, MORE, phoneHud, type PhoneHud } from './battleUx';
 import { duel, type Side } from './forecastCard';
+import { equipRows, nextSpeed, rollLine, SPEED_NAME, SPEEDS, statusLines, unitRows } from './battleScreens';
 import { actLabel, actParts, backStep, damageText, heroActs, nextAct, nextTarget, type Act } from './actionBar';
 import { squareMenu, type MenuItem } from './squareMenu';
-import { h } from '../ui/dom';
+import { h, openWindow } from '../ui/dom';
 import { goRoundPlan, noAttackReason, noStepReason, planCommands, plansFullAttack, planTap, type Plan, type TapMode } from './tapPlan';
 import { Layout, TILE } from './layout';
 import { extendTrail } from './route';
@@ -78,6 +79,8 @@ export interface BattleHooks {
   replaced?(battle: Battle): void;
   /** The Battle speed setting, read each time so a change in Settings counts at once. Default normal. */
   speed?(): BattleSpeed;
+  /** Change the Battle speed setting (Options in the map menu, the Speed shortcut on the pad deck). */
+  setSpeed?(speed: BattleSpeed): void;
   /** The Fight menu setting: Expanded (true) or Simple. The View button and Start change it (D-257). */
   view?: { get(): boolean; set(expanded: boolean): void };
 }
@@ -93,6 +96,8 @@ export interface BattleInit {
   /** Left-hand phone layout (Settings): buttons and zoom mirrored. Default off. */
   leftHand?: boolean;
   sideName?: string;
+  /** The fight's name, for the Status screen. */
+  title?: string;
   /** Optional: each hero's token look by unit id (Character.look), drawn when the hero has no art. */
   looks?: Record<string, { color: string; shape: string; sprite?: string }>;
 }
@@ -195,6 +200,7 @@ export class BattleScene extends Phaser.Scene {
     this.avoid = data.avoidAoO ?? false;
     this.leftHand = data.leftHand ?? false;
     this.sideName = data.sideName ?? 'The Haterades';
+    this.title = data.title ?? FIGHTS[this.fight]?.name ?? 'Battle';
     this.ended = false;
     // The scene restarts when the window changes shape (a phone turns): start from clean state.
     this.tokens = new Map();
@@ -216,7 +222,7 @@ export class BattleScene extends Phaser.Scene {
 
   /** What to restart this scene with for a new layout: the same battle, fight, hooks, looks and Avoid AoO setting. */
   restartData(layout: Layout): BattleInit {
-    return { battle: this.battle, layout, fight: this.fight, hooks: this.hooks, avoidAoO: this.avoid, leftHand: this.leftHand, sideName: this.sideName, looks: this.looks };
+    return { battle: this.battle, layout, fight: this.fight, hooks: this.hooks, avoidAoO: this.avoid, leftHand: this.leftHand, sideName: this.sideName, title: this.title, looks: this.looks };
   }
 
   /** Tell the RPG layer about a moment in the fight (tutorial hints, tips, unlocks). */
@@ -300,6 +306,8 @@ export class BattleScene extends Phaser.Scene {
       ...(this.L.deck ? {
         shortcuts: this.shortcuts(),
         shortcut: (id: string) => {
+          // Speed works on the foes' turn too: that is when it matters.
+          if (id === 'speed') return this.cycleSpeed();
           if (!this.hero() || this.busy) return;
           if (id === 'weapon') this.cycleAct(1);
           else if (id === 'end') this.endPlayerTurn();
@@ -311,6 +319,8 @@ export class BattleScene extends Phaser.Scene {
       setPadHint(null);
       this.infoEls.forEach((el) => el.remove());
       this.duelEl?.remove();
+      this.rollEl?.remove();
+      clearTimeout(this.rollTimer);
       this.padDir(null);
       this.closeMenu();
       this.closeDetails();
@@ -988,6 +998,14 @@ export class BattleScene extends Phaser.Scene {
         return this.undo();
       case 'end':
         return this.endPlayerTurn();
+      case 'units':
+        return this.openUnits();
+      case 'status':
+        return this.openStatus();
+      case 'options':
+        return this.openOptions();
+      case 'equip':
+        return this.openEquip(u);
       case 'hero':
         this.setCursor(u.pos);
         this.hoverTile(u.pos);
@@ -1161,13 +1179,20 @@ export class BattleScene extends Phaser.Scene {
   private padShortcuts: PadShortcut[] = [];
   /** The unit info box and the square info box over the map (D-275). */
   private infoEls: HTMLElement[] = [];
+  private title = 'Battle';
+  /** The roll line over the map while an attack resolves (D-277), and its timer. */
+  private rollEl: HTMLElement | null = null;
+  private rollTimer = 0;
   private duelEl: HTMLElement | null = null;
   /** The foe under the cursor's reach for next turn, drawn faintly (D-276); and whose it is. */
   private reachGfx!: Phaser.GameObjects.Graphics;
   private reachOf: string | null = null;
 
   private shortcuts(): PadShortcut[] {
-    this.padShortcuts = [{ id: 'weapon', label: 'Weapon' }, { id: 'end', label: 'End turn', confirm: 'Tap to end' }];
+    this.padShortcuts = [
+      { id: 'weapon', label: 'Weapon' }, { id: 'end', label: 'End turn', confirm: 'Tap to end' },
+      { id: 'speed', label: this.speedLabel() },
+    ];
     return this.padShortcuts;
   }
 
@@ -2051,6 +2076,122 @@ export class BattleScene extends Phaser.Scene {
     tb.hidden = !name;
   }
 
+  private speedLabel(): string {
+    return `Speed: ${SPEED_NAME[this.hooks.speed?.() ?? 'normal']}`;
+  }
+
+  /** The Speed shortcut: Normal, Fast, Instant, round again (D-277). */
+  private cycleSpeed(): void {
+    if (!this.hooks.setSpeed) return;
+    this.hooks.setSpeed(nextSpeed(this.hooks.speed?.() ?? 'normal'));
+    setPadShortcutLabel('speed', this.speedLabel());
+    this.refreshHud();
+  }
+
+  /** The window layer of the game's menus, which the pad's cross, A and B already work in. */
+  private host() {
+    return { root: document.getElementById('ui') ?? document.body };
+  }
+
+  /** Units (D-277), as Lex Talionis's unit menu: everyone in the fight; pick one to put the cursor on it. */
+  private openUnits(): void {
+    const { body, close } = openWindow(this.host(), { title: 'Units', id: 'battle-units' });
+    const bar = (hp: number, max: number) => {
+      const f = max ? Math.max(0, hp) / max : 0;
+      return h('i.b-info-bar', {}, h('b', { style: `width:${Math.round(f * 100)}%;background:${f > 0.5 ? '#63d471' : f > 0.25 ? '#f4d35e' : '#e5533d'}` }));
+    };
+    const rows = unitRows(this.battle);
+    for (const side of ['ally', 'foe'] as const) {
+      const list = rows.filter((r) => r.side === side);
+      if (!list.length) continue;
+      body.append(h('h3', {}, side === 'ally' ? this.sideName : 'Foes'));
+      for (const r of list) {
+        body.append(h(`button.b-unit-row.${side}${r.now ? '.now' : ''}${r.state === 'Down' ? '.down' : ''}`, {
+          'data-testid': `battle-unit-${r.id}`,
+          onclick: () => {
+            close();
+            const u = this.battle.unit(r.id);
+            this.setCursor(u.pos);
+            this.hoverTile(u.pos);
+            this.keepInView(u.pos);
+          },
+        },
+        h('span.b-unit-name', {}, h('b', {}, r.name), r.now ? h('span.b-unit-now', {}, 'Now') : '', h('span.dim', {}, r.label)),
+        h('span.b-unit-hp', {}, `HP ${r.hp}/${r.maxHp}`, bar(r.hp, r.maxHp)),
+        h('span.b-unit-more', {}, `AC ${r.ac}${r.weapon ? ` · ${r.weapon}` : ''}${r.state ? ` · ${r.state}` : ''}`)));
+      }
+    }
+  }
+
+  /** Status (D-277), as Lex Talionis's objective screen: the round, how to win and lose, who stands, who acts next. */
+  private openStatus(): void {
+    const { body } = openWindow(this.host(), { title: 'Status', id: 'battle-status' });
+    body.append(h('dl.b-status', {}, ...statusLines(this.battle, this.title).flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, v)])));
+  }
+
+  /** Options (D-277): battle speed, Simple or Expanded fight panel, and Avoid attacks of opportunity. */
+  private openOptions(): void {
+    const { body } = openWindow(this.host(), { title: 'Options', id: 'battle-options' });
+    const render = (): void => {
+      const cur = this.hooks.speed?.() ?? 'normal';
+      const seg = (label: string, items: Array<[string, string, boolean, () => void]>) =>
+        h('div.b-opt', {}, h('div.b-opt-label', {}, label), h('div.b-opt-seg', {}, ...items.map(([id, text, on, go]) =>
+          h(`button${on ? '.on' : ''}`, { 'data-testid': `battle-opt-${id}`, 'aria-pressed': String(on), onclick: () => { go(); render(); } }, text))));
+      body.replaceChildren(
+        ...(this.hooks.setSpeed ? [seg('Battle speed', SPEEDS.map((sp) => [`speed-${sp}`, SPEED_NAME[sp], sp === cur, () => {
+          this.hooks.setSpeed?.(sp);
+          setPadShortcutLabel('speed', this.speedLabel());
+        }] as [string, string, boolean, () => void]))] : []),
+        seg('Fight panel', [
+          ['view-simple', 'Simple', !this.expanded, () => { if (this.expanded) this.commands.view?.(); }],
+          ['view-expanded', 'Expanded', this.expanded, () => { if (!this.expanded) this.commands.view?.(); }],
+        ]),
+        seg('Attacks of opportunity', [
+          ['avoid-off', 'Direct route', !this.avoid, () => { if (this.avoid) this.commands.avoid?.(); }],
+          ['avoid-on', 'Avoid them', this.avoid, () => { if (!this.avoid) this.commands.avoid?.(); }],
+        ]),
+      );
+    };
+    render();
+  }
+
+  /**
+   * Equip (D-277): the hero's weapons with their numbers, as on the party screen's equip figure. Picking one makes it
+   * the action on the bar. Armour stays as it is in a fight (putting it on takes minutes).
+   */
+  private openEquip(u: Unit): void {
+    const { body, close } = openWindow(this.host(), { title: `Equip ${u.short}`, id: 'battle-equip' });
+    const cur = this.currentAct(u);
+    body.append(h('p.b-equip-ac', {}, `AC ${u.ac} · Speed ${u.speedFt} ft. Armour and shield stay as they are in a fight.`));
+    for (const r of equipRows(u)) {
+      const on = cur?.kind === 'weapon' && cur.index === r.index;
+      body.append(h(`button.b-equip-row${on ? '.on' : ''}`, {
+        'data-testid': `battle-equip-${r.index}`,
+        onclick: () => {
+          close();
+          this.applyAct(u, { kind: 'weapon', index: r.index, power: false });
+          this.drawOverlay();
+          this.refreshHud();
+        },
+      }, h('span.b-equip-icon', {}, r.icon), h('span', {}, h('b', {}, r.name), h('span.dim', {}, r.text)), on ? h('span.b-equip-now', {}, 'In hand') : ''));
+    }
+  }
+
+  /** The roll line (D-277): the die, the bonus, the total against AC and what came of it, over the top of the map. */
+  private showRoll(text: string, hit: boolean): void {
+    const ui = document.getElementById('ui');
+    if (!ui) return;
+    if (!this.rollEl) {
+      this.rollEl = h('div.b-roll', { 'data-testid': 'roll-line', role: 'status' });
+      ui.append(this.rollEl);
+    }
+    this.rollEl.textContent = text;
+    this.rollEl.classList.toggle('hit', hit);
+    this.rollEl.hidden = false;
+    clearTimeout(this.rollTimer);
+    this.rollTimer = window.setTimeout(() => { if (this.rollEl) this.rollEl.hidden = true; }, Math.max(1400, this.ms(2200)));
+  }
+
   /**
    * The two-sided forecast card over the map (D-276): the hero's attack and the foe's best reply next turn, as in
    * Fire Emblem. While it shows, the unit and square boxes step aside.
@@ -2678,6 +2819,7 @@ export class BattleScene extends Phaser.Scene {
     const ux = (t.c.x - ax) / len, uy = (t.c.y - ay) / len;
     const reach = Math.min(len * 0.3, TILE * 0.45);
     if (r.aoo) this.floater(a.c.x, a.c.y - 26, 'Attack of opportunity!', FL.warn, 13);
+    this.showRoll(rollLine(r, this.battle), r.hit);
     const calm = this.reducedMotion();
     if (!calm) await this.tween({ targets: a.c, x: ax - ux * 5, y: ay - uy * 5, duration: 70, ease: 'Quad.easeOut' });
     await this.tween({ targets: a.c, x: ax + ux * reach, y: ay + uy * reach, duration: 80, ease: 'Quad.easeIn' });

@@ -146,6 +146,10 @@ body.hc .pad-cur { outline-color: #ff0; }
 #ui[data-mode="battle"] .gba-pad.deck .pad-start-wrap { margin-top: 4px; }
 .pad-short { display: none; }
 #ui[data-mode="battle"] .gba-pad.deck.has-short .pad-short { display: flex; flex-direction: column; gap: 8px; }
+/* Three shortcuts (Weapon, End turn, Speed, D-277) share the column: a little tighter so Start still fits. */
+#ui[data-mode="battle"] .gba-pad.deck.has-short .pad-short { gap: 6px; }
+#ui[data-mode="battle"] .gba-pad.deck .pad-sc { min-height: 40px; }
+#ui[data-mode="battle"] .gba-pad.deck .pad-mid { gap: 6px; padding: 6px 4px; }
 .pad-sc { min-height: 44px; padding: 2px 4px; border-radius: 10px; border: 2px solid #1f2650; background: #fbf5e4; color: #1f2650;
   font: 700 13px/1.1 var(--font); cursor: pointer; overflow: hidden; text-overflow: ellipsis; word-break: break-word; -webkit-tap-highlight-color: transparent; }
 .pad-sc:active { transform: translateY(1px); }
