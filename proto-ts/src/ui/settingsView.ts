@@ -10,6 +10,13 @@ import { h, openWindow, type Host } from './dom';
 
 export const TEXT_SIZES = [1, 1.25, 1.5] as const;
 
+/** What each field pad layout does (Settings > Screen layout). */
+export const CONTROLS_TEXT: Record<Settings['controls'], string> = {
+  auto: 'Split screen on a phone held upright, buttons over the map on its side, keyboard on a computer.',
+  split: 'Split screen, like a DS: the map on top, the pad, A, B and Start below it (beside it on a phone on its side).',
+  over: 'The map fills the screen; the pad and buttons float over it.',
+};
+
 export const BATTLE_SPEED_TEXT: Record<Settings['battleSpeed'], string> = {
   normal: 'Foes move and strike at the usual pace.',
   fast: 'Foe turns and hits play about three times faster.',
@@ -130,10 +137,11 @@ export function openSettings(host: Host, session: Session | null, opts: Settings
         { value: 'simple', label: 'Simple' },
         { value: 'informative', label: 'Informative' },
       ], cur.uiMode === 'simple' ? 'Shows hit chances and the main numbers only.' : 'Shows every bonus and roll that goes into a hit chance.'),
-      segmented('screen', 'Screen layout', [
-        { value: 'dual', label: 'Dual' },
-        { value: 'single', label: 'Single' },
-      ], cur.screen === 'dual' ? 'Map and info panel side by side (or stacked on a phone).' : 'Map only; info opens in a pop-up.'),
+      segmented('controls', 'Screen layout', [
+        { value: 'auto', label: 'Auto' },
+        { value: 'split', label: 'Split (DS)' },
+        { value: 'over', label: 'Over map' },
+      ], CONTROLS_TEXT[cur.controls]),
       segmented('battleSpeed', 'Battle speed', [
         { value: 'normal', label: 'Normal' },
         { value: 'fast', label: 'Fast' },

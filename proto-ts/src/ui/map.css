@@ -1,22 +1,22 @@
 /* World map window (src/ui/mapView.ts). The drawing on top, one card per known place under it. */
 .map-win { height: min(780px, 100%); }
 .wm { display: flex; flex-direction: column; gap: 10px; }
-.wm-draw { background: radial-gradient(circle at 50% 40%, #263423, #171d17 75%); border: 2px solid var(--edge); border-radius: 12px; padding: 8px; }
+.wm-draw { background: radial-gradient(circle at 50% 40%, #f3ead0, #dccfa6 80%); border: 2px solid var(--edge); border-radius: 12px; padding: 8px; }
 .wm-svg { display: block; width: 100%; max-height: 46vh; height: auto; font-family: var(--font); }
-.wm-road { fill: none; stroke: #c9a46a; stroke-width: 7; stroke-linecap: round; opacity: .85; }
+.wm-road { fill: none; stroke: #9a7040; stroke-width: 7; stroke-linecap: round; opacity: .85; }
 .wm-road.is-unknown { stroke-dasharray: 2 13; opacity: .7; }
-.wm-road-label { fill: #c9a46a; font-size: 13px; font-style: italic; }
+.wm-road-label { fill: #7a5326; font-size: 13px; font-style: italic; }
 .wm-box { fill: var(--panel2); stroke: var(--edge); stroke-width: 2.5; }
-.wm-place.is-unknown .wm-road-label { fill: #c9a46a; font-size: 13px; font-style: italic; }
-.wm-box { fill: #1c1f2c; stroke-dasharray: 6 5; }
-.wm-place.is-done .wm-road-label { fill: #c9a46a; font-size: 13px; font-style: italic; }
+.wm-place.is-unknown .wm-road-label { fill: #7a5326; font-size: 13px; font-style: italic; }
+.wm-box { fill: #fffdf6; stroke-dasharray: 6 5; }
+.wm-place.is-done .wm-road-label { fill: #7a5326; font-size: 13px; font-style: italic; }
 .wm-box { stroke: var(--good); }
 .wm-name { fill: var(--text); font-size: 15px; font-weight: bold; }
 .wm-place.is-unknown .wm-name { fill: var(--dim); font-size: 22px; }
 .wm-ring { fill: none; stroke: var(--gold); stroke-width: 3; animation: wm-pulse 1.6s ease-in-out infinite; }
 @keyframes wm-pulse { 50% { opacity: .35; } }
 @media (prefers-reduced-motion: reduce) { .wm-ring { animation: none; } }
-.wm-news { fill: var(--gold); stroke: #1d1f2b; stroke-width: 2; }
+.wm-news { fill: #f4d35e; stroke: #1d1f2b; stroke-width: 2; }
 .wm-news-text { fill: #1d1f2b; font-size: 14px; font-weight: bold; }
 .wm-key { margin: 0; font-size: .85em; color: var(--dim); line-height: 1.35; }
 .wm-cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr; gap: 10px; }

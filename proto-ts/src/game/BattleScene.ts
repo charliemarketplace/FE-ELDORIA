@@ -31,7 +31,9 @@ interface HudGeo {
 }
 
 const FONT = '"Trebuchet MS", "Segoe UI", sans-serif';
-const C = { panel: 0x1d1f2b, panelEdge: 0x3a3e55, text: '#f2efe6', dim: '#a9a6b8', good: '#9be22d', bad: '#ff6b5b', gold: '#f4d35e', warn: '#ffa53d' };
+// HUD colours: the light GBA look (cream panel, navy text). FL: brighter colours for numbers that float over the map.
+const C = { panel: 0xfffdf6, panelEdge: 0x8794c4, text: '#1c2342', dim: '#5a6182', good: '#2c8a1c', bad: '#c0362a', gold: '#a26f00', warn: '#b45f00' };
+const FL = { bad: '#ff6b5b', gold: '#f4d35e', warn: '#ffa53d' };
 
 type Mode = TapMode;
 
@@ -722,7 +724,7 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private button(name: string, x: number, y: number, w: number, h: number, text: string, fn: () => void): void {
-    const bg = this.add.rectangle(x, y, w, h, 0x2f3350).setStrokeStyle(2, C.panelEdge).setInteractive({ useHandCursor: true });
+    const bg = this.add.rectangle(x, y, w, h, 0xeef2fb).setStrokeStyle(2, C.panelEdge).setInteractive({ useHandCursor: true });
     const label = this.add.text(x, y, '', { fontFamily: FONT, fontSize: '14px', color: C.text, fontStyle: 'bold', align: 'center' }).setOrigin(0.5);
     const bt: Button = { bg, label, enabled: true, w };
     this.fitLabel(bt, text);
@@ -736,8 +738,8 @@ export class BattleScene extends Phaser.Scene {
   private setButton(name: string, enabled: boolean, text?: string, active = false): void {
     const bt = this.buttons[name];
     bt.enabled = enabled;
-    bt.bg.setFillStyle(!enabled ? 0x23253a : active ? (name === 'confirm' ? 0xb5381f : 0x3d5a9e) : 0x2f3350);
-    bt.label.setColor(enabled ? C.text : '#5d5f75');
+    bt.bg.setFillStyle(!enabled ? 0xe2e6f0 : active ? (name === 'confirm' ? 0xc0362a : 0x2f6fd6) : 0xeef2fb);
+    bt.label.setColor(!enabled ? '#9aa0b8' : active ? '#ffffff' : C.text);
     if (text && text !== bt.label.text) this.fitLabel(bt, text);
   }
 
@@ -907,7 +909,7 @@ export class BattleScene extends Phaser.Scene {
     this.portraitInitials.setVisible(disc);
     if (disc) {
       const look = this.lookOf(u);
-      this.portraitDisc.fillStyle(0x11121a).fillRect(p.x, HUD_Y + p.y, p.size, p.size);
+      this.portraitDisc.fillStyle(0xdfe6f2).fillRect(p.x, HUD_Y + p.y, p.size, p.size);
       drawShape(this.portraitDisc, cx, cy, p.size / 2 - 6, look.shape, look.color);
       this.portraitInitials.setText(initials(u.name));
     }
@@ -1466,7 +1468,7 @@ export class BattleScene extends Phaser.Scene {
           break;
         case 'damage': {
           const t = this.tokens.get(e.unit)!;
-          this.floater(t.c.x, t.c.y - 4, `-${e.amount}`, e.cause.startsWith('fire') ? C.warn : '#c4b5fd', 17);
+          this.floater(t.c.x, t.c.y - 4, `-${e.amount}`, e.cause.startsWith('fire') ? FL.warn : '#c4b5fd', 17);
           const u = this.battle.unit(e.unit);
           this.drawHp(u);
           await this.wait(260);
@@ -1475,7 +1477,7 @@ export class BattleScene extends Phaser.Scene {
         }
         case 'status': {
           const t = this.tokens.get(e.unit)!;
-          this.floater(t.c.x, t.c.y + 14, e.text, C.gold, 14);
+          this.floater(t.c.x, t.c.y + 14, e.text, FL.gold, 14);
           this.drawHp(this.battle.unit(e.unit));
           await this.wait(220);
           break;
@@ -1488,7 +1490,7 @@ export class BattleScene extends Phaser.Scene {
           break;
         case 'spell': {
           const t = this.tokens.get(e.unit)!;
-          this.floater(t.c.x, t.c.y - 24, e.lost ? 'Spell lost' : SPELLS[e.spell].name, e.lost ? C.bad : C.gold, 15);
+          this.floater(t.c.x, t.c.y - 24, e.lost ? 'Spell lost' : SPELLS[e.spell].name, e.lost ? FL.bad : FL.gold, 15);
           const g = this.add.graphics().setDepth(45);
           for (const p of e.squares) g.fillStyle(0xfff3b0, 0.6).fillRect(p.x * TILE, p.y * TILE, TILE, TILE);
           this.tweens.add({ targets: g, alpha: 0, duration: 600, onComplete: () => g.destroy() });
@@ -1531,14 +1533,14 @@ export class BattleScene extends Phaser.Scene {
     const tu = this.battle.unit(r.target);
     const t = this.tokens.get(r.target)!;
     const dx = (t.c.x - a.c.x) * 0.25, dy = (t.c.y - a.c.y) * 0.25;
-    if (r.aoo) this.floater(a.c.x, a.c.y - 26, 'Attack of opportunity!', C.warn, 13);
+    if (r.aoo) this.floater(a.c.x, a.c.y - 26, 'Attack of opportunity!', FL.warn, 13);
     await this.tween({ targets: a.c, x: a.c.x + dx, y: a.c.y + dy, duration: 90, yoyo: true });
     let text = 'Miss';
     let color = '#d8d8d8';
     if (r.missChance && r.missChance.roll <= r.missChance.chance) text = 'Lost in undergrowth';
     if (r.hit) {
       text = `${r.critConfirmed ? 'CRIT ' : ''}-${r.damage}${r.sneak ? ' sneak!' : ''}`;
-      color = r.critConfirmed ? C.gold : C.bad;
+      color = r.critConfirmed ? FL.gold : FL.bad;
       this.tweens.add({ targets: t.c, alpha: 0.3, duration: 70, yoyo: true, repeat: 1 });
     }
     this.floater(t.c.x, t.c.y - 20, `d20 ${r.natural}`, '#ffffff', 13);

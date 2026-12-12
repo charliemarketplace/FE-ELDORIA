@@ -1,7 +1,8 @@
 import Phaser from 'phaser';
 import type { Session } from '../rpg/session';
 import type { Facing, Look, WorldPos } from '../rpg/types';
-import { controlsLayout, fieldGameSize, fieldView, fitFont, type Box, type ButtonSpec, type ControlsLayout, type FieldView } from '../world/camera';
+import { controlsLayout, fieldGameSize, fieldView, type Box, type ControlsLayout, type FieldView } from '../world/camera';
+import { setPadField, setPadLayout } from '../ui/gbaPad';
 import { hasNews } from '../world/dialogue';
 import {
   activeNpcs,
@@ -35,6 +36,7 @@ import { LABEL_GAP, placeLabels, type LabelItem } from '../world/labels';
 import { ensureWorldFlags, loadWorld } from '../world/load';
 import type { FieldObject, NpcPlacement, ObjectKind, Pos, Terrain, World, WorldMap } from '../world/types';
 import { lookFigure } from '../rpg/castSprites';
+import { crispTexture } from './hidpi';
 import { addFigure, HATERADE_GREEN, makeTerrainTextures, preloadSpriteSheets, TILE, turnFigure } from './art';
 
 /**
@@ -65,10 +67,10 @@ export interface WorldInit {
 
 const FONT = '"Trebuchet MS", "Segoe UI", sans-serif';
 const STEP_MS = 170;
+const RUN_MS = 95;
 /** Windows and dialogue boxes over the field (the lead's main.ts pauses the field while one is open). */
 const OVERLAY = '#ui > .scrim, #ui > .dlg';
 const LABEL_DEPTH = 900;
-const UI_DEPTH = 1000;
 
 const TEX: Record<Terrain, string> = {
   grass: 't-grass', road: 't-road', floor: 'f-floor', wall: 't-wall', water: 't-water',
@@ -147,6 +149,10 @@ export class WorldScene extends Phaser.Scene {
   private view!: FieldView;
   /** The game size this layout was built for. */
   private builtFor = { w: 0, h: 0 };
+  /** The pad layout setting the scene was built with; a change in Settings rebuilds the scene. */
+  private builtPref = 'auto';
+  /** B is held on the pad. */
+  private running = false;
   private onWindowResize: (() => void) | null = null;
   /** Draws the on-screen controls at zoom 1; the main camera draws the zoomed world. */
   private uiCam!: Phaser.Cameras.Scene2D.Camera;
@@ -209,7 +215,29 @@ export class WorldScene extends Phaser.Scene {
     this.uiCam = this.cameras.add(0, 0, W, H, false, 'ui');
     this.buildingUi = false;
     this.events.on(Phaser.Scenes.Events.ADDED_TO_SCENE, this.sortToCamera, this);
-    this.controls = controlsLayout(W, H, this.sys.game.device.input.touch);
+    // The game pad is HTML (src/ui/gbaPad.ts). Its layout decides how much of the canvas the map may use.
+    const touch = this.sys.game.device.input.touch;
+    const pref = this.session.state.settings.controls ?? 'auto';
+    const cssPerGame = Math.min(window.innerWidth / W, window.innerHeight / H) || 1;
+    this.builtPref = pref;
+    this.controls = controlsLayout(W, H, touch, pref, cssPerGame);
+    const room = setPadLayout(this.controls.kind);
+    if (this.controls.kind === 'deck' && room.deck) this.controls = controlsLayout(W, H, touch, pref, cssPerGame, room.deck);
+    setPadField({
+      dir: (d) => {
+        if (d && !this.gate.live) return;
+        this.held = d;
+      },
+      a: () => {
+        if (this.gate.live && !this.gate.moving) this.act();
+      },
+      b: (down) => {
+        this.running = down;
+      },
+      start: () => {
+        if (this.gate.live) this.requestMenu();
+      },
+    });
     const mapW = this.field.w * TILE;
     const mapH = this.field.h * TILE;
     this.view = fieldView({ canvasW: W, canvasH: H, mapW, mapH, top: this.controls.top, bottom: this.controls.bottom, tile: TILE });
@@ -249,9 +277,8 @@ export class WorldScene extends Phaser.Scene {
     cam.setBounds(v.bounds.x, v.bounds.y, v.bounds.w, v.bounds.h);
     cam.startFollow(this.leader.c, true, 0.2, 0.2, 0, v.followY);
     cam.centerOn(this.leader.c.x, this.leader.c.y - v.followY);
-    cam.fadeIn(200, 17, 18, 26);
+    cam.fadeIn(200, 223, 230, 242);
 
-    this.buildControls();
     this.bindKeys();
     this.input.on('pointerdown', (p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
       if (over.some((o) => this.ui.includes(o))) return;
@@ -260,6 +287,8 @@ export class WorldScene extends Phaser.Scene {
     this.time.addEvent({ delay: 1400, loop: true, callback: () => this.wander() });
     this.unsub = this.session.on(() => this.refresh());
     const stop = (): void => {
+      setPadField(null);
+      this.running = false;
       this.events.off(Phaser.Scenes.Events.ADDED_TO_SCENE, this.sortToCamera, this);
       this.unsub?.();
       this.unsub = null;
@@ -327,6 +356,10 @@ export class WorldScene extends Phaser.Scene {
   /** Take input again and redraw NPCs and objects from the story state. Does nothing during a map change. */
   resume(): void {
     if (this.gate.changing) return;
+    if ((this.session.state.settings.controls ?? 'auto') !== this.builtPref) {
+      this.restartHere(false);
+      return;
+    }
     const after = this.gate.resume();
     // The key that closed the view on top (Enter, Esc) reaches Phaser a frame later; ignore it.
     this.quietUntil = this.time.now + 250;
@@ -441,7 +474,8 @@ export class WorldScene extends Phaser.Scene {
     this.save();
     this.gate.startStep();
     this.ring.clear();
-    const ms = this.session.state.settings.reducedMotion ? 60 : STEP_MS;
+    // B held on the pad: the party walks at about twice the pace.
+    const ms = this.session.state.settings.reducedMotion ? 60 : this.running || this.keys.shift?.isDown ? RUN_MS : STEP_MS;
     this.setFacing(this.leader, dir);
     this.leader.c.setDepth(10.5 + next.y);
     this.hop(this.leader, ms);
@@ -511,8 +545,8 @@ export class WorldScene extends Phaser.Scene {
     this.pause();
     this.gate.beginChange();
     this.session.state.world = { ...to };
-    this.cameras.main.fadeOut(180, 17, 18, 26);
-    this.uiCam.fadeOut(180, 17, 18, 26);
+    this.cameras.main.fadeOut(180, 223, 230, 242);
+    this.uiCam.fadeOut(180, 223, 230, 242);
     this.cameras.main.once('camerafadeoutcomplete', () => this.restartHere(true));
   }
 
@@ -530,6 +564,8 @@ export class WorldScene extends Phaser.Scene {
       // No key capture: menus over the field have text boxes that need these letters.
       up: kb.addKey(K.UP, false), down: kb.addKey(K.DOWN, false), left: kb.addKey(K.LEFT, false), right: kb.addKey(K.RIGHT, false),
       w: kb.addKey(K.W, false), a: kb.addKey(K.A, false), s: kb.addKey(K.S, false), d: kb.addKey(K.D, false),
+      // Hold Shift to walk faster, as holding B does on the game pad.
+      shift: kb.addKey(K.SHIFT, false),
     };
     const act = (e: KeyboardEvent) => this.awake(e) && !this.gate.moving && this.act();
     kb.on('keydown-SPACE', act);
@@ -662,7 +698,7 @@ export class WorldScene extends Phaser.Scene {
   private makeLabel(name: string): Label {
     const c = this.add.container(0, 0).setDepth(LABEL_DEPTH);
     const text = this.add.text(0, 0, name, {
-      fontFamily: FONT, fontSize: '13px', fontStyle: 'bold', color: '#f2efe6', backgroundColor: '#1d1f2bdd', padding: { x: 5, y: 2 }, resolution: 2,
+      fontFamily: FONT, fontSize: '13px', fontStyle: 'bold', color: '#1c2342', backgroundColor: '#fffdf6e8', padding: { x: 5, y: 2 }, resolution: 2,
     }).setOrigin(0.5);
     c.add(text);
     return { c, text, badge: null, news: false, dx: 0, dy: -LABEL_GAP };
@@ -704,7 +740,7 @@ export class WorldScene extends Phaser.Scene {
     for (const o of this.map.objects) {
       if (shown.has(o.id) && !this.objectLabels.has(o.id)) {
         const l = this.makeLabel(capFirst(o.name));
-        l.text.setColor('#d9ccff');
+        l.text.setColor('#5a3fb0');
         this.objectLabels.set(o.id, l);
       }
     }
@@ -948,6 +984,7 @@ export class WorldScene extends Phaser.Scene {
       g.clear();
       fn();
       g.generateTexture(name, TILE, TILE);
+      crispTexture(this, name);
     };
     draw('f-floor', () => {
       g.fillStyle(0xa39d90).fillRect(0, 0, TILE, TILE);
@@ -983,52 +1020,6 @@ export class WorldScene extends Phaser.Scene {
     g.destroy();
   }
 
-  // ------------------------------------------------------------------ on-screen controls
-
-  private buildControls(): void {
-    const W = this.scale.width;
-    const H = this.scale.height;
-    const c = this.controls;
-    this.buildingUi = true;
-    if (c.kind === 'deck') {
-      // The control deck: the map ends above it, so the D-pad never hides the party.
-      const deck = this.add.rectangle(W / 2, H - c.bottom / 2, W, c.bottom, 0x14151f, 1).setScrollFactor(0).setDepth(UI_DEPTH - 1).setInteractive();
-      const edge = this.add.rectangle(W / 2, H - c.bottom, W, 2, 0x3a3e55, 1).setScrollFactor(0).setDepth(UI_DEPTH - 1);
-      this.ui.push(deck, edge);
-    }
-    for (const b of c.buttons) this.button(b);
-    this.buildingUi = false;
-  }
-
-  private button(b: ButtonSpec): void {
-    const fill = 0x1d1f2b;
-    const alpha = this.controls.kind === 'deck' ? 1 : 0.78;
-    const bg: Phaser.GameObjects.Shape = b.round
-      ? this.add.circle(b.x, b.y, b.w / 2, fill, alpha)
-      : this.add.rectangle(b.x, b.y, b.w, b.h, fill, alpha);
-    bg.setStrokeStyle(2, b.id === 'btn-a' ? 0x6fb7ff : 0x3a3e55).setScrollFactor(0).setDepth(UI_DEPTH).setInteractive({ useHandCursor: true }).setName(b.id);
-    const t = this.add.text(b.x, b.y, b.label, {
-      fontFamily: FONT, fontSize: `${fitFont(b.label, b.w, b.font)}px`, fontStyle: 'bold', color: '#f2efe6', resolution: 2,
-    }).setOrigin(0.5).setScrollFactor(0).setDepth(UI_DEPTH + 1);
-    const down = (): void => {
-      bg.setFillStyle(0x2b4d7a, 0.95);
-      if (!this.gate.live) return;
-      const dir = b.id.startsWith('pad-') ? (b.id.slice(4) as Facing) : null;
-      if (dir) this.held = dir;
-      else if (b.id === 'btn-a') {
-        if (!this.gate.moving) this.act();
-      } else if (b.id === 'btn-menu') this.requestMenu();
-    };
-    const up = (): void => {
-      bg.setFillStyle(fill, alpha);
-      const dir = b.id.startsWith('pad-') ? (b.id.slice(4) as Facing) : null;
-      if (dir && this.held === dir) this.held = null;
-    };
-    bg.on('pointerdown', down);
-    bg.on('pointerup', up);
-    bg.on('pointerout', up);
-    this.ui.push(bg, t);
-  }
 
   // ------------------------------------------------------------------ staged cutscenes
 

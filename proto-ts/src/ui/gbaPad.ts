@@ -1,0 +1,272 @@
+/**
+ * The on-screen game pad on the field, in the style of a handheld emulator: a cross d-pad, A and B, and Start.
+ * It is HTML over the canvas (sharp at any pixel density) and replaces the buttons the field drew in the canvas.
+ *
+ * Layouts (WorldScene picks one from src/world/camera.ts controlsLayout):
+ * - deck:  split screen, like a DS. The map is on top; the pad has the bottom of the screen to itself.
+ * - wings: split screen on a phone held sideways. The map is in the middle; the pad has a column each side.
+ * - side:  the pad floats over the map in the bottom corners.
+ * - desk:  keyboard play. Only a Menu button, in the top right corner.
+ *
+ * What a press does:
+ * - A dialogue, cutscene, note or menu is open: A presses the answer or button that has the cursor, or moves the
+ *   story on (the same as Enter). The d-pad moves the cursor between answers and buttons. B and Start close a menu
+ *   or a talk (the same as Esc).
+ * - Otherwise the field gets the press: the d-pad walks, A talks or opens, B held makes the party walk faster,
+ *   Start opens the menu.
+ */
+import type { Facing } from '../rpg/types';
+import { h } from './dom';
+import { DECK_CSS, WING_CSS } from '../world/camera';
+
+export type PadKind = 'deck' | 'wings' | 'side' | 'desk';
+
+/** What the field does with a press while no window is open. */
+export interface PadField {
+  dir(d: Facing | null): void;
+  a(): void;
+  b(down: boolean): void;
+  start(): void;
+}
+
+
+const REPEAT_FIRST_MS = 340;
+const REPEAT_MS = 150;
+
+interface PadState {
+  root: HTMLElement;
+  el: HTMLElement;
+  kind: PadKind;
+  field: PadField | null;
+  dir: Facing | null;
+  repeat: number;
+}
+
+let pad: PadState | null = null;
+/** Answers the cursor has already rested on, and when A was last pressed: see pressA. */
+const seen = new WeakSet<HTMLElement>();
+let lastA = 0;
+
+/** Windows and talks that sit over the field: the last one in #ui is on top. */
+function overlay(root: HTMLElement): HTMLElement | null {
+  const all = root.querySelectorAll<HTMLElement>(':scope > .dlg, :scope > .scrim');
+  return all.length ? all[all.length - 1] : null;
+}
+
+const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+function visible(el: HTMLElement): boolean {
+  if (el.closest('.hidden')) return false;
+  const r = el.getBoundingClientRect();
+  return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden';
+}
+
+/** The things the cursor can rest on: answers first when the window has them, else every button. */
+function stops(win: HTMLElement): HTMLElement[] {
+  const answers = Array.from(win.querySelectorAll<HTMLElement>('.dlg-opt, [data-testid^="cutscene-choice-"]')).filter(visible);
+  if (answers.length) return answers;
+  return Array.from(win.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((e) => visible(e) && !e.closest('.gba-pad'));
+}
+
+function key(k: string): void {
+  const target = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : document;
+  target.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+}
+
+function moveCursor(win: HTMLElement, step: 1 | -1): void {
+  const list = stops(win);
+  if (!list.length) return;
+  const i = list.indexOf(document.activeElement as HTMLElement);
+  const next = i < 0 ? (step > 0 ? 0 : list.length - 1) : (i + step + list.length) % list.length;
+  seen.add(list[next]);
+  list[next].focus({ preventScroll: false });
+  list[next].scrollIntoView?.({ block: 'nearest' });
+}
+
+function pressA(p: PadState): void {
+  const win = overlay(p.root);
+  if (!win) {
+    p.field?.a();
+    return;
+  }
+  const focused = document.activeElement as HTMLElement | null;
+  const now = performance.now();
+  const quick = now - lastA < 600;
+  lastA = now;
+  if (focused && win.contains(focused) && focused.matches('button, [href], [role="button"]')) {
+    // Answers can appear under a thumb that is still pressing A to move the talk on. The first quick press on new
+    // answers only shows the cursor; the next press picks.
+    const fresh = !seen.has(focused);
+    seen.add(focused);
+    if (fresh && quick && focused.matches('.dlg-opt, [data-testid^="cutscene-choice-"]')) return;
+    focused.click();
+    return;
+  }
+  const list = stops(win);
+  const answers = list.filter((e) => e.matches('.dlg-opt, [data-testid^="cutscene-choice-"]'));
+  if (answers.length) {
+    // An answer is showing but has no cursor yet: put the cursor on the first one (a second A picks it).
+    answers[0].focus();
+    seen.add(answers[0]);
+    return;
+  }
+  if (win.classList.contains('dlg')) key('Enter');
+  else if (list.length) list[0].focus();
+}
+
+function pressB(p: PadState, down: boolean): void {
+  const win = overlay(p.root);
+  if (win) {
+    if (down) key('Escape');
+    return;
+  }
+  p.field?.b(down);
+}
+
+function pressStart(p: PadState): void {
+  const win = overlay(p.root);
+  if (win) {
+    if (win.classList.contains('scrim')) key('Escape');
+    return;
+  }
+  p.field?.start();
+}
+
+function setDir(p: PadState, d: Facing | null): void {
+  if (d === p.dir) return;
+  p.dir = d;
+  clearTimeout(p.repeat);
+  p.el.querySelectorAll('.pad-arm').forEach((arm) => arm.classList.toggle('on', arm.getAttribute('data-dir') === d));
+  const win = overlay(p.root);
+  if (win) {
+    if (!d) return;
+    const step = d === 'up' || d === 'left' ? -1 : 1;
+    moveCursor(win, step);
+    const again = (): void => {
+      if (p.dir !== d || !overlay(p.root)) return;
+      moveCursor(overlay(p.root)!, step);
+      p.repeat = window.setTimeout(again, REPEAT_MS);
+    };
+    p.repeat = window.setTimeout(again, REPEAT_FIRST_MS);
+    return;
+  }
+  p.field?.dir(d);
+}
+
+/** The direction for a point on the cross: the arm the finger is nearest, none in the middle. */
+function dirAt(cross: HTMLElement, x: number, y: number): Facing | null {
+  const r = cross.getBoundingClientRect();
+  const dx = x - (r.left + r.width / 2);
+  const dy = y - (r.top + r.height / 2);
+  if (Math.hypot(dx, dy) < r.width * 0.12) return null;
+  if (Math.abs(dx) > Math.abs(dy)) return dx > 0 ? 'right' : 'left';
+  return dy > 0 ? 'down' : 'up';
+}
+
+function build(p: Omit<PadState, 'el'>): HTMLElement {
+  const arm = (d: Facing): HTMLElement => h(`span.pad-arm.arm-${d}`, { 'data-dir': d, 'data-testid': `pad-${d}`, 'aria-hidden': 'true' }, h('i.pad-tri'));
+  const cross = h('div.pad-cross', { role: 'group', 'aria-label': 'Direction pad' }, arm('up'), arm('left'), h('span.pad-hub'), arm('right'), arm('down'));
+  const st = p as PadState;
+  // One finger on the cross: it may slide from arm to arm without lifting.
+  let finger: number | null = null;
+  cross.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    finger = e.pointerId;
+    cross.setPointerCapture?.(e.pointerId);
+    setDir(st, dirAt(cross, e.clientX, e.clientY));
+  });
+  cross.addEventListener('pointermove', (e) => {
+    if (e.pointerId === finger) setDir(st, dirAt(cross, e.clientX, e.clientY));
+  });
+  const lift = (e: PointerEvent): void => {
+    if (e.pointerId !== finger) return;
+    finger = null;
+    setDir(st, null);
+  };
+  cross.addEventListener('pointerup', lift);
+  cross.addEventListener('pointercancel', lift);
+  cross.addEventListener('lostpointercapture', lift);
+
+  const button = (cls: string, id: string, label: string, aria: string, down: () => void, up?: () => void): HTMLElement => {
+    const b = h(`button.${cls}`, { type: 'button', tabindex: '-1', 'data-testid': id, 'aria-label': aria }, label);
+    let lastPointer = -1e9;
+    b.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      lastPointer = performance.now();
+      b.classList.add('on');
+      b.setPointerCapture?.(e.pointerId);
+      down();
+    });
+    const release = (): void => {
+      if (!b.classList.contains('on')) return;
+      b.classList.remove('on');
+      up?.();
+    };
+    b.addEventListener('pointerup', release);
+    b.addEventListener('pointercancel', release);
+    b.addEventListener('lostpointercapture', release);
+    // Keyboard and assistive clicks (no pointer): press and let go at once.
+    // A touch tap also ends in a click, sometimes with detail 0, so skip a
+    // click that follows a pointer press on this button.
+    b.addEventListener('click', (e) => {
+      if (performance.now() - lastPointer < 1000) return;
+      if ((e as MouseEvent).detail === 0) {
+        down();
+        up?.();
+      }
+    });
+    return b;
+  };
+  const a = button('pad-a', 'btn-a', 'A', 'A: talk, open, go on, pick', () => pressA(st));
+  const b = button('pad-b', 'btn-b', 'B', 'B: back; hold to walk faster', () => pressB(st, true), () => pressB(st, false));
+  const start = button('pad-start', 'btn-menu', '', 'Start: menu', () => pressStart(st));
+  const menu = button('pad-menu', 'btn-menu-desk', 'Menu', 'Menu (Esc)', () => pressStart(st));
+  return h(
+    'div.gba-pad',
+    { 'data-testid': 'gba-pad' },
+    h('div.pad-left', {}, cross),
+    h('div.pad-right', {}, h('div.pad-ab', {}, b, a)),
+    h('div.pad-mid', {}, h('div.pad-start-wrap', {}, start, h('span.pad-cap', {}, 'START'))),
+    menu,
+  );
+}
+
+function ensure(): PadState | null {
+  if (pad && pad.root.isConnected) return pad;
+  const root = document.getElementById('ui');
+  if (!root) return null;
+  const base = { root, kind: 'desk' as PadKind, field: null, dir: null, repeat: 0 };
+  const el = build(base);
+  pad = Object.assign(base, { el }) as PadState;
+  root.append(el);
+  return pad;
+}
+
+/** Show the pad in a layout and tell the menus layer how much room the pad takes. Returns the pad's CSS size. */
+export function setPadLayout(kind: PadKind): { deck: number; wing: number } {
+  const p = ensure();
+  if (!p) return { deck: 0, wing: 0 };
+  p.kind = kind;
+  p.el.className = `gba-pad ${kind}`;
+  const deck = kind === 'deck' ? p.el.getBoundingClientRect().height || DECK_CSS : 0;
+  const wing = kind === 'wings' || kind === 'side' ? WING_CSS - 10 : 0;
+  p.root.style.setProperty('--pad-b', `${Math.round(deck)}px`);
+  p.root.style.setProperty('--pad-x', `${wing}px`);
+  return { deck, wing };
+}
+
+/** The field that gets presses while no window is open (null: none, for example during a map change). */
+export function setPadField(field: PadField | null): void {
+  const p = ensure();
+  if (!p) return;
+  if (p.field && p.field !== field) p.field.dir(null);
+  p.field = field;
+}
+
+/** Screen centre of a pad control, for tests. */
+export function padPoint(id: string): { x: number; y: number } | null {
+  const el = document.querySelector<HTMLElement>(`.gba-pad [data-testid="${id}"]`);
+  if (!el) return null;
+  const r = el.getBoundingClientRect();
+  return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+}

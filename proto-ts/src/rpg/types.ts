@@ -70,7 +70,10 @@ export interface Party {
 
 export interface Settings {
   uiMode: 'simple' | 'informative';
+  /** Kept for old saves; it never changed the screen. The pad layout is `controls`. */
   screen: 'dual' | 'single';
+  /** Field pad layout: auto (split screen on a phone held upright), split screen (DS style), or over the map. */
+  controls: 'auto' | 'split' | 'over';
   confirmMoves: boolean;
   /** Off by default: moves only warn about attacks of opportunity. */
   avoidAoO: boolean;
@@ -98,6 +101,7 @@ export function animMs(ms: number, speed: BattleSpeed): number {
 export const DEFAULT_SETTINGS: Settings = {
   uiMode: 'informative',
   screen: 'dual',
+  controls: 'auto',
   confirmMoves: true,
   avoidAoO: false,
   textScale: 1,

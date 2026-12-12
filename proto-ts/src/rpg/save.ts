@@ -403,6 +403,7 @@ export function normalizeSettings(raw: unknown): Settings {
   const oneOf = (...vals: unknown[]) => (v: unknown): boolean => vals.includes(v);
   pick('uiMode', oneOf('simple', 'informative'));
   pick('screen', oneOf('dual', 'single'));
+  pick('controls', oneOf('auto', 'split', 'over'));
   pick('confirmMoves', bool);
   pick('avoidAoO', bool);
   pick('textScale', oneOf(...TEXT_SCALES));

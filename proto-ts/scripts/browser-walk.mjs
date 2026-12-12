@@ -143,12 +143,10 @@ async function run(sz) {
   }, null, { timeout: 8000 }).then(() => page.waitForTimeout(320)); // the field ignores input for 250 ms after a window closes
   const posKey = () => ev(() => { const p = window.__world.pos; return `${p.x},${p.y},${p.facing}`; });
 
-  /** Screen point of a touch control (d-pad or A), from the field's own control layout. */
+  /** Screen point of a game pad control (d-pad arm or A): the pad is HTML over the canvas (src/ui/gbaPad.ts). */
   const control = (id) => ev((id) => {
-    const sc = window.__eldoria.game.scene.getScene('world');
-    const b = sc.controls.buttons.find((x) => x.id === id);
-    const r = sc.game.canvas.getBoundingClientRect();
-    return { x: r.left + (b.x * r.width) / sc.scale.width, y: r.top + (b.y * r.height) / sc.scale.height };
+    const r = document.querySelector(`.gba-pad [data-testid="${id}"]`).getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
   }, id);
 
   /** Hold one d-pad arrow (phone) or arrow key (desktop) until the leader steps or turns, then let go. */

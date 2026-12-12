@@ -9,10 +9,12 @@ import './ui/codex.css';
 import './ui/tutorial.css';
 import './ui/characters.css';
 import './ui/dialogue.css';
+import './ui/pad.css';
 import './ui/camp.css';
 import './ui/map.css';
 import { BattleScene, layoutFor, type BattleHooks } from './game/BattleScene';
 import { WorldScene, type WorldHooks } from './game/WorldScene';
+import { hiDpiCanvas } from './game/hidpi';
 import { DEFAULT_SEED, isFight, newBattle } from './scenario';
 import type { Battle, Outcome } from './rules/battle';
 import { buildStory } from './story/load';
@@ -57,16 +59,31 @@ const params = new URLSearchParams(location.search);
 const seedParam = params.get('seed');
 let layout = layoutFor(window.innerWidth, window.innerHeight);
 
+// One canvas pixel per device pixel (src/game/hidpi.ts): the stretched 1x canvas was what made the game look blurry.
+// Phaser needs an explicit renderer type with a canvas of our own; without WebGL it makes its own canvas as before.
+const hiDpi = hiDpiCanvas();
+const webgl = ((): boolean => {
+  try {
+    const probe = document.createElement('canvas');
+    const ctx = (probe.getContext('webgl') ?? probe.getContext('experimental-webgl')) as WebGLRenderingContext | null;
+    ctx?.getExtension('WEBGL_lose_context')?.loseContext();
+    return !!ctx;
+  } catch {
+    return false;
+  }
+})();
 const game = new Phaser.Game({
-  type: Phaser.AUTO,
+  type: webgl ? Phaser.WEBGL : Phaser.CANVAS,
+  canvas: webgl ? hiDpi.canvas : undefined,
   parent: 'game',
-  backgroundColor: '#11121a',
+  backgroundColor: '#dfe6f2',
   width: layout.w,
   height: layout.h,
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
   input: { activePointers: 3 },
   render: { antialias: true },
 });
+hiDpi.attach(game);
 
 if (params.get('mode') === 'battle') {
   // The plain prototype: ?seed=N, ?fight=ghouls|mummy (default the ghoul fight, as the golden test and scripts expect).

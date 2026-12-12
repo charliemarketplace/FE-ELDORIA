@@ -1,12 +1,12 @@
 /* Dialogue box (src/ui/dialogueView.ts), cutscene box (src/ui/cutsceneView.ts) and notes.
    One panel in the middle of the screen over a dimmed field: the speaker's face and name, the line, then every
    answer, all in view without scrolling. Short landscape screens put the answers beside the line. */
-.dlg { position: absolute; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; padding: max(10px, env(safe-area-inset-top)) 10px max(10px, env(safe-area-inset-bottom)); box-sizing: border-box; background: radial-gradient(ellipse at center, rgba(8,9,18,.35), rgba(8,9,18,.72)); }
+.dlg { position: absolute; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; padding: max(10px, env(safe-area-inset-top)) 10px max(10px, env(safe-area-inset-bottom)); box-sizing: border-box; background: radial-gradient(ellipse at center, rgba(60,72,110,.12), rgba(60,72,110,.38)); }
 .dlg-panel { display: flex; flex-direction: column; gap: 10px; width: min(720px, 100%); max-height: 100%; min-height: 0; }
-.dlg-box { position: relative; flex: none; background: linear-gradient(180deg, #252a3d, var(--panel) 70%); border: 2px solid #4a5070; border-radius: 16px; padding: 14px 16px 16px; box-shadow: 0 10px 34px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.06); cursor: pointer; box-sizing: border-box; }
+.dlg-box { position: relative; flex: none; background: linear-gradient(180deg, #ffffff, var(--panel) 70%); border: 2px solid #3b6cc9; border-radius: 16px; padding: 14px 16px 16px; box-shadow: 0 8px 26px rgba(28,35,66,.3), inset 0 0 0 2px #fff; cursor: pointer; box-sizing: border-box; }
 .dlg-chip { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
 .dlg-face { --npc: #888; flex: none; width: 56px; height: 56px; display: grid; place-items: center; background: var(--npc); color: #fff; font-weight: bold; font-size: 1em; text-shadow: 0 0 3px #2b2d42, 0 0 3px #2b2d42; border-radius: 50%; box-shadow: 0 0 0 2px #f2efe6 inset; }
-.dlg-face.has-art { border-radius: 12px; background: radial-gradient(circle at 50% 35%, #3a4060, #1a1d2b); box-shadow: 0 0 0 2px var(--npc), 0 3px 10px rgba(0,0,0,.5); overflow: hidden; }
+.dlg-face.has-art { border-radius: 12px; background: radial-gradient(circle at 50% 35%, #ffffff, #d7def0); box-shadow: 0 0 0 2px var(--npc), 0 3px 10px rgba(28,35,66,.3); overflow: hidden; }
 .dlg-face.has-art img { width: 100%; height: 100%; image-rendering: pixelated; display: block; }
 .dlg-face.shape-square { border-radius: 8px; }
 .dlg-face.shape-diamond { border-radius: 4px; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
@@ -19,9 +19,9 @@
 .dlg-options { display: flex; flex-direction: column; gap: 6px; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; }
 .dlg-options:empty { display: none; }
 .dlg-choice-title { align-self: flex-start; color: var(--gold); font-weight: bold; font-size: .9em; padding: 3px 10px; background: var(--panel); border: 1px solid var(--edge); border-radius: 999px; }
-.dlg-opt { display: flex; align-items: center; gap: 10px; text-align: left; width: 100%; min-height: 48px; padding: .45em .8em; background: var(--panel); box-shadow: 0 4px 14px rgba(0,0,0,.35); }
-.dlg-opt:hover, .dlg-opt:focus-visible { background: #2a3150; }
-.dlg-opt.is-choice { border-color: #5a5f86; }
+.dlg-opt { display: flex; align-items: center; gap: 10px; text-align: left; width: 100%; min-height: 48px; padding: .45em .8em; background: var(--panel); box-shadow: 0 3px 10px rgba(28,35,66,.18); }
+.dlg-opt:hover, .dlg-opt:focus-visible { background: var(--on); border-color: var(--gold); }
+.dlg-opt.is-choice { border-color: #8794c4; }
 .dlg-num { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--panel2); border: 1px solid var(--edge); color: var(--gold); font-weight: bold; font-size: .85em; }
 .dlg-opt-body { display: flex; flex-direction: column; gap: 3px; }
 .reduced-motion .dlg-more, body.reduced-motion .dlg-more { animation: none; }
@@ -53,6 +53,8 @@
   .dlg-text { font-size: 1em; line-height: 1.35; }
   .dlg-opt { min-height: 42px; padding: .3em .7em; font-size: .95em; }
   .dlg-lead { min-height: 42px; }
+  /* The game pad takes the sides, so keep the "lead to" toggle to its icon. */
+  .dlg-lead-text { display: none; }
   .dlg-num { width: 22px; height: 22px; }
 }
 
@@ -64,7 +66,7 @@
 .dlg.staged::after { bottom: 0; }
 .stage-tap { position: absolute; inset: 0; cursor: pointer; }
 .stage-caption { position: absolute; z-index: 3; left: 50%; top: calc(7vh + 10px); transform: translateX(-50%); width: min(640px, calc(100% - 24px)); margin: 0; padding: 10px 14px; box-sizing: border-box;
-  background: rgba(13, 14, 22, .88); border: 1px solid #4a5070; border-radius: 12px; color: #e9e4d4; font-style: italic; line-height: 1.45; text-align: center;
+  background: rgba(255, 253, 246, .94); border: 1px solid #8794c4; border-radius: 12px; color: var(--text); font-style: italic; line-height: 1.45; text-align: center;
   box-shadow: 0 6px 20px rgba(0,0,0,.5); pointer-events: none; opacity: 0; transition: opacity .18s; }
 .stage-caption.shown { opacity: 1; }
 .stage-bubble { --tail: 50%; position: absolute; z-index: 3; transform: translate(-50%, calc(-100% - 12px)); width: max-content; max-width: min(300px, calc(100% - 16px)); padding: 8px 12px 9px;
@@ -82,7 +84,7 @@
 .stage-panel { position: absolute; z-index: 3; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(720px, calc(100% - 20px)); max-height: calc(100% - 14vh - 20px); display: none; }
 .stage-panel.shown { display: flex; }
 .stage-skip { position: absolute; z-index: 4; right: max(10px, env(safe-area-inset-right)); bottom: calc(7vh + 10px); min-height: 40px; padding: 6px 14px; font-size: .9em;
-  background: rgba(13, 14, 22, .85); color: var(--dim); border: 1px solid #4a5070; border-radius: 999px; }
+  background: rgba(255, 253, 246, .94); color: var(--dim); border: 1px solid #8794c4; border-radius: 999px; }
 .stage-skip:hover, .stage-skip:focus-visible { color: var(--text); border-color: var(--gold); }
 .reduced-motion .stage-bubble.shown, .reduced-motion .stage-emote.shown { animation: none; }
 @media (orientation: landscape) and (max-height: 520px) {
@@ -97,5 +99,5 @@
 /* New answers ignore taps for a moment (stagedCutscene.ts, ARM_MS): a tap that hurried the line before lands behind them. */
 .stage-panel .dlg-options.arming { pointer-events: none; }
 /* A choice dims the field behind the panel, as a dialogue does. */
-.dlg.staged:has(.stage-panel.choosing) .stage-tap { background: radial-gradient(ellipse at center, rgba(8,9,18,.35), rgba(8,9,18,.72)); }
+.dlg.staged:has(.stage-panel.choosing) .stage-tap { background: radial-gradient(ellipse at center, rgba(60,72,110,.12), rgba(60,72,110,.38)); }
 .dlg.staged:has(.stage-panel.choosing) .stage-skip { display: none; }

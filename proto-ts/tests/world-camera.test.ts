@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { newGameState, Session } from '../src/rpg/session';
 import { buildStory } from '../src/story/load';
 import { activeNpcs } from '../src/world/field';
-import { controlsLayout, fieldGameSize, fieldView, fitFont, overlaps, type Box } from '../src/world/camera';
+import { controlsLayout, DECK_CSS, fieldGameSize, fieldView, fitFont, overlaps, WING_CSS, type Box } from '../src/world/camera';
 import { placeLabels, type LabelItem } from '../src/world/labels';
 import { buildWorld, withWorldFlags } from '../src/world/load';
 
@@ -82,43 +82,40 @@ describe('field camera', () => {
   });
 });
 
-describe('on-screen controls', () => {
-  it('on every screen size, every button sits inside the canvas, none overlap, labels fit, taps are big enough', () => {
-    for (const [name, w, h, touch] of [['phone', 480, 1039, true], ['tall phone', 480, 1300, true], ['landscape phone', 1298, 600, true], ['desktop', 1280, 800, false], ['small window', 700, 600, false]] as const) {
-      const at = `${name} ${w}x${h}`;
-      const c = controlsLayout(w, h, touch);
-      for (const b of c.buttons) {
-        const id = `${at} ${b.id}`;
-        expect(b.x - b.w / 2, id).toBeGreaterThanOrEqual(0);
-        expect(b.y - b.h / 2, id).toBeGreaterThanOrEqual(0);
-        expect(b.x + b.w / 2, id).toBeLessThanOrEqual(w);
-        expect(b.y + b.h / 2, id).toBeLessThanOrEqual(h);
-        expect(Math.min(b.w, b.h), id).toBeGreaterThanOrEqual(48);
-        const px = fitFont(b.label, b.w, b.font);
-        expect(px * 0.62 * b.label.length, id).toBeLessThanOrEqual(b.w - 16 + 0.01);
-        expect(px, id).toBeGreaterThanOrEqual(12);
-      }
-      const boxes = c.buttons.map((b): Box => ({ x: b.x - b.w / 2, y: b.y - b.h / 2, w: b.w, h: b.h }));
-      for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) expect(overlaps(boxes[i], boxes[j]), `${at} ${c.buttons[i].id} ${c.buttons[j].id}`).toBe(false);
-      expect(c.buttons.some((b) => b.id === 'btn-menu'), at).toBe(true);
+describe('game pad layout', () => {
+  it('auto: split screen on a phone held upright, the pad over the map on its side, keyboard on a desktop', () => {
+    expect(controlsLayout(480, 1039, true).kind).toBe('deck');
+    expect(controlsLayout(1298, 600, true).kind).toBe('side');
+    expect(controlsLayout(1280, 800, false).kind).toBe('desk');
+  });
+
+  it('split screen: the map ends above the deck; the deck room follows the pad size and the canvas scale', () => {
+    const c = controlsLayout(480, 1039, true, 'split', 390 / 480);
+    expect(c.kind).toBe('deck');
+    expect(c.bottom).toBe(Math.round(DECK_CSS / (390 / 480)));
+    expect(controlsLayout(480, 1039, true, 'split', 390 / 480, 240).bottom).toBe(Math.round(240 / (390 / 480)));
+    expect(controlsLayout(1280, 800, false, 'split').kind).toBe('deck');
+  });
+
+  it('split screen on a phone on its side puts a pad column each side of the map', () => {
+    const c = controlsLayout(1298, 600, true, 'split', 844 / 1298);
+    expect(c.kind).toBe('wings');
+    expect(c.side).toBe(Math.round(WING_CSS / (844 / 1298)));
+    expect(c.bottom).toBe(0);
+  });
+
+  it('over the map: no room is kept for the pad', () => {
+    for (const [w, h, touch] of [[480, 1039, true], [1298, 600, true], [1280, 800, false]] as const) {
+      const c = controlsLayout(w, h, touch, 'over');
+      expect(c.kind).toBe('side');
+      expect(c.bottom + c.side).toBe(0);
     }
   });
 
-  it('portrait touch screens get a control deck at the bottom; the map ends above it', () => {
-    const c = controlsLayout(480, 1039, true);
-    expect(c.kind).toBe('deck');
-    expect(c.bottom).toBeGreaterThan(200);
-    for (const b of c.buttons) expect(b.y - b.h / 2).toBeGreaterThanOrEqual(1039 - c.bottom);
-    expect(c.buttons.map((b) => b.id).sort()).toEqual(['btn-a', 'btn-menu', 'pad-down', 'pad-left', 'pad-right', 'pad-up']);
-  });
-
-  it('desktop has only the Menu button, in the top right corner clear of the centred hint', () => {
+  it('desktop keeps the top reserve for hints and no bottom reserve', () => {
     const c = controlsLayout(1280, 800, false);
-    expect(c.kind).toBe('desk');
     expect(c.bottom).toBe(0);
-    expect(c.buttons.map((b) => b.id)).toEqual(['btn-menu']);
-    const m = c.buttons[0];
-    expect(m.x - m.w / 2).toBeGreaterThan(1280 / 2 + 560 / 2); // the hint is 560 px wide, centred
+    expect(c.top).toBeGreaterThan(0);
   });
 
   it('shrinks a long label until it fits', () => {
