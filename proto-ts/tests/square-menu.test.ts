@@ -34,6 +34,15 @@ describe('square menu', () => {
     expect(ids).not.toContain('attack');
   });
 
+  it("the hero's own square after a move: End turn first, as Wait in Fire Emblem (D-276)", () => {
+    const b = rigged(Array(9).fill('.........'), [{ def: brannoc, pos: at(1, 1) }, { def: beetle, pos: at(8, 8) }]);
+    const u = b.current();
+    b.exec({ t: 'move', to: at(1, 3) });
+    const ids = squareMenu(b, u, u.pos, opts, sword).map((i) => i.id);
+    expect(ids[0]).toBe('end');
+    expect(ids).toContain('undo');
+  });
+
   it('the action used last comes first when it reaches the foe', () => {
     const b = rigged(Array(9).fill('.........'), [{ def: ilsabet, pos: at(1, 4) }, { def: beetle, pos: at(5, 4) }]);
     const u = b.current();

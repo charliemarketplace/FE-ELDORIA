@@ -5,7 +5,7 @@
  * - A live foe: Attack (with the action used last when it reaches, else the first one that does), Details, Danger.
  * - An open square: Move here (or 5-foot step), each area spell that can land there, the flask.
  * - A door or palisade next to the hero: Open door or Smash.
- * - The hero's own square: Stand up or Break free, Withdraw, Undo, End turn.
+ * - The hero's own square: Stand up or Break free, Withdraw, Undo, End turn (End turn first once the hero has moved).
  * - Any other square (an ally, a wall, out of reach): the map menu, as in Fire Emblem (D-275): Back to hero, Danger
  *   area (every foe), Undo, End turn.
  */
@@ -77,7 +77,9 @@ function squareItems(b: Battle, u: Unit, t: Pos, o: TapOptions, cur: Act): MenuI
     if ((u.prone && !u.stuck) || (u.stuck && b.canFullAttack(u))) items.push({ id: 'rise', label: u.stuck ? 'Break free' : 'Stand up', plan: u.stuck ? { kind: 'breakFree' } : { kind: 'standUp' } });
     if (b.canWithdraw(u)) items.push({ id: 'withdraw', label: 'Withdraw' });
     if (b.canUndo()) items.push({ id: 'undo', label: 'Undo' });
-    items.push({ id: 'end', label: 'End turn' });
+    // After a move, End turn comes first, as Wait does in Fire Emblem (D-276): A A ends the turn.
+    if (b.budget.moved) items.unshift({ id: 'end', label: 'End turn' });
+    else items.push({ id: 'end', label: 'End turn' });
     return items;
   }
   if (there) return items;

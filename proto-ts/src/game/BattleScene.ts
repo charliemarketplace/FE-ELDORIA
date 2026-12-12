@@ -11,6 +11,7 @@ import { cursorKey, cursorStep, facingFor, outline, pointVerb, roundBanner, rush
 import { pushPadField, setPadHint, setPadShortcutLabel, type PadShortcut } from '../ui/gbaPad';
 import { unitFigure } from '../rpg/castSprites';
 import { ACTION, clampScroll as clampAxis, COMMANDS, damagePopup, deskHud, flagSquares, frameUnits, MORE, phoneHud, type PhoneHud } from './battleUx';
+import { duel, type Side } from './forecastCard';
 import { actLabel, actParts, backStep, damageText, heroActs, nextAct, nextTarget, type Act } from './actionBar';
 import { squareMenu, type MenuItem } from './squareMenu';
 import { h } from '../ui/dom';
@@ -251,6 +252,7 @@ export class BattleScene extends Phaser.Scene {
     for (let y = 0; y <= MAP_H; y += TILE) grid.lineBetween(0, y, MAP_W, y);
     this.fieldGfx = this.add.graphics().setDepth(2);
     this.overlay = this.add.graphics().setDepth(3);
+    this.reachGfx = this.add.graphics().setDepth(3);
     this.planGfx = this.add.graphics().setDepth(40);
     this.cursor = this.add.graphics().setDepth(41).setVisible(false);
     this.drawCursorShape();
@@ -308,6 +310,7 @@ export class BattleScene extends Phaser.Scene {
       givePadBack();
       setPadHint(null);
       this.infoEls.forEach((el) => el.remove());
+      this.duelEl?.remove();
       this.padDir(null);
       this.closeMenu();
       this.closeDetails();
@@ -560,6 +563,10 @@ export class BattleScene extends Phaser.Scene {
     const pg = this.planGfx;
     g.clear();
     pg.clear();
+    // The hovered foe's reach is redrawn from where things stand now, at the cursor's next rest.
+    this.reachGfx?.clear();
+    this.reachOf = null;
+    if (this.cursorAt) this.showReach(this.cursorAt);
     const u = this.hero();
     if (!u) return;
     const b = this.battle;
@@ -1154,6 +1161,10 @@ export class BattleScene extends Phaser.Scene {
   private padShortcuts: PadShortcut[] = [];
   /** The unit info box and the square info box over the map (D-275). */
   private infoEls: HTMLElement[] = [];
+  private duelEl: HTMLElement | null = null;
+  /** The foe under the cursor's reach for next turn, drawn faintly (D-276); and whose it is. */
+  private reachGfx!: Phaser.GameObjects.Graphics;
+  private reachOf: string | null = null;
 
   private shortcuts(): PadShortcut[] {
     this.padShortcuts = [{ id: 'weapon', label: 'Weapon' }, { id: 'end', label: 'End turn', confirm: 'Tap to end' }];
@@ -1705,6 +1716,8 @@ export class BattleScene extends Phaser.Scene {
     const warn: string[] = [];
     const names = (ids: string[]) => ids.map((id) => b.unit(id).short).join(', ');
     const pl = this.plan;
+    let duelCard: ReturnType<typeof duel> | null = null;
+    let duelLow = false;
     if (!u) {
       const out = b.outcome();
       if (!out) {
@@ -1722,6 +1735,9 @@ export class BattleScene extends Phaser.Scene {
       const full = plansFullAttack(b, u, pl, this.fullAttack);
       const power = this.attackPower(u, pl);
       const f = this.fromSquare(u, pl, () => b.forecast(u, t, a, full, power));
+      duelCard = this.fromSquare(u, pl, () => duel(b, u, t, a, full, power));
+      const v = this.cameras.main.worldView;
+      duelLow = (t.pos.y + 0.5) * TILE < v.y + v.height / 2;
       title = `${a.name}${full ? ` full attack x${f.attacks}` : ''} → ${t.short}`;
       lines.push(`${f.odds}${f.attacks > 1 ? ' each' : ''} · damage ${f.min}-${f.max}`);
       if (pl.approach) {
@@ -1823,6 +1839,7 @@ export class BattleScene extends Phaser.Scene {
       lines.push(`${V} an open square out of range to move first.`);
     }
     this.fullLines = [...warn, ...lines];
+    this.showDuel(duelCard, duelLow);
     // Simple view: the plan's headline numbers only; Expanded shows every modifier (D-257).
     if (pl && !this.expanded) lines.splice(1);
     if (this.note) {
@@ -1967,6 +1984,27 @@ export class BattleScene extends Phaser.Scene {
       this.showTerrain();
     }
     this.showInfo(t, bits);
+    this.showReach(t);
+  }
+
+  /**
+   * The cursor on a foe shows where it can strike next turn, faintly, as Lex Talionis shows a hovered enemy's range
+   * (D-276). The pink Danger area from the menu stays the strong version.
+   */
+  private showReach(t: Pos | null): void {
+    const b = this.battle;
+    const f = t ? b.unitAt(t) : undefined;
+    const hero = this.hero();
+    const id = f && hero && !f.down && f.side !== hero.side && this.dangerOf !== f.id && this.dangerOf !== '*' && !this.dangerEverywhere(f) ? f.id : null;
+    if (id === this.reachOf) return;
+    this.reachOf = id;
+    const g = this.reachGfx;
+    g.clear();
+    if (!id || !f) return;
+    for (const k of b.dangerFrom(f)) {
+      const [x, y] = k.split(',').map(Number);
+      g.lineStyle(2, 0xf472b6, 0.75).strokeRect(x * TILE + 5, y * TILE + 5, TILE - 10, TILE - 10);
+    }
   }
 
   /**
@@ -2011,6 +2049,48 @@ export class BattleScene extends Phaser.Scene {
     const [name, ...rest] = bits;
     tb.replaceChildren(h('div.b-info-name', {}, name ?? ''), ...rest.map((x) => h('div.b-info-row', {}, x)));
     tb.hidden = !name;
+  }
+
+  /**
+   * The two-sided forecast card over the map (D-276): the hero's attack and the foe's best reply next turn, as in
+   * Fire Emblem. While it shows, the unit and square boxes step aside.
+   */
+  private showDuel(d: ReturnType<typeof duel> | null, low = false): void {
+    const ui = document.getElementById('ui');
+    if (!ui || !ui.querySelector('.gba-pad')) return;
+    if (!d) {
+      this.duelEl?.remove();
+      this.duelEl = null;
+      this.infoEls.forEach((el) => el.classList.remove('away'));
+      return;
+    }
+    const col = (s: Side | null, cls: string, label: string) => {
+      if (!s) return h(`div.b-duel-side.${cls}`, {}, h('div.b-duel-name', {}, label), h('div.b-duel-row', {}, 'No reply'));
+      const frac = s.maxHp ? s.hp / s.maxHp : 0;
+      return h(`div.b-duel-side.${cls}`, {},
+        h('div.b-duel-name', {}, s.name, s.times > 1 ? h('span.b-duel-x', {}, `×${s.times}`) : ''),
+        h('div.b-duel-wpn', {}, s.weapon),
+        h('div.b-duel-hp', {}, h('span', {}, `HP ${s.hp}`), h('i.b-info-bar', {}, h('b', { style: `width:${Math.round(frac * 100)}%;background:${frac > 0.5 ? '#63d471' : frac > 0.25 ? '#f4d35e' : '#e5533d'}` }))),
+        h('div.b-duel-grid', {},
+          h('span', {}, 'Dmg'), h('b', {}, s.dmg),
+          h('span', {}, 'Hit'), h('b', {}, `${s.hit}%`),
+          h('span', {}, 'Crit'), h('b', {}, `${s.crit}%`)),
+      );
+    };
+    const el = this.duelEl ?? h('div.b-duel', { 'data-testid': 'duel-card' });
+    const left = d.hero.after[0] === d.hero.after[1] ? `${d.hero.after[0]}` : `${d.hero.after[0]}-${d.hero.after[1]}`;
+    el.replaceChildren(
+      col(d.hero, 'mine', d.hero.name),
+      h('div.b-duel-mid', {}, h('div', {}, 'VS'), h('div.b-duel-left', {}, `All hit: ${left} HP left`)),
+      col(d.foe, 'theirs', 'Foe'),
+      h('div.b-duel-foot', {}, d.foe ? 'Right: its best attack on you next turn.' : ''),
+    );
+    el.classList.toggle('low', low);
+    if (!this.duelEl) {
+      this.duelEl = el;
+      ui.append(el);
+    }
+    this.infoEls.forEach((x) => x.classList.add('away'));
   }
 
   /** The context line over the pad deck (D-275): what A, B, L and R do right now. */

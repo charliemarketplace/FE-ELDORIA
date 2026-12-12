@@ -123,6 +123,7 @@ export class WorldScene extends Phaser.Scene {
   private session!: Session;
   private hooks!: WorldHooks;
   private world!: World;
+  private frontEl: HTMLElement | null = null;
   private map!: WorldMap;
   private field!: Field;
   private pos!: WorldPos;
@@ -319,6 +320,8 @@ export class WorldScene extends Phaser.Scene {
       this.onWindowResize = null;
       if (this.resizeTimer) clearTimeout(this.resizeTimer);
       this.resizeTimer = null;
+      this.frontEl?.remove();
+      this.frontEl = null;
     };
     // A restart emits SHUTDOWN; game.scene.remove (quit, load) emits only DESTROY in Phaser 3.90.
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
@@ -912,9 +915,49 @@ export class WorldScene extends Phaser.Scene {
 
 
   /** A ring on what the A button would use, or on a tapped destination. */
+  /**
+   * The box for what stands in front of the leader (D-276), as Fire Emblem names whatever the cursor is on: the
+   * person's name and a line from their entry, or the object's name, and what A does. Out of combat A talks or uses.
+   */
+  private showFront(t: Target | null): void {
+    const ui = document.getElementById('ui');
+    if (!ui) return;
+    if (!t) {
+      if (this.frontEl) this.frontEl.hidden = true;
+      return;
+    }
+    if (!this.frontEl) {
+      this.frontEl = document.createElement('div');
+      this.frontEl.className = 'f-info';
+      this.frontEl.dataset.testid = 'front-info';
+      ui.append(this.frontEl);
+    }
+    const el = this.frontEl;
+    const name = document.createElement('div');
+    name.className = 'f-info-name';
+    const sub = document.createElement('div');
+    sub.className = 'f-info-sub';
+    const act = document.createElement('div');
+    act.className = 'f-info-act';
+    if (t.kind === 'npc') {
+      const def = this.world.npcs[t.npc.npc];
+      name.textContent = def?.name ?? t.npc.npc;
+      sub.textContent = def?.bio ? def.bio.split(/(?<=[.!?])\s/)[0] : '';
+      act.textContent = 'A Talk';
+    } else {
+      name.textContent = t.obj.name;
+      sub.textContent = '';
+      act.textContent = `A ${t.obj.kind === 'sign' ? 'Read' : t.obj.kind === 'chest' ? 'Open' : 'Use'}`;
+    }
+    el.replaceChildren(name, ...(sub.textContent ? [sub] : []), act);
+    el.hidden = false;
+  }
+
   private drawRing(dest?: Pos): void {
     if (!this.ring) return;
     this.ring.clear();
+    if (!dest && this.gate.live) this.showFront(interactTarget(this.map, this.session.state.story, this.pos, this.npcAt()));
+    else this.showFront(null);
     if (dest) {
       this.ring.lineStyle(3, 0x6fb7ff).strokeEllipse(dest.x * TILE + TILE / 2, dest.y * TILE + TILE / 2 + 8, 30, 12);
       return;
