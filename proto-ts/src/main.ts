@@ -565,6 +565,19 @@ function boot(): void {
     ui.querySelectorAll(':scope > .scrim, :scope > .dlg').forEach((n) => n.remove());
     if (def.storyMap === 'market_duel') s.unlock(npcEntryId('theodogre'));
     else s.unlock(...battle.units.filter((u) => u.side !== 'haterades').map((u) => monsterEntryId(u.race)));
+    // The field may still be loading (a save that continues straight into a battle). Both scenes load the
+    // same sprite sheets and map tiles, and a second load of a key Phaser already holds is an error, so the
+    // battle starts once the field's files are in.
+    const world = game.scene.getScene('world');
+    if (world && world.load.isLoading()) {
+      world.load.once(Phaser.Loader.Events.COMPLETE, () => startBattleScene(s, battle, battleId));
+      return;
+    }
+    startBattleScene(s, battle, battleId);
+  };
+
+  const startBattleScene = (s: Session, battle: Battle, battleId: string): void => {
+    if (currentBattle !== battle) return;
     game.scene.sleep('world');
     if (game.scene.getScene('battle')) game.scene.remove('battle');
     // The field gives back the canvas size it found, which may be from before the window last changed shape.
