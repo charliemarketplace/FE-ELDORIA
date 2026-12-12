@@ -27,8 +27,8 @@ export interface Approach {
 }
 
 export type Plan =
-  /** route: the player drew this path (D-261); without it the game picked the route. */
-  | { kind: 'move'; to: Pos; path: Pos[]; provokers: string[]; mid?: Pos; feet: number; route?: boolean }
+  /** route: the player drew this path (D-261); without it the game picked the route. goRound: the route that provokes fewer foes (D-264). */
+  | { kind: 'move'; to: Pos; path: Pos[]; provokers: string[]; mid?: Pos; feet: number; route?: boolean; goRound?: boolean }
   | { kind: 'step' | 'withdraw'; to: Pos; path: Pos[]; provokers: string[]; feet: number }
   | { kind: 'attack'; target: string; weapon: number; approach?: Approach }
   | { kind: 'cast'; spell: SpellId; at: Pos; area: Pos[] }
@@ -164,11 +164,33 @@ export function plansFullAttack(b: Battle, u: Unit, pl: Extract<Plan, { kind: 'a
   return wantFull && pl.approach?.kind !== 'move' && b.canFullAttack(u) && b.fullAttackHelps(u, u.attacks[pl.weapon]);
 }
 
+/**
+ * A move preview that provokes: the same square by the route that provokes the fewest foes, when that is fewer than
+ * the direct route (D-264). One move when it fits, else a double move (no attack after it). Null: nothing better.
+ */
+export function goRoundPlan(b: Battle, u: Unit, pl: Plan): Plan | null {
+  if (pl.kind !== 'move' || pl.goRound || !pl.provokers.length) return null;
+  const s = b.moveOptions(u, true).get(key(pl.to));
+  let alt: Plan | null = null;
+  if (s && s.cost > 0) alt = { kind: 'move', to: pl.to, path: s.path, provokers: s.provokers, feet: s.cost * 5, goRound: true };
+  else {
+    const d = b.doubleMoveOptions(u, true).get(key(pl.to));
+    if (d) {
+      const path = [...d.first.path, ...d.second.path.slice(1)];
+      alt = { kind: 'move', to: pl.to, path, provokers: [...new Set([...d.first.provokers, ...d.second.provokers])], mid: d.mid, feet: (d.first.cost + d.second.cost) * 5, goRound: true };
+    }
+  }
+  return alt && alt.kind === 'move' && alt.provokers.length < pl.provokers.length ? alt : null;
+}
+
 /** The commands a confirmed plan runs, in order. */
 export function planCommands(b: Battle, u: Unit, pl: Plan, o: { avoid: boolean; full: boolean; power?: number }): Command[] {
   switch (pl.kind) {
     case 'move':
-      return pl.mid ? [{ t: 'move', to: pl.mid, avoid: o.avoid }, { t: 'move', to: pl.to, avoid: o.avoid }] : [{ t: 'move', to: pl.to, avoid: o.avoid, ...(pl.route ? { path: pl.path } : {}) }];
+    {
+      const avoid = o.avoid || !!pl.goRound;
+      return pl.mid ? [{ t: 'move', to: pl.mid, avoid }, { t: 'move', to: pl.to, avoid }] : [{ t: 'move', to: pl.to, avoid, ...(pl.route || pl.goRound ? { path: pl.path } : {}) }];
+    }
     case 'step':
       return [{ t: 'step', to: pl.to }];
     case 'withdraw':

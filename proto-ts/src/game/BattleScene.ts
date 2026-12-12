@@ -10,7 +10,7 @@ import { pushPadField } from '../ui/gbaPad';
 import { unitFigure } from '../rpg/castSprites';
 import { ACTION, clampScroll as clampAxis, COMMANDS, damagePopup, deskHud, flagSquares, frameUnits, MORE, phoneHud, type PhoneHud } from './battleUx';
 import { actLabel, backStep, heroActs, nextAct, type Act } from './actionBar';
-import { noAttackReason, noStepReason, planCommands, plansFullAttack, planTap, type Plan, type TapMode } from './tapPlan';
+import { goRoundPlan, noAttackReason, noStepReason, planCommands, plansFullAttack, planTap, type Plan, type TapMode } from './tapPlan';
 import { Layout, TILE } from './layout';
 import { extendTrail } from './route';
 import { FIGHTS, FightId, newBattle, nextFight } from '../scenario';
@@ -269,7 +269,7 @@ export class BattleScene extends Phaser.Scene {
       dir: (d) => this.padDir(d),
       a: () => this.cursorCmd('act'),
       b: (down) => { if (down) this.cursorCmd('cancel'); },
-      start: () => { if (this.hero() && !this.busy) this.toggleView(); },
+      start: () => { if (this.hero() && !this.busy) this.pressView(); },
     });
     this.onGone(() => {
       givePadBack();
@@ -748,8 +748,8 @@ export class BattleScene extends Phaser.Scene {
       if (samePos(at, u.pos) && !this.plan && !this.busy && !this.planFor(u, at)) return this.cycleAct(1);
       return this.tapTile(at);
     }
+    // The cursor only points (D-264): A on a square previews the direct route there. A drag from the hero draws a route.
     const next = cursorStep(at, k, this.battle.map.width, this.battle.map.height);
-    this.trace(u, next);
     this.setCursor(next);
     this.hoverTile(next);
     this.keepInView(next);
@@ -846,7 +846,7 @@ export class BattleScene extends Phaser.Scene {
     };
     // The Expanded sheet stays open while the player keeps that view (D-257): its buttons do not close it.
     const act: Record<string, () => void> = {
-      view: () => this.toggleView(),
+      view: () => this.pressView(),
       act: () => this.cycleAct(1),
       withdraw: () => this.setMode('withdraw'),
       full: () => this.toggleFull(),
@@ -1008,7 +1008,35 @@ export class BattleScene extends Phaser.Scene {
     for (const o of [this.portrait, this.portraitDisc, this.portraitInitials, this.portraitFrame, this.hpBar]) o?.setAlpha(hide ? 0 : 1);
   }
 
-  /** The View button and the pad's Start: switch between the Simple and the Expanded fight menu (D-257). */
+  /**
+   * The View button and the pad's Start (D-264). While a move preview provokes and a route round exists, it is
+   * Go round; on that route it is Direct; else it switches the Simple and the Expanded fight menu (D-257).
+   */
+  private pressView(): void {
+    const u = this.hero();
+    const pl = this.plan;
+    if (u && pl) {
+      const alt = goRoundPlan(this.battle, u, pl);
+      const back = pl.kind === 'move' && pl.goRound ? this.planFor(u, pl.to) : null;
+      if (alt || back) {
+        this.plan = alt ?? back;
+        this.trail = null;
+        this.note = '';
+        this.emit(alt ? 'battle:go-round' : 'battle:direct');
+        this.drawOverlay();
+        this.refreshHud();
+        return;
+      }
+    }
+    this.toggleView();
+  }
+
+  /** " (Start)" after a button name on a touch screen, where the pad's Start presses it too. */
+  private padHint(button: string): string {
+    return typeof matchMedia === 'function' && matchMedia('(pointer: fine)').matches ? '' : ` (${button})`;
+  }
+
+  /** Switch between the Simple and the Expanded fight menu (D-257). */
   private toggleView(): void {
     this.expanded = !this.expanded;
     this.hooks.view?.set(this.expanded);
@@ -1164,7 +1192,10 @@ export class BattleScene extends Phaser.Scene {
     this.writePanel(hero);
 
     const a = hero ? this.selectedAttack(hero) : null;
-    this.setButton('view', !!hero, this.expanded ? 'Simple' : 'Expanded', this.expanded);
+    const pv = this.plan;
+    const goRound = hero && pv ? goRoundPlan(b, hero, pv) : null;
+    const onRound = pv?.kind === 'move' && !!pv.goRound;
+    this.setButton('view', !!hero, goRound ? 'Go round' : onRound ? 'Direct' : this.expanded ? 'Simple' : 'Expanded', this.expanded || !!goRound);
     // The action bar: what the next tap uses, with its reach and damage. A tap picks the next one (D-257).
     const acts = hero ? heroActs(b, hero) : [];
     const cur = hero ? this.currentAct(hero) : null;
@@ -1370,7 +1401,12 @@ export class BattleScene extends Phaser.Scene {
     } else if (pl && 'path' in pl) {
       title = pl.kind === 'step' ? '5-foot step' : pl.kind === 'withdraw' ? `Withdraw ${pl.feet} ft.` : pl.kind === 'move' && pl.mid ? `Double move ${pl.feet} ft.` : `Move ${pl.feet} ft.`;
       // Route picking (D-261): say whose route it is and how to change it, first, so the Simple view keeps it.
-      if (pl.kind === 'move' && !pl.mid) lines.push(pl.route ? 'Your route. Drag from the hero again to change it.' : 'Drag from the hero, or step the cursor, to pick another route.');
+      const alt = goRoundPlan(b, u, pl);
+      if (pl.kind === 'move' && pl.goRound) lines.push(`Going round${pl.provokers.length ? '' : ': no attacks of opportunity'}. Direct${this.padHint('Start')} takes the shortest route.`);
+      else if (alt && alt.kind === 'move') {
+        const cost = alt.mid && !(pl.kind === 'move' && pl.mid) ? ', a double move (no attack after)' : '';
+        lines.push(`Go round${this.padHint('Start')}: ${alt.feet} ft.${cost}, ${alt.provokers.length ? `provokes ${names(alt.provokers)}` : 'no attacks of opportunity'}. Or confirm to take the risk.`);
+      } else if (pl.kind === 'move' && !pl.mid) lines.push(pl.route ? 'Your route. Drag from the hero again to change it.' : 'The shortest route. Drag from the hero to pick another.');
       if (pl.kind === 'move' && pl.mid) lines.push('Uses the standard action: no attack after it.');
       if (pl.kind === 'withdraw') lines.push('Whole turn. Leaving the start square provokes nothing.');
       if (pl.kind === 'step') lines.push('Never provokes. Attack or full attack after it.');
@@ -1423,7 +1459,7 @@ export class BattleScene extends Phaser.Scene {
       // The Encyclopedia's map colours entry keeps the full key.
       if (b.round <= 1) {
         lines.push('The bar above the buttons shows what a tap on a foe uses. Tap the bar to switch.');
-        if (b.canMove(u)) lines.push('Drag from your hero to draw its route; the yellow cursor draws one too.');
+        if (b.canMove(u)) lines.push('Moves take the shortest route. Drag from your hero to draw your own.');
         if (b.canStep(u)) lines.push('Cyan edge: a 5-foot step. It never provokes.');
         if (b.canMove(u) || b.canStep(u)) lines.push('A foe out of reach: you walk up to it, then attack.');
         if (b.canMove(u)) lines.push('White dot: you can walk there and still act.');
@@ -1585,6 +1621,8 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private samePlan(a: Plan, b: Plan): boolean {
+    // A second tap on the end of a Go round preview confirms it (D-264), not the direct route there.
+    if (a.kind === 'move' && b.kind === 'move' && b.goRound && samePos(a.to, b.to)) return true;
     return JSON.stringify(a) === JSON.stringify(b);
   }
 
