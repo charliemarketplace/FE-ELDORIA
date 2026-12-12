@@ -1,0 +1,49 @@
+/* Menu motion (D-255): windows and talk boxes open with a short pop, buttons squash when pressed, list buttons show a
+   sliding ▶ cursor, toasts drop in, and a screen wipe opens a battle. Only openings move: closing stays instant, so a
+   window never blocks the next tap. Reduced motion (body class or system setting) turns all of it off in shell.css
+   and style.css. */
+@keyframes m-fade { from { opacity: 0; } }
+@keyframes m-pop { from { opacity: 0; transform: translateY(10px) scale(.94); } }
+@keyframes m-rise { from { opacity: 0; transform: translateY(8px); } }
+@keyframes m-drop { from { opacity: 0; transform: translate(-50%, -10px); } }
+
+.scrim { animation: m-fade .14s ease-out both; }
+.scrim > .win { animation: m-pop .2s cubic-bezier(.2, .9, .3, 1.15) both; }
+.dlg { animation: m-fade .16s ease-out both; }
+.dlg-panel { animation: m-rise .22s cubic-bezier(.2, .9, .3, 1.1) both; }
+.dlg-opt-wrap { animation: m-rise .18s ease-out both; }
+.dlg-opt-wrap:nth-child(2) { animation-delay: .04s; }
+.dlg-opt-wrap:nth-child(3) { animation-delay: .08s; }
+.dlg-opt-wrap:nth-child(n+4) { animation-delay: .12s; }
+.toast { animation: m-drop .2s cubic-bezier(.2, .9, .3, 1.2) both; }
+
+/* Press feedback on every menu button. */
+button { transition: transform .08s ease-out, border-color .12s, background-color .12s; }
+button:active:not(:disabled) { transform: scale(.96); }
+
+/* List buttons (menus, shops, saves): a gold ▶ slides in on the button under the pointer or the cursor. */
+.list button { position: relative; padding-left: 1.6em; }
+.list button::before {
+  content: '▶'; position: absolute; left: .5em; top: 50%; font-size: .72em; color: var(--gold);
+  opacity: 0; transform: translate(-6px, -50%); transition: opacity .12s, transform .12s ease-out; pointer-events: none;
+}
+.list button:hover:not(:disabled), .list button:focus-visible { background: var(--on); }
+.list button:hover:not(:disabled)::before, .list button:focus-visible::before { opacity: 1; transform: translate(0, -50%); }
+body.hc .list button:hover:not(:disabled), body.hc .list button:focus-visible { background: var(--on); }
+
+/* Screen wipe. Field to battle: two navy halves cover the screen with a gold seam, then split along a slant.
+   Battle to field: a short fade from navy. Never takes a tap (pointer-events none). */
+#ui > .wipe { position: absolute; inset: 0; z-index: 40; pointer-events: none; overflow: hidden; }
+#ui > .wipe::before, #ui > .wipe::after { content: ''; position: absolute; left: -10%; right: -10%; height: 60%; background: #1c2342; }
+#ui > .wipe::before { top: -5%; border-bottom: 4px solid #ffd447; transform: skewY(-6deg); animation: w-up .5s cubic-bezier(.6, 0, .3, 1) .14s both; }
+#ui > .wipe::after { bottom: -5%; border-top: 4px solid #ffd447; transform: skewY(-6deg); animation: w-down .5s cubic-bezier(.6, 0, .3, 1) .14s both; }
+@keyframes w-up { to { transform: skewY(-6deg) translateY(-110%); } }
+@keyframes w-down { to { transform: skewY(-6deg) translateY(110%); } }
+#ui > .wipe.field { background: #1c2342; animation: w-fade .36s ease-out both; }
+#ui > .wipe.field::before, #ui > .wipe.field::after { display: none; }
+@keyframes w-fade { to { opacity: 0; } }
+body.reduced-motion #ui > .wipe { display: none; }
+@media (prefers-reduced-motion: reduce) { #ui > .wipe { display: none; } }
+
+/* Field on desktop: the Menu button sits top right, so the tutorial hint at the top leaves room for it. */
+#ui[data-mode="field"]:has(.gba-pad.desk) .tut-hint { width: min(560px, calc(100% - 220px)); }
