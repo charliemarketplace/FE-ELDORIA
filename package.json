@@ -2,7 +2,7 @@
   "name": "eldoria-deploy",
   "private": true,
   "version": "0.0.0",
-  "description": "Wrangler tooling for deploying the pygbag web build of Eldoria to Cloudflare Workers.",
+  "description": "Wrangler tooling that deploys the Eldoria site to Cloudflare Workers: the TypeScript game at / and the Python game at /classic/.",
   "scripts": {
     "deploy": "wrangler deploy",
     "dev": "wrangler dev"
