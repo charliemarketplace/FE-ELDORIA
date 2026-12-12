@@ -2,9 +2,9 @@
  * Field camera and on-screen controls, as plain numbers (no Phaser), so the layout can be tested.
  *
  * - fieldGameSize: the canvas size for the field, matching the window's shape (no black bars).
- * - controlsLayout: where the buttons go. Portrait touch screens get a control deck at the bottom;
- *   landscape touch screens get the pad and buttons in the bottom corners; desktop gets one Menu button
- *   in the top right corner (tutorial hints sit at the top centre, 560 px wide).
+ * - controlsLayout: which game pad layout (src/ui/gbaPad.ts) and the room it takes: split screen (pad below the
+ *   map, or a column each side on a phone held sideways), the pad over the map, or keyboard play with one Menu
+ *   button. Tutorial hints sit at the top centre, 560 px wide.
  * - fieldView: the zoom that fills the band between the top reserve (hints) and the deck with map,
  *   the camera bounds, the follow offset that puts the leader in the middle of that band, and how much
  *   border to draw around the map so the view is never empty.
@@ -32,26 +32,25 @@ export function fieldGameSize(winW: number, winH: number): { w: number; h: numbe
   return { w: Math.round(Math.min(2600, (h * winW) / winH)), h };
 }
 
-export interface ButtonSpec {
-  id: 'pad-up' | 'pad-down' | 'pad-left' | 'pad-right' | 'btn-a' | 'btn-menu';
-  label: string;
-  /** Centre. */
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-  /** Largest font size in game pixels. */
-  font: number;
-  round?: boolean;
-}
+/** The game pad's areas in CSS pixels (src/ui/gbaPad.ts and pad.css draw it at these sizes). */
+export const DECK_CSS = 204;
+export const WING_CSS = 140;
+
+/** The player's choice in Settings: split screen (DS style), buttons over the map, or the default for the screen. */
+export type ControlsPref = 'auto' | 'split' | 'over';
 
 export interface ControlsLayout {
-  kind: 'deck' | 'side' | 'desk';
+  /**
+   * deck: split screen, the pad below the map. wings: split screen sideways, a pad column each side of the map.
+   * side: the pad over the map. desk: keyboard play, only a Menu button.
+   */
+  kind: 'deck' | 'wings' | 'side' | 'desk';
   /** Game pixels at the top that hints may cover. */
   top: number;
-  /** Game pixels at the bottom the controls own (the deck); 0 when they float over the map. */
+  /** Game pixels at the bottom the pad owns (the deck); 0 when it floats over the map. */
   bottom: number;
-  buttons: ButtonSpec[];
+  /** Game pixels at each side the pad owns (wings); 0 otherwise. */
+  side: number;
 }
 
 /** Font size (game px) so `label` fits in a button `w` wide: about 0.62 em a letter, 8 px padding a side. */
@@ -60,32 +59,21 @@ export function fitFont(label: string, w: number, max: number): number {
   return Math.max(12, Math.floor(Math.min(max, fit)));
 }
 
-export const BTN = 68; // pad button size (about 56 css px on a 390 px wide phone)
-
-export function controlsLayout(W: number, H: number, touch: boolean): ControlsLayout {
-  const pad = 14;
-  if (!touch) {
-    const w = 112;
-    const h = 52;
-    return { kind: 'desk', top: Math.min(110, Math.round(H * 0.14)), bottom: 0, buttons: [{ id: 'btn-menu', label: 'Menu', x: W - pad - w / 2, y: pad + h / 2, w, h, font: 20 }] };
-  }
+/**
+ * Which pad layout, and the room it takes in game pixels. `cssPerGame` is how many CSS pixels one game pixel is
+ * on screen; `deckCss` the deck's measured height (it grows by the phone's bottom safe area).
+ * Auto: phones held upright get the split screen, phones on their side the pad over the map, desktops the keyboard.
+ */
+export function controlsLayout(W: number, H: number, touch: boolean, pref: ControlsPref = 'auto', cssPerGame = 1, deckCss = DECK_CSS): ControlsLayout {
   const portrait = W / H < 1;
-  const cx = pad + BTN * 1.5;
-  const cy = H - pad - BTN * 1.5;
-  const padButtons: ButtonSpec[] = (
-    [['pad-up', 0, -1, '▲'], ['pad-down', 0, 1, '▼'], ['pad-left', -1, 0, '◀'], ['pad-right', 1, 0, '▶']] as const
-  ).map(([id, dx, dy, label]) => ({ id, label, x: cx + dx * BTN, y: cy + dy * BTN, w: BTN, h: BTN, font: 26 }));
-  const aSize = 88;
-  const menuW = 108;
-  const menuH = 52;
-  const a: ButtonSpec = { id: 'btn-a', label: 'A', x: W - pad - aSize / 2, y: cy - 22, w: aSize, h: aSize, font: 30, round: true };
-  const menu: ButtonSpec = { id: 'btn-menu', label: 'Menu', x: W - pad - menuW / 2, y: H - pad - menuH / 2, w: menuW, h: menuH, font: 20 };
-  if (!portrait) {
-    // Landscape touch: pad bottom left, A above Menu bottom right, all over the map.
-    return { kind: 'side', top: Math.min(110, Math.round(H * 0.16)), bottom: 0, buttons: [...padButtons, a, menu] };
-  }
-  const deck = BTN * 3 + pad * 2;
-  return { kind: 'deck', top: 130, bottom: deck, buttons: [...padButtons, a, menu] };
+  const sideTop = Math.min(110, Math.round(H * 0.16));
+  const split = pref === 'split' || (pref === 'auto' && touch && portrait);
+  const over = pref === 'over' || (pref === 'auto' && touch && !portrait);
+  if (split && portrait) return { kind: 'deck', top: 130, bottom: Math.round(deckCss / cssPerGame), side: 0 };
+  if (split && touch) return { kind: 'wings', top: sideTop, bottom: 0, side: Math.round(WING_CSS / cssPerGame) };
+  if (split) return { kind: 'deck', top: Math.min(110, Math.round(H * 0.14)), bottom: Math.round(deckCss / cssPerGame), side: 0 };
+  if (over) return { kind: 'side', top: sideTop, bottom: 0, side: 0 };
+  return { kind: 'desk', top: Math.min(110, Math.round(H * 0.14)), bottom: 0, side: 0 };
 }
 
 export interface ViewIn {

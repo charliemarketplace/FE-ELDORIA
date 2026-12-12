@@ -1,0 +1,87 @@
+/* The field's game pad (src/ui/gbaPad.ts): a light handheld shell, a dark cross d-pad, A and B, Start. */
+.gba-pad, #ui > .gba-pad { position: absolute; z-index: 22; pointer-events: none; user-select: none; -webkit-user-select: none; touch-action: none; font-family: var(--font); }
+#ui > .gba-pad > * { pointer-events: auto; }
+#ui > .gba-pad.deck { pointer-events: auto; }
+#ui:not([data-mode="field"]) .gba-pad { display: none; }
+.gba-pad button { min-width: 0; min-height: 0; padding: 0; font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+
+/* ---------- the cross ---------- */
+.pad-cross { --arm: 54px; position: relative; width: calc(var(--arm) * 3); height: calc(var(--arm) * 3); display: grid; touch-action: none;
+  grid-template-columns: repeat(3, var(--arm)); grid-template-rows: repeat(3, var(--arm)); grid-template-areas: '. u .' 'l h r' '. d .'; }
+.pad-arm, .pad-hub { background: linear-gradient(180deg, #4b5170, #353a52); box-shadow: inset 0 2px 0 rgba(255, 255, 255, .16), inset 0 -3px 0 rgba(0, 0, 0, .25); display: grid; place-items: center; }
+.arm-up { grid-area: u; border-radius: 10px 10px 0 0; }
+.arm-down { grid-area: d; border-radius: 0 0 10px 10px; }
+.arm-left { grid-area: l; border-radius: 10px 0 0 10px; }
+.arm-right { grid-area: r; border-radius: 0 10px 10px 0; }
+.pad-hub { grid-area: h; box-shadow: none; background: radial-gradient(circle, #2d3146 0 28%, #3f4460 30%); }
+.pad-arm.on { background: linear-gradient(180deg, #6c74a0, #50577c); }
+.pad-tri { display: block; width: 18px; height: 13px; background: #d9ddec; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.arm-down .pad-tri { transform: rotate(180deg); }
+.arm-left .pad-tri { transform: rotate(-90deg); }
+.arm-right .pad-tri { transform: rotate(90deg); }
+.pad-arm.on .pad-tri { background: #fff; }
+.pad-cross::before { content: ''; position: absolute; inset: -8px; border-radius: 50%; background: rgba(28, 35, 66, .08); z-index: -1; }
+
+/* ---------- A and B ---------- */
+.pad-ab { position: relative; width: 146px; height: 132px; }
+.pad-a, .pad-b { position: absolute; border-radius: 50%; border: 0; color: #fff; font-weight: 800; letter-spacing: .02em;
+  box-shadow: inset 0 3px 0 rgba(255, 255, 255, .3), inset 0 -4px 0 rgba(0, 0, 0, .22), 0 3px 6px rgba(28, 35, 66, .35); }
+.pad-a { width: 72px; height: 72px; right: 0; top: 6px; font-size: 1.6em; background: radial-gradient(circle at 35% 30%, #ee7a93, #c9395a 70%); }
+.pad-b { width: 64px; height: 64px; left: 4px; bottom: 4px; font-size: 1.45em; background: radial-gradient(circle at 35% 30%, #9d8ff0, #6150c4 70%); }
+.pad-a.on, .pad-b.on { transform: scale(.92); filter: brightness(1.12); }
+
+/* ---------- Start ---------- */
+.pad-start-wrap { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.pad-start { width: 58px; height: 20px; border-radius: 999px; border: 0; background: linear-gradient(180deg, #a3aac2, #838aa6); box-shadow: inset 0 2px 0 rgba(255, 255, 255, .35), 0 1px 3px rgba(28, 35, 66, .3); transform: rotate(-12deg); }
+.pad-start.on { filter: brightness(.9); transform: rotate(-12deg) scale(.94); }
+.pad-cap { font-size: 11px; font-weight: 700; letter-spacing: .14em; color: #5a6182; }
+.pad-menu { display: none; }
+
+/* ---------- deck: split screen, the pad below the map (a DS's lower screen) ---------- */
+.gba-pad.deck { left: 0; right: 0; bottom: 0; height: calc(204px + env(safe-area-inset-bottom)); box-sizing: border-box; padding: 10px 14px env(safe-area-inset-bottom);
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: 'left mid right'; align-items: center; pointer-events: auto;
+  background: linear-gradient(180deg, #f4f6fb, #dde2ef); border-top: 2px solid #9aa4c8; box-shadow: 0 -4px 14px rgba(28, 35, 66, .18), inset 0 2px 0 #fff; }
+.gba-pad.deck .pad-left { grid-area: left; }
+.gba-pad.deck .pad-cross { --arm: 50px; }
+.gba-pad.deck .pad-right { grid-area: right; }
+.gba-pad.deck .pad-mid { grid-area: mid; align-self: end; justify-self: center; padding-bottom: 12px; }
+@media (max-width: 370px) { .gba-pad.deck .pad-cross { --arm: 48px; } .gba-pad.deck .pad-ab { transform: scale(.9); transform-origin: right center; } }
+
+/* ---------- wings: split screen with the phone on its side; a column each side of the map ---------- */
+.gba-pad.wings { inset: 0; }
+.gba-pad.wings::before, .gba-pad.wings::after { content: ''; position: absolute; top: 0; bottom: 0; width: 140px; background: linear-gradient(180deg, #f4f6fb, #dde2ef); pointer-events: auto; }
+.gba-pad.wings::before { left: 0; border-right: 2px solid #9aa4c8; box-shadow: 4px 0 12px rgba(28, 35, 66, .15); }
+.gba-pad.wings::after { right: 0; border-left: 2px solid #9aa4c8; box-shadow: -4px 0 12px rgba(28, 35, 66, .15); }
+.gba-pad.wings .pad-left, .gba-pad.side .pad-left { position: absolute; z-index: 1; left: max(8px, env(safe-area-inset-left)); bottom: max(14px, env(safe-area-inset-bottom)); }
+.gba-pad.wings .pad-right, .gba-pad.side .pad-right { position: absolute; z-index: 1; right: max(6px, env(safe-area-inset-right)); bottom: max(34px, env(safe-area-inset-bottom)); }
+.gba-pad.wings .pad-mid, .gba-pad.side .pad-mid { position: absolute; z-index: 1; right: max(36px, env(safe-area-inset-right)); top: 16px; }
+.gba-pad.wings .pad-cross, .gba-pad.side .pad-cross { --arm: 40px; }
+.gba-pad.wings .pad-ab, .gba-pad.side .pad-ab { transform: scale(.8); transform-origin: right bottom; }
+
+/* ---------- side: the pad over the map ---------- */
+.gba-pad.side { inset: 0; }
+.gba-pad.side .pad-cross { opacity: .9; }
+.gba-pad.side .pad-cross::before { background: rgba(255, 253, 246, .55); }
+
+/* ---------- desk: keyboard play, one Menu button ---------- */
+.gba-pad.desk .pad-left, .gba-pad.desk .pad-right, .gba-pad.desk .pad-mid { display: none; }
+.gba-pad.desk .pad-menu { display: block; position: fixed; top: 14px; right: 14px; padding: .45em 1em; min-height: 44px; border-radius: 10px; color: var(--text);
+  background: var(--panel); border: 2px solid var(--edge); font-weight: 700; box-shadow: 0 3px 10px rgba(28, 35, 66, .2); }
+.gba-pad.desk .pad-menu.on { background: var(--on); }
+#ui:has(> .scrim) .gba-pad.desk, #ui:has(> .dlg) .gba-pad.desk { display: none; }
+
+/* ---------- windows over the field leave the pad uncovered ---------- */
+#ui[data-mode="field"] > .dlg, #ui[data-mode="field"] > .scrim {
+  padding-bottom: calc(10px + var(--pad-b, 0px));
+  padding-left: calc(10px + var(--pad-x, 0px));
+  padding-right: calc(10px + var(--pad-x, 0px));
+}
+/* The answer under the cursor (A picks it), as on a handheld menu. */
+.dlg-opt:focus, [data-testid^="cutscene-choice-"]:focus { background: var(--on); border-color: var(--gold); outline: none; }
+.dlg-opt:focus .dlg-num { background: var(--gold); color: #fff; }
+
+body.hc .gba-pad.deck, body.hc .gba-pad.wings::before, body.hc .gba-pad.wings::after { background: #000; border-color: #fff; }
+body.hc .pad-arm, body.hc .pad-hub { background: #fff; }
+body.hc .pad-tri { filter: invert(1); }
+/* Over the map the START caption needs a halo to read on grass and stone. */
+.gba-pad.side .pad-cap, .gba-pad.wings .pad-cap { color: #1c2342; text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 2px #fff; }

@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { crispTexture } from './hidpi';
 import { TerrainId } from '../rules/terrain';
 
 /** Placeholder art, drawn in code. Original shapes only; no copied game assets. */
@@ -19,6 +20,7 @@ export function makeTerrainTextures(scene: Phaser.Scene): void {
     g.clear();
     fn(g);
     g.generateTexture(`t-${id}`, TILE, TILE);
+    crispTexture(scene, `t-${id}`);
   };
   const grassBase = (g: Phaser.GameObjects.Graphics, color = 0x4f8a3c) => {
     g.fillStyle(color).fillRect(0, 0, TILE, TILE);
@@ -171,6 +173,7 @@ export function makeUnitTexture(scene: Phaser.Scene, key: string, side: 'haterad
     for (const s of [-1, 1]) for (const y of [-2, 6, 14]) g.lineBetween(c + s * 15, c + y, c + s * 22, c + y + 3);
   }
   g.generateTexture(key, TILE, TILE);
+  crispTexture(scene, key);
   g.destroy();
 }
 
@@ -198,6 +201,7 @@ export function makeHeroTexture(scene: Phaser.Scene, key: string, color: number,
   g.fillStyle(0x11121a, 0.45).fillCircle(c, c, 11);
   g.lineStyle(5, HATERADE_GREEN).lineBetween(c - 17, c + 2, c - 3, c + 16);
   g.generateTexture(key, TILE, TILE);
+  crispTexture(scene, key);
   g.destroy();
 }
 
@@ -241,6 +245,7 @@ export function figureImage(scene: Phaser.Scene, id: string, facing: Facing = 'd
     const g = scene.make.graphics({ x: 0, y: 0 }, false);
     for (const p of px) g.fillStyle(Phaser.Display.Color.HexStringToColor(p.color).color).fillRect(p.x * 3, p.y * 3, 3, 3);
     g.generateTexture(key, TILE, TILE);
+    crispTexture(scene, key);
     g.destroy();
   }
   return { key, scale: 1 };
@@ -284,9 +289,10 @@ export function figurePortrait(scene: Phaser.Scene, id: string): { key: string; 
     if (!px.length) return null;
     const top = Math.max(0, Math.min(...px.map((p) => p.y)) - 1);
     const g = scene.make.graphics({ x: 0, y: 0 }, false);
-    g.fillStyle(0x2a2e42).fillRect(0, 0, 48, 48);
+    g.fillStyle(0xdfe6f2).fillRect(0, 0, 48, 48);
     for (const p of px) if (p.x >= 2 && p.x < 14 && p.y >= top && p.y < top + 12) g.fillStyle(Phaser.Display.Color.HexStringToColor(p.color).color).fillRect((p.x - 2) * 4, (p.y - top) * 4, 4, 4);
     g.generateTexture(key, 48, 48);
+    crispTexture(scene, key);
     g.destroy();
   }
   return { key };

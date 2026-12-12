@@ -31,7 +31,8 @@ await page.evaluate(() => {
 for (let i = 0; i < 40; i++) {
   if (await page.locator('[data-testid^="cutscene-choice-"]').count()) break;
   if (!(await page.locator('[data-testid="cutscene"]').count())) break;
-  await page.locator('[data-testid="cutscene-box"]').click(); await page.waitForTimeout(60);
+  // The answers can appear between the check above and this tap and cover the box: retry the loop.
+  await page.locator('[data-testid="cutscene-box"]').click({ timeout: 2000 }).catch(() => {}); await page.waitForTimeout(60);
 }
 await page.screenshot({ path: `${out}/reload-01-terms.png` });
 const fame0 = (await flags()).fame;

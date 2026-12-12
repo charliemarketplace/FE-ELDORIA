@@ -16,7 +16,7 @@
 .camp-token.shape-square { border-radius: 7px; }
 .camp-token.shape-diamond { border-radius: 4px; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
 .camp-token.shape-hex { border-radius: 0; clip-path: polygon(25% 3%, 75% 3%, 100% 50%, 75% 97%, 25% 97%, 0 50%); }
-.camp-token.has-art { border-radius: 8px; background: radial-gradient(circle at 50% 35%, #3a4060, #1a1d2b); box-shadow: 0 0 0 2px var(--hero); overflow: hidden; }
+.camp-token.has-art { border-radius: 8px; background: radial-gradient(circle at 50% 35%, #ffffff, #d7def0); box-shadow: 0 0 0 2px var(--hero); overflow: hidden; }
 .camp-token.has-art img { width: 100%; height: 100%; image-rendering: pixelated; display: block; }
 
 .camp-rank { flex: none; min-width: 36px; height: 36px; display: inline-grid; place-items: center; border-radius: 10px; border: 2px solid var(--edge); font-weight: bold; font-size: 1.1em; color: var(--dim); }
@@ -26,7 +26,7 @@
 
 .camp-bar { position: relative; height: 10px; border-radius: 999px; background: var(--bg); border: 1px solid var(--edge); overflow: hidden; }
 .camp-bar-mark { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--edge); }
-.camp-bar-mark.is-reached { background: rgba(0, 0, 0, .45); }
+.camp-bar-mark.is-reached { background: rgba(28, 35, 66, .45); }
 .camp-bar-fill { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), var(--gold)); border-radius: 999px; transition: width .3s ease; }
 .camp-pair-foot { display: flex; align-items: center; gap: 10px; }
 .camp-caption { flex: 1 1 auto; margin: 0; font-size: .9em; line-height: 1.35; color: var(--dim); }

@@ -47,7 +47,7 @@ for (const sz of [{ name: 'phone', w: 390, h: 844, mobile: true, later: false },
   const cutsceneToChoice = async () => {
     for (let i = 0; i < 30; i++) {
       if (await page.locator('[data-testid^="cutscene-choice-"]').count()) return;
-      await page.locator('[data-testid="cutscene-box"]').click(); await page.waitForTimeout(80);
+      await page.locator('[data-testid="cutscene-box"]').click({ timeout: 2000 }).catch(() => {}); await page.waitForTimeout(80);
     }
     throw new Error('no choice in the cutscene');
   };

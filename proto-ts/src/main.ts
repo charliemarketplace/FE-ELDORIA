@@ -9,10 +9,12 @@ import './ui/codex.css';
 import './ui/tutorial.css';
 import './ui/characters.css';
 import './ui/dialogue.css';
+import './ui/pad.css';
 import './ui/camp.css';
 import './ui/map.css';
 import { BattleScene, layoutFor, type BattleHooks } from './game/BattleScene';
 import { WorldScene, type WorldHooks } from './game/WorldScene';
+import { hiDpiCanvas } from './game/hidpi';
 import { DEFAULT_SEED, isFight, newBattle } from './scenario';
 import type { Battle, Outcome } from './rules/battle';
 import { buildStory } from './story/load';
@@ -57,16 +59,31 @@ const params = new URLSearchParams(location.search);
 const seedParam = params.get('seed');
 let layout = layoutFor(window.innerWidth, window.innerHeight);
 
+// One canvas pixel per device pixel (src/game/hidpi.ts): the stretched 1x canvas was what made the game look blurry.
+// Phaser needs an explicit renderer type with a canvas of our own; without WebGL it makes its own canvas as before.
+const hiDpi = hiDpiCanvas();
+const webgl = ((): boolean => {
+  try {
+    const probe = document.createElement('canvas');
+    const ctx = (probe.getContext('webgl') ?? probe.getContext('experimental-webgl')) as WebGLRenderingContext | null;
+    ctx?.getExtension('WEBGL_lose_context')?.loseContext();
+    return !!ctx;
+  } catch {
+    return false;
+  }
+})();
 const game = new Phaser.Game({
-  type: Phaser.AUTO,
+  type: webgl ? Phaser.WEBGL : Phaser.CANVAS,
+  canvas: webgl ? hiDpi.canvas : undefined,
   parent: 'game',
-  backgroundColor: '#11121a',
+  backgroundColor: '#dfe6f2',
   width: layout.w,
   height: layout.h,
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
   input: { activePointers: 3 },
   render: { antialias: true },
 });
+hiDpi.attach(game);
 
 if (params.get('mode') === 'battle') {
   // The plain prototype: ?seed=N, ?fight=ghouls|mummy (default the ghoul fight, as the golden test and scripts expect).
@@ -548,6 +565,19 @@ function boot(): void {
     ui.querySelectorAll(':scope > .scrim, :scope > .dlg').forEach((n) => n.remove());
     if (def.storyMap === 'market_duel') s.unlock(npcEntryId('theodogre'));
     else s.unlock(...battle.units.filter((u) => u.side !== 'haterades').map((u) => monsterEntryId(u.race)));
+    // The field may still be loading (a save that continues straight into a battle). Both scenes load the
+    // same sprite sheets and map tiles, and a second load of a key Phaser already holds is an error, so the
+    // battle starts once the field's files are in.
+    const world = game.scene.getScene('world');
+    if (world && world.load.isLoading()) {
+      world.load.once(Phaser.Loader.Events.COMPLETE, () => startBattleScene(s, battle, battleId));
+      return;
+    }
+    startBattleScene(s, battle, battleId);
+  };
+
+  const startBattleScene = (s: Session, battle: Battle, battleId: string): void => {
+    if (currentBattle !== battle) return;
     game.scene.sleep('world');
     if (game.scene.getScene('battle')) game.scene.remove('battle');
     // The field gives back the canvas size it found, which may be from before the window last changed shape.

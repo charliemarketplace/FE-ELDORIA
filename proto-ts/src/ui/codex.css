@@ -5,7 +5,7 @@
 
 .codex-tabs { display: flex; flex-wrap: wrap; gap: 6px; padding-bottom: 4px; }
 .codex-tab { flex: 0 0 auto; border-radius: 999px; padding: .4em .95em; white-space: nowrap; color: var(--dim); }
-.codex-tab.on { color: var(--text); border-color: var(--gold); background: #3a3420; }
+.codex-tab.on { color: var(--text); border-color: var(--gold); background: var(--on); }
 
 .codex-search { font: inherit; color: var(--text); background: var(--panel2); border: 2px solid var(--edge); border-radius: 10px; padding: .55em .8em; min-height: 44px; box-sizing: border-box; width: 100%; }
 .codex-search:focus { border-color: var(--accent); outline: none; }
@@ -13,7 +13,7 @@
 .codex-main { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
 .codex-list { display: flex; flex-direction: column; gap: 6px; }
 .codex-item { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; padding: .5em .8em; }
-.codex-item.on { border-color: var(--gold); background: #2e2a1c; }
+.codex-item.on { border-color: var(--gold); background: var(--on); }
 .codex-item.locked { opacity: .6; }
 .codex-item-title { font-weight: bold; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .codex-item-sum { font-size: .88em; line-height: 1.3; }
