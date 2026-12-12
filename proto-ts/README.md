@@ -72,6 +72,7 @@ Stats: `src/data/haterades-l3.json` comes from `roll20/npcs/build.py` in dnd-eld
 - `tests/mummy.test.ts`: DR, fire vulnerability, despair (and a wall blocking it), the mummy's guard AI, the AI's flask throw, the fight order, and a balance band over 20 seeded mummy fights.
 - `tests/prologue.test.ts`: the 12 figures, the training party and fight, a legal level-3 hero from a figure and class, one story role each, the switch to your own party, and saves with and without the opening.
 - `tests/golden.test.ts`: seed 20261211 plays a full AI-vs-AI fight and must end in the recorded state hash.
+- `tests/codex-clips.test.ts`: each Encyclopedia fight clip (`src/data/codex/clips.ts`) still shows what its caption explains. After a rule change, `npx vite-node scripts/clip-seeds.ts write` finds new seeds for the clips that fail.
 
 `npx vite-node scripts/simulate.ts [seed] [ghouls|mummy]` prints a full fight log. `npx vite-node scripts/balance.ts [seeds]` prints win counts and Haterades down for each fight.
 
