@@ -94,7 +94,7 @@ for (const sz of sizes) {
   });
   await step('battle tap', async () => { const c = page.locator('canvas'); const bb = await c.boundingBox(); await page.mouse.click(bb.x + bb.width * 0.3, bb.y + bb.height * 0.4); await page.waitForTimeout(500); await shot('15-battle-tap'); });
   // Phone only: the fight runs from the on-screen pad (D-270, D-271, D-272). R picks a foe, A opens the square menu,
-  // L and R move the pick, A takes Attack, L turns the weapon, the cross picks the side, B goes back, A attacks.
+  // L and R move the pick, A takes Attack, L and R turn the weapon, B goes back, A A attacks. The cross moves the cursor.
   await step('battle pad', async () => {
     if (!sz.mobile) return;
     const cdp = await ctx.newCDPSession(page);
@@ -102,7 +102,7 @@ for (const sz of sizes) {
       const p = window.__proto, sc = p.scene, b = p.battle, u = sc.hero(), pl = sc.plan;
       return {
         hero: !!u, idle: p.isIdle(), menu: sc.menu ? sc.menu.items.map((i) => i.id) : null, sel: sc.menu ? sc.menu.sel : -1,
-        plan: pl ? pl.kind : null, side: pl && pl.approach ? `${pl.approach.to.x},${pl.approach.to.y}` : null, sides: u && pl ? sc.sides(u, pl).length : 0,
+        plan: pl ? pl.kind : null, side: pl && pl.approach ? `${pl.approach.to.x},${pl.approach.to.y}` : null,
         cursor: sc.cursorAt ? `${sc.cursorAt.x},${sc.cursorAt.y}` : null, foes: b.units.filter((f) => f.side !== 'haterades' && !f.down).map((f) => `${f.pos.x},${f.pos.y}`),
         act: u ? JSON.stringify(sc.currentAct(u)) : '', hist: b.history.length, over: !!b.outcome(),
       };
@@ -133,6 +133,9 @@ for (const sz of sizes) {
     let s = await st();
     if (s.plan) s = await press('btn-b');
     expect(!s.plan && !s.menu, 'B clears the preview from the tap before', s);
+    const c0 = (await st()).cursor;
+    s = await cross('right');
+    expect(s.cursor && s.cursor !== c0, 'the cross moves the cursor', s);
     let attacked = false;
     for (let turn = 0; turn < 4 && !attacked; turn++) {
       await heroTurn();
@@ -164,12 +167,7 @@ for (const sz of sizes) {
       steps.push(`     pad: L turned ${act0} to ${turned.act}`);
       s = await press('btn-r');
       expect(s.plan, 'L and R keep a preview', s);
-      if (s.sides > 1) {
-        const side0 = s.side;
-        s = await cross('down');
-        expect(s.side && s.side !== side0, 'the cross picks another side of the foe', s);
-        steps.push(`     pad: side ${side0} to ${s.side} of ${s.sides}`);
-      }
+      if (s.side) steps.push(`     pad: Attack walks to ${s.side} first`);
       s = await press('btn-b');
       expect(!!s.menu, 'B goes back to the square menu', s);
       s = await press('btn-a');

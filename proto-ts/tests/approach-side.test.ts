@@ -1,64 +1,58 @@
 import { describe, expect, it } from 'vitest';
-import { approachAt, approachOptions, nextApproach, planCommands, planTap, type Plan } from '../src/game/tapPlan';
-import { adjacent, key } from '../src/rules/grid';
-import { at, beetle, brannoc, OPEN, rigged } from './helpers';
+import { approachOptions, planCommands, planTap } from '../src/game/tapPlan';
+import { adjacent, distanceFeet } from '../src/rules/grid';
+import { at, beetle, brannoc, ilsabet, OPEN, rigged } from './helpers';
 
-// D-272: an attack that needs a walk first can come from any open side of the foe; up and down on the pad pick it.
-describe('approach side', () => {
+// D-272: Attack on a foe out of reach walks to the nearest square from which the chosen weapon or spell reaches it.
+describe('attack walks to the nearest square in reach', () => {
   const opts = { mode: 'move' as const, weapon: 0, avoid: false };
 
-  it('lists each square next to the foe once, the safest first', () => {
+  it('melee: the nearest square next to the foe, then the attack', () => {
     const b = rigged(OPEN, [{ def: brannoc, pos: at(0, 0) }, { def: beetle, pos: at(3, 3) }]);
     const u = b.current();
     const all = approachOptions(b, u, b.unit('b'), 0, opts);
-    expect(all.length).toBeGreaterThan(1);
-    expect(new Set(all.map((w) => key(w.to))).size).toBe(all.length);
     for (const w of all) expect(adjacent(w.to, at(3, 3))).toBe(true);
+    for (let i = 1; i < all.length; i++) expect(all[i].feet).toBeGreaterThanOrEqual(all[i - 1].feet);
     const pl = planTap(b, u, at(3, 3), opts)!;
-    expect(pl.kind === 'attack' && pl.approach?.to).toEqual(all[0].to);
-  });
-
-  it('cycles round the foe and back to the first side', () => {
-    const b = rigged(OPEN, [{ def: brannoc, pos: at(0, 0) }, { def: beetle, pos: at(3, 3) }]);
-    const u = b.current();
-    const n = approachOptions(b, u, b.unit('b'), 0, opts).length;
-    const first = planTap(b, u, at(3, 3), opts)!;
-    let pl: Plan = first;
-    const seen = new Set<string>();
-    for (let i = 0; i < n; i++) {
-      pl = nextApproach(b, u, pl, opts, 1)!;
-      expect(pl.kind === 'attack' && pl.approach?.picked).toBe(true);
-      if (pl.kind === 'attack' && pl.approach) seen.add(key(pl.approach.to));
-    }
-    expect(seen.size).toBe(n);
-    expect(pl.kind === 'attack' && pl.approach?.to).toEqual(first.kind === 'attack' && first.approach?.to);
-    // -1 undoes +1.
-    const there = nextApproach(b, u, first, opts, 1)!;
-    expect(nextApproach(b, u, there, opts, -1)).toMatchObject({ approach: { to: first.kind === 'attack' ? first.approach?.to : null } });
-  });
-
-  it('the hero walks to the picked side by the previewed path and attacks', () => {
-    const b = rigged(OPEN, [{ def: brannoc, pos: at(0, 0) }, { def: beetle, pos: at(3, 3) }]);
-    const u = b.current();
-    const first = planTap(b, u, at(3, 3), opts)!;
-    const all = approachOptions(b, u, b.unit('b'), 0, opts);
-    const last = all[all.length - 1];
-    expect(last.to).not.toEqual(all[0].to);
-    const far = approachAt(b, u, first, opts, last.to)!;
-    expect(far).not.toBeNull();
-    const to = far.kind === 'attack' ? far.approach!.to : null;
-    const cmds = planCommands(b, u, far, { avoid: false, full: true });
-    expect(cmds[0]).toMatchObject({ t: 'move', to, path: far.kind === 'attack' ? far.approach!.path : [] });
+    expect(pl).toMatchObject({ kind: 'attack', approach: { to: all[0].to, feet: all[0].feet } });
+    const cmds = planCommands(b, u, pl, { avoid: false, full: true });
+    expect(cmds[0]).toMatchObject({ t: 'move', to: all[0].to, path: all[0].path });
     for (const c of cmds) b.exec(c);
-    expect(b.unit('brannoc').pos).toEqual(to);
+    expect(b.unit('brannoc').pos).toEqual(all[0].to);
     expect(b.log.some((l) => l.text.startsWith('Brannoc ') && l.text.includes(': d20 '))).toBe(true);
   });
 
-  it('no side to pick when the foe is already in reach, or with a bow', () => {
-    const b = rigged(OPEN, [{ def: brannoc, pos: at(1, 1) }, { def: beetle, pos: at(2, 2) }]);
+  it('ranged: a javelin with no line of sight walks to the nearest square that has one', () => {
+    const rows = ['.......', '.#.....', '.#.....', '.#.....', '.......'];
+    const b = rigged(rows, [{ def: brannoc, pos: at(0, 2) }, { def: beetle, pos: at(5, 2) }]);
     const u = b.current();
-    const pl = planTap(b, u, at(2, 2), opts)!;
-    expect(nextApproach(b, u, pl, opts, 1)).toBeNull();
-    expect(approachAt(b, u, pl, opts, at(3, 3))).toBeNull();
+    const javelin = { ...opts, weapon: 1 };
+    expect(b.canAttack(u, b.unit('b'), u.attacks[1])).toBe(false);
+    const pl = planTap(b, u, at(5, 2), javelin)!;
+    expect(pl).toMatchObject({ kind: 'attack', weapon: 1 });
+    const w = pl.kind === 'attack' ? pl.approach! : null;
+    expect(w).toBeTruthy();
+    expect(b.canAttack(u, b.unit('b'), u.attacks[1], w!.to)).toBe(true);
+    expect(w!.feet).toBe(approachOptions(b, u, b.unit('b'), 1, javelin)[0].feet);
+  });
+
+  it('a spell out of range or sight: walk into range, then cast', () => {
+    const rows = ['.......', '.#.....', '.#.....', '.#.....', '.......'];
+    const b = rigged(rows, [{ def: ilsabet, pos: at(0, 2) }, { def: beetle, pos: at(5, 2) }]);
+    const u = b.current();
+    const spell = { mode: 'spell' as const, weapon: 0, avoid: false, spell: 'magicMissile' as const };
+    const pl = planTap(b, u, at(5, 2), spell)!;
+    expect(pl).toMatchObject({ kind: 'cast', spell: 'magicMissile', at: at(5, 2), area: [at(5, 2)] });
+    const w = pl.kind === 'cast' ? pl.approach! : null;
+    expect(w).toBeTruthy();
+    expect(distanceFeet(w!.to, at(5, 2))).toBeLessThanOrEqual(130);
+    for (const c of planCommands(b, u, pl, { avoid: false, full: true })) b.exec(c);
+    expect(b.unit('ilsabet').pos).toEqual(w!.to);
+    expect(b.log.some((l) => l.text.includes('casts Magic Missile'))).toBe(true);
+  });
+
+  it('no walk when the foe is already in reach', () => {
+    const b = rigged(OPEN, [{ def: brannoc, pos: at(1, 1) }, { def: beetle, pos: at(2, 2) }]);
+    expect(planTap(b, b.current(), at(2, 2), opts)).toEqual({ kind: 'attack', target: 'b', weapon: 0 });
   });
 });
