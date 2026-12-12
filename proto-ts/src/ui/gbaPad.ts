@@ -78,16 +78,33 @@ function key(k: string): void {
  * (a browser hides its own focus ring after a tap). The mark goes when the control loses focus (D-256).
  */
 let marked: HTMLElement | null = null;
-function putCursor(el: HTMLElement): void {
-  if (marked && marked !== el) marked.classList.remove('pad-cur');
+function markCursor(el: HTMLElement): void {
+  if (marked === el) return;
+  marked?.classList.remove('pad-cur');
   marked = el;
   el.classList.add('pad-cur');
   el.addEventListener('blur', () => {
     el.classList.remove('pad-cur');
     if (marked === el) marked = null;
   }, { once: true });
+}
+
+function putCursor(el: HTMLElement): void {
   el.focus({ preventScroll: false });
+  markCursor(el);
   el.scrollIntoView?.({ block: 'nearest' });
+}
+
+/**
+ * A window that opens puts focus on its first button, and A presses the focused button. With the pad on screen,
+ * show that cursor at once, so the player sees what A will press before touching the d-pad.
+ */
+function onFocusIn(e: FocusEvent): void {
+  const p = pad;
+  const el = e.target;
+  if (!p || p.kind === 'desk' || !(el instanceof HTMLElement) || el.closest('.gba-pad')) return;
+  const win = overlay(p.root);
+  if (win && win.contains(el) && el.matches(FOCUSABLE)) markCursor(el);
 }
 
 function moveCursor(win: HTMLElement, step: 1 | -1): void {
@@ -255,6 +272,8 @@ function ensure(): PadState | null {
   const el = build(base);
   pad = Object.assign(base, { el }) as PadState;
   root.append(el);
+  document.removeEventListener('focusin', onFocusIn);
+  document.addEventListener('focusin', onFocusIn);
   return pad;
 }
 

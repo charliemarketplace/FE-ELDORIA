@@ -5,7 +5,7 @@ import { distanceFeet, key, lineOfSight, Pos, Reach, samePos } from '../rules/gr
 import { Attack, SpellId, Unit } from '../rules/units';
 import { preloadTiles, TilePainter, type TileSlot } from './tiles';
 import { addFigure, figurePortrait, HATERADE_GREEN, makeHeroTexture, makeTerrainTextures, makeUnitTexture, preloadSpriteSheets, turnFigure } from './art';
-import { cursorKey, cursorStep, facingFor, outline, pointVerb, roundBanner, shakeFor, type CursorKey } from './juice';
+import { cursorKey, cursorStep, facingFor, outline, pointVerb, roundBanner, rushSpeed, shakeFor, type CursorKey } from './juice';
 import { pushPadField } from '../ui/gbaPad';
 import { unitFigure } from '../rpg/castSprites';
 import { clampScroll as clampAxis, COMMANDS, damagePopup, deskHud, flagSquares, frameUnits, MORE, phoneHud, type PhoneHud } from './battleUx';
@@ -103,6 +103,8 @@ export class BattleScene extends Phaser.Scene {
   private busy = false;
   /** Repeat timer while the pad's cross is held. */
   private padTimer = 0;
+  /** The player tapped (or pressed A or Enter) during the foes' turns: play the rest of them faster (D-256). */
+  private rush = false;
   private mode: Mode = 'move';
   private plan: Plan | null = null;
   private moves = new Map<string, Reach>();
@@ -172,6 +174,7 @@ export class BattleScene extends Phaser.Scene {
     this.buttons = {};
     this.queue = [];
     this.busy = false;
+    this.rush = false;
     this.plan = null;
     this.mode = 'move';
     this.drag = null;
@@ -238,7 +241,10 @@ export class BattleScene extends Phaser.Scene {
     if (first) this.frameTurn(first, true, true);
 
     this.attach(b);
-    this.input.on('pointerdown', (p: Phaser.Input.Pointer) => this.onDown(p));
+    this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
+      this.speedUp();
+      this.onDown(p);
+    });
     this.input.on('pointermove', (p: Phaser.Input.Pointer) => this.onMove(p));
     this.input.on('pointerup', (p: Phaser.Input.Pointer) => this.onUp(p));
     this.input.on('wheel', (p: Phaser.Input.Pointer, _o: unknown, _dx: number, dy: number) => {
@@ -657,7 +663,10 @@ export class BattleScene extends Phaser.Scene {
     if (ui?.querySelector(':scope > .scrim, :scope > .dlg')) return;
     const ae = document.activeElement;
     if (ae instanceof HTMLElement && ae !== document.body && ae.tagName !== 'CANVAS' && (k === 'act' || ae.matches('input, textarea, select'))) return;
-    if (!this.hero()) return;
+    if (!this.hero()) {
+      if (k === 'act' && this.busy) this.speedUp();
+      return;
+    }
     e.preventDefault();
     this.cursorCmd(k);
   }
@@ -665,7 +674,10 @@ export class BattleScene extends Phaser.Scene {
   /** One cursor command, from a key or the on-screen pad: move the cursor a square, act on its square, or step back. */
   private cursorCmd(k: CursorKey | 'act' | 'cancel'): void {
     const u = this.hero();
-    if (!u) return;
+    if (!u) {
+      if (k === 'act') this.speedUp();
+      return;
+    }
     if (k === 'cancel') return this.cancel();
     const at = this.cursorAt ?? u.pos;
     if (k === 'act') return this.tapTile(at);
@@ -1167,7 +1179,10 @@ export class BattleScene extends Phaser.Scene {
     const pl = this.plan;
     if (!u) {
       const out = b.outcome();
-      if (!out) title = 'Enemy turn';
+      if (!out) {
+        title = 'Enemy turn';
+        if (this.busy) lines.push(this.rush ? 'Speeding up…' : `${V} the map${matchMedia('(pointer: fine)').matches ? ' or press Enter' : ' or press A'} to speed up.`);
+      }
       else if (this.hooks.end) title = 'Battle over.';
       else {
         title = `${FIGHTS[this.fight].name}: ${out === 'haterades' ? 'the Haterades win' : 'the Haterades fall'}`;
@@ -1246,12 +1261,16 @@ export class BattleScene extends Phaser.Scene {
       lines.push(`Full round. Strength check d20 ${sgn(u.strMod)} vs DC 20.`);
     } else if (this.mode === 'move') {
       title = b.canMove(u) || b.canStep(u) ? `${V} a square to move, or a foe to attack` : `${V} a red foe to attack, or end the turn`;
-      if (b.canStep(u)) lines.push('Cyan edge: a 5-foot step. It never provokes.');
-      if (b.canMove(u) || b.canStep(u)) lines.push('A foe out of reach: you walk up to it, then attack.');
-      if (this.doubles.size) lines.push('Light blue: double move (no attack after it).');
-      lines.push('Orange flag: leaving that square provokes.');
-      lines.push(`${V} a door or palisade next to you to open or smash it.`);
-      if (V === 'Click') lines.push('Keys: arrows move the cursor, Enter picks, Esc steps back.');
+      // The map key shows in round 1 only; after that the board speaks for itself and the panel stays quiet (D-256).
+      // The Encyclopedia's map colours entry keeps the full key.
+      if (b.round <= 1) {
+        if (b.canStep(u)) lines.push('Cyan edge: a 5-foot step. It never provokes.');
+        if (b.canMove(u) || b.canStep(u)) lines.push('A foe out of reach: you walk up to it, then attack.');
+        if (this.doubles.size) lines.push('Light blue: double move (no attack after it).');
+        lines.push('Orange flag: leaving that square provokes.');
+        lines.push(`${V} a door or palisade next to you to open or smash it.`);
+        if (V === 'Click') lines.push('Keys: arrows move the cursor, Enter picks, Esc steps back.');
+      }
     } else if (this.mode === 'withdraw') {
       title = `${V} a purple square to withdraw (whole turn)`;
     } else if (this.mode === 'spell') {
@@ -1693,6 +1712,7 @@ export class BattleScene extends Phaser.Scene {
       await this.play();
     }
     this.busy = false;
+    this.rush = false;
     this.mode = 'move';
     this.fullAttack = true;
     this.refreshOptions();
@@ -1855,7 +1875,16 @@ export class BattleScene extends Phaser.Scene {
 
   /** An animation length at the Battle speed setting (D-225). */
   private ms(n: number): number {
-    return animMs(n, this.hooks.speed?.() ?? 'normal');
+    const speed = this.hooks.speed?.() ?? 'normal';
+    return animMs(n, this.rush ? rushSpeed(speed) : speed);
+  }
+
+  /** A tap, A or Enter while the foes act: play the rest of their turns faster, until the player's next turn. */
+  private speedUp(): void {
+    if (this.rush || !this.busy || this.hero() || this.battle.outcome()) return;
+    if (rushSpeed(this.hooks.speed?.() ?? 'normal') === (this.hooks.speed?.() ?? 'normal')) return;
+    this.rush = true;
+    this.refreshHud();
   }
 
   private wait(ms: number): Promise<void> {

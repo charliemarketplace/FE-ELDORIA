@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cursorKey, cursorStep, facingFor, outline, pointVerb, roundBanner, shakeFor } from '../src/game/juice';
+import { cursorKey, cursorStep, facingFor, outline, pointVerb, roundBanner, rushSpeed, shakeFor } from '../src/game/juice';
 
 describe('battle feel helpers (D-254)', () => {
   it('faces the way of the bigger step, and keeps its facing for no step', () => {
@@ -32,5 +32,11 @@ describe('battle feel helpers (D-254)', () => {
     expect(shakeFor({ hit: true, critConfirmed: false, downed: true })).toBeGreaterThan(0);
     expect(shakeFor({ hit: true, critConfirmed: true, downed: true })).toBeGreaterThan(shakeFor({ hit: true, critConfirmed: true }));
     expect([pointVerb(true), pointVerb(false)]).toEqual(['Click', 'Tap']);
+  });
+
+  it('hurrying the foes plays them one speed faster (D-256)', () => {
+    expect(rushSpeed('normal')).toBe('fast');
+    expect(rushSpeed('fast')).toBe('instant');
+    expect(rushSpeed('instant')).toBe('instant');
   });
 });
