@@ -1,0 +1,80 @@
+/**
+ * The square menu (D-271): A on a square in a fight opens a short list of what the hero can do there. No Phaser
+ * here, so the tests can check it. BattleScene draws the list and runs the pick.
+ *
+ * - A live foe: Attack (with the action used last when it reaches, else the first one that does), Details, Danger.
+ * - An open square: Move here (or 5-foot step), each area spell that can land there, the flask.
+ * - A door or palisade next to the hero: Open door or Smash.
+ * - The hero's own square: Stand up or Break free, Withdraw, Undo, End turn.
+ */
+import { SPELLS, type Battle } from '../rules/battle';
+import { samePos, type Pos } from '../rules/grid';
+import type { Unit } from '../rules/units';
+import { heroActs, sameAct, type Act } from './actionBar';
+import { planTap, type Plan, type TapMode, type TapOptions } from './tapPlan';
+
+export type MenuId = 'attack' | 'move' | 'cast' | 'throw' | 'door' | 'smash' | 'rise' | 'withdraw' | 'undo' | 'end' | 'details' | 'danger';
+
+export interface MenuItem {
+  id: MenuId;
+  label: string;
+  /** The action the item uses (attack, cast, throw). */
+  act?: Act;
+  /** The preview the item shows; Confirm (or A again) runs it. */
+  plan?: Plan;
+}
+
+/** The tap options that aim one action: the mode, the weapon or the spell. */
+export function optionsFor(o: TapOptions, act: Act): TapOptions {
+  const mode: TapMode = act.kind === 'spell' ? 'spell' : act.kind === 'flask' ? 'throw' : 'move';
+  return { ...o, mode, weapon: act.kind === 'weapon' ? act.index : o.weapon, spell: act.kind === 'spell' ? act.id : o.spell };
+}
+
+const hits = (p: Plan | null): p is Plan => !!p && (p.kind === 'attack' || p.kind === 'cast' || p.kind === 'throw');
+
+/** The first action that reaches foe f, the current one first. */
+export function attackOn(b: Battle, u: Unit, f: Unit, o: TapOptions, cur: Act): { act: Act; plan: Plan } | null {
+  const acts = heroActs(b, u);
+  const order = [cur, ...acts.filter((a) => !sameAct(a, cur))];
+  for (const act of order) {
+    if (act.kind !== 'weapon' && !acts.some((a) => sameAct(a, act))) continue;
+    const plan = planTap(b, u, f.pos, optionsFor(o, act));
+    if (!hits(plan)) continue;
+    // The planner may pick another weapon than the one asked for (a bow when the sword does not reach).
+    const used: Act = plan.kind === 'attack' && act.kind === 'weapon' && plan.weapon !== act.index ? { kind: 'weapon', index: plan.weapon, power: false } : act;
+    return { act: used, plan };
+  }
+  return null;
+}
+
+export function squareMenu(b: Battle, u: Unit, t: Pos, o: TapOptions, cur: Act): MenuItem[] {
+  const items: MenuItem[] = [];
+  const there = b.unitAt(t);
+  const walk: TapOptions = { ...o, mode: 'move' };
+  if (there && !there.down && there.side !== u.side) {
+    const hit = attackOn(b, u, there, o, cur);
+    if (hit) items.push({ id: 'attack', label: 'Attack', ...hit });
+    items.push({ id: 'details', label: 'Details', ...(hit ?? {}) });
+    items.push({ id: 'danger', label: 'Danger area' });
+    return items;
+  }
+  if (samePos(t, u.pos)) {
+    if ((u.prone && !u.stuck) || (u.stuck && b.canFullAttack(u))) items.push({ id: 'rise', label: u.stuck ? 'Break free' : 'Stand up', plan: u.stuck ? { kind: 'breakFree' } : { kind: 'standUp' } });
+    if (b.canWithdraw(u)) items.push({ id: 'withdraw', label: 'Withdraw' });
+    if (b.canUndo()) items.push({ id: 'undo', label: 'Undo' });
+    items.push({ id: 'end', label: 'End turn' });
+    return items;
+  }
+  if (there) return items;
+  const go = planTap(b, u, t, walk);
+  if (go?.kind === 'move' || go?.kind === 'step') items.push({ id: 'move', label: go.kind === 'move' ? (go.mid ? 'Double move here' : 'Move here') : '5-foot step here', plan: go });
+  else if (go?.kind === 'door') items.push({ id: 'door', label: 'Open door', plan: go });
+  else if (go?.kind === 'smash') items.push({ id: 'smash', label: 'Smash', plan: go });
+  for (const act of heroActs(b, u)) {
+    if (act.kind === 'weapon') continue;
+    const plan = planTap(b, u, t, optionsFor(o, act));
+    if (plan?.kind === 'cast') items.push({ id: 'cast', label: `Cast ${SPELLS[plan.spell].name} here`, act, plan });
+    else if (plan?.kind === 'throw') items.push({ id: 'throw', label: 'Throw flask here', act, plan });
+  }
+  return items;
+}
