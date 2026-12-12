@@ -10,6 +10,7 @@ import { spriteDef } from '../rpg/sprites';
 import { CLASSES, FEATS, RACES, START_LEVEL } from '../rpg/srd';
 import type { Character, ClassId, Recruit } from '../rpg/types';
 import { clear, h, openWindow, type Host } from './dom';
+import { featPicker } from './featPicker';
 import { lookFor, roleName } from './creatorView';
 import { token } from './partyView';
 
@@ -107,13 +108,20 @@ export function openClassChoice(host: Host, session: Session, opts: ClassChoiceO
           const others = Object.entries(feats[i]).flatMap(([lv, list]) => (list ?? []).filter((f, j) => !!f && !(Number(lv) === level && j === k)));
           const combat = featPicks(sim).combat > featPicks({ ...c1, level: level - 1 }).combat;
           const legal = FEATS.filter((f) => !f.perWeapon && (!combat || f.combat) && !featProblem(sim, f.name, [...allFeats(c1), ...others])).map((f) => f.name);
-          const sel = h('select', { 'data-testid': `level-${i}-feat-${level}-${k}`, 'aria-label': `${r.name}: level ${level} feat`, onchange: (e: Event) => {
-            const list = [...(feats[i][level] ?? [])];
-            list[k] = (e.target as HTMLSelectElement).value;
-            feats[i][level] = list;
-            render();
-          } }, h('option', { value: '' }, 'Pick for me'), ...legal.map((f) => h('option', { value: f, selected: mine[k] === f }, `${f}: ${FEATS.find((x) => x.name === f)?.text ?? ''}`)));
-          sec.append(h('label.col', {}, `Level ${level} feat${combat ? ' (fighter bonus: a combat feat)' : ''}`, sel));
+          const id = `level-${i}-feat-${level}-${k}`;
+          sec.append(featPicker({
+            testid: id,
+            label: `Level ${level} feat${combat ? ' (fighter bonus: a combat feat)' : ''}`,
+            options: legal.map((f) => ({ name: f, text: FEATS.find((x) => x.name === f)?.text ?? '' })),
+            value: mine[k] ?? '',
+            onPick: (name) => {
+              const list = [...(feats[i][level] ?? [])];
+              list[k] = name;
+              feats[i][level] = list;
+              render();
+              (document.querySelector(`[data-testid="${id}-open"]`) as HTMLElement | null)?.focus();
+            },
+          }));
         }
       }
       body.append(sec);

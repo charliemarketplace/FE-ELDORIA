@@ -14,6 +14,7 @@ import { spriteSvg } from '../rpg/sprites';
 import { ABILITIES, type Ability, type Character, type Equipment } from '../rpg/types';
 import { SPELLS } from '../rules/battle';
 import { clear, h, openWindow, toast, type Host } from './dom';
+import { featPicker } from './featPicker';
 import { levelUpLabel } from './uiText';
 import { openRespec } from './respecView';
 import { changeLine } from './shopView';
@@ -233,10 +234,12 @@ export function openParty(host: Host, session: Session): () => void {
     if (gain > 0) {
       const sim = { ...c, level: next };
       const legal = FEATS.filter((f) => !f.perWeapon && !featProblem(sim, f.name, [...c.feats])).map((f) => f.name);
-      const sel = h('select', { 'data-testid': 'party-level-feat', 'aria-label': 'New feat', onchange: (e: Event) => {
-        feat = (e.target as HTMLSelectElement).value;
-      } }, h('option', { value: '' }, 'Pick for me'), ...legal.map((f) => h('option', { value: f }, `${f}: ${FEATS.find((x) => x.name === f)?.text ?? ''}`)));
-      wrap.append(h('label.col', {}, `New feat${gain > 1 ? 's' : ''} (${gain}; ${featPicks(sim).combat ? 'fighter bonus feats must be combat feats' : 'any'})`, sel));
+      wrap.append(featPicker({
+        testid: 'party-level-feat',
+        label: `New feat${gain > 1 ? 's' : ''} (${gain}; ${featPicks(sim).combat ? 'fighter bonus feats must be combat feats' : 'any'})`,
+        options: legal.map((f) => ({ name: f, text: FEATS.find((x) => x.name === f)?.text ?? '' })),
+        onPick: (name) => { feat = name; },
+      }));
     }
     const err = h('p.bad', { role: 'alert' });
     wrap.append(err, h('div.row', {},
