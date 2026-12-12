@@ -1,5 +1,5 @@
 // Market duel with a page reload in the middle: scene, raise_wager, duel starts, reload, Continue.
-// Checks: Continue goes straight into the duel, no terms dialog, fame added once, the duel finishes and the result shows.
+// Checks: Continue goes straight into the duel, no terms dialog, fame added once, a won duel ends after an undo, the result shows.
 // Usage: node browser-duel-reload.mjs <outdir> [url]
 // Set CHROMIUM_PATH to use a Chromium binary instead of Playwright's own download.
 import { chromium } from 'playwright';
@@ -57,7 +57,37 @@ check((await page.locator('[data-testid^="cutscene-choice-"], [data-testid="cuts
 const f2 = await flags();
 check(f2.fame === f1.fame && f2.duel_wager === 150 && f2.gold === 150, `nothing applied twice (fame ${f2.fame}, wager ${f2.duel_wager}, gold ${f2.gold})`);
 
-const o = await page.evaluate(() => window.__eldoria.finishBattle());
+// Move, then undo (the B button), then win: the game must still see the end of the fight. Undo builds a new
+// Battle object, and the game used to keep watching the old one, so the screen stayed on the fight.
+for (let i = 0; i < 60; i++) {
+  if (await page.evaluate(() => window.__proto.isIdle() && window.__proto.battle.current().side === 'haterades')) break;
+  await page.waitForTimeout(200);
+}
+const undone = await page.evaluate(() => {
+  const p = window.__proto;
+  const b0 = p.battle;
+  const u = b0.current();
+  const to = [...b0.moveOptions(u, false).keys()][0];
+  if (!to) return 'no move';
+  const [x, y] = to.split(',').map(Number);
+  b0.exec({ t: 'move', to: { x, y } });
+  p.scene.undo();
+  return p.battle !== b0 ? 'ok' : 'same battle';
+});
+check(undone === 'ok', `a move and an undo in the duel (${undone})`);
+await page.evaluate(() => {
+  const p = window.__proto;
+  const foe = p.battle.units.find((u) => u.side === 'monsters');
+  foe.hp = 0;
+  foe.down = true;
+  void p.scene.afterAction();
+});
+for (let i = 0; i < 40; i++) {
+  if (await page.evaluate(() => window.__eldoria.mode) !== 'battle') break;
+  await page.waitForTimeout(150);
+}
+check(await page.evaluate(() => window.__eldoria.mode) === 'field', 'after an undo, the won duel still ends and leaves the fight screen');
+const o = 'haterades';
 await page.waitForTimeout(500);
 await page.screenshot({ path: `${out}/reload-05-result.png` });
 const f3 = await flags();
