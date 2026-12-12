@@ -1,0 +1,1036 @@
+{
+ "frames": {
+  "grass/plain": {
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "grass/blue-green": {
+   "frame": {
+    "x": 48,
+    "y": 0,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "grass/flowers-pink": {
+   "frame": {
+    "x": 96,
+    "y": 0,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "grass/pebbles": {
+   "frame": {
+    "x": 144,
+    "y": 0,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "grass/meadow": {
+   "frame": {
+    "x": 192,
+    "y": 0,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "grass/clover": {
+   "frame": {
+    "x": 240,
+    "y": 0,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "grass/tall-tufts": {
+   "frame": {
+    "x": 288,
+    "y": 0,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "grass/flowers-yellow": {
+   "frame": {
+    "x": 336,
+    "y": 0,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "grass/light": {
+   "frame": {
+    "x": 384,
+    "y": 0,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "grass/mushrooms": {
+   "frame": {
+    "x": 432,
+    "y": 0,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "grass/daisies": {
+   "frame": {
+    "x": 480,
+    "y": 0,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "grass/bare-patch": {
+   "frame": {
+    "x": 528,
+    "y": 0,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "grass/dark": {
+   "frame": {
+    "x": 576,
+    "y": 0,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "grass/fern": {
+   "frame": {
+    "x": 624,
+    "y": 0,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "grass/flowers-dark-pink": {
+   "frame": {
+    "x": 672,
+    "y": 0,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "grass/dirt-spots": {
+   "frame": {
+    "x": 720,
+    "y": 0,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "water/deep": {
+   "frame": {
+    "x": 0,
+    "y": 48,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "water/deep-crests": {
+   "frame": {
+    "x": 48,
+    "y": 48,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "water/lake": {
+   "frame": {
+    "x": 96,
+    "y": 48,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "water/sparkles": {
+   "frame": {
+    "x": 144,
+    "y": 48,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "water/shallow": {
+   "frame": {
+    "x": 192,
+    "y": 48,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "water/shallow-sand": {
+   "frame": {
+    "x": 240,
+    "y": 48,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "water/lily-pads": {
+   "frame": {
+    "x": 288,
+    "y": 48,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "water/reeds": {
+   "frame": {
+    "x": 336,
+    "y": 48,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "water/shore-south": {
+   "frame": {
+    "x": 384,
+    "y": 48,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "water/shore-north": {
+   "frame": {
+    "x": 432,
+    "y": 48,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "water/river-vertical": {
+   "frame": {
+    "x": 480,
+    "y": 48,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "water/shore-west": {
+   "frame": {
+    "x": 528,
+    "y": 48,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "water/beach-surf": {
+   "frame": {
+    "x": 576,
+    "y": 48,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "water/rapids": {
+   "frame": {
+    "x": 624,
+    "y": 48,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "water/pond-stones": {
+   "frame": {
+    "x": 672,
+    "y": 48,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "water/sea": {
+   "frame": {
+    "x": 720,
+    "y": 48,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "ground/sand": {
+   "frame": {
+    "x": 0,
+    "y": 96,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "ground/sand-shells": {
+   "frame": {
+    "x": 48,
+    "y": 96,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "ground/sand-ripples": {
+   "frame": {
+    "x": 96,
+    "y": 96,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "ground/dunes": {
+   "frame": {
+    "x": 144,
+    "y": 96,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "ground/dirt": {
+   "frame": {
+    "x": 192,
+    "y": 96,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "ground/tilled": {
+   "frame": {
+    "x": 240,
+    "y": 96,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "ground/dirt-pebbles": {
+   "frame": {
+    "x": 288,
+    "y": 96,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "ground/packed-earth": {
+   "frame": {
+    "x": 336,
+    "y": 96,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "ground/mud": {
+   "frame": {
+    "x": 384,
+    "y": 96,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "ground/cracked-earth": {
+   "frame": {
+    "x": 432,
+    "y": 96,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "ground/gravel": {
+   "frame": {
+    "x": 480,
+    "y": 96,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "ground/clay": {
+   "frame": {
+    "x": 528,
+    "y": 96,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "ground/dirt-grass": {
+   "frame": {
+    "x": 576,
+    "y": 96,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "ground/sand-grass": {
+   "frame": {
+    "x": 624,
+    "y": 96,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "ground/rocky": {
+   "frame": {
+    "x": 672,
+    "y": 96,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "ground/loam": {
+   "frame": {
+    "x": 720,
+    "y": 96,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "roads/cobble-grey": {
+   "frame": {
+    "x": 0,
+    "y": 144,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "roads/cobble-tan": {
+   "frame": {
+    "x": 48,
+    "y": 144,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "roads/flagstone": {
+   "frame": {
+    "x": 96,
+    "y": 144,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "roads/brick-herringbone": {
+   "frame": {
+    "x": 144,
+    "y": 144,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "roads/dirt-path": {
+   "frame": {
+    "x": 192,
+    "y": 144,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "roads/dirt-ruts": {
+   "frame": {
+    "x": 240,
+    "y": 144,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "roads/stepping-stones": {
+   "frame": {
+    "x": 288,
+    "y": 144,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "roads/gravel-path": {
+   "frame": {
+    "x": 336,
+    "y": 144,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "roads/plaza": {
+   "frame": {
+    "x": 384,
+    "y": 144,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "roads/mosaic": {
+   "frame": {
+    "x": 432,
+    "y": 144,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "roads/worn-stone": {
+   "frame": {
+    "x": 480,
+    "y": 144,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "roads/mossy-cobble": {
+   "frame": {
+    "x": 528,
+    "y": 144,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "roads/boardwalk": {
+   "frame": {
+    "x": 576,
+    "y": 144,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "roads/bridge-wide": {
+   "frame": {
+    "x": 624,
+    "y": 144,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "roads/bridge-vertical": {
+   "frame": {
+    "x": 672,
+    "y": 144,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "roads/rope-bridge": {
+   "frame": {
+    "x": 720,
+    "y": 144,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "stone/brick-wall": {
+   "frame": {
+    "x": 0,
+    "y": 192,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "stone/framed-flagstone": {
+   "frame": {
+    "x": 48,
+    "y": 192,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "stone/large-blocks": {
+   "frame": {
+    "x": 96,
+    "y": 192,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "stone/mossy-wall": {
+   "frame": {
+    "x": 144,
+    "y": 192,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "stone/floor-light": {
+   "frame": {
+    "x": 192,
+    "y": 192,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "stone/marble-check": {
+   "frame": {
+    "x": 240,
+    "y": 192,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "stone/sandstone-floor": {
+   "frame": {
+    "x": 288,
+    "y": 192,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "stone/dungeon-floor": {
+   "frame": {
+    "x": 336,
+    "y": 192,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "stone/stairs": {
+   "frame": {
+    "x": 384,
+    "y": 192,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "stone/battlement": {
+   "frame": {
+    "x": 432,
+    "y": 192,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "stone/cracked-wall": {
+   "frame": {
+    "x": 480,
+    "y": 192,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "stone/cave-rock": {
+   "frame": {
+    "x": 528,
+    "y": 192,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "stone/red-brick": {
+   "frame": {
+    "x": 576,
+    "y": 192,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "stone/plaster": {
+   "frame": {
+    "x": 624,
+    "y": 192,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "stone/pillar": {
+   "frame": {
+    "x": 672,
+    "y": 192,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "stone/iron-grate": {
+   "frame": {
+    "x": 720,
+    "y": 192,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "wood/plank-light": {
+   "frame": {
+    "x": 0,
+    "y": 240,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "wood/plank-dark": {
+   "frame": {
+    "x": 48,
+    "y": 240,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "wood/log-wall": {
+   "frame": {
+    "x": 96,
+    "y": 240,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "wood/palisade": {
+   "frame": {
+    "x": 144,
+    "y": 240,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "wood/door-closed": {
+   "frame": {
+    "x": 192,
+    "y": 240,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "wood/doorway-open": {
+   "frame": {
+    "x": 240,
+    "y": 240,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "wood/door-broken": {
+   "frame": {
+    "x": 288,
+    "y": 240,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "wood/crate": {
+   "frame": {
+    "x": 336,
+    "y": 240,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "wood/roof-red": {
+   "frame": {
+    "x": 384,
+    "y": 240,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "wood/roof-slate": {
+   "frame": {
+    "x": 432,
+    "y": 240,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "wood/roof-thatch": {
+   "frame": {
+    "x": 480,
+    "y": 240,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "wood/roof-green": {
+   "frame": {
+    "x": 528,
+    "y": 240,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "wood/hay": {
+   "frame": {
+    "x": 576,
+    "y": 240,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "wood/barrel": {
+   "frame": {
+    "x": 624,
+    "y": 240,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "wood/fence": {
+   "frame": {
+    "x": 672,
+    "y": 240,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "wood/rug": {
+   "frame": {
+    "x": 720,
+    "y": 240,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "nature/forest-canopy": {
+   "frame": {
+    "x": 0,
+    "y": 288,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "nature/round-tree": {
+   "frame": {
+    "x": 48,
+    "y": 288,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "nature/pine": {
+   "frame": {
+    "x": 96,
+    "y": 288,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "nature/autumn-tree": {
+   "frame": {
+    "x": 144,
+    "y": 288,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "nature/bush": {
+   "frame": {
+    "x": 192,
+    "y": 288,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "nature/flowering-shrub": {
+   "frame": {
+    "x": 240,
+    "y": 288,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "nature/hedge": {
+   "frame": {
+    "x": 288,
+    "y": 288,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "nature/tall-reeds": {
+   "frame": {
+    "x": 336,
+    "y": 288,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "nature/hill": {
+   "frame": {
+    "x": 384,
+    "y": 288,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "nature/boulder": {
+   "frame": {
+    "x": 432,
+    "y": 288,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "nature/rubble-small": {
+   "frame": {
+    "x": 480,
+    "y": 288,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "nature/rubble-pile": {
+   "frame": {
+    "x": 528,
+    "y": 288,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "nature/grave": {
+   "frame": {
+    "x": 576,
+    "y": 288,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "nature/ash": {
+   "frame": {
+    "x": 624,
+    "y": 288,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "nature/charred-planks": {
+   "frame": {
+    "x": 672,
+    "y": 288,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "nature/stump": {
+   "frame": {
+    "x": 720,
+    "y": 288,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "seasons/autumn-grass": {
+   "frame": {
+    "x": 0,
+    "y": 336,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "seasons/autumn-leaves": {
+   "frame": {
+    "x": 48,
+    "y": 336,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "seasons/snow": {
+   "frame": {
+    "x": 96,
+    "y": 336,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "seasons/snow-tracks": {
+   "frame": {
+    "x": 144,
+    "y": 336,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "seasons/ice": {
+   "frame": {
+    "x": 192,
+    "y": 336,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "seasons/snow-cobble": {
+   "frame": {
+    "x": 240,
+    "y": 336,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "seasons/snowy-bush": {
+   "frame": {
+    "x": 288,
+    "y": 336,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "seasons/snowy-pine": {
+   "frame": {
+    "x": 336,
+    "y": 336,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "seasons/marsh-water": {
+   "frame": {
+    "x": 384,
+    "y": 336,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "seasons/marsh-grass": {
+   "frame": {
+    "x": 432,
+    "y": 336,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "seasons/bog": {
+   "frame": {
+    "x": 480,
+    "y": 336,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "seasons/lava-rock": {
+   "frame": {
+    "x": 528,
+    "y": 336,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "seasons/blossom-grass": {
+   "frame": {
+    "x": 576,
+    "y": 336,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "seasons/wheat": {
+   "frame": {
+    "x": 624,
+    "y": 336,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "seasons/corn": {
+   "frame": {
+    "x": 672,
+    "y": 336,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "seasons/garden": {
+   "frame": {
+    "x": 720,
+    "y": 336,
+    "w": 48,
+    "h": 48
+   }
+  }
+ },
+ "meta": {
+  "image": "tiles.png",
+  "size": {
+   "w": 768,
+   "h": 384
+  },
+  "scale": "1"
+ }
+}

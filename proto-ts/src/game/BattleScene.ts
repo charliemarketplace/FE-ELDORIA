@@ -3,6 +3,7 @@ import { takeAiTurn } from '../rules/ai';
 import { AttackResult, Battle, BattleEvent, Command, Outcome, SPELLS } from '../rules/battle';
 import { distanceFeet, key, lineOfSight, Pos, Reach, samePos } from '../rules/grid';
 import { Attack, SpellId, Unit } from '../rules/units';
+import { preloadTiles, terrainTexture } from './tiles';
 import { addFigure, figurePortrait, HATERADE_GREEN, makeHeroTexture, makeTerrainTextures, makeUnitTexture, preloadSpriteSheets } from './art';
 import { unitFigure } from '../rpg/castSprites';
 import { clampScroll as clampAxis, COMMANDS, deskHud, flagSquares, frameUnits, MORE, phoneHud, type PhoneHud } from './battleUx';
@@ -167,6 +168,7 @@ export class BattleScene extends Phaser.Scene {
 
   preload(): void {
     preloadSpriteSheets(this);
+    preloadTiles(this);
     // Load only art that this build has; a unit without art keeps its code-drawn token.
     const have = artFiles();
     const slugs = new Set(this.battle.units.map((u) => u.art).filter((a): a is string => !!a));
@@ -181,7 +183,7 @@ export class BattleScene extends Phaser.Scene {
     this.publishMapRect();
     const b = this.battle;
     for (const p of b.map.squares()) {
-      this.tiles.set(key(p), this.add.image(p.x * TILE + TILE / 2, p.y * TILE + TILE / 2, `t-${b.map.terrainId(p)}`));
+      this.tiles.set(key(p), this.add.image(p.x * TILE + TILE / 2, p.y * TILE + TILE / 2, ...this.terrainTex(p)));
     }
     const grid = this.add.graphics();
     grid.lineStyle(1, 0x000000, 0.12);
@@ -1356,10 +1358,16 @@ export class BattleScene extends Phaser.Scene {
     this.refreshHud();
   }
 
+  /** The tile for a square: from the tile set (src/game/tiles.ts), else the code-drawn t-<terrain> texture. */
+  private terrainTex(p: { x: number; y: number }): [string, string | undefined] {
+    const id = this.battle.map.terrainId(p);
+    return terrainTexture(this, id, p.x, p.y, `t-${id}`);
+  }
+
   /** Put every tile, token and field back in line with the battle (after undo). */
   private syncAll(): void {
     const b = this.battle;
-    for (const p of b.map.squares()) this.tiles.get(key(p))!.setTexture(`t-${b.map.terrainId(p)}`);
+    for (const p of b.map.squares()) this.tiles.get(key(p))!.setTexture(...this.terrainTex(p));
     for (const u of b.units) {
       const t = this.tokens.get(u.id)!;
       this.tweens.killTweensOf(t.c);
@@ -1481,7 +1489,7 @@ export class BattleScene extends Phaser.Scene {
           break;
         }
         case 'terrain':
-          this.tiles.get(key(e.at))!.setTexture(`t-${this.battle.map.terrainId(e.at)}`);
+          this.tiles.get(key(e.at))!.setTexture(...this.terrainTex(e.at));
           break;
         case 'fields':
           this.drawFields();

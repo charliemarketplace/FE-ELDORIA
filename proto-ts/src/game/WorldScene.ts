@@ -35,6 +35,7 @@ import { LABEL_GAP, placeLabels, type LabelItem } from '../world/labels';
 import { ensureWorldFlags, loadWorld } from '../world/load';
 import type { FieldObject, NpcPlacement, ObjectKind, Pos, Terrain, World, WorldMap } from '../world/types';
 import { lookFigure } from '../rpg/castSprites';
+import { preloadTiles, terrainTexture } from './tiles';
 import { addFigure, HATERADE_GREEN, makeTerrainTextures, preloadSpriteSheets, TILE, turnFigure } from './art';
 
 /**
@@ -188,6 +189,7 @@ export class WorldScene extends Phaser.Scene {
 
   preload(): void {
     preloadSpriteSheets(this);
+    preloadTiles(this);
   }
 
   create(): void {
@@ -223,7 +225,7 @@ export class WorldScene extends Phaser.Scene {
         const cy = Math.min(this.field.h - 1, Math.max(0, y));
         const t = terrainAt(this.field, cx, cy);
         if (!t) continue;
-        const img = this.add.image(x * TILE + TILE / 2, y * TILE + TILE / 2, TEX[t]).setDepth(0);
+        const img = this.add.image(x * TILE + TILE / 2, y * TILE + TILE / 2, ...terrainTexture(this, t, cx, cy, TEX[t])).setDepth(0);
         if (!inside) img.setTint(0x8f8f9a);
       }
     }

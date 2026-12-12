@@ -1,0 +1,230 @@
+{
+  "_about": "Tile sheets made with Muse (dnd-eldoria-story tools/muse_image.py). scripts/slice_tiles.py cuts each sheet into a 4 by 4 grid. Names run row by row, left to right. 'overlay' tiles get their white background cut away so they can sit on any ground tile.",
+  "native": 16,
+  "scale": 3,
+  "colors": 16,
+  "sheets": {
+    "grass": {
+      "names": [
+        "plain",
+        "blue-green",
+        "flowers-pink",
+        "pebbles",
+        "meadow",
+        "clover",
+        "tall-tufts",
+        "flowers-yellow",
+        "light",
+        "mushrooms",
+        "daisies",
+        "bare-patch",
+        "dark",
+        "fern",
+        "flowers-dark-pink",
+        "dirt-spots"
+      ]
+    },
+    "water": {
+      "names": [
+        "deep",
+        "deep-crests",
+        "lake",
+        "sparkles",
+        "shallow",
+        "shallow-sand",
+        "lily-pads",
+        "reeds",
+        "shore-south",
+        "shore-north",
+        "river-vertical",
+        "shore-west",
+        "beach-surf",
+        "rapids",
+        "pond-stones",
+        "sea"
+      ]
+    },
+    "ground": {
+      "names": [
+        "sand",
+        "sand-shells",
+        "sand-ripples",
+        "dunes",
+        "dirt",
+        "tilled",
+        "dirt-pebbles",
+        "packed-earth",
+        "mud",
+        "cracked-earth",
+        "gravel",
+        "clay",
+        "dirt-grass",
+        "sand-grass",
+        "rocky",
+        "loam"
+      ]
+    },
+    "roads": {
+      "names": [
+        "cobble-grey",
+        "cobble-tan",
+        "flagstone",
+        "brick-herringbone",
+        "dirt-path",
+        "dirt-ruts",
+        "stepping-stones",
+        "gravel-path",
+        "plaza",
+        "mosaic",
+        "worn-stone",
+        "mossy-cobble",
+        "boardwalk",
+        "bridge-wide",
+        "bridge-vertical",
+        "rope-bridge"
+      ]
+    },
+    "stone": {
+      "names": [
+        "brick-wall",
+        "framed-flagstone",
+        "large-blocks",
+        "mossy-wall",
+        "floor-light",
+        "marble-check",
+        "sandstone-floor",
+        "dungeon-floor",
+        "stairs",
+        "battlement",
+        "cracked-wall",
+        "cave-rock",
+        "red-brick",
+        "plaster",
+        "pillar",
+        "iron-grate"
+      ]
+    },
+    "wood": {
+      "names": [
+        "plank-light",
+        "plank-dark",
+        "log-wall",
+        "palisade",
+        "door-closed",
+        "doorway-open",
+        "door-broken",
+        "crate",
+        "roof-red",
+        "roof-slate",
+        "roof-thatch",
+        "roof-green",
+        "hay",
+        "barrel",
+        "fence",
+        "rug"
+      ],
+      "overlay": [
+        "hay",
+        "barrel"
+      ]
+    },
+    "nature": {
+      "names": [
+        "forest-canopy",
+        "round-tree",
+        "pine",
+        "autumn-tree",
+        "bush",
+        "flowering-shrub",
+        "hedge",
+        "tall-reeds",
+        "hill",
+        "boulder",
+        "rubble-small",
+        "rubble-pile",
+        "grave",
+        "ash",
+        "charred-planks",
+        "stump"
+      ]
+    },
+    "seasons": {
+      "names": [
+        "autumn-grass",
+        "autumn-leaves",
+        "snow",
+        "snow-tracks",
+        "ice",
+        "snow-cobble",
+        "snowy-bush",
+        "snowy-pine",
+        "marsh-water",
+        "marsh-grass",
+        "bog",
+        "lava-rock",
+        "blossom-grass",
+        "wheat",
+        "corn",
+        "garden"
+      ]
+    }
+  },
+  "terrain": {
+    "_about": "Game terrain id: tiles to draw it with, and a weight for each. A square picks one by its position, so the same map always looks the same.",
+    "grass": [["grass/plain", 12], ["grass/pebbles", 1], ["grass/flowers-pink", 1], ["grass/daisies", 1]],
+    "road": [["roads/dirt-path", 4], ["roads/dirt-ruts", 1]],
+    "bridge": [["roads/bridge-wide", 1]],
+    "charredBridge": [["nature/charred-planks", 1]],
+    "forest": [["nature/forest-canopy", 1]],
+    "ash": [["nature/ash", 1]],
+    "rubble": [["nature/rubble-small", 1], ["nature/rubble-pile", 1]],
+    "hill": [["nature/hill", 1]],
+    "grave": [["nature/grave", 1]],
+    "water": [["water/lake", 3], ["water/sparkles", 1]],
+    "wall": [["stone/brick-wall", 1]],
+    "woodwall": [["wood/palisade", 1]],
+    "doorClosed": [["wood/door-closed", 1]],
+    "doorOpen": [["wood/doorway-open", 1]],
+    "doorway": [["wood/door-broken", 1]],
+    "floor": [["wood/plank-light", 1]],
+    "building": [["wood/roof-red", 1]],
+    "door": [["wood/door-closed", 1]],
+    "shrub": [["nature/bush", 1]],
+    "tree": [["nature/round-tree", 2], ["nature/pine", 1]]
+  },
+  "harmonize": {
+    "_about": "Ground colour matching. Each tile listed under a group has its most common colour, and the colours near it, shifted so that colour equals the most common colour of the 'to' tile. Tiles drawn on grass then sit on the same grass.",
+    "grass": {
+      "to": "nature/round-tree",
+      "tiles": [
+        "grass/plain",
+        "grass/pebbles",
+        "grass/flowers-pink",
+        "grass/daisies",
+        "grass/mushrooms",
+        "grass/clover",
+        "grass/fern",
+        "grass/flowers-dark-pink",
+        "grass/dirt-spots",
+        "grass/bare-patch",
+        "grass/tall-tufts",
+        "grass/flowers-yellow",
+        "nature/pine",
+        "nature/autumn-tree",
+        "nature/bush",
+        "nature/flowering-shrub",
+        "nature/boulder",
+        "nature/rubble-small",
+        "nature/rubble-pile",
+        "nature/grave",
+        "nature/stump",
+        "nature/hedge",
+        "roads/stepping-stones",
+        "water/shore-south",
+        "water/shore-north",
+        "water/river-vertical",
+        "water/shore-west"
+      ]
+    }
+  }
+}
