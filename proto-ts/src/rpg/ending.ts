@@ -91,7 +91,7 @@ export function endSummary(state: GameState): EndSummary {
       lines.push('The case against Theodogre is still open.');
   }
   const wager = Number(f.duel_wager ?? 0);
-  if (f.duel_result === 'won') lines.push(`You won the honor duel${f.duel_lethal === true ? ' to the death' : ''}${wager ? ` and the ${wager} gp bet` : ''}.`);
+  if (f.duel_result === 'won') lines.push(`You won the honor duel${wager ? ` and the ${wager} gp bet` : ''}.`);
   else if (f.duel_result === 'lost') lines.push(`You lost the honor duel${wager ? ` and the ${wager} gp bet` : ''}, but the truth about the forge is out.`);
   else lines.push('No honor duel was fought.');
   const axe: Record<string, string> = {

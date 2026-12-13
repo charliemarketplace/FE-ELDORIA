@@ -129,6 +129,7 @@ jobs:
               node scripts/browser-prologue.mjs http://localhost:4173/ shots/prologue
               node scripts/browser-default-squad.mjs http://localhost:4173/ shots/squad
               node scripts/browser-duel-reload.mjs shots/reload http://localhost:4173/
+              node scripts/browser-bet-loss.mjs shots/bet http://localhost:4173/
           - name: story to the end screen
             slug: story-end
             desktop: false

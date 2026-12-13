@@ -47,50 +47,40 @@ choices:
         long_term: "The devil-pact forge keeps working. After trial floor 3 the side story The Hellforge opens, and its foes carry infernal weapons."
 
   - id: duel_terms
-    title: "Terms of the honor duel"
-    source: "Diary 2026-11-01"
+    title: "The bet"
+    source: "Diary 2026-11-01; simplified by the owner 2026-12-13 (D-283)"
     when: { all: [ { flag: theodogre_case, is: witnessed }, { flag: duel_result, is: none } ] }
-    prompt: "The Haterades join Theodogre's side to show off. They ask for exemption from death and bet 100 gp on the fight."
-    # The Haterades party (the premade party) is on the player's side, so Theodogre makes the offer alone.
+    prompt: "The Haterades stand with Theodogre, for their own amusement. Theodogre grins: \"Let's bet 100 coins on this.\""
+    # The Haterades party (the premade party): the Haterades on the bench stand with Theodogre.
     prompts:
       - when: { party_has: "mode:haterades" }
-        text: "Nobody stands with Theodogre. He asks for exemption from death and bets 100 gp on the fight."
+        text: "The Haterades on the bench stand with Theodogre, for their own amusement. Theodogre grins: \"Let's bet 100 coins on this.\""
     options:
       - id: match_wager
-        text: "Match their 100 gp and grant the death exemption."
+        text: "Bet 100 coins."
         when: { flag: gold, gte: 100 }
         effects:
           - set: { duel_wager: 100 }
           - battle: market_duel
-        short_term: "Nobody dies. A unit at 0 HP yields. The winner takes 100 gp."
+        short_term: "Win: +100 gp and the fight's XP. Lose: -100 gp and no XP. The story goes on either way."
         long_term: "The Haterades stay rivals, and Rivals No More stays possible."
       - id: raise_wager
-        text: "Bet all 150 gp and say it in front of the crowd."
+        text: "Make it 150."
         when: { flag: gold, gte: 150 }
         effects:
           - set: { duel_wager: 150 }
           - add: { fame: 1 }
           - battle: market_duel
-        short_term: "+1 fame. The winner takes 150 gp, and the party pays 150 gp if it loses."
+        short_term: "+1 fame. Win: +150 gp and the fight's XP. Lose: -150 gp and no XP. The story goes on either way."
         long_term: "Fame opens the side story The Admirer sooner."
-      - id: refuse_exemption
-        text: "Refuse the exemption. A duel for justice is to the death."
-        when: { none: [ { party_has: "mode:haterades" } ] }
+      - id: no_wager
+        text: "We are short of coins. Fight for pride."
+        when: { none: [ { flag: gold, gte: 100 } ] }
         effects:
-          - set: { duel_lethal: true, duel_wager: 0, haterades_attitude: hostile }
-          - add: { saldana_favor: -1 }
+          - set: { duel_wager: 0 }
           - battle: market_duel
-        short_term: "No bet. Units at 0 HP die, on both sides. Saldana allows it, but she does not like it."
-        long_term: "The Haterades become enemies. The side story Bad Blood opens after the trials, and Rivals No More can never open."
-      - id: refuse_exemption_alone
-        text: "Refuse the exemption. A duel for justice is to the death."
-        when: { party_has: "mode:haterades" }
-        effects:
-          - set: { duel_lethal: true, duel_wager: 0 }
-          - add: { saldana_favor: -1 }
-          - battle: market_duel
-        short_term: "No bet. Units at 0 HP die, on both sides. Saldana allows it, but she does not like it."
-        long_term: "-1 Saldana favor. The market remembers that the Haterades asked for blood."
+        short_term: "No gold changes hands. Win: the fight's XP. Lose: no XP. The story goes on either way."
+        long_term: "The Haterades stay rivals, and Rivals No More stays possible."
 
   - id: axe_sale
     title: "Theodogre's axe"
@@ -268,18 +258,10 @@ choices:
     options:
       - id: warn
         text: "Tell them about the battalion and the gate order."
-        when: { flag: duel_lethal, is: false }
         effects:
           - set: { warned_haterades: true, haterades_trial: passed, haterades_attitude: friendly }
         short_term: "The Haterades pass floor 5. Tamsin thanks the party, which surprises everyone."
         long_term: "The side story Rivals No More opens. Two Haterades can join the party as guest units."
-      - id: warn_cold
-        text: "Warn them, and expect no thanks."
-        when: { flag: duel_lethal, is: true }
-        effects:
-          - set: { warned_haterades: true, haterades_trial: passed }
-        short_term: "The Haterades pass floor 5. Gorza spits at the party's feet."
-        long_term: "After the death duel they stay enemies, but Bad Blood starts with them in the party's debt: they open the rematch with one unit fewer."
       - id: stay_quiet
         text: "Say nothing."
         effects:

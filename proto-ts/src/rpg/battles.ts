@@ -39,8 +39,9 @@ const FORD_LOST = ['The party pulls back across the river and wakes on the bank,
 
 export const FIELD_BATTLES: Record<string, FieldBattle> = {
   gravewatch_ford: { id: 'gravewatch_ford', title: 'Gravewatch Ford', xpEach: 1800, gold: 120, winFlag: 'ford_cleared' },
-  // The story's duel_won trigger pays the wager and sets the axe. Its "xp" story flag is not given to heroes; xpEach is.
-  market_duel: { id: 'market_duel', title: 'Market Square duel', xpEach: 1200, gold: 0, storyMap: 'market_duel' },
+  // The bet with Theodogre: the party against him and the Haterades (src/rpg/arenas.ts). The story's duel_won and
+  // duel_lost triggers pay or take the bet and set the axe; gold 0 here so the bet is never paid twice. XP only on a win.
+  market_duel: { id: 'market_duel', title: 'Market Square fight', xpEach: 1200, gold: 0, storyMap: 'market_duel' },
   // The prototype's second fight (src/scenario.ts 'mummy'), reached in the story through the crypt door after the ford.
   // XP is set by hand like the ford and the duel: a third win takes level-4 heroes most of the way to level 5.
   gravewatch_crypt: {
@@ -179,7 +180,7 @@ export function startFieldBattle(
   seed: number,
   opts: FieldBattleOpts = {},
 ): Battle {
-  if (battleId === 'market_duel') return startDuel(party, difficulty, seed, opts.mapActions);
+  if (battleId === 'market_duel') return startDuel(party, difficulty, seed, opts.mapActions, opts.supports);
   if (battleId === 'owl_roost') return startOwlRoost(party, difficulty, seed, opts.supports);
   return new Battle(GRAVEWATCH_FORD, withSupports(battleSetup(battleId, party, difficulty), opts.supports), seed);
 }

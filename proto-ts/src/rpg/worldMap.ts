@@ -63,7 +63,7 @@ const OWL_HEN_BEFORE: Record<string, string> = {
 function sitesAt(map: string, flags: GameState['story']['flags']): MapSite[] {
   const out: MapSite[] = [];
   if (map === 'eldoria_market' && flags.duel_result !== undefined && flags.duel_result !== 'none') {
-    out.push({ id: 'duel', label: 'Market Square duel', status: flags.duel_result === 'won' ? 'Won' : 'Lost', done: true });
+    out.push({ id: 'duel', label: 'Market Square bet', status: flags.duel_result === 'won' ? 'Won' : 'Lost', done: true });
   }
   if (map === 'gravewatch_approach') {
     const ford = flags.ford_cleared === true;

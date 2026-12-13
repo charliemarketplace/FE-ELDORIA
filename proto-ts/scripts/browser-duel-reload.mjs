@@ -1,5 +1,7 @@
-// Market duel with a page reload in the middle: scene, raise_wager, duel starts, reload, Continue.
-// Checks: Continue goes straight into the duel, no terms dialog, fame added once, a won duel ends after an undo, the result shows.
+// Market bet (the party against Theodogre and the Haterades) with a page reload in the middle: scene, raise_wager
+// (make it 150), fight starts, reload, Continue.
+// Checks: both sides field a team, Continue goes straight into the fight, no bet dialog, fame added once, a won fight
+// ends after an undo, the 150 gp is paid once, XP is given, the result shows.
 // Usage: node browser-duel-reload.mjs <outdir> [url]
 // Set CHROMIUM_PATH to use a Chromium binary instead of Playwright's own download.
 import { chromium } from 'playwright';
@@ -43,6 +45,13 @@ check(await page.evaluate(() => window.__eldoria.mode) === 'battle', 'the duel s
 check(f1.fame === fame0 + 1 && f1.duel_wager === 150, `raise_wager adds fame once (fame ${fame0} -> ${f1.fame}, wager ${f1.duel_wager})`);
 const seed1 = await page.evaluate(() => JSON.parse(localStorage.getItem('fe-eldoria:save:auto')).state.pendingBattle);
 check(seed1 === 'market_duel', `the autosave holds the duel (pendingBattle ${seed1})`);
+const sides = await page.evaluate(() => {
+  const b = window.__proto.battle;
+  return { heroes: b.units.filter((u) => u.side === 'haterades').length, foes: b.units.filter((u) => u.side === 'monsters').map((u) => u.id) };
+});
+check(sides.heroes === 4 && sides.foes[0] === 'theodogre' && sides.foes.length >= 2 && sides.foes.slice(1).every((id) => id.startsWith('rival_')),
+  `team against team: 4 heroes against ${sides.foes.join(', ')}`);
+const xp0 = await page.evaluate(() => window.__eldoria.session.state.party.members.map((m) => m.xp));
 await page.screenshot({ path: `${out}/reload-02-duel.png` });
 
 // Reload in the middle of the duel, then Continue.
@@ -77,9 +86,10 @@ const undone = await page.evaluate(() => {
 check(undone === 'ok', `a move and an undo in the duel (${undone})`);
 await page.evaluate(() => {
   const p = window.__proto;
-  const foe = p.battle.units.find((u) => u.side === 'monsters');
-  foe.hp = 0;
-  foe.down = true;
+  for (const foe of p.battle.units.filter((u) => u.side === 'monsters')) {
+    foe.hp = 0;
+    foe.down = true;
+  }
   void p.scene.afterAction();
 });
 for (let i = 0; i < 40; i++) {
@@ -96,7 +106,9 @@ check(f3.duel_result === (o === 'haterades' ? 'won' : 'lost'), `the result scene
 check(f3.fame === f1.fame, `fame still added once (${f3.fame})`);
 check(f3.gold === (o === 'haterades' ? 300 : 0), `wager paid once (gold ${f3.gold})`);
 const resultText = await page.locator('[data-testid="battle-result"]').innerText().catch(() => '');
-check(/duel/i.test(resultText), 'the result window shows');
+check(/win the bet/i.test(resultText) && /\+150 gp/.test(resultText), 'the result window shows the won bet');
+const xp1 = await page.evaluate(() => window.__eldoria.session.state.party.members.map((m) => m.xp));
+check(xp1.every((x, i) => x > xp0[i]), `every hero gains XP for the win (${xp0} -> ${xp1})`);
 console.log('result text:', resultText.replace(/\n+/g, ' | '));
 const held = await page.evaluate(() => JSON.parse(localStorage.getItem('fe-eldoria:save:auto')).state.pendingBattle ?? null);
 check(held === null, 'the autosave after the duel holds no battle');
@@ -111,7 +123,7 @@ check(await page.evaluate(() => window.__eldoria.mode) === 'field', 'after the d
 await page.evaluate(() => window.__eldoria.talk('saldana'));
 await page.waitForTimeout(800);
 const saldana = await page.locator('[data-testid="dialogue"]').innerText().catch(() => '');
-check(!/terms|Answer their offer/i.test(saldana), 'Saldana does not offer the duel terms again');
+check(!/bet 100 coins|Answer him/i.test(saldana), 'Saldana does not offer the bet again');
 await page.screenshot({ path: `${out}/reload-06-field-saldana.png` });
 
 check(errs.length === 0, `no page errors (${errs.join(' / ')})`);

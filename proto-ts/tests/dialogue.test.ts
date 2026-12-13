@@ -113,7 +113,7 @@ describe('story choices in conversation', () => {
 
     const t = session();
     play(t, 'saldana', 'eldoria_market', ['Stand as', 'Go on']);
-    const duel = play(t, 'saldana', 'eldoria_market', ['Match their 100 gp']);
+    const duel = play(t, 'saldana', 'eldoria_market', ['Bet 100 coins']);
     expect(duel.done).toBe(true);
     expect(t.state.story.battles).toEqual(['market_duel']);
     expect(t.state.story.flags.duel_wager).toBe(100);

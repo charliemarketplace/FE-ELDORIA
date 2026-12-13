@@ -1,12 +1,14 @@
 /**
- * The honor duel in the Market Square (story map market_duel): the party's lead hero against Theodogre.
+ * The market bet in the Market Square (story map market_duel): the party against Theodogre and the Haterades.
+ * Theodogre bets 100 coins (the party may raise it to 150); the Haterades always join his side, for their own
+ * amusement (decision D-283, replaces the one-on-one of D-115).
  * Rules on top of the normal battle rules:
- * - 0 hit points means the duelist yields. Nobody dies in the battle, even in a duel "to the death"
- *   (terms.lethal); the result text says what happens to Theodogre then.
- * - Saldana ends the duel after round 6 (story trigger saldana_stops_it). She judges by the share of
+ * - 0 hit points means the fighter yields. Nobody dies in the battle. The duel "to the death" of D-115 is gone.
+ * - Saldana ends the fight after round 8 (story trigger saldana_stops_it). She judges by the share of each side's
  *   hit points left; a tie goes to Theodogre, because the accuser has to prove the case.
  */
-import { DUEL_FOE_SQUARE, DUEL_HERO_SQUARE, marketSquare, theodogre } from '../data/arenas';
+import { BET_FOE_SQUARES, BET_HERO_SQUARES, marketSquare, theodogre } from '../data/arenas';
+import { HATERADES } from '../data/roster';
 import { Battle, Outcome, Setup } from '../rules/battle';
 import { parseCrit, parseDice } from '../rules/dice';
 import { GridMap, type Pos } from '../rules/grid';
@@ -14,21 +16,19 @@ import type { Side, UnitDef } from '../rules/units';
 import { partyUnitDefs } from './character';
 import type { Party, Settings } from './types';
 
-export const DUEL_ROUNDS = 6;
+export const DUEL_ROUNDS = 8;
 
 export interface DuelTerms {
-  /** The party refused the death exemption (story map action lethal_duel). */
-  lethal: boolean;
   /** The forge cart stands in the square (gone after story map action remove_forge_cart). */
   forgeCart: boolean;
 }
 
 /** Duel terms from the story map actions that battle_start queued. */
 export function duelTerms(mapActions: readonly string[] = []): DuelTerms {
-  return { lethal: mapActions.includes('lethal_duel'), forgeCart: !mapActions.includes('remove_forge_cart') };
+  return { forgeCart: !mapActions.includes('remove_forge_cart') };
 }
 
-/** Index of the hero who fights: the standing lead, else the first standing hero. Throws when all are down. */
+/** Index of the hero who leads: the standing lead, else the first standing hero. Throws when all are down. */
 export function duelLead(party: Party): number {
   const m = party.members;
   const lead = m.findIndex((c) => c.role === 'lead' && c.hp > 0);
@@ -37,19 +37,47 @@ export function duelLead(party: Party): number {
   return i;
 }
 
-export function duelSetup(party: Party, difficulty: Settings['difficulty']): Setup[] {
-  const i = duelLead(party);
-  return [
-    { def: partyUnitDefs(party)[i], pos: DUEL_HERO_SQUARE },
-    { def: theodogre(difficulty), pos: DUEL_FOE_SQUARE },
-  ];
+/** The order the Haterades step up to stand with Theodogre: Tamsin and Gorza first, as in the zone of truth scene. */
+export const RIVAL_ORDER = ['tamsin', 'gorza', 'brannoc', 'wren', 'pell', 'brother', 'ilsabet'];
+
+/**
+ * How many Haterades join Theodogre against this many standing heroes: two fewer than the heroes on Normal (four
+ * heroes meet Theodogre and two Haterades), three fewer on Story, one fewer on Hard (even sides). Always at least one.
+ * Seeded auto-battles, 60 seeds each (tests/duel.balance.test.ts): the suggested party wins about 98 % on Story,
+ * 88 % on Normal and 47 % on Hard; four premade Haterades about 95 %, 67 % and 45 %.
+ */
+export function rivalCount(heroes: number, difficulty: Settings['difficulty']): number {
+  return Math.max(1, heroes - (difficulty === 'story' ? 3 : difficulty === 'hard' ? 1 : 2));
 }
 
-/** Saldana's call when time runs out: the larger share of hit points left wins; a tie goes to Theodogre. */
+/**
+ * The Haterades who stand with Theodogre, as foes. A custom party meets them in RIVAL_ORDER. A party that plays as the
+ * Haterades meets the ones who are not in it (the three on the bench). An old save with all seven in the party has
+ * nobody left to join him.
+ */
+export function betRivals(party: Party, difficulty: Settings['difficulty'], heroes: number): UnitDef[] {
+  const inParty = new Set(party.mode === 'haterades' ? party.members.map((m) => m.premadeId) : []);
+  const pool = RIVAL_ORDER.filter((id) => !inParty.has(id)).map((id) => HATERADES.find((h) => h.id === id)!);
+  return pool.slice(0, rivalCount(heroes, difficulty)).map((h) => ({ ...h, id: `rival_${h.id}`, side: 'monsters' as Side }));
+}
+
+/** Every standing hero on the west side, the lead first; Theodogre and the Haterades who join him on the east side. */
+export function duelSetup(party: Party, difficulty: Settings['difficulty']): Setup[] {
+  const lead = duelLead(party);
+  const defs = partyUnitDefs(party);
+  const order = [lead, ...party.members.map((_, i) => i).filter((i) => i !== lead && party.members[i].hp > 0)];
+  const heroes = order.slice(0, BET_HERO_SQUARES.length).map((i, n) => ({ def: defs[i], pos: BET_HERO_SQUARES[n] }));
+  const foes = [theodogre(difficulty), ...betRivals(party, difficulty, heroes.length)];
+  return [...heroes, ...foes.slice(0, BET_FOE_SQUARES.length).map((def, n) => ({ def, pos: BET_FOE_SQUARES[n] }))];
+}
+
+/** Saldana's call when time runs out: the side with the larger share of its hit points left wins; a tie goes to Theodogre. */
 export function judgeDuel(units: ReadonlyArray<{ side: Side; hp: number; maxHp: number; down: boolean }>): Outcome {
   const share = (side: Side): number => {
-    const u = units.filter((x) => x.side === side && !x.down);
-    return u.reduce((n, x) => n + Math.max(0, x.hp) / x.maxHp, 0);
+    const all = units.filter((x) => x.side === side);
+    const left = all.filter((x) => !x.down).reduce((n, x) => n + Math.max(0, x.hp), 0);
+    const max = all.reduce((n, x) => n + x.maxHp, 0);
+    return max > 0 ? left / max : 0;
   };
   return share('haterades') > share('monsters') ? 'haterades' : 'monsters';
 }
@@ -59,7 +87,7 @@ export class DuelBattle extends Battle {
     super(map, setup, seed);
   }
 
-  /** Saldana stepped in: round 6 is over and both duelists still stand. */
+  /** Saldana stepped in: the last round is over and both sides still have someone standing. */
   get judged(): boolean {
     return this.round > this.rounds && this.living('haterades').length > 0 && this.living('monsters').length > 0;
   }
@@ -80,23 +108,28 @@ export class DuelBattle extends Battle {
   }
 }
 
-export function startDuel(party: Party, difficulty: Settings['difficulty'], seed: number, mapActions: readonly string[] = []): DuelBattle {
+export function startDuel(
+  party: Party,
+  difficulty: Settings['difficulty'],
+  seed: number,
+  mapActions: readonly string[] = [],
+  supports: Record<string, Record<string, number>> = {},
+): DuelBattle {
   const terms = duelTerms(mapActions);
-  return new DuelBattle(marketSquare({ forgeCart: terms.forgeCart }), duelSetup(party, difficulty), seed, terms);
+  return new DuelBattle(marketSquare({ forgeCart: terms.forgeCart }), withSupports(duelSetup(party, difficulty), supports), seed, terms);
 }
 
-/** Lines for the result window after the duel. */
+/** Lines for the result window after the market fight. */
 export function duelResultLines(b: DuelBattle, won: boolean): string[] {
-  const hero = b.units.find((u) => u.side === 'haterades')!;
-  const foe = b.units.find((u) => u.side === 'monsters')!;
+  const foe = b.units.find((u) => u.id === 'theodogre') ?? b.units.find((u) => u.side === 'monsters')!;
   const lines: string[] = [];
   if (b.judged) {
-    lines.push(`Saldana stops the duel after round ${b.rounds}. Both fighters still stand.`);
-    lines.push(won ? `She judges ${hero.short} the winner: ${foe.name} is worse hurt.` : `She judges ${foe.name} the winner: ${hero.short} did not prove the case.`);
+    lines.push(`Saldana stops the fight after round ${b.rounds}. Both sides still stand.`);
+    lines.push(won ? `She judges your party the winner: ${foe.name}'s side is worse hurt.` : `She judges ${foe.name}'s side the winner: your party did not prove the case.`);
   } else if (won) {
-    lines.push(b.terms.lethal ? `${foe.name} falls. The duel was to the death, and Saldana lets the law take its course.` : `${foe.name} drops to one knee and yields.`);
+    lines.push(`${foe.name} and the Haterades yield.`);
   } else {
-    lines.push(`${hero.short} goes down and yields. Saldana's healers keep ${hero.short} alive.`);
+    lines.push(`Your party goes down and yields. Saldana's healers keep everyone alive.`);
   }
   lines.push(won ? `The axe from ${foe.name}'s forge is yours to keep or sell.` : `${foe.name} keeps his axe and walks away.`);
   return lines;

@@ -29,7 +29,7 @@ quests:
         text: "You found the devil-pact contract. Show it to Saldana in the market."
       - id: honor_duel
         when: { all: [ { flag: theodogre_case, is: witnessed }, { flag: duel_result, is: none } ] }
-        text: "The truth is out. Talk to Saldana to set the terms of the honor duel, then fight it in the market."
+        text: "The truth is out. Talk to Saldana to take Theodogre's bet, then fight him and the Haterades in the market."
       - id: to_the_ford
         when:
           all:

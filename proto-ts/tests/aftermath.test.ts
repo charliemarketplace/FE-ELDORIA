@@ -1,12 +1,12 @@
 /// <reference types="vite/client" />
 import { describe, expect, it } from 'vitest';
-import { battleAftermath, replaceState } from '../src/rpg/aftermath';
+import { battleAftermath, BET_HEAL_LINE, replaceState } from '../src/rpg/aftermath';
 import { FIELD_BATTLES, holdBattle, startFieldBattle } from '../src/rpg/battles';
-import { canLevelUp, partyUnitDefs, premadeParty, startingBag, suggestedParty, xpForLevel } from '../src/rpg/character';
+import { canLevelUp, derive, partyUnitDefs, premadeParty, startingBag, suggestedParty, xpForLevel } from '../src/rpg/character';
 import { newGameState, Session } from '../src/rpg/session';
 import type { GameState, Party } from '../src/rpg/types';
 import type { Battle } from '../src/rules/battle';
-import { fillDefaults } from '../src/story/engine';
+import { currentGoal, fillDefaults } from '../src/story/engine';
 import { buildStory } from '../src/story/load';
 import { buildWorld, ensureWorldFlags, withWorldFlags } from '../src/world/load';
 
@@ -163,14 +163,14 @@ describe('battle aftermath: level-up line', () => {
   });
 });
 
-describe('battle aftermath: the duel', () => {
+describe('battle aftermath: the bet with Theodogre', () => {
   const duel = (st: GameState): Battle => startFieldBattle('market_duel', st.party, 'normal', 3);
 
-  it('given a duel win with a 100 gp wager, then the story pays the wager once, sets the result, and every hero gets the duel XP', () => {
+  it('given a win with a 100 gp bet, then the story pays the bet once, sets the result, and every hero gets the XP', () => {
     const st = game(customParty(), 'market_duel');
     st.story.flags.duel_wager = 100;
     const b = duel(st);
-    expect(b.units.filter((u) => u.side === 'haterades')).toHaveLength(1);
+    expect(b.units.filter((u) => u.side === 'haterades')).toHaveLength(st.party.members.length);
     finish(b, true);
     const r = battleAftermath(st, story, world, 'market_duel', 'haterades', b);
     expect(r.state.story.flags.duel_result).toBe('won');
@@ -178,23 +178,48 @@ describe('battle aftermath: the duel', () => {
     expect(gold(r.state)).toBe(gold(st) + 100);
     expect(r.state.party.members.map((m) => m.xp)).toEqual(st.party.members.map((m) => m.xp + DUEL.xpEach));
     expect(r.state.victories).toEqual({ market_duel: 1 });
-    expect(r.headline).toBe('You win the duel.');
+    expect(r.headline).toBe('You win the bet.');
     expect(r.lines).toContain(`Each hero gains ${DUEL.xpEach} XP, fallen heroes too.`);
-    expect(r.lines.some((l) => l.includes('yields') || l.includes('falls'))).toBe(true);
+    expect(r.lines).toContain('You win the bet: +100 gp.');
+    expect(r.lines).toContain('Theodogre and the Haterades yield.');
+    expect(r.lines).toContain(BET_HEAL_LINE);
+    expect(r.state.party.members.map((m) => m.hp)).toEqual(r.state.party.members.map((m) => derive(m).hpMax));
     expect(r.state.pendingBattle).toBeUndefined();
   });
 
-  it('given a duel loss with a wager, then the story takes the wager and sets the result to lost, with no XP', () => {
-    const st = game(customParty(), 'market_duel');
-    st.story.flags.duel_wager = 100;
-    const b = duel(st);
-    finish(b, false);
-    const r = battleAftermath(st, story, world, 'market_duel', 'monsters', b);
-    expect(r.state.story.flags.duel_result).toBe('lost');
-    expect(gold(r.state)).toBeLessThan(gold(st));
-    expect(r.state.party.members.map((m) => m.xp)).toEqual(st.party.members.map((m) => m.xp));
-    expect(r.headline).toBe('You lose the duel.');
-    expect(r.state.party.members.every((m) => m.hp >= 1)).toBe(true);
+  for (const wager of [100, 150]) {
+    it(`given a loss with a ${wager} gp bet, then the story takes the bet, gives no XP, and moves on to the ford`, () => {
+      const st = game(customParty(), 'market_duel');
+      st.story.flags.duel_wager = wager;
+      st.story.flags.gold = 150;
+      const b = duel(st);
+      finish(b, false);
+      const r = battleAftermath(st, story, world, 'market_duel', 'monsters', b);
+      expect(r.state.story.flags.duel_result).toBe('lost');
+      expect(gold(r.state)).toBe(150 - wager);
+      expect(r.state.party.members.map((m) => m.xp)).toEqual(st.party.members.map((m) => m.xp));
+      expect(r.state.victories.market_duel).toBeUndefined();
+      expect(r.headline).toBe('You lose the bet.');
+      expect(r.lines).toContain(`You lose the bet: -${wager} gp, and no XP.`);
+      expect(r.lines.some((l) => l.startsWith('Each hero gains'))).toBe(false);
+      expect(r.lines).toContain(BET_HEAL_LINE);
+      expect(r.state.party.members.map((m) => m.hp)).toEqual(r.state.party.members.map((m) => derive(m).hpMax));
+      expect(currentGoal(story.quests.find((q) => q.id === 'main_story')!, r.state.story)?.id).toBe('to_the_ford');
+    });
+  }
+
+  it('given a fight for pride (no bet), then no gold changes hands either way', () => {
+    for (const won of [true, false]) {
+      const st = game(customParty(), 'market_duel');
+      st.story.flags.duel_wager = 0;
+      st.story.flags.gold = 40;
+      const b = duel(st);
+      finish(b, won);
+      const r = battleAftermath(st, story, world, 'market_duel', won ? 'haterades' : 'monsters', b);
+      expect(gold(r.state)).toBe(40);
+      expect(r.lines.some((l) => l.includes('bet:'))).toBe(false);
+      if (!won) expect(r.lines).toContain('No XP for a lost fight.');
+    }
   });
 
   it('story dice for the result use the run counter, so the same state gives the same result', () => {

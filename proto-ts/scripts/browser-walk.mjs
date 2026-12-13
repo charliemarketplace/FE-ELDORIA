@@ -396,7 +396,8 @@ async function run(sz) {
     await shot('06-duel-result');
     const f = await ev(() => window.__eldoria.session.state.story.flags.duel_result);
     note(`duel ${f}, gold ${await ev(() => window.__eldoria.session.state.story.flags.gold)}`);
-    if (f !== 'won') throw new Error('duel ' + f);
+    // The market bet is a team fight (D-283): the route goes on to the ford after a win or a loss.
+    if (f !== 'won' && f !== 'lost') throw new Error('duel ' + f);
     await tapId('result-ok');
   });
   await step('walk to Saldana, take the job', async () => {
