@@ -103,21 +103,24 @@ await step('equip the scimitar on the fighter in Party', async () => {
 });
 await step('fight wave 1 and win: 100 XP each', () => fightWave(1));
 await step('drink a potion if a hero is hurt', async () => {
-  await tap('arena-open-party'); await see('party-list');
   const ids = await ev('window.__eldoria.session.state.party.members.map((m) => m.id)');
   let drank = false;
+  // On a phone, picking a hero hides the hero list, so Party is opened again for each hero.
   for (const id of ids) {
-    await tap(`party-member-${id}`); await page.waitForTimeout(100);
+    await tap('arena-open-party'); await see(`party-member-${id}`);
+    await tap(`party-member-${id}`); await page.waitForTimeout(150);
     const b = page.locator('[data-testid="party-potion"]').first();
     if (await b.count() && await b.isEnabled()) {
       const n0 = await bag('potionCureLight');
       await b.click(); await page.waitForTimeout(300);
       if ((await bag('potionCureLight')) !== n0 - 1) throw new Error('potion not used');
-      drank = true; break;
+      drank = true;
     }
+    await closeWindows();
+    if (drank) break;
   }
   steps.push(`     potion: ${drank ? 'a hurt hero drank one' : 'nobody hurt, kept'}`);
-  await closeWindows(); await see('arena-fight');
+  await see('arena-fight');
   const next = await page.locator('[data-testid="arena-next"]').innerText();
   if (!/Wave 2/.test(next)) throw new Error('next: ' + next);
 });
