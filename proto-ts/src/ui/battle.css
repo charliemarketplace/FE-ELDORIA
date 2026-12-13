@@ -179,7 +179,7 @@ body.reduced-motion .b-menu { animation: none; }
    the forecast card sits low). The action before and after the current one, its place on the bar and uses left.
    The arrows step the ring as L and R do; the name opens the spellbook. */
 #ui > .b-ring {
-  position: absolute; z-index: 13; pointer-events: auto;
+  position: absolute; z-index: 13; pointer-events: auto; box-sizing: border-box;
   left: calc(var(--bmap-x, 0px) + 8px); width: min(calc(var(--bmap-w, 100vw) - 16px), 420px);
   bottom: calc(100% - var(--bmap-y, 0px) - var(--bmap-h, 60%) + 8px);
   display: grid; grid-template-columns: 44px minmax(0, 1fr) minmax(0, 2.2fr) minmax(0, 1fr) 44px; align-items: center;
@@ -201,7 +201,7 @@ body.reduced-motion .b-menu { animation: none; }
    star (44 px), the name with level, school, dice and uses, and on the right the max damage against the target or
    the role tag. The school grid and the full-ring swap open over the list. */
 #ui > .b-book {
-  position: absolute; z-index: 17; pointer-events: auto; display: flex; flex-direction: column;
+  position: absolute; z-index: 17; pointer-events: auto; display: flex; flex-direction: column; box-sizing: border-box;
   left: calc(var(--bmap-x, 0px) + max(0px, var(--bmap-w, 100vw) - 440px)); width: min(var(--bmap-w, 100vw), 440px);
   top: calc(var(--bmap-y, 0px) + min(25%, 96px)); bottom: calc(100% - var(--bmap-y, 0px) - var(--bmap-h, 60%));
   min-height: 220px; background: #fbf5e4; color: #1f2650; border: 3px solid #1f2650; border-radius: 12px 12px 0 0;
