@@ -14,14 +14,19 @@ export type Act =
   | { kind: 'spell'; id: SpellId }
   | { kind: 'flask' };
 
-/** Every action the hero can pick, in the order the bar cycles them. */
-export function heroActs(b: Battle, u: Unit): Act[] {
+/**
+ * Every action the hero can pick, in the order the bar cycles them. ring (D-286): the hero's starred spells in their
+ * order; only those with uses left go on the bar, once each. Without it, every spell with uses left.
+ */
+export function heroActs(b: Battle, u: Unit, ring?: SpellId[]): Act[] {
   const out: Act[] = [];
   u.attacks.forEach((a, index) => {
     out.push({ kind: 'weapon', index, power: false });
     if (b.powerAttackMax(u, a) > 0) out.push({ kind: 'weapon', index, power: true });
   });
-  for (const s of u.spells ?? []) if (s.uses > 0) out.push({ kind: 'spell', id: s.id });
+  if (ring) {
+    for (const id of ring) if ((u.spells ?? []).some((s) => s.id === id && s.uses > 0)) out.push({ kind: 'spell', id });
+  } else for (const s of u.spells ?? []) if (s.uses > 0) out.push({ kind: 'spell', id: s.id });
   if ((u.alchemistsFire ?? 0) > 0) out.push({ kind: 'flask' });
   return out;
 }
@@ -37,6 +42,21 @@ export function nextAct(acts: Act[], cur: Act, step = 1): Act | undefined {
   const i = acts.findIndex((a) => sameAct(a, cur));
   if (i < 0) return acts[0];
   return acts[(i + step + acts.length) % acts.length];
+}
+
+/**
+ * The ring row over the forecast (D-286): the action before and after the current one, and the current one's place
+ * on the bar ("3/5"). The neighbours are what L and R give next.
+ */
+export function ringPlace(acts: Act[], cur: Act): { prev: Act | null; next: Act | null; place: number; count: number } {
+  const i = acts.findIndex((a) => sameAct(a, cur));
+  if (acts.length < 2) return { prev: null, next: null, place: i + 1, count: acts.length };
+  const at = i < 0 ? 0 : i;
+  return {
+    prev: acts[(at - 1 + acts.length) % acts.length],
+    next: acts[i < 0 ? 0 : (at + 1) % acts.length],
+    place: i + 1, count: acts.length,
+  };
 }
 
 const sgn = (n: number): string => (n >= 0 ? `+${n}` : `${n}`);

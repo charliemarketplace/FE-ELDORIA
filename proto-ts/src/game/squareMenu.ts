@@ -5,7 +5,9 @@
  * - A live foe: Attack (with the action used last when it reaches, else the first one that does), Details, Danger.
  * - An open square: Move here (or 5-foot step), each area spell that can land there, the flask.
  * - A door or palisade next to the hero: Open door or Smash.
- * - The hero's own square: Stand up or Break free, Withdraw (retreat, with a line on what it does, D-284), Equip, Undo, End turn (End turn first once the hero has moved).
+ * - The hero's own square: Stand up or Break free, Withdraw (retreat, with a line on what it does, D-284), Equip,
+ *   Spellbook for a caster (D-286), Undo, End turn (End turn first once the hero has moved).
+ * - A foe, for a caster with spells off the starred ring: All spells, which opens the book (D-286).
  * - Any other square (an ally, a wall, out of reach): the map menu, as in Fire Emblem (D-275): Back to hero, Danger
  *   area (every foe), Undo, End turn; with Units, Status and Options as in Lex Talionis (D-277).
  */
@@ -14,8 +16,15 @@ import { samePos, type Pos } from '../rules/grid';
 import type { Unit } from '../rules/units';
 import { heroActs, sameAct, type Act } from './actionBar';
 import { planTap, type Plan, type TapMode, type TapOptions } from './tapPlan';
+import { knownSpells } from './spellBook';
 
-export type MenuId = 'attack' | 'move' | 'cast' | 'throw' | 'door' | 'smash' | 'rise' | 'withdraw' | 'undo' | 'end' | 'details' | 'danger' | 'hero' | 'units' | 'status' | 'options' | 'equip';
+/** Spells with uses left that are not on the starred ring (D-286): the book is the way to them. */
+function offRing(u: Unit, o: TapOptions): number {
+  if (!o.ring) return 0;
+  return knownSpells(u).filter((s) => s.uses > 0 && !o.ring!.includes(s.id)).length;
+}
+
+export type MenuId = 'attack' | 'move' | 'cast' | 'throw' | 'door' | 'smash' | 'rise' | 'withdraw' | 'undo' | 'end' | 'details' | 'danger' | 'hero' | 'units' | 'status' | 'options' | 'equip' | 'book';
 
 export interface MenuItem {
   id: MenuId;
@@ -38,7 +47,7 @@ const hits = (p: Plan | null): p is Plan => !!p && (p.kind === 'attack' || p.kin
 
 /** The first action that reaches foe f, the current one first. */
 export function attackOn(b: Battle, u: Unit, f: Unit, o: TapOptions, cur: Act): { act: Act; plan: Plan } | null {
-  const acts = heroActs(b, u);
+  const acts = heroActs(b, u, o.ring);
   const order = [cur, ...acts.filter((a) => !sameAct(a, cur))];
   for (const act of order) {
     if (act.kind !== 'weapon' && !acts.some((a) => sameAct(a, act))) continue;
@@ -75,6 +84,8 @@ function squareItems(b: Battle, u: Unit, t: Pos, o: TapOptions, cur: Act): MenuI
   if (there && !there.down && there.side !== u.side) {
     const hit = attackOn(b, u, there, o, cur);
     if (hit) items.push({ id: 'attack', label: 'Attack', ...hit });
+    const more = offRing(u, o);
+    if (more) items.push({ id: 'book', label: `All spells (${knownSpells(u).length})`, sub: `${more} not on L and R` });
     items.push({ id: 'details', label: 'Details', ...(hit ?? {}) });
     items.push({ id: 'danger', label: 'Danger area' });
     return items;
@@ -83,6 +94,7 @@ function squareItems(b: Battle, u: Unit, t: Pos, o: TapOptions, cur: Act): MenuI
     if ((u.prone && !u.stuck) || (u.stuck && b.canFullAttack(u))) items.push({ id: 'rise', label: u.stuck ? 'Break free' : 'Stand up', plan: u.stuck ? { kind: 'breakFree' } : { kind: 'standUp' } });
     if (b.canWithdraw(u)) items.push({ id: 'withdraw', label: 'Withdraw (retreat)', sub: 'Whole turn: run up to twice your speed. Leaving this square draws no free attacks.' });
     items.push({ id: 'equip', label: 'Equip' });
+    if (knownSpells(u).length) items.push({ id: 'book', label: 'Spellbook', sub: 'Star spells for L and R, sort and filter' });
     if (b.canUndo()) items.push({ id: 'undo', label: 'Undo' });
     // After a move, End turn comes first, as Wait does in Fire Emblem (D-276): A A ends the turn.
     if (b.budget.moved) items.unshift({ id: 'end', label: 'End turn' });
@@ -94,7 +106,7 @@ function squareItems(b: Battle, u: Unit, t: Pos, o: TapOptions, cur: Act): MenuI
   if (go?.kind === 'move' || go?.kind === 'step') items.push({ id: 'move', label: go.kind === 'move' ? (go.mid ? 'Double move here' : 'Move here') : '5-foot step here', plan: go });
   else if (go?.kind === 'door') items.push({ id: 'door', label: 'Open door', plan: go });
   else if (go?.kind === 'smash') items.push({ id: 'smash', label: 'Smash', plan: go });
-  for (const act of heroActs(b, u)) {
+  for (const act of heroActs(b, u, o.ring)) {
     if (act.kind === 'weapon') continue;
     const plan = planTap(b, u, t, optionsFor(o, act));
     if (plan?.kind === 'cast') items.push({ id: 'cast', label: `Cast ${SPELLS[plan.spell].name} here`, act, plan });

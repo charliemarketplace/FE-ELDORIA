@@ -662,6 +662,22 @@ function boot(): void {
     ui.classList.add('in-battle');
     wipe(ui, 'battle', s.state.settings.battleSpeed);
     const defs = partyUnitDefs(s.state.party);
+    // The spell picker (D-286): each caster's stars and book filters live on the hero, so the next save keeps them.
+    const heroIndex = (unitId: string): number => defs.findIndex((d) => d?.id === unitId);
+    hooks.spellPrefs = {
+      get: (unitId) => {
+        const m = s.state.party.members[heroIndex(unitId)];
+        return m?.spellPicker ? JSON.parse(JSON.stringify(m.spellPicker)) : undefined;
+      },
+      set: (unitId, prefs) => {
+        const i = heroIndex(unitId);
+        if (i < 0) return;
+        s.update((st) => {
+          const m = st.party.members[i];
+          if (m) m.spellPicker = JSON.parse(JSON.stringify(prefs));
+        });
+      },
+    };
     const looks = Object.fromEntries(s.state.party.members.map((m, i) => [defs[i]?.id ?? m.id, m.look]));
     game.scene.add('battle', BattleScene, true, { battle, layout, hooks, title, avoidAoO: s.state.settings.avoidAoO, leftHand: s.state.settings.leftHand, sideName, looks });
     tut('battle:started');

@@ -56,6 +56,23 @@ export interface Character {
   premadeId?: string;
   /** Ability increases taken at levels 4 and 8, in order (already added into base). Older saves lack it. */
   increases?: Ability[];
+  /** The spell picker (D-286): starred spells, the book's tab, filters and sort, spells cast lately. Older saves lack it. */
+  spellPicker?: SpellPrefs;
+}
+
+/** How the spellbook sorts (D-286). */
+export type SpellSort = 'damage' | 'level' | 'recent' | 'name';
+
+/**
+ * One caster's spell picker (D-286). stars absent: the game's starter set (hollow stars); present: the player's own
+ * ring in their order, at most 8. tab: 'star', 'all' or a spell level. schools: the book's school filter.
+ */
+export interface SpellPrefs {
+  stars?: string[];
+  tab?: string;
+  schools?: string[];
+  sort?: SpellSort;
+  recent?: string[];
 }
 
 /** 'custom': the player made the party and the Haterades are rivals (the default, D-004). 'haterades': the premade party. */

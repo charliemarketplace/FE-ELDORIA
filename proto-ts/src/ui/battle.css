@@ -174,3 +174,80 @@ body.reduced-motion .b-menu { animation: none; }
 .b-equip-icon { font-size: 22px; }
 .b-equip-now { padding: 0 6px; border-radius: 5px; background: #f4d35e; font-size: 12px; font-weight: 800; }
 .b-equip-ac { margin: 0 0 10px; font-size: 13px; }
+
+/* The spell picker (D-286). The ring row: over the bottom of the map while a caster has a preview up (at the top when
+   the forecast card sits low). The action before and after the current one, its place on the bar and uses left.
+   The arrows step the ring as L and R do; the name opens the spellbook. */
+#ui > .b-ring {
+  position: absolute; z-index: 13; pointer-events: auto;
+  left: calc(var(--bmap-x, 0px) + 8px); width: min(calc(var(--bmap-w, 100vw) - 16px), 420px);
+  bottom: calc(100% - var(--bmap-y, 0px) - var(--bmap-h, 60%) + 8px);
+  display: grid; grid-template-columns: 44px minmax(0, 1fr) minmax(0, 2.2fr) minmax(0, 1fr) 44px; align-items: center;
+  height: 44px; border-radius: 10px; overflow: hidden; border: 2px solid #f4d35e; background: rgba(28, 35, 66, .96);
+  color: #fffdf6; font: 12px/1.15 var(--font, system-ui, sans-serif); box-shadow: 0 4px 12px rgba(0, 0, 0, .45);
+}
+#ui > .b-ring.top { bottom: auto; top: calc(var(--bmap-y, 0px) + 8px); }
+#ui:has(> .dlg, > .scrim) > .b-ring { display: none; }
+.b-ring-ar { height: 100%; border: 0; background: #2d3566; color: #fffdf6; font: 800 20px/1 var(--font, system-ui, sans-serif); cursor: pointer; }
+.b-ring-nb { padding: 0 4px; opacity: .65; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 11px; }
+.b-ring-nb.rt { text-align: right; }
+.b-ring-cur { height: 100%; min-width: 0; border: 0; background: none; color: inherit; font: inherit; text-align: center; cursor: pointer; padding: 0 4px; }
+.b-ring-cur b { display: block; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.b-ring-cur small { display: block; font-size: 10px; color: #ffd7de; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 380px) { .b-ring-nb { display: none; } #ui > .b-ring { grid-template-columns: 44px minmax(0, 1fr) 44px; } }
+
+/* The spellbook (D-286): a sheet over the lower part of the map, so the hero and the target stay in view at the
+   top. Tabs: starred, all, then each spell level. A summary chip shows the filters on and clears them. Each row: the
+   star (44 px), the name with level, school, dice and uses, and on the right the max damage against the target or
+   the role tag. The school grid and the full-ring swap open over the list. */
+#ui > .b-book {
+  position: absolute; z-index: 17; pointer-events: auto; display: flex; flex-direction: column;
+  left: calc(var(--bmap-x, 0px) + max(0px, var(--bmap-w, 100vw) - 440px)); width: min(var(--bmap-w, 100vw), 440px);
+  top: calc(var(--bmap-y, 0px) + min(25%, 96px)); bottom: calc(100% - var(--bmap-y, 0px) - var(--bmap-h, 60%));
+  min-height: 220px; background: #fbf5e4; color: #1f2650; border: 3px solid #1f2650; border-radius: 12px 12px 0 0;
+  box-shadow: 0 -6px 16px rgba(0, 0, 0, .3); font: 13px/1.25 var(--font, system-ui, sans-serif);
+  animation: b-book-in .14s ease-out both;
+}
+#ui:has(> .dlg, > .scrim) > .b-book { display: none; }
+@keyframes b-book-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+body.reduced-motion #ui > .b-book { animation: none; }
+.b-book-hd { display: flex; align-items: center; gap: 8px; padding: 4px 6px 2px 10px; min-height: 40px; flex: none; }
+.b-book-hd b { font-size: 15px; }
+.b-book-hd small { color: #5a6086; flex: 1; }
+.b-book-x { width: 44px; height: 40px; border: 0; background: none; font-size: 18px; font-weight: 800; color: inherit; cursor: pointer; }
+.b-book-chips { display: flex; gap: 4px; padding: 2px 8px; min-height: 40px; align-items: center; overflow-x: auto; flex: none; scrollbar-width: none; }
+.b-book-chip { flex: none; min-width: 44px; height: 32px; padding: 0 10px; border: 1.5px solid #1f2650; border-radius: 16px; background: #fff;
+  color: #1f2650; font: 800 12px/1 var(--font, system-ui, sans-serif); cursor: pointer; }
+.b-book-chip.on { background: #1f2650; color: #fff; }
+.b-book-note { flex: none; font-size: 11px; color: #5a6086; padding-left: 4px; }
+.b-book-list { flex: 1; overflow-y: auto; border-top: 1px solid #e0d7bb; min-height: 0; }
+.b-book-row { display: grid; grid-template-columns: 44px minmax(0, 1fr); align-items: stretch; min-height: 52px; border-bottom: 1px solid #ece4cb; }
+.b-book-row.sel { background: #1f2650; color: #fff; }
+.b-book-row.dim { opacity: .55; }
+.b-book-star { border: 0; background: none; font-size: 20px; color: #b58a10; cursor: pointer; }
+.b-book-row.sel .b-book-star { color: #f4d35e; }
+.b-book-pick { display: grid; grid-template-columns: minmax(0, 1fr) 64px; align-items: center; gap: 4px; padding: 4px 10px 4px 0; border: 0;
+  background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.b-book-nm b { display: block; font-size: 15px; }
+.b-book-nm small, .b-book-mx small { display: block; font-size: 11px; opacity: .8; }
+.b-book-mx { text-align: right; }
+.b-book-mx b { font-size: 20px; }
+.b-book-empty { padding: 14px 12px; color: #5a6086; }
+.b-book-msg { flex: none; padding: 4px 10px; background: #ffe9a8; font-size: 12px; font-weight: 700; }
+.b-book-hint { flex: none; padding: 3px 10px 5px; font-size: 11px; color: #5a6086; border-top: 1px solid #e0d7bb; }
+.b-book-sub { position: absolute; left: 0; right: 0; bottom: 0; top: 80px; background: #fbf5e4; border-top: 3px solid #1f2650;
+  display: flex; flex-direction: column; padding-bottom: 6px; overflow-y: auto; }
+.b-book-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 6px 8px; }
+.b-book-cell { min-height: 48px; border: 1.5px solid #1f2650; border-radius: 8px; background: #fff; color: #1f2650;
+  font: 800 13px/1.1 var(--font, system-ui, sans-serif); cursor: pointer; }
+.b-book-cell small { display: block; font-weight: 400; font-size: 10px; }
+.b-book-cell.on { background: #1f2650; color: #fff; }
+.b-book-cell.sel, .b-book-chip.sel { outline: 3px solid #e8b52a; outline-offset: 1px; }
+.b-book-end { justify-content: space-between; }
+.b-book-end .b-book-chip { min-width: 120px; }
+.b-book-swap { padding: 8px 10px; gap: 4px; background: #1f2650; color: #fff; }
+.b-book-opt { display: flex; justify-content: space-between; min-height: 40px; align-items: center; padding: 0 10px; border: 0; border-radius: 6px;
+  background: rgba(255, 255, 255, .08); color: inherit; font: 700 14px/1 var(--font, system-ui, sans-serif); cursor: pointer; }
+.b-book-opt.sel { background: #e8b52a; color: #1f2650; }
+body.hc #ui > .b-book { background: #000; color: #fff; border-color: #ff0; }
+body.hc .b-book-row.sel { background: #ff0; color: #000; }

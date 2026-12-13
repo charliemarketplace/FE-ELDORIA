@@ -292,6 +292,16 @@ describe('repair and checks on hand-edited saves', () => {
     expect(s.story.battles).toEqual([]);
     expect(s.tutorial.tipsShown).toEqual([]);
   });
+  it('spell picker prefs (D-286): a save without them loads; bad ones are cleaned or dropped', () => {
+    const plain = upgrade(raw(() => {}));
+    expect(plain.party.members[0]).not.toHaveProperty('spellPicker');
+    const s = upgrade(raw((x) => {
+      x.party.members[0].spellPicker = { stars: ['web', 'notASpell'], sort: 'level', schools: ['evo', 'x'] };
+      x.party.members[1].spellPicker = 'junk';
+    }));
+    expect(s.party.members[0].spellPicker).toEqual({ stars: ['web'], sort: 'level', schools: ['evo'] });
+    expect(s.party.members[1]).not.toHaveProperty('spellPicker');
+  });
   it('replaces a hero colour that is not plain hex and drops unknown bag items', () => {
     const s = upgrade(raw((x) => {
       x.party.members[0].look.color = 'red;background:url(https://example.invalid/x)';

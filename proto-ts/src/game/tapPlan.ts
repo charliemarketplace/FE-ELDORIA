@@ -50,6 +50,8 @@ export interface TapOptions {
   withdraws?: Map<string, Reach>;
   /** The route the player drew with the cursor or a drag from the hero (D-261). */
   trail?: Pos[] | null;
+  /** The hero's starred spells (D-286): the menu offers these. Left out, every spell with uses left. */
+  ring?: SpellId[];
 }
 
 const movesOf = (b: Battle, u: Unit, o: TapOptions) => o.moves ?? b.moveOptions(u, o.avoid);
