@@ -219,7 +219,6 @@ export const MAP_ACTIONS = [
   'show_enemy_intent',
   'remove_forge_cart',
   'saldana_ends_duel',
-  'lethal_duel',
   'mephits_hold_position',
   'wake_mummy',
   'spawn_ghoul_battalion',

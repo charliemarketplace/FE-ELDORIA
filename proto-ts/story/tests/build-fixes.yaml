@@ -7,25 +7,17 @@ tests:
   - name: "A custom party: Tamsin and Gorza stand with Theodogre in the Zone of Truth"
     given: { party: ["mode:custom"] }
     then:
-      speakers: { zone_of_truth: [saldana, theodogre, veras, saldana, party.lead, saldana, tamsin, gorza, tamsin] }
-
-  - name: "The Haterades party: Theodogre stands alone, and Tamsin and Gorza speak from the party's side"
-    given: { party: ["mode:haterades"] }
-    then:
       speakers: { zone_of_truth: [saldana, theodogre, veras, saldana, party.lead, saldana, tamsin, gorza, theodogre] }
 
-  - name: "The Haterades party refuses the death exemption without becoming its own enemy"
-    given: { party: ["mode:haterades"], flags: { theodogre_case: witnessed } }
-    when:
-      - choose: duel_terms.refuse_exemption_alone
+  - name: "The Haterades party: the Haterades on the bench join Theodogre, and he makes the bet"
+    given: { party: ["mode:haterades"] }
     then:
-      flags: { duel_lethal: true, haterades_attitude: rival, saldana_favor: -1 }
-      battles: [market_duel]
+      speakers: { zone_of_truth: [saldana, theodogre, veras, saldana, party.lead, saldana, theodogre] }
 
-  - name: "A custom party cannot pick the Haterades-party refusal"
-    given: { party: ["mode:custom"], flags: { theodogre_case: witnessed } }
+  - name: "The bet offers 100 and a raise to 150, and no death duel, for either kind of party"
+    given: { party: ["mode:haterades"], flags: { theodogre_case: witnessed } }
     then:
-      options: { duel_terms: [match_wager, raise_wager, refuse_exemption] }
+      options: { duel_terms: [match_wager, raise_wager] }
 
   - name: "Finding the contract at the forge finishes The Forge Below the Forge"
     when:

@@ -45,10 +45,10 @@ tests:
       flags: { duel_result: won }
       goals: { main_story: to_the_ford }
 
-  - name: "Losing the duel also points the party to Gravewatch Ford"
+  - name: "Losing the bet also points the party to Gravewatch Ford"
     when:
       - choose: market_dispute.second_witness
-      - choose: duel_terms.refuse_exemption
+      - choose: duel_terms.match_wager
       - event: { map: market_duel, on: battle_lost }
     then:
       goals: { main_story: to_the_ford }

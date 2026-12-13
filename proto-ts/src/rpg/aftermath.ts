@@ -21,7 +21,7 @@ import { afterBattle } from '../world/field';
 import type { World } from '../world/types';
 import { battleResultLines, FIELD_BATTLES, releaseBattle, storyEventsFor } from './battles';
 import { bondAfterWin } from './camp';
-import { applyBattleResult, canLevelUp } from './character';
+import { applyBattleResult, canLevelUp, derive } from './character';
 import { Session } from './session';
 import type { GameState } from './types';
 import { partyHurt, REST_HINT } from './rest';
@@ -58,11 +58,14 @@ export function battleAftermath(state: GameState, story: Story, world: World | n
       bonds = changes.length <= 2 ? changes.map((b) => b.text) : [`${changes.length} pairs of heroes grew closer. See Camp in the menu.`];
     }
     for (const m of st.party.members) m.hp = Math.max(1, m.hp);
+    // The market bet is a judged fight in town: Saldana's healers heal the whole party, won or lost (D-283).
+    if (def.storyMap === 'market_duel') for (const m of st.party.members) m.hp = derive(m).hpMax;
     // A fight, won or lost, lets the party camp again (src/rpg/rest.ts).
     delete st.campedSinceFight;
     for (const e of storyEventsFor(battleId, won)) fire(story, st.story, e.map, e.on, () => s.d20());
   });
   const lines = battleResultLines(battleId, battle, won);
+  if (def.storyMap === 'market_duel') lines.push(...betLines(Number(state.story.flags.duel_wager ?? 0), won), BET_HEAL_LINE);
   if (won) lines.push(...bonds);
   // Once, after the first fight that leaves a hero hurt: how to heal. Not after the training fight (not the party).
   if (battleId !== 'training' && !s.state.restHintShown && partyHurt(s.state.party)) {
@@ -80,8 +83,20 @@ export function battleAftermath(state: GameState, story: Story, world: World | n
   }
   s.logLine(`${def.title}: ${won ? 'victory' : 'defeat'} in round ${battle.round}.`);
   const duel = def.storyMap === 'market_duel';
-  const headline = duel ? (won ? 'You win the duel.' : 'You lose the duel.') : won ? (def.winHeadline ?? `${def.title} is clear.`) : `The fight at ${def.title} is lost.`;
+  const headline = duel ? (won ? 'You win the bet.' : 'You lose the bet.') : won ? (def.winHeadline ?? `${def.title} is clear.`) : `The fight at ${def.title} is lost.`;
   return { state: s.state, won, headline, lines, levelUp };
+}
+
+/**
+ * Result lines for the bet with Theodogre (story map market_duel, decision D-283). The story triggers move the gold;
+ * these lines say what moved. A loss gives no XP, and the story goes on.
+ */
+/** After the market bet, win or lose: the party is healed (D-283). */
+export const BET_HEAL_LINE = "Saldana's healers patch up the whole party: everyone is back to full health.";
+
+export function betLines(wager: number, won: boolean): string[] {
+  if (won) return wager > 0 ? [`You win the bet: +${wager} gp.`] : [];
+  return [wager > 0 ? `You lose the bet: -${wager} gp, and no XP.` : 'No XP for a lost fight.', 'The story goes on: Gravewatch Ford is next.'];
 }
 
 /**

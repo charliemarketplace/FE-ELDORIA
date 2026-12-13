@@ -1,9 +1,9 @@
 /// <reference types="vite/client" />
 import { describe, expect, it } from 'vitest';
 import { FORGE_CART, MARKET_SQUARE, marketSquare, theodogre, ARENAS } from '../src/data/arenas';
-import { DUEL_ROUNDS, DuelBattle, duelLead, duelResultLines, duelSetup, duelTerms, judgeDuel } from '../src/rpg/arenas';
+import { betRivals, DUEL_ROUNDS, DuelBattle, duelLead, duelResultLines, duelSetup, duelTerms, judgeDuel, rivalCount } from '../src/rpg/arenas';
 import { battleResultLines, battleSetup, FIELD_BATTLES, startFieldBattle, storyEventsFor } from '../src/rpg/battles';
-import { premadeParty, startingBag, suggestedParty } from '../src/rpg/character';
+import { randomHaterades, startingBag, suggestedParty } from '../src/rpg/character';
 import type { Party, Settings } from '../src/rpg/types';
 import { autoBattle } from '../src/rules/ai';
 import { fromKey, GridMap, key, neighbors, Pos } from '../src/rules/grid';
@@ -15,7 +15,8 @@ const custom = (): Party => {
   const members = suggestedParty();
   return { mode: 'custom', members, bag: startingBag(members) };
 };
-const premade = (): Party => ({ mode: 'haterades', members: premadeParty(), bag: {} });
+/** Four of the seven Haterades, as a new game as the Haterades starts (the other three sit on the bench). */
+const premade = (): Party => ({ mode: 'haterades', members: randomHaterades(() => 0.3), bag: {} });
 const DIFFS: Settings['difficulty'][] = ['story', 'normal', 'hard'];
 
 /** A short stable hash of the whole battle log. */
@@ -55,22 +56,48 @@ describe('market square arena', () => {
   });
 });
 
-describe('market duel setup', () => {
-  it('puts the custom and premade lead and Theodogre on their own open squares', () => {
+describe('market bet setup', () => {
+  it('puts every standing hero against Theodogre and the Haterades, each on an open square of its own', () => {
     for (const [name, party] of [['custom', custom], ['premade', premade]] as const) {
       for (const d of DIFFS) {
-        for (const mapActions of [[], ['remove_forge_cart'], ['lethal_duel']]) {
+        for (const mapActions of [[], ['remove_forge_cart']]) {
           const ctx = `${name} ${d} [${mapActions}]`;
-          const b = startFieldBattle('market_duel', party(), d, 3, { mapActions });
+          const p = party();
+          const b = startFieldBattle('market_duel', p, d, 3, { mapActions });
           expect(b, ctx).toBeInstanceOf(DuelBattle);
           const keys = b.units.map((u) => key(u.pos));
-          expect(new Set(keys).size, ctx).toBe(2);
+          expect(new Set(keys).size, ctx).toBe(b.units.length);
           for (const u of b.units) expect(b.map.passable(u.pos), `${ctx}: ${u.id} at ${key(u.pos)}`).toBe(true);
-          expect(b.units.filter((u) => u.side === 'haterades').map((u) => u.id), ctx).toEqual([party().members[0].id]);
-          expect(b.units.filter((u) => u.side === 'monsters').map((u) => u.id), ctx).toEqual(['theodogre']);
+          expect(b.units.filter((u) => u.side === 'haterades').map((u) => u.id), ctx).toEqual(p.members.map((m) => m.id));
+          const foes = b.units.filter((u) => u.side === 'monsters').map((u) => u.id);
+          expect(foes[0], ctx).toBe('theodogre');
+          expect(foes.length - 1, ctx).toBe(rivalCount(p.members.length, d));
+          expect(foes.slice(1).every((id) => id.startsWith('rival_')), ctx).toBe(true);
         }
       }
     }
+  });
+
+  it('always brings Haterades to Theodogre: Tamsin and Gorza first for a custom party, the bench for a Haterades party', () => {
+    expect([rivalCount(4, 'story'), rivalCount(4, 'normal'), rivalCount(4, 'hard')]).toEqual([1, 2, 3]);
+    expect(rivalCount(1, 'normal')).toBe(1);
+    expect(betRivals(custom(), 'normal', 4).map((d) => d.id)).toEqual(['rival_tamsin', 'rival_gorza']);
+    expect(betRivals(custom(), 'normal', 4).every((d) => d.side === 'monsters')).toBe(true);
+    for (let i = 0; i < 10; i++) {
+      const p: Party = { mode: 'haterades', members: randomHaterades(() => (i + 0.5) / 10), bag: {} };
+      const mine = new Set(p.members.map((m) => `rival_${m.premadeId}`));
+      const rivals = betRivals(p, 'hard', p.members.length).map((d) => d.id);
+      expect(rivals).toHaveLength(3);
+      expect(rivals.some((id) => mine.has(id))).toBe(false);
+    }
+  });
+
+  it('leaves a downed hero out of the fight', () => {
+    const p = custom();
+    p.members[2].hp = 0;
+    const b = startFieldBattle('market_duel', p, 'normal', 1);
+    expect(b.units.filter((u) => u.side === 'haterades').map((u) => u.id)).toEqual(p.members.filter((m) => m.hp > 0).map((m) => m.id));
+    expect(b.units.filter((u) => u.side === 'monsters')).toHaveLength(1 + rivalCount(3, 'normal'));
   });
 
   it('Theodogre is a level-3 human fighter with a greataxe, weaker on Story and stronger on Hard', () => {
@@ -105,13 +132,12 @@ describe('market duel setup', () => {
   });
 
   it('reads the duel terms from the story map actions', () => {
-    expect(duelTerms([])).toEqual({ lethal: false, forgeCart: true });
-    expect(duelTerms(['lethal_duel', 'remove_forge_cart'])).toEqual({ lethal: true, forgeCart: false });
-    expect((startFieldBattle('market_duel', custom(), 'normal', 1, { mapActions: ['lethal_duel'] }) as DuelBattle).terms.lethal).toBe(true);
+    expect(duelTerms([])).toEqual({ forgeCart: true });
+    expect(duelTerms(['remove_forge_cart'])).toEqual({ forgeCart: false });
   });
 });
 
-describe('market duel play', () => {
+describe('market bet play', () => {
   it('is deterministic: same seed, same log', () => {
     const a = startFieldBattle('market_duel', custom(), 'normal', 42);
     const b = startFieldBattle('market_duel', custom(), 'normal', 42);
@@ -126,14 +152,15 @@ describe('market duel play', () => {
     expect(hashes.size).toBeGreaterThan(1);
   });
 
-  it('ends by yield or by Saldana after round 6, never as a draw, and nobody dies', () => {
-    for (let s = 1; s <= 20; s++) {
+  it('ends by yield or by Saldana after the last round, never as a draw, and nobody dies', () => {
+    for (let s = 1; s <= 12; s++) {
       const b = startFieldBattle('market_duel', premade(), 'normal', s) as DuelBattle;
       const out = autoBattle(b);
       expect(out === 'haterades' || out === 'monsters').toBe(true);
       expect(b.round).toBeLessThanOrEqual(DUEL_ROUNDS + 1);
-      if (b.judged) expect(b.units.every((u) => !u.down)).toBe(true);
-      else expect(b.units.filter((u) => u.down).length).toBe(1);
+      const loser = out === 'haterades' ? 'monsters' : 'haterades';
+      if (!b.judged) expect(b.units.filter((u) => u.side === loser).every((u) => u.down)).toBe(true);
+      else expect(b.living('haterades').length && b.living('monsters').length).toBeTruthy();
     }
   });
 
@@ -142,6 +169,10 @@ describe('market duel play', () => {
     expect(judgeDuel([u('haterades', 10, 20), u('monsters', 5, 30)])).toBe('haterades');
     expect(judgeDuel([u('haterades', 5, 30), u('monsters', 10, 20)])).toBe('monsters');
     expect(judgeDuel([u('haterades', 10, 20), u('monsters', 15, 30)])).toBe('monsters');
+    // Teams: the share of the whole side's hit points; a downed unit counts as none left.
+    const down = (side: 'haterades' | 'monsters', maxHp: number) => ({ side, hp: -2, maxHp, down: true });
+    expect(judgeDuel([u('haterades', 20, 20), down('haterades', 20), u('monsters', 15, 20), u('monsters', 10, 20)])).toBe('monsters');
+    expect(judgeDuel([u('haterades', 20, 20), u('haterades', 10, 20), u('monsters', 15, 20), down('monsters', 20)])).toBe('haterades');
   });
 
   it('undo keeps the duel rules', () => {
@@ -164,7 +195,7 @@ describe('market duel play', () => {
   });
 });
 
-describe('market duel and the story', () => {
+describe('market bet and the story', () => {
   it('is a field battle tied to the story map market_duel and tells the lead which story events to fire', () => {
     expect(storyEventsFor('market_duel', true)).toEqual([{ map: 'market_duel', on: 'battle_won' }]);
     expect(storyEventsFor('market_duel', false)).toEqual([{ map: 'market_duel', on: 'battle_lost' }]);
@@ -176,12 +207,16 @@ describe('market duel and the story', () => {
     expect(d.xpEach).toBeGreaterThan(0);
   });
 
-  it('a won duel sets duel_result and Saldana stops offering the terms', () => {
-    const files = import.meta.glob('../story/**/*.yaml', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
-    const story = buildStory(files);
+  const story = buildStory(import.meta.glob('../story/**/*.yaml', { query: '?raw', import: 'default', eager: true }) as Record<string, string>);
+  const witnessed = (gold: number) => {
     const st = newState(story);
     st.flags.theodogre_case = 'witnessed';
-    st.flags.gold = 150;
+    st.flags.gold = gold;
+    return st;
+  };
+
+  it('a won bet sets duel_result and Saldana stops offering the bet', () => {
+    const st = witnessed(150);
     choose(story, st, 'duel_terms', 'match_wager', () => 10);
     expect(st.battles).toEqual(['market_duel']);
     for (const e of storyEventsFor('market_duel', 'start')) fire(story, st, e.map, e.on, () => 10);
@@ -190,6 +225,33 @@ describe('market duel and the story', () => {
     for (const e of storyEventsFor('market_duel', true)) fire(story, st, e.map, e.on, () => 10);
     expect(st.flags.duel_result).toBe('won');
     expect(st.flags.gold).toBe(250);
+    expect(() => choose(story, st, 'duel_terms', 'match_wager', () => 10)).toThrow(/not offered/);
+  });
+
+  it('offers a bet of 100, a raise to 150 when the party has it, and a fight for pride when it has under 100', () => {
+    const ids = (gold: number) => story.choices.find((c) => c.id === 'duel_terms')!.options.filter((o) => {
+      const st = witnessed(gold);
+      try {
+        choose(story, JSON.parse(JSON.stringify(st)), 'duel_terms', o.id, () => 10);
+        return true;
+      } catch {
+        return false;
+      }
+    }).map((o) => o.id);
+    expect(ids(150)).toEqual(['match_wager', 'raise_wager']);
+    expect(ids(120)).toEqual(['match_wager']);
+    expect(ids(40)).toEqual(['no_wager']);
+    const prompt = story.choices.find((c) => c.id === 'duel_terms')!.prompt;
+    expect(prompt).toMatch(/Let's bet 100 coins on this/);
+    expect(prompt).toMatch(/for their own amusement/);
+  });
+
+  it('a lost 150 bet takes 150 gp and still moves the story on', () => {
+    const st = witnessed(150);
+    choose(story, st, 'duel_terms', 'raise_wager', () => 10);
+    for (const e of storyEventsFor('market_duel', false)) fire(story, st, e.map, e.on, () => 10);
+    expect(st.flags.duel_result).toBe('lost');
+    expect(st.flags.gold).toBe(0);
     expect(() => choose(story, st, 'duel_terms', 'match_wager', () => 10)).toThrow(/not offered/);
   });
 });

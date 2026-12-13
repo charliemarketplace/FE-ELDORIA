@@ -84,35 +84,34 @@ describe('1b: the Zone of Truth knows whose side the Haterades are on', () => {
     const text = sceneLines(zone, s.state.story).map((l) => ('say' in l ? `${l.say.who}: ${l.say.text}` : 'stage' in l ? l.stage : ''));
     expect(text.join('\n')).toMatch(/tamsin: We will stand with him/);
     expect(text.join('\n')).toMatch(/Haterades push to the front/);
-    expect(promptFor(duel, s.state.story)).toMatch(/Haterades join Theodogre/);
+    expect(text.join('\n')).toMatch(/theodogre: Let's bet 100 coins on this/);
+    expect(promptFor(duel, s.state.story)).toMatch(/Haterades stand with Theodogre, for their own amusement/);
   });
 
-  it('the Haterades party sees Theodogre stand alone, with Tamsin on the party side', () => {
+  it('the Haterades party sees the Haterades on the bench join Theodogre, and Tamsin does not speak for them', () => {
     const s = session('haterades');
     const lines = sceneLines(zone, s.state.story);
     const said = lines.filter((l) => 'say' in l).map((l) => ('say' in l ? `${l.say.who}: ${l.say.text}` : ''));
     expect(said.join('\n')).not.toMatch(/We will stand with him/);
-    expect(said.join('\n')).not.toMatch(/tamsin: We ask for exemption/);
-    expect(said.join('\n')).toMatch(/theodogre: .*exemption from death/);
+    expect(said.join('\n')).toMatch(/theodogre: Let's bet 100 coins on this/);
     const stage = lines.filter((l) => 'stage' in l).map((l) => ('stage' in l ? l.stage : '')).join(' ');
-    expect(stage).not.toMatch(/Haterades push to the front/);
-    expect(promptFor(duel, s.state.story)).not.toMatch(/Haterades join/);
+    expect(stage).toMatch(/sat this one out .* stand with Theodogre, for their own amusement/);
+    expect(promptFor(duel, s.state.story)).toMatch(/Haterades on the bench stand with Theodogre/);
   });
 
-  it('Saldana and the duel terms do not set the Haterades party against itself', () => {
-    const s = session('haterades');
-    set(s, { theodogre_case: 'witnessed' });
-    const n = startDialogue(world, story, s.state, 'saldana', 'eldoria_market', actions(s)).node!;
-    expect(n.id).toBe('duel');
-    expect(n.lines.join(' ')).not.toMatch(/Haterades stand with Theodogre/);
-    expect(n.options.map((o) => o.choice?.option).filter(Boolean)).toContain('refuse_exemption_alone');
-    play(s, 'saldana', 'eldoria_market', ['Refuse the exemption']);
-    expect(s.state.story.flags.haterades_attitude).toBe('rival');
-    expect(s.state.story.flags.duel_lethal).toBe(true);
-    const c = session('custom');
-    set(c, { theodogre_case: 'witnessed' });
-    play(c, 'saldana', 'eldoria_market', ['Refuse the exemption']);
-    expect(c.state.story.flags.haterades_attitude).toBe('hostile');
+  it('Saldana offers the bet (100, or 150) and no death duel, to either kind of party', () => {
+    for (const mode of ['haterades', 'custom'] as const) {
+      const s = session(mode);
+      set(s, { theodogre_case: 'witnessed' });
+      const n = startDialogue(world, story, s.state, 'saldana', 'eldoria_market', actions(s)).node!;
+      expect(n.id).toBe('duel');
+      expect(n.lines.join(' ')).toMatch(/bet 100 coins/);
+      expect(n.options.map((o) => o.choice?.option).filter(Boolean)).toEqual(['match_wager', 'raise_wager']);
+      play(s, 'saldana', 'eldoria_market', ['Make it 150']);
+      expect(s.state.story.flags.duel_wager).toBe(150);
+      expect(s.state.story.flags).not.toHaveProperty('duel_lethal');
+      expect(s.state.story.battles).toEqual(['market_duel']);
+    }
   });
 });
 
