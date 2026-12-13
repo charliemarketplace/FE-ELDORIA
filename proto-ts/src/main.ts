@@ -58,6 +58,9 @@ import { openDialogue, openNote } from './ui/dialogueView';
 import { openCutscene } from './ui/cutsceneView';
 import { openStagedCutscene } from './ui/stagedCutscene';
 import { fieldBeat } from './rpg/ending';
+import { supportTable } from './rpg/camp';
+import { ARENA_ID, ARENA_TITLE, arenaAftermath, arenaBlocked, newArenaRun, startArenaWave, type ArenaAftermath, type ArenaRun } from './rpg/tutorialArena';
+import { openArenaBreak } from './ui/arenaView';
 import { openEnd } from './ui/endView';
 
 const params = new URLSearchParams(location.search);
@@ -116,7 +119,8 @@ window.addEventListener('resize', () => {
   }, 250);
 });
 
-type Mode = 'title' | 'field' | 'battle';
+/** 'arena': the Tutorial Arena's break window, between waves (the field waits, paused, under it). */
+type Mode = 'title' | 'field' | 'battle' | 'arena';
 
 function boot(): void {
   const ui = h('div', { id: 'ui' });
@@ -142,6 +146,9 @@ function boot(): void {
   let lastMap = '';
   let currentBattle: Battle | null = null;
   let currentBattleId = '';
+  /** The Tutorial Arena run, from the Arena tile until the party leaves or loses a wave. */
+  let arena: ArenaRun | null = null;
+  let closeArenaBreak: (() => void) | null = null;
 
   applySettings(loadSettings(store));
 
@@ -179,6 +186,12 @@ function boot(): void {
     talk: (npcId: string) => fieldHooks().talk(npcId),
     battle: (id: string) => startBattle(id),
     menu: () => openGameMenu(),
+    /** Open the Tutorial Arena, as the menu's Arena tile does. */
+    openArena: () => openArena(),
+    /** The Tutorial Arena run in progress, or null. */
+    get arena() {
+      return arena;
+    },
     rest: () => rest(),
     /** Use a field object on the current map by id, as walking up to it and pressing the button does. */
     use: (id: string) => {
@@ -513,7 +526,7 @@ function boot(): void {
     const s = session;
     if (!s) return;
     tut('menu:opened');
-    openMenu(
+    const closeMenu = openMenu(
       host,
       s,
       {
@@ -525,6 +538,7 @@ function boot(): void {
         journal: () => openJournal(host, s, { npcName, placeName }),
         map: () => openWorldMap(host, s, { world, story, onCodex: (id) => openCodex(host, s, id) }),
         camp: () => openCamp(host, s),
+        arena: () => openArena(closeMenu),
         log: () => openLog(host, s, lastBattleLog),
         settings: () =>
           openSettings(host, s, {
@@ -594,7 +608,7 @@ function boot(): void {
     startBattleScene(s, battle, battleId);
   };
 
-  const startBattleScene = (s: Session, battle: Battle, battleId: string): void => {
+  const startBattleScene = (s: Session, battle: Battle, battleId: string, title = FIELD_BATTLES[battleId]?.title): void => {
     if (currentBattle !== battle) return;
     game.scene.sleep('world');
     if (game.scene.getScene('battle')) game.scene.remove('battle');
@@ -643,7 +657,7 @@ function boot(): void {
     wipe(ui, 'battle', s.state.settings.battleSpeed);
     const defs = partyUnitDefs(s.state.party);
     const looks = Object.fromEntries(s.state.party.members.map((m, i) => [defs[i]?.id ?? m.id, m.look]));
-    game.scene.add('battle', BattleScene, true, { battle, layout, hooks, title: FIELD_BATTLES[battleId]?.title, avoidAoO: s.state.settings.avoidAoO, leftHand: s.state.settings.leftHand, sideName, looks });
+    game.scene.add('battle', BattleScene, true, { battle, layout, hooks, title, avoidAoO: s.state.settings.avoidAoO, leftHand: s.state.settings.leftHand, sideName, looks });
     tut('battle:started');
   };
 
@@ -652,6 +666,10 @@ function boot(): void {
     if (!s || mode !== 'battle' || currentBattle !== b) return;
     currentBattle = null;
     lastBattleLog = b.log.map((l) => `Round ${l.round}: ${l.text}`);
+    if (battleId === ARENA_ID) {
+      endArenaWave(s, outcome, b);
+      return;
+    }
     // XP, gold, victories, 1 HP wake, story events and result lines: src/rpg/aftermath.ts (unit tested).
     const result = battleAftermath(s.state, s.story, world, battleId, outcome, b);
     s.update((st) => replaceState(st, result.state));
@@ -677,6 +695,110 @@ function boot(): void {
       ),
     );
     worldScene?.pause();
+  };
+
+  // ------------------------------------------------------------ Tutorial Arena (src/rpg/tutorialArena.ts)
+  /** From the menu's Arena tile: the break window before wave 1, over the paused field. */
+  const openArena = (closeMenu?: () => void): void => {
+    const s = session;
+    if (!s || mode !== 'field') return;
+    const why = arenaBlocked(s.state);
+    if (why) {
+      openNote(host, ARENA_TITLE, why, resumeSoon);
+      return;
+    }
+    arena = newArenaRun();
+    // Arena mode first: closing the menu must not resume the field under the arena window.
+    setMode('arena');
+    worldScene?.pause();
+    closeMenu?.();
+    s.logLine(`The party enters the ${ARENA_TITLE}.`);
+    showArenaBreak(s, null);
+  };
+
+  const showArenaBreak = (s: Session, result: ArenaAftermath | null): void => {
+    const run = arena;
+    if (!run) return;
+    closeArenaBreak?.();
+    closeArenaBreak = openArenaBreak(host, s, {
+      run,
+      result,
+      onFight: () => fightArenaWave(),
+      onParty: () => openParty(host, s),
+      onShop: (shop) => openShop(host, s, shop),
+      onLog: () => openLog(host, s, lastBattleLog),
+      onLeave: () => leaveArena(),
+    });
+  };
+
+  const fightArenaWave = (): void => {
+    const s = session;
+    const run = arena;
+    if (!s || !run || mode !== 'arena') return;
+    let battle: Battle;
+    try {
+      battle = startArenaWave(run.wave, s.state.party, s.state.settings.difficulty, s.battleSeed(), supportTable(s.state.party, s.state));
+    } catch (e) {
+      toast(host, `The party cannot fight now: ${(e as Error).message}.`, 4000);
+      return;
+    }
+    // The run is not held in the save: a reload during a wave goes back to the field, with the XP of the waves beaten.
+    autosave();
+    setMode('battle');
+    closeArenaBreak?.();
+    closeArenaBreak = null;
+    currentBattle = battle;
+    currentBattleId = ARENA_ID;
+    ui.querySelectorAll(':scope > .scrim, :scope > .dlg').forEach((n) => n.remove());
+    s.unlock(...battle.units.filter((u) => u.side !== 'haterades').map((u) => monsterEntryId(u.race)));
+    startBattleScene(s, battle, ARENA_ID, `${ARENA_TITLE}: wave ${run.wave}`);
+  };
+
+  const endArenaWave = (s: Session, outcome: Outcome, b: Battle): void => {
+    const run = arena ?? newArenaRun();
+    const result = arenaAftermath(s.state, run, outcome, b);
+    s.update((st) => replaceState(st, result.state));
+    if (result.won) tut('battle:won');
+    game.scene.remove('battle');
+    ui.classList.remove('in-battle');
+    wipe(ui, 'field', s.state.settings.battleSpeed);
+    game.scene.wake('world');
+    worldScene?.pause();
+    if (result.won) {
+      arena = result.run;
+      setMode('arena');
+      autosave();
+      showArenaBreak(s, result);
+      return;
+    }
+    arena = null;
+    setMode('field');
+    autosave();
+    const { body, close } = openWindow(host, { title: 'Defeat', id: 'battle-result', modal: true });
+    body.append(
+      h('p.bad', {}, result.headline),
+      ...result.lines.map((l) => h('p', {}, l)),
+      h(
+        'div.row',
+        {},
+        h('button', { onclick: () => openLog(host, s, lastBattleLog), 'data-testid': 'result-log' }, 'Battle log'),
+        h('button.primary', { onclick: () => close(), 'data-testid': 'result-ok' }, 'Continue'),
+      ),
+    );
+  };
+
+  /** Leave after a wave (or before the first): back to the field where the party opened the menu. */
+  const leaveArena = (): void => {
+    const s = session;
+    const run = arena;
+    if (!s || !run || mode !== 'arena') return;
+    arena = null;
+    s.logLine(`The party leaves the ${ARENA_TITLE} after ${run.cleared} wave${run.cleared === 1 ? '' : 's'}.`);
+    // Field mode first: when the window goes, syncPause resumes the field and autosaves.
+    setMode('field');
+    closeArenaBreak?.();
+    closeArenaBreak = null;
+    if (run.cleared) toast(host, `You leave the arena: ${run.cleared} wave${run.cleared === 1 ? '' : 's'} beaten, ${run.xpEach} XP each.`, 3500);
   };
 
   showTitle();
