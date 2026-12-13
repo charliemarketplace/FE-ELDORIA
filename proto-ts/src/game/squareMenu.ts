@@ -5,7 +5,7 @@
  * - A live foe: Attack (with the action used last when it reaches, else the first one that does), Details, Danger.
  * - An open square: Move here (or 5-foot step), each area spell that can land there, the flask.
  * - A door or palisade next to the hero: Open door or Smash.
- * - The hero's own square: Stand up or Break free, Withdraw, Equip, Undo, End turn (End turn first once the hero has moved).
+ * - The hero's own square: Stand up or Break free, Withdraw (retreat, with a line on what it does, D-281), Equip, Undo, End turn (End turn first once the hero has moved).
  * - Any other square (an ally, a wall, out of reach): the map menu, as in Fire Emblem (D-275): Back to hero, Danger
  *   area (every foe), Undo, End turn; with Units, Status and Options as in Lex Talionis (D-277).
  */
@@ -24,6 +24,8 @@ export interface MenuItem {
   act?: Act;
   /** The preview the item shows; Confirm (or A again) runs it. */
   plan?: Plan;
+  /** A short line under the label that says what the item does (D-281). */
+  sub?: string;
 }
 
 /** The tap options that aim one action: the mode, the weapon or the spell. */
@@ -79,7 +81,7 @@ function squareItems(b: Battle, u: Unit, t: Pos, o: TapOptions, cur: Act): MenuI
   }
   if (samePos(t, u.pos)) {
     if ((u.prone && !u.stuck) || (u.stuck && b.canFullAttack(u))) items.push({ id: 'rise', label: u.stuck ? 'Break free' : 'Stand up', plan: u.stuck ? { kind: 'breakFree' } : { kind: 'standUp' } });
-    if (b.canWithdraw(u)) items.push({ id: 'withdraw', label: 'Withdraw' });
+    if (b.canWithdraw(u)) items.push({ id: 'withdraw', label: 'Withdraw (retreat)', sub: 'Whole turn: run up to twice your speed. Leaving this square draws no free attacks.' });
     items.push({ id: 'equip', label: 'Equip' });
     if (b.canUndo()) items.push({ id: 'undo', label: 'Undo' });
     // After a move, End turn comes first, as Wait does in Fire Emblem (D-276): A A ends the turn.

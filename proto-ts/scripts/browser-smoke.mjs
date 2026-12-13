@@ -154,11 +154,21 @@ for (const sz of sizes) {
       }
     }
     let s = await st();
+    steps.push(`     pad: the turn starts with the cursor ${s.foes.includes(s.cursor) ? 'on a foe in reach' : 'on the hero'}`);
     if (s.plan) s = await press('btn-b');
     expect(!s.plan && !s.menu, 'B clears the preview from the tap before', s);
     const c0 = (await st()).cursor;
     s = await cross('right');
     expect(s.cursor && s.cursor !== c0, 'the cross moves the cursor', s);
+    // D-281: A on an open square in reach shows the route at once (no menu); B drops it.
+    const open = await ev(() => { const sc = window.__proto.scene; const u = sc.hero(); const k = [...sc.moves.keys()].find((q) => { const [x, y] = q.split(',').map(Number); return !sc.battle.unitAt({ x, y }) && (x !== u.pos.x || y !== u.pos.y); }); if (!k) return null; const [x, y] = k.split(',').map(Number); sc.setCursor({ x, y }); return k; });
+    if (open) {
+      s = await press('btn-a');
+      expect(!s.menu && (s.plan === 'move' || s.plan === 'step'), 'A on an open square previews the move with no menu', s);
+      steps.push(`     pad: A on ${open} previewed a ${s.plan}, the next A moves`);
+      s = await press('btn-b');
+      expect(!s.plan && !s.menu, 'B drops the move preview', s);
+    }
     // D-277: the map menu's Units, Status and Options windows, the hero's Equip window, and the speed shortcut.
     if (sz.mobile) {
       const vp = page.viewportSize();
