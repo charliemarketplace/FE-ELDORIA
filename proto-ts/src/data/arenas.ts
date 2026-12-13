@@ -8,7 +8,7 @@ import type { UnitDef } from '../rules/units';
  *   = cobbles (road)   w market stall or crate stack (wooden, blocks sight, can be smashed)
  *   ~ fountain (deep water)   r spilled crates (rubble, difficult)   ^ market-cross steps (high ground)
  *   c Theodogre's forge cart: a wooden square, or cobbles when the party brought the pact contract.
- * The map edge is the crowd ring. The lead hero starts west, Theodogre east.
+ * The map edge is the crowd ring. The party starts west; Theodogre and the Haterades who join him start east.
  */
 const ROWS = [
   'ww=w^^w=ww',
@@ -25,6 +25,10 @@ const ROWS = [
 export const FORGE_CART: Pos = { x: 7, y: 4 };
 export const DUEL_HERO_SQUARE: Pos = { x: 1, y: 4 };
 export const DUEL_FOE_SQUARE: Pos = { x: 8, y: 3 };
+/** Team fight: the party's squares on the west side, the lead's first. */
+export const BET_HERO_SQUARES: Pos[] = [DUEL_HERO_SQUARE, { x: 1, y: 3 }, { x: 1, y: 5 }, { x: 0, y: 3 }, { x: 0, y: 5 }, { x: 1, y: 2 }, { x: 1, y: 6 }];
+/** Team fight: Theodogre's square first, then the Haterades who stand with him on the east side. */
+export const BET_FOE_SQUARES: Pos[] = [DUEL_FOE_SQUARE, { x: 8, y: 5 }, { x: 8, y: 2 }, { x: 9, y: 4 }, { x: 8, y: 6 }, { x: 9, y: 3 }, { x: 9, y: 5 }, { x: 9, y: 2 }];
 
 export function marketSquare(opts: { forgeCart: boolean }): GridMap {
   return new GridMap('Market Square', ROWS.map((r) => r.replace('c', opts.forgeCart ? 'w' : '=')));

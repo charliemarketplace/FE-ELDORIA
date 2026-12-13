@@ -26,7 +26,6 @@ flags:
   theodogre_evidence: { type: bool, default: false, about: "The party found the devil-pact contract in Theodogre's forge." }
   devil_forge_active: { type: bool, default: false, about: "Theodogre's devil-pact forge still makes weapons." }
   duel_wager:         { type: int, default: 0, about: "Gold the party bet on the honor duel." }
-  duel_lethal:        { type: bool, default: false, about: "The party refused the Haterades' death exemption." }
   duel_result:        { type: enum, values: [none, won, lost], default: none, about: "Result of the honor duel." }
   blessing_coordination: { type: bool, default: false, about: "Saldana's Blessing of Eldorian Coordination. The party sees and places all units together before a fight." }
   theodogre_axe:      { type: enum, values: [none, held, sold, kept, given], default: none, about: "What the party did with Theodogre's axe." }

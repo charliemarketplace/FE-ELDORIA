@@ -63,7 +63,7 @@ tests:
     then:
       options: { market_dispute: [second_witness, stay_out] }
 
-  - name: "Winning the duel at 100 gp pays 100 gp, the blessing and the axe"
+  - name: "Winning a 100 gp bet pays 100 gp, the blessing and the axe"
     given: { flags: { theodogre_case: witnessed } }
     when:
       - choose: duel_terms.match_wager
@@ -72,7 +72,7 @@ tests:
       flags: { gold: 250, duel_result: won, blessing_coordination: true, theodogre_axe: held }
       offered: [axe_sale, saldana_job]
 
-  - name: "Losing an all-in 150 gp duel costs 150 gp and gives no axe"
+  - name: "Losing a 150 gp bet costs 150 gp and gives no axe"
     given: { flags: { theodogre_case: witnessed } }
     when:
       - choose: duel_terms.raise_wager
@@ -80,13 +80,6 @@ tests:
     then:
       flags: { gold: 0, fame: 1, duel_result: lost, theodogre_axe: none }
       not_offered: [axe_sale]
-
-  - name: "Refusing the death exemption makes the Haterades enemies"
-    given: { flags: { theodogre_case: witnessed } }
-    when:
-      - choose: duel_terms.refuse_exemption
-    then:
-      flags: { duel_lethal: true, haterades_attitude: hostile, saldana_favor: -1 }
 
   - name: "A good appraisal sells the axe for 200 gp and upsets Veras"
     given: { flags: { theodogre_axe: held }, skills: { appraise: 4 }, rolls: [11] }
@@ -186,10 +179,10 @@ tests:
       map_actions: [end_trial_early]
       quests: { rivals_no_more: available }
 
-  - name: "After a death duel the Haterades cannot become friends"
-    given: { flags: { duel_lethal: true, haterades_attitude: hostile, crypt_strategy: true_exit } }
+  - name: "After the bet the party can still warn the Haterades"
+    given: { flags: { haterades_attitude: hostile, crypt_strategy: true_exit } }
     then:
-      options: { warn_haterades: [warn_cold, stay_quiet] }
+      options: { warn_haterades: [warn, stay_quiet] }
 
   - name: "Staying quiet opens Bad Blood after floor 5"
     given: { flags: { crypt_strategy: true_exit, trials_done: 5 } }
@@ -260,18 +253,13 @@ tests:
       flags: { fame: 1, evening_spent: true }
       not_offered: [evening_before_trials]
 
-  - name: "A party with too little gold cannot make the 100 gp bet"
+  - name: "A party with too little gold fights for pride, with no bet"
     given: { flags: { theodogre_case: witnessed, gold: 40 } }
-    then:
-      options: { duel_terms: [refuse_exemption] }
-
-  - name: "A death duel tells the battle layer that 0 HP is death"
-    given: { flags: { theodogre_case: witnessed } }
     when:
-      - choose: duel_terms.refuse_exemption
-      - event: { map: market_duel, on: battle_start }
+      - choose: duel_terms.no_wager
+      - event: { map: market_duel, on: battle_lost }
     then:
-      map_actions: [lethal_duel]
+      flags: { gold: 40, duel_wager: 0, duel_result: lost }
 
   - name: "The scout plan changes to a commander win if the commander falls first"
     when:

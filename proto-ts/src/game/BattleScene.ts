@@ -841,7 +841,7 @@ export class BattleScene extends Phaser.Scene {
     if (k === 'act') {
       // A on the square of the preview confirms it; A on any other square opens the square menu (D-271).
       if (this.plan && samePos(at, this.planSquare(u, this.plan))) return this.confirm();
-      // D-283: A on an open square the hero can walk to shows the route at once; A again moves. No menu in between.
+      // D-284: A on an open square the hero can walk to shows the route at once; A again moves. No menu in between.
       if (this.walkPreview(u, at)) return;
       if (this.openMenu(at)) return;
       return this.tapTile(at);
@@ -897,7 +897,7 @@ export class BattleScene extends Phaser.Scene {
 
   /**
    * A on an open square that the hero can walk to (a move, a 5-foot step, a withdraw, a door or a smash): preview it
-   * straight away, as a tap does, with the warning when the route provokes (D-283). False on any other square.
+   * straight away, as a tap does, with the warning when the route provokes (D-284). False on any other square.
    */
   private walkPreview(u: Unit, t: Pos): boolean {
     if (this.battle.unitAt(t) || samePos(t, u.pos)) return false;
@@ -1456,7 +1456,7 @@ export class BattleScene extends Phaser.Scene {
     const target = this.plan?.kind === 'attack' ? this.battle.unit(this.plan.target).pos : this.plan?.kind === 'cast' || this.plan?.kind === 'throw' ? this.plan.at : null;
     let next = nextAct(acts, this.currentAct(u), step);
     if (!next) return;
-    // D-283: with an attack preview open, skip the actions that cannot reach its target, so the forecast stays up
+    // D-284: with an attack preview open, skip the actions that cannot reach its target, so the forecast stays up
     // and shows the new numbers.
     if (target) {
       const cur = this.currentAct(u);
@@ -2689,7 +2689,7 @@ export class BattleScene extends Phaser.Scene {
     if (!this.battle.outcome()) {
       const u = this.battle.current();
       this.frameTurn(u);
-      // D-283: the turn starts with the cursor on the nearest foe the hero can attack this turn (after a move if need
+      // D-284: the turn starts with the cursor on the nearest foe the hero can attack this turn (after a move if need
       // be), so A, A, A attacks it; with none in reach it starts on the hero, who bobs either way.
       const t = this.openingCursor(u);
       this.setCursor(t, true);

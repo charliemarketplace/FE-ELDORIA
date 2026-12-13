@@ -22,13 +22,10 @@ nodes:
     root: true
     when: { all: [ { flag: theodogre_case, is: witnessed }, { flag: duel_result, is: none } ] }
     lines:
-      - "The truth is out. Now the duel needs its terms."
-      - { text: "The Haterades stand with Theodogre. Answer their offer.", when: { none: [ { party_has: "mode:haterades" } ] } }
-      - { text: "Theodogre stands alone. Answer his offer.", when: { party_has: "mode:haterades" } }
+      - "The truth is out. Theodogre and the Haterades wait for you in the square."
+      - "Theodogre wants to bet 100 coins on the fight. Answer him."
     choice: duel_terms
     after:
-      refuse_exemption: { standing: -1, end: true }
-      refuse_exemption_alone: { standing: -1, end: true }
       _: { end: true }
     options:
       - { text: "Not yet.", end: true }

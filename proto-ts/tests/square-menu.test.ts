@@ -26,7 +26,7 @@ describe('square menu', () => {
     expect(squareMenu(b, u, at(2, 2), opts, sword)[0]).toMatchObject({ id: 'move', label: '5-foot step here' });
   });
 
-  it("the hero's own square: Withdraw says what it does (D-283)", () => {
+  it("the hero's own square: Withdraw says what it does (D-284)", () => {
     const b = rigged(Array(9).fill('.........'), [{ def: brannoc, pos: at(1, 1) }, { def: beetle, pos: at(8, 8) }]);
     const u = b.current();
     const w = squareMenu(b, u, u.pos, opts, sword).find((i) => i.id === 'withdraw');
