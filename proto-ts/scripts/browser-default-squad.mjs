@@ -30,7 +30,7 @@ const NAMES = ['Puncho', 'Frieren', 'Fern', 'Clerico'];
 await step('title', async () => { await page.goto(`${url}?seed=7`); await ev('localStorage.clear()'); await page.reload(); await see('title'); });
 await step('new game: the quick-start card comes first', async () => {
   await tap('title-new'); await see('newparty-default'); await see('newparty-custom'); await see('newparty-haterades');
-  const first = await ev(`document.querySelector('#newparty .ch-cards .ch-card')?.dataset.testid`);
+  const first = await ev(`document.querySelector('[data-testid="newparty"] .ch-cards .ch-card')?.getAttribute('data-testid')`);
   expectEq('first card', first, 'newparty-default');
   const text = await page.locator('[data-testid="newparty-default"]').innerText();
   for (const n of NAMES) if (!text.includes(n)) throw new Error(`card does not name ${n}`);
