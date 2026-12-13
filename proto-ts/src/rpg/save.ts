@@ -11,6 +11,7 @@ import { validPrologue } from './prologue';
 import { DEFAULT_SETTINGS, GameState, SAVE_VERSION, SaveMeta, Settings } from './types';
 import { ITEMS } from './items';
 import { CLASSES, RACES } from './srd';
+import { cleanPrefs } from '../game/spellBook';
 
 export const GAME_ID = 'fe-eldoria';
 export const SLOTS = ['auto', 'slot1', 'slot2', 'slot3'] as const;
@@ -320,6 +321,12 @@ export function repair(s: Record<string, unknown>): void {
         if (typeof look.color !== 'string' || !HEX.test(look.color)) look.color = '#888888';
         if (!SHAPES.includes(look.shape as string)) look.shape = 'circle';
         if (typeof look.art === 'string' && !/^[a-z0-9-]+$/.test(look.art)) delete look.art;
+        // The spell picker (D-286): keep only what the game knows; an older save simply has none.
+        if ('spellPicker' in m) {
+          const sp = cleanPrefs(m.spellPicker);
+          if (sp) m.spellPicker = sp;
+          else delete m.spellPicker;
+        }
       }
     }
   }

@@ -32,6 +32,12 @@ export interface PadField {
   l?(): void;
   r?(): void;
   /**
+   * Hold L or R (D-286: the spellbook). With these, a tap on L or R runs on release, and a hold of SHOULDER_HOLD_MS
+   * runs the hold instead. A hold that returns false counts as a tap.
+   */
+  lHold?(): boolean;
+  rHold?(): boolean;
+  /**
    * Shortcut buttons in a short column beside the cross (a fight on a portrait phone, D-275). A shortcut with
    * `confirm` asks once: the first press shows that text, a second press within a few seconds runs it.
    */
@@ -56,6 +62,9 @@ const CONFIRM_MS = 2600;
 /** How long a finger holds a hold shortcut (End turn) before it runs. */
 export const HOLD_MS = 700;
 
+
+/** How long L or R is held for its hold action (D-286). */
+export const SHOULDER_HOLD_MS = 350;
 
 const REPEAT_FIRST_MS = 340;
 const REPEAT_MS = 150;
@@ -198,6 +207,38 @@ function pressShoulder(p: PadState, side: 'l' | 'r'): void {
   p.field?.[side]?.();
 }
 
+/** L or R with a hold action (D-286): tap on release, hold after SHOULDER_HOLD_MS. Without one, the press acts at once. */
+function shoulderButton(p: PadState, side: 'l' | 'r'): { down: () => void; up: () => void } {
+  let timer = 0;
+  let held = false;
+  let field: PadField | null = null;
+  return {
+    down: () => {
+      const hold = side === 'l' ? p.field?.lHold : p.field?.rHold;
+      if (!hold || overlay(p.root)) return pressShoulder(p, side);
+      field = p.field;
+      held = false;
+      clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        timer = 0;
+        held = !overlay(p.root) && p.field === field && !!hold.call(field);
+        if (!held) {
+          held = true;
+          if (p.field === field) pressShoulder(p, side);
+        }
+      }, SHOULDER_HOLD_MS);
+    },
+    up: () => {
+      if (!field) return;
+      const was = timer;
+      clearTimeout(timer);
+      timer = 0;
+      if (was && !held && p.field === field) pressShoulder(p, side);
+      field = null;
+    },
+  };
+}
+
 function pressStart(p: PadState): void {
   const win = overlay(p.root);
   if (win) {
@@ -277,6 +318,8 @@ function build(p: Omit<PadState, 'el'>): HTMLElement {
       up?.();
     };
     b.addEventListener('pointerup', release);
+    // A long press (hold L or R, D-286) must not open the browser's own menu.
+    b.addEventListener('contextmenu', (e) => e.preventDefault());
     b.addEventListener('pointercancel', release);
     b.addEventListener('lostpointercapture', release);
     // Keyboard and assistive clicks (no pointer): press and let go at once.
@@ -295,8 +338,10 @@ function build(p: Omit<PadState, 'el'>): HTMLElement {
   const b = button('pad-b', 'btn-b', 'B', 'B: back; hold to walk faster', () => pressB(st, true), () => pressB(st, false));
   const start = button('pad-start', 'btn-menu', '', 'Start: menu', () => pressStart(st));
   const menu = button('pad-menu', 'btn-menu-desk', 'Menu', 'Menu (Esc)', () => pressStart(st));
-  const l = button('pad-l', 'btn-l', 'L', 'L: next action', () => pressShoulder(st, 'l'));
-  const r = button('pad-r', 'btn-r', 'R', 'R: next target', () => pressShoulder(st, 'r'));
+  const ls = shoulderButton(st, 'l');
+  const rs = shoulderButton(st, 'r');
+  const l = button('pad-l', 'btn-l', 'L', 'L: next action; hold for spells', ls.down, ls.up);
+  const r = button('pad-r', 'btn-r', 'R', 'R: next target; hold for spells', rs.down, rs.up);
   st.hint = h('div.pad-hint', { 'data-testid': 'pad-hint', 'aria-live': 'polite' });
   st.short = h('div.pad-short', { role: 'group', 'aria-label': 'Shortcuts' });
   return h(
