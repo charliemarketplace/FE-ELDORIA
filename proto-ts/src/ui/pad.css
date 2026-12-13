@@ -2,7 +2,7 @@
 .gba-pad, #ui > .gba-pad { position: absolute; z-index: 22; pointer-events: none; user-select: none; -webkit-user-select: none; touch-action: none; font-family: var(--font); }
 #ui > .gba-pad > * { pointer-events: auto; }
 #ui > .gba-pad.deck { pointer-events: auto; }
-#ui:not([data-mode="field"]):not([data-mode="battle"]) .gba-pad, #ui[data-mode="battle"] .gba-pad.desk { display: none; }
+#ui:not([data-mode="field"]):not([data-mode="battle"]):not([data-mode="arena"]) .gba-pad, #ui[data-mode="battle"] .gba-pad.desk { display: none; }
 .gba-pad button { min-width: 0; min-height: 0; padding: 0; font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 
 /* ---------- the cross ---------- */
@@ -76,7 +76,7 @@
 #ui:has(> .scrim) .gba-pad.desk, #ui:has(> .dlg) .gba-pad.desk { display: none; }
 
 /* ---------- windows over the field leave the pad uncovered ---------- */
-#ui[data-mode="field"] > .dlg, #ui[data-mode="field"] > .scrim {
+#ui[data-mode="field"] > .dlg, #ui[data-mode="field"] > .scrim, #ui[data-mode="arena"] > .scrim {
   padding-bottom: calc(10px + var(--pad-b, 0px));
   padding-left: calc(10px + var(--pad-x, 0px));
   padding-right: calc(10px + var(--pad-x, 0px));

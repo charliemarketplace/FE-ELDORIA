@@ -30,6 +30,13 @@ add `&fight=mummy` for the second fight.
 
 A reload during these steps goes back to the same step. Decisions D-240 to D-242 in `docs/decisions.md`.
 
+## Tutorial Arena
+
+Menu, then Arena: an open 12 x 10 practice map. Fight waves of creatures; each wave beaten gives every hero 100 XP.
+Between waves, open Party (potions, gear, level up), buy from the Arena Smith (weapons, armor, shields) and the Arena
+Alchemist (potions, fire flasks, scrolls), or leave. Hit points carry over from wave to wave, and a lost wave ends the run
+with the XP already won kept. Code: `src/rpg/tutorialArena.ts`, `src/ui/arenaView.ts`. Decision D-281.
+
 ## How to play
 
 - Each turn follows D&D 3.5e: a move action and a standard action, or a full-round action. The HUD shows what is left.

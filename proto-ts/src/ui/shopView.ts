@@ -80,7 +80,9 @@ export function itemStats(it: ItemDef): string {
 
 /** Open a shop. Returns a close function. */
 export function openShop(host: Host, session: Session, shop: Shop): () => void {
-  let tab: Tab = 'weapon';
+  // Only the tabs this shop has stock for (the arena alchemist sells no weapons), and Sell. It opens on the first.
+  const shown = TABS.filter((t) => t.id === 'sell' || shop.stock.some((id) => item(id).kind === t.id));
+  let tab: Tab = shown[0].id;
   let off = (): void => {};
   const { body, close } = openWindow(host, { title: shop.name, id: 'shop', wide: true, onClose: () => {
     off();
@@ -99,7 +101,7 @@ export function openShop(host: Host, session: Session, shop: Shop): () => void {
     head.append(h('p', {}, `${shop.keeper} runs this shop.`), h('p.gold', { 'data-testid': 'shop-gold' }, `Party gold: ${session.gold} gp`));
     if (disc) head.append(h('p.good', { 'data-testid': 'shop-discount' }, `${shop.keeper} likes you: ${Math.round(disc * 100)}% off.`));
     clear(tabs);
-    for (const t of TABS) {
+    for (const t of shown) {
       tabs.append(h(`button${t.id === tab ? '.on' : ''}`, { role: 'tab', 'aria-selected': t.id === tab ? 'true' : 'false', 'data-testid': `shop-tab-${t.id}`,
         onclick: () => { tab = t.id; render(); } }, t.label));
     }

@@ -18,6 +18,7 @@ export interface MenuActions {
   journal(): void;
   map(): void;
   camp(): void;
+  arena(): void;
   log(): void;
   settings(): void;
   save(): void;
@@ -36,6 +37,7 @@ const TILES: { id: TileId; icon: string; label: string; hint: string }[] = [
   { id: 'journal', icon: '✎', label: 'Journal', hint: 'Quests, choices, people' },
   { id: 'map', icon: '⌖', label: 'Map', hint: 'Where you have been' },
   { id: 'camp', icon: '♨', label: 'Camp', hint: 'Bonds and talks' },
+  { id: 'arena', icon: '⚔︎', label: 'Arena', hint: 'Practice fights in waves' },
   { id: 'codex', icon: '❖', label: 'Encyclopedia', hint: 'Rules and lore' },
   { id: 'log', icon: '☰', label: 'Log', hint: 'Rolls and events' },
   { id: 'save', icon: '⇩', label: 'Save', hint: 'Write a save slot' },
