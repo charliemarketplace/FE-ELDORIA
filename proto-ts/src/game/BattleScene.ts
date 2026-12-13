@@ -13,7 +13,7 @@ import { unitFigure } from '../rpg/castSprites';
 import { ACTION, clampScroll as clampAxis, COMMANDS, damagePopup, deskHud, flagSquares, frameUnits, MORE, phoneHud, type PhoneHud } from './battleUx';
 import { duel, type Side } from './forecastCard';
 import { equipRows, nextSpeed, rollLine, SPEED_NAME, SPEEDS, statusLines, unitRows } from './battleScreens';
-import { actLabel, actParts, backStep, damageText, heroActs, nextAct, nextTarget, type Act } from './actionBar';
+import { actLabel, actParts, backStep, damageText, heroActs, nextAct, nextTarget, sameAct, type Act } from './actionBar';
 import { squareMenu, type MenuItem } from './squareMenu';
 import { h, openWindow } from '../ui/dom';
 import { goRoundPlan, noAttackReason, noStepReason, planCommands, plansFullAttack, planTap, type Plan, type TapMode } from './tapPlan';
@@ -841,6 +841,8 @@ export class BattleScene extends Phaser.Scene {
     if (k === 'act') {
       // A on the square of the preview confirms it; A on any other square opens the square menu (D-271).
       if (this.plan && samePos(at, this.planSquare(u, this.plan))) return this.confirm();
+      // D-284: A on an open square the hero can walk to shows the route at once; A again moves. No menu in between.
+      if (this.walkPreview(u, at)) return;
       if (this.openMenu(at)) return;
       return this.tapTile(at);
     }
@@ -891,6 +893,18 @@ export class BattleScene extends Phaser.Scene {
     if (pl.kind === 'cast' || pl.kind === 'throw' || pl.kind === 'door' || pl.kind === 'smash') return pl.at;
     if ('to' in pl) return pl.to;
     return u.pos;
+  }
+
+  /**
+   * A on an open square that the hero can walk to (a move, a 5-foot step, a withdraw, a door or a smash): preview it
+   * straight away, as a tap does, with the warning when the route provokes (D-284). False on any other square.
+   */
+  private walkPreview(u: Unit, t: Pos): boolean {
+    if (this.battle.unitAt(t) || samePos(t, u.pos)) return false;
+    const k = this.planFor(u, t)?.kind;
+    if (k !== 'move' && k !== 'step' && k !== 'withdraw' && k !== 'door' && k !== 'smash') return false;
+    this.tapTile(t);
+    return true;
   }
 
   /** Open the square menu on square t. False when the hero can do nothing there. */
@@ -958,7 +972,7 @@ export class BattleScene extends Phaser.Scene {
     m.el.replaceChildren(
       h('div.b-menu-head', {}, head),
       ...m.items.map((it, i) => {
-        const sub = it.act ? actLabel(u, it.act, true) : '';
+        const sub = it.act ? actLabel(u, it.act, true) : it.sub ?? '';
         const b = h(`button.b-menu-item${i === m.sel ? '.sel' : ''}`, { type: 'button', tabindex: '-1', role: 'menuitem', 'data-testid': `menu-${it.id}` },
           h('span.b-menu-label', {}, it.label), sub ? h('span.b-menu-sub', {}, sub) : '');
         b.addEventListener('pointerdown', (e) => e.preventDefault());
@@ -1093,6 +1107,17 @@ export class BattleScene extends Phaser.Scene {
     this.keepInView(t);
     this.emit('battle:target');
     this.refreshHud();
+  }
+
+  /** Where the cursor starts a hero's turn: the nearest foe the current action can reach this turn, else the hero. */
+  private openingCursor(u: Unit): Pos {
+    if (u.side !== 'haterades') return u.pos;
+    const reach = this.battle.foesOf(u).filter((f) => {
+      if (f.down) return false;
+      const k = this.planFor(u, f.pos)?.kind;
+      return k === 'attack' || k === 'cast' || k === 'throw';
+    });
+    return nextTarget(u.pos, reach.map((f) => f.pos), null, 1) ?? u.pos;
   }
 
   /** The pad's cross is held: step once, then again while held (the field's walk pace). */
@@ -1427,15 +1452,48 @@ export class BattleScene extends Phaser.Scene {
   private cycleAct(step: number): void {
     const u = this.hero();
     if (!u) return;
-    const next = nextAct(heroActs(this.battle, u), this.currentAct(u), step);
-    if (!next) return;
+    const acts = heroActs(this.battle, u);
     const target = this.plan?.kind === 'attack' ? this.battle.unit(this.plan.target).pos : this.plan?.kind === 'cast' || this.plan?.kind === 'throw' ? this.plan.at : null;
+    let next = nextAct(acts, this.currentAct(u), step);
+    if (!next) return;
+    // D-284: with an attack preview open, skip the actions that cannot reach its target, so the forecast stays up
+    // and shows the new numbers.
+    if (target) {
+      const cur = this.currentAct(u);
+      let probe: Act | undefined = next;
+      for (let i = 0; i < acts.length && probe; i++) {
+        if (this.reaches(u, probe, target)) break;
+        probe = nextAct(acts, probe, step);
+        if (probe && sameAct(probe, cur)) probe = undefined;
+      }
+      if (!probe) {
+        this.note = 'No other action reaches this target.';
+        this.refreshHud();
+        return;
+      }
+      next = probe;
+    }
     this.applyAct(u, next);
     this.plan = target ? this.planFor(u, target) : this.plan && 'path' in this.plan && this.mode !== 'withdraw' ? this.planFor(u, this.plan.to) : null;
     this.note = '';
     this.emit('battle:act');
     this.drawOverlay();
     this.refreshHud();
+  }
+
+  /** True when action a, put on the bar, gives an attack, cast or throw on square t. The bar is put back after. */
+  private reaches(u: Unit, a: Act, t: Pos): boolean {
+    const keep = { weapon: this.weapon.get(u.id), power: this.powerOn.has(u.id), mode: this.mode, spell: this.spellPick.get(u.id) };
+    this.applyAct(u, a);
+    const k = this.planFor(u, t)?.kind;
+    if (keep.weapon === undefined) this.weapon.delete(u.id);
+    else this.weapon.set(u.id, keep.weapon);
+    if (keep.power) this.powerOn.add(u.id);
+    else this.powerOn.delete(u.id);
+    this.mode = keep.mode;
+    if (keep.spell === undefined) this.spellPick.delete(u.id);
+    else this.spellPick.set(u.id, keep.spell);
+    return k === 'attack' || k === 'cast' || k === 'throw';
   }
 
   /** Put one action on the bar: the weapon (and Power Attack), the spell or the flask. */
@@ -2277,8 +2335,9 @@ export class BattleScene extends Phaser.Scene {
     const step = backStep({ preview: !!this.plan, route: !!this.trail, withdraw: this.mode === 'withdraw', danger: !!this.dangerOf, canUndo: this.battle.canUndo() });
     const back = step === 'undo' ? 'Undo' : step === 'none' ? '' : 'Back';
     const parts: Array<[string, string]> = [];
-    if (this.plan) parts.push(['A', this.planProvokes(hero) ? 'Confirm (provokes)' : 'Confirm']);
-    else parts.push(['A', 'Act on square']);
+    const verb = this.plan && 'path' in this.plan ? (this.plan.kind === 'withdraw' ? 'Withdraw' : 'Move') : 'Confirm';
+    if (this.plan) parts.push(['A', this.planProvokes(hero) ? `${verb} (provokes)` : verb]);
+    else parts.push(['A', this.mode === 'withdraw' ? 'Pick a purple square' : 'Act on square']);
     if (back) parts.push(['B', back]);
     if (this.actStage()) parts.push(['L R', 'Weapon']);
     else parts.push(['L', 'Weapon'], ['R', 'Next foe']);
@@ -2630,7 +2689,14 @@ export class BattleScene extends Phaser.Scene {
     if (!this.battle.outcome()) {
       const u = this.battle.current();
       this.frameTurn(u);
-      this.setCursor(u.pos, true);
+      // D-284: the turn starts with the cursor on the nearest foe the hero can attack this turn (after a move if need
+      // be), so A, A, A attacks it; with none in reach it starts on the hero, who bobs either way.
+      const t = this.openingCursor(u);
+      this.setCursor(t, true);
+      if (!samePos(t, u.pos)) {
+        this.hoverTile(t);
+        this.keepInView(t);
+      }
       this.setBob(u.id);
     }
     this.drawOverlay();
