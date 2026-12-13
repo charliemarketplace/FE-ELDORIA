@@ -26,7 +26,7 @@ import { spawnPos } from './world/field';
 import { autoBattle } from './rules/ai';
 import { Session, newGameState } from './rpg/session';
 import type { GameState, Party, Prologue, Settings } from './rpg/types';
-import { finishPrologue } from './rpg/prologue';
+import { finishPrologue, startWithDefaultSquad } from './rpg/prologue';
 import { declineTutorial, startTutorial } from './rpg/tutorial';
 import { openClassChoice, openTraining } from './ui/prologueView';
 import { localStore, load, loadSettings, newest, save, storeSettings } from './rpg/save';
@@ -270,13 +270,16 @@ function boot(): void {
   const newGame = (closeTitle: () => void): void => {
     const seed = seedParam ? Number(seedParam) : (Date.now() ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0;
     openNewParty(host, null, {
-      onDone: ({ party, prologue }: { party: Party; prologue?: Prologue }) => {
+      onDone: ({ party, prologue, squad }: { party: Party; prologue?: Prologue; squad?: true }) => {
         const start = world.maps.eldoria_market ? spawnPos(world.maps.eldoria_market) : undefined;
         const state = newGameState(story, { seed, party, start });
         state.settings = { ...loadSettings(store) };
         if (prologue) state.prologue = prologue;
+        // The default squad (D-280): made like any new party, then training skipped and their classes and feats picked.
+        const heroes = squad ? startWithDefaultSquad(state) : null;
         closeTitle();
         startGame(state, false);
+        if (heroes && session) toast(host, `${heroes.map((c) => c.name.split(' ')[0]).join(', ')} set out from the market.`, 3500);
       },
     });
   };

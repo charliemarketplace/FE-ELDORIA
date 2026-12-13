@@ -9,6 +9,7 @@
  */
 import { defaultRole, levelUp, newCharacter, premadeParty, sameName, startingBag, suggestedBase, xpForLevel, heroId } from './character';
 import { spriteDef } from './sprites';
+import { declineTutorial } from './tutorial';
 import { CLASSES, START_LEVEL } from './srd';
 import type { Character, ClassId, GameState, Party, PartyRole, Prologue, Recruit } from './types';
 
@@ -135,4 +136,46 @@ export function validPrologue(p: unknown): p is Prologue {
   if (!p || typeof p !== 'object') return false;
   const q = p as Prologue;
   return (q.stage === 'training' || q.stage === 'classes') && Array.isArray(q.recruits) && recruitProblems(q.recruits).length === 0;
+}
+
+/**
+ * The default squad (decision D-280): the four heroes the player made in their own playthrough, so a replay can start
+ * with the same party in one tap. Each hero is built the way the opening builds a recruit: figure and name, class,
+ * then level 1 to 3 with these feats at each level-up. Level-1 feats are the ones the game picks.
+ */
+export const DEFAULT_SQUAD: { name: string; recruits: Recruit[]; classes: ClassId[]; feats: LevelFeats[] } = {
+  name: "Puncho's party",
+  recruits: [
+    { name: 'Puncho', sprite: 'human-1' },
+    { name: 'Frieren', sprite: 'elf-2' },
+    { name: 'Fern', sprite: 'human-2' },
+    { name: 'Clerico', sprite: 'dwarf-1' },
+  ],
+  classes: ['fighter', 'sorcerer', 'sorcerer', 'cleric'],
+  feats: [
+    { 2: ['Combat Reflexes'], 3: ['Point Blank Shot'] },
+    { 3: ['Combat Casting'] },
+    { 3: ['Combat Casting'] },
+    { 3: ['Power Attack'] },
+  ],
+};
+
+/** The default squad's heroes at the starting level, with full hit points. */
+export function defaultSquadHeroes(): Character[] {
+  return heroesFromRecruits(DEFAULT_SQUAD.recruits, DEFAULT_SQUAD.classes, DEFAULT_SQUAD.feats);
+}
+
+/**
+ * A new game with the default squad. `state` is a new game started with `startPrologue(DEFAULT_SQUAD.recruits)`, as
+ * the new-party screen does. This does what the opening does when the player skips training ("I know d20 games") and
+ * picks these classes and feats: the party becomes the player's own (mode 'custom'), so the Haterades are rivals.
+ * Changes `state` in place.
+ */
+export function startWithDefaultSquad(state: GameState): Character[] {
+  if (!state.prologue) throw new Error('The default squad starts from a new game in its opening.');
+  const heroes = defaultSquadHeroes();
+  declineTutorial(state.tutorial);
+  finishPrologue(state, heroes);
+  state.log.push(`The party sets out: ${heroes.map((c) => c.name).join(', ')}.`);
+  return heroes;
 }
