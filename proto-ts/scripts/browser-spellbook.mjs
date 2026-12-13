@@ -30,12 +30,24 @@ const expectEq = (what, got, want) => { if (JSON.stringify(got) !== JSON.stringi
 const heroTurn = () => page.waitForFunction(() => { const p = window.__proto; return !!p && (!!p.battle.outcome() || (!!p.scene.hero() && p.isIdle())); }, null, { timeout: 30000 });
 const rows = () => ev(`[...document.querySelectorAll('[data-testid="book-list"] [data-testid^="book-row-"]')].map((e) => e.dataset.testid.slice(9))`);
 const actLabel = () => ev('window.__proto.label("act")');
-// Hold a pad button with a touch-like press: down, wait, up.
+// Hold a pad button the way a finger does: touch start, wait, touch end (Chrome DevTools touch input).
+let cdp = null;
 const hold = async (id, ms) => {
   const b = await q(id).boundingBox();
   if (!b) throw new Error(`${id} has no box`);
-  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
-  await page.mouse.down(); await page.waitForTimeout(ms); await page.mouse.up();
+  cdp ??= await ctx.newCDPSession(page);
+  const pt = { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [pt] });
+  await page.waitForTimeout(ms);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+};
+// What is on screen, for a failure message.
+const state = () => ev(`(() => { const s = window.__proto.scene; return { book: !!document.querySelector('[data-testid="spellbook"]'),
+  window: [...document.querySelectorAll('#ui > .dlg, #ui > .scrim')].map((e) => e.className + ': ' + (e.textContent ?? '').slice(0, 60)),
+  hero: s.hero()?.name ?? null, idle: window.__proto.isIdle(), menu: !!s.menu, mode: s.mode }; })()`);
+// Close any tip window over the fight, as a player would, so the pad acts.
+const closeWindows = async () => {
+  for (let i = 0; i < 5 && (await page.locator('.win-close').count()); i++) await page.locator('.win-close').last().click();
 };
 let who = '';
 let idx = -1;
@@ -61,9 +73,12 @@ await step("to a caster's turn", async () => {
   await shot('01-caster-turn');
 });
 await step('hold L: the spellbook opens on the starred tab, and the action does not step', async () => {
+  await closeWindows();
+  const s0 = await state();
+  if (s0.window.length) throw new Error(`a window covers the fight: ${JSON.stringify(s0)}`);
   const before = await actLabel();
   await hold('btn-l', 600);
-  await see('spellbook');
+  try { await see('spellbook'); } catch { throw new Error(`no spellbook after holding L: ${JSON.stringify(await state())}`); }
   expectEq('action after the hold', await actLabel(), before);
   await see('book-tab-star'); await see('book-tab-all'); await see('book-tab-1');
   const r = await rows();
@@ -123,6 +138,7 @@ await step('the ring row arrows and a short tap on L step the action; Grease is 
   if (await q('spellbook').count()) throw new Error('a short tap opened the book');
 });
 await step('keyboard: B opens the book, Esc closes it', async () => {
+  await closeWindows();
   await page.keyboard.press('b'); await see('spellbook');
   await page.keyboard.press('Escape'); await gone('spellbook');
   await shot('07-closed');

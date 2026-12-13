@@ -318,6 +318,8 @@ function build(p: Omit<PadState, 'el'>): HTMLElement {
       up?.();
     };
     b.addEventListener('pointerup', release);
+    // A long press (hold L or R, D-286) must not open the browser's own menu.
+    b.addEventListener('contextmenu', (e) => e.preventDefault());
     b.addEventListener('pointercancel', release);
     b.addEventListener('lostpointercapture', release);
     // Keyboard and assistive clicks (no pointer): press and let go at once.
