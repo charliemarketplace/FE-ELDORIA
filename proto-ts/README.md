@@ -32,10 +32,11 @@ A reload during these steps goes back to the same step. Decisions D-240 to D-242
 
 ## Tutorial Arena
 
-Menu, then Arena: an open 12 x 10 practice map. Fight waves of creatures; each wave beaten gives every hero 100 XP.
+Walk to the Tutorial Arena gate in Eldoria Market (three squares east of where a new game starts, a stone gate with a
+red banner) and press A, or open the Menu and pick Arena. It is an open 12 x 10 practice map. Fight waves of creatures; each wave beaten gives every hero 100 XP.
 Between waves, open Party (potions, gear, level up), buy from the Arena Smith (weapons, armor, shields) and the Arena
 Alchemist (potions, fire flasks, scrolls), or leave. Hit points carry over from wave to wave, and a lost wave ends the run
-with the XP already won kept. Code: `src/rpg/tutorialArena.ts`, `src/ui/arenaView.ts`. Decision D-281.
+with the XP already won kept. Code: `src/rpg/tutorialArena.ts`, `src/ui/arenaView.ts`. Decisions D-281 and D-285.
 
 ## How to play
 

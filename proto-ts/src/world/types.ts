@@ -55,8 +55,9 @@ export interface NpcPlacement extends Pos {
   dialogue?: string;
 }
 
-export type ObjectKind = 'sign' | 'chest' | 'shrine' | 'shop' | 'camp' | 'inn';
-export const OBJECT_KINDS: ObjectKind[] = ['sign', 'chest', 'shrine', 'shop', 'camp', 'inn'];
+/** arena: the Tutorial Arena's gate (src/rpg/tutorialArena.ts); using it opens the arena, as the menu's Arena tile does. */
+export type ObjectKind = 'sign' | 'chest' | 'shrine' | 'shop' | 'camp' | 'inn' | 'arena';
+export const OBJECT_KINDS: ObjectKind[] = ['sign', 'chest', 'shrine', 'shop', 'camp', 'inn', 'arena'];
 
 export interface Loot {
   gold?: number;

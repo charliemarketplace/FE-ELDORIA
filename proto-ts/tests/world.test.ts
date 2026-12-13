@@ -128,6 +128,18 @@ describe('walking', () => {
     expect(o?.kind === 'object' && o.obj.kind).toBe('shop');
     expect(interactTarget(m, st, { map: m.id, x: 13, y: 7, facing: 'left' })).toBeNull();
   });
+
+  it('has the Tutorial Arena gate on the market, always there, three squares east of the start and in front of a party walking east', () => {
+    const m = world.maps.eldoria_market;
+    const st = session().state.story;
+    const gate = m.objects.find((o) => o.kind === 'arena')!;
+    expect(gate).toMatchObject({ id: 'arena_gate', name: 'Tutorial Arena', label: true, x: 13, y: 12 });
+    expect(gate.when).toBeUndefined();
+    const start = spawnPos(m, 'start');
+    expect([gate.x - start.x, gate.y - start.y]).toEqual([3, 0]);
+    const t = interactTarget(m, st, { map: m.id, x: 12, y: 12, facing: 'right' });
+    expect(t?.kind === 'object' && t.obj.id).toBe('arena_gate');
+  });
 });
 
 describe('exits', () => {

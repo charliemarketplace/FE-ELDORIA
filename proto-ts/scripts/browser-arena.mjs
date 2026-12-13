@@ -1,7 +1,8 @@
 // The Tutorial Arena (src/rpg/tutorialArena.ts, src/ui/arenaView.ts), in the built game, on a phone screen (390 x 844).
 // New game with the suggested party, then from the game menu: open the arena, buy a scimitar from the arena smith and a
 // potion from the arena alchemist, equip the scimitar on the fighter in Party, fight wave 1 and wave 2 (the computer plays
-// both sides through the page's finishBattle hook), drink a potion between waves when a hero is hurt, and leave.
+// both sides through the page's finishBattle hook), drink a potion between waves when a hero is hurt, and leave. Then
+// enter again through the arena gate on the market map, and leave before wave 1.
 // Checks: 100 XP per hero per wave, gold spent at list price, the gear change kept, the field back after Leave, and no
 // page errors.
 // Usage: node scripts/browser-arena.mjs <url> <outdir>   (CHROMIUM_PATH optional, as in the other scripts)
@@ -137,6 +138,18 @@ await step('leave the arena: back on the field, 200 XP each kept', async () => {
   const w = await ev(`window.__eldoria.session.state.party.members.find((m) => m.id === ${JSON.stringify(fighter)}).equipment.weapon`);
   if (w !== 'scimitar') throw new Error('weapon after leaving ' + w);
   await shot('08-field');
+});
+await step('enter again through the arena gate on the market map, then leave', async () => {
+  const map = await ev('window.__eldoria.session.state.world.map');
+  if (map !== 'eldoria_market') throw new Error('map ' + map);
+  await page.waitForTimeout(600); await shot('09-market-gate');
+  await ev("window.__eldoria.use('arena_gate')"); await see('arena-fight');
+  if ((await mode()) !== 'arena') throw new Error('mode ' + (await mode()));
+  const next = await page.locator('[data-testid="arena-next"]').innerText();
+  if (!/Wave 1/.test(next)) throw new Error('a new run should start at wave 1: ' + next);
+  await shot('10-gate-arena');
+  await tap('arena-leave'); await page.waitForTimeout(600);
+  if ((await mode()) !== 'field') throw new Error('mode ' + (await mode()));
 });
 await step('no page errors', async () => { if (errs.length) throw new Error(errs.slice(0, 3).join(' | ')); });
 
