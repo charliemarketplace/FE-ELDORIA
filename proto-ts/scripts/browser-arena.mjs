@@ -74,7 +74,7 @@ await step('open the arena from the game menu', async () => {
 });
 await step('buy a scimitar from the arena smith (15 gp)', async () => {
   const g0 = await gold(); const n0 = await bag('scimitar');
-  await tap('arena-shop-arena_smith'); await see('shop-list');
+  await tap('arena-shop-arena_smith'); await see('shop-buy-scimitar');
   await tap('shop-buy-scimitar'); await page.waitForTimeout(300);
   if ((await gold()) !== g0 - 15) throw new Error(`gold ${g0} -> ${await gold()}`);
   if ((await bag('scimitar')) !== n0 + 1) throw new Error('scimitar not in the bag');
@@ -82,8 +82,10 @@ await step('buy a scimitar from the arena smith (15 gp)', async () => {
 });
 await step('buy a potion from the arena alchemist (50 gp)', async () => {
   const g0 = await gold(); const n0 = await bag('potionCureLight');
-  await tap('arena-shop-arena_alchemist'); await see('shop-list');
-  await tap('shop-tab-consumable'); await tap('shop-buy-potionCureLight'); await page.waitForTimeout(300);
+  await tap('arena-shop-arena_alchemist'); await see('shop-buy-potionCureLight');
+  // The alchemist sells no gear, so the shop opens on Items and shows no Weapons, Armor or Shields tab.
+  if (await page.locator('[data-testid="shop-tab-weapon"]').count()) throw new Error('alchemist shows a Weapons tab');
+  await tap('shop-buy-potionCureLight'); await page.waitForTimeout(300);
   if ((await gold()) !== g0 - 50) throw new Error(`gold ${g0} -> ${await gold()}`);
   if ((await bag('potionCureLight')) !== n0 + 1) throw new Error('potion not in the bag');
   await closeWindows();
