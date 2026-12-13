@@ -211,6 +211,6 @@
 .eq-peek { align-items: flex-start; text-align: left; background: transparent; border-color: transparent; padding: .3em .4em; min-width: 0; }
 .ch-equip-row.on { border-color: var(--gold); background: var(--on); border-radius: 10px; }
 @media (max-width: 380px) { .eq-doll { grid-template-columns: 1fr 1fr; grid-template-areas: "hero hero" "weapon armor" "ranged shield"; } }
-/* The default squad's card (D-281) spans the row above the other two choices. */
+/* The default squad's card (D-282) spans the row above the other two choices. */
 .ch-cards .np-default { grid-column: 1 / -1; }
 .np-default .np-watchers { justify-content: flex-start; margin: 2px 0; }

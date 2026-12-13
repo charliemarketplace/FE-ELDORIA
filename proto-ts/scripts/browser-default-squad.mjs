@@ -1,4 +1,4 @@
-// Headless check of the default squad (decision D-281) at phone size (390x844): New game, then the quick-start card,
+// Headless check of the default squad (decision D-282) at phone size (390x844): New game, then the quick-start card,
 // starts in the market with Puncho, Frieren, Fern and Clerico as your own party (no training, no class screens),
 // through a fight and a level-up in the Party window.
 // Build, run 'npx vite preview', then: node scripts/browser-default-squad.mjs http://localhost:4173/ shots/squad

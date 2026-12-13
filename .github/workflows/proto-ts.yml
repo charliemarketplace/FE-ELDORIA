@@ -137,6 +137,10 @@ jobs:
             slug: owl-camp
             desktop: false
             run: node scripts/browser-owl-camp.mjs http://localhost:4173/ shots/owl
+          - name: tutorial arena (phone)
+            slug: arena
+            desktop: false
+            run: node scripts/browser-arena.mjs http://localhost:4173/ shots/arena
           - name: walk by real input (phone)
             slug: walk-phone
             desktop: false

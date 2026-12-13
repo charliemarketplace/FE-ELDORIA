@@ -28,7 +28,14 @@ add `&fight=mummy` for the second fight.
 3. Training at the ford: you command 4 Haterades against 3 fire beetles, with or without hints. You can skip it.
 4. Each hero picks a class (any of 9), then levels up from 1 to 3 with a feat pick at each new feat. Then your party sets out from the market.
 
-A reload during these steps goes back to the same step. Decisions D-240 to D-242 and D-281 in `docs/decisions.md`.
+A reload during these steps goes back to the same step. Decisions D-240 to D-242 and D-282 in `docs/decisions.md`.
+
+## Tutorial Arena
+
+Menu, then Arena: an open 12 x 10 practice map. Fight waves of creatures; each wave beaten gives every hero 100 XP.
+Between waves, open Party (potions, gear, level up), buy from the Arena Smith (weapons, armor, shields) and the Arena
+Alchemist (potions, fire flasks, scrolls), or leave. Hit points carry over from wave to wave, and a lost wave ends the run
+with the XP already won kept. Code: `src/rpg/tutorialArena.ts`, `src/ui/arenaView.ts`. Decision D-281.
 
 ## How to play
 
