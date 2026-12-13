@@ -75,7 +75,7 @@ describe('the opening', () => {
   });
 });
 
-describe('the default squad (D-280)', () => {
+describe('the default squad (D-281)', () => {
   it("is the owner's party: Puncho, Frieren, Fern and Clerico, with the classes, roles and feats of their save", () => {
     const heroes = defaultSquadHeroes();
     const got = heroes.map((c) => ({ id: c.id, name: c.name, race: c.race, cls: c.cls, level: c.level, xp: c.xp, base: c.base, method: c.method, ranks: c.ranks, feats: c.feats, equipment: c.equipment, role: c.role, look: c.look, respecs: c.respecs }));

@@ -28,7 +28,7 @@ add `&fight=mummy` for the second fight.
 3. Training at the ford: you command 4 Haterades against 3 fire beetles, with or without hints. You can skip it.
 4. Each hero picks a class (any of 9), then levels up from 1 to 3 with a feat pick at each new feat. Then your party sets out from the market.
 
-A reload during these steps goes back to the same step. Decisions D-240 to D-242 and D-280 in `docs/decisions.md`.
+A reload during these steps goes back to the same step. Decisions D-240 to D-242 and D-281 in `docs/decisions.md`.
 
 ## How to play
 

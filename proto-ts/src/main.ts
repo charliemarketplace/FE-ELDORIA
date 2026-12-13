@@ -275,7 +275,7 @@ function boot(): void {
         const state = newGameState(story, { seed, party, start });
         state.settings = { ...loadSettings(store) };
         if (prologue) state.prologue = prologue;
-        // The default squad (D-280): made like any new party, then training skipped and their classes and feats picked.
+        // The default squad (D-281): made like any new party, then training skipped and their classes and feats picked.
         const heroes = squad ? startWithDefaultSquad(state) : null;
         closeTitle();
         startGame(state, false);

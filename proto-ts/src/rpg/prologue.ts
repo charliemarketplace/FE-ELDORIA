@@ -139,7 +139,7 @@ export function validPrologue(p: unknown): p is Prologue {
 }
 
 /**
- * The default squad (decision D-280): the four heroes the player made in their own playthrough, so a replay can start
+ * The default squad (decision D-281): the four heroes the player made in their own playthrough, so a replay can start
  * with the same party in one tap. Each hero is built the way the opening builds a recruit: figure and name, class,
  * then level 1 to 3 with these feats at each level-up. Level-1 feats are the ones the game picks.
  */
