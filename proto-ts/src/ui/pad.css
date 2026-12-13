@@ -125,18 +125,18 @@ body.hc .pad-cur { outline-color: #ff0; }
 #ui[data-mode="battle"][data-bmap="short"] .gba-pad:not(.deck) .pad-l, #ui[data-mode="battle"][data-bmap="short"] .gba-pad:not(.deck) .pad-r { width: 58px; height: 30px; font-size: 1em; }
 #ui[data-mode="battle"][data-bmap="short"] .gba-pad:not(.deck) .pad-r { bottom: calc(156px * .56 + 6px); }
 
-/* ---------- battle on a portrait phone (D-275, D-278): the pad has the bottom of the screen to itself ----------
-   One control area, as on a DS. Top: the context line (what each button does now) with Start at its right end.
-   Next: L and R at the two ends of a strip with the shortcuts between them (Weapon, End turn, Speed); End turn is in
-   the middle, away from the cross and A, and runs only on a hold. Bottom: a large cross on the left, A and B on the
-   right. The wrappers use display: contents so every piece takes its own place in one grid. The canvas map and info
+/* ---------- battle on a portrait phone (D-275, D-278, D-280): the pad has the bottom of the screen to itself ----------
+   One control area, as on a DS. Top: L and R at the two ends of a strip with the shortcuts between them (Weapon,
+   End turn, Speed); End turn is in the middle, away from the cross and A, and runs only on a hold. Next: a large
+   cross on the left, A and B on the right, directly under the strip so the thumbs sit higher (D-280). Bottom: the
+   context line (what each button does now) with Start at its right end. The wrappers use display: contents so every piece takes its own place in one grid. The canvas map and info
    panel sit above (layout.ts deck reads this height). */
 #ui[data-mode="battle"] .gba-pad.deck {
   --barm: 68px; --ab-w: 150px; --ab-h: 140px; --a: 78px; --b: 66px; --lr: 64px;
   height: calc(30px + 50px + 8px + var(--barm) * 3 + 10px + env(safe-area-inset-bottom)); padding: 0 10px env(safe-area-inset-bottom);
   grid-template-columns: var(--lr) calc(var(--barm) * 3 - var(--lr)) minmax(0, 1fr) calc(var(--ab-w) - var(--lr)) var(--lr);
-  grid-template-rows: 30px 50px calc(var(--barm) * 3 + 8px);
-  grid-template-areas: 'hint hint hint hint start' 'l short short short r' 'cross cross . ab ab';
+  grid-template-rows: 44px calc(var(--barm) * 3) minmax(0, 1fr) 30px;
+  grid-template-areas: 'l short short short r' 'cross cross . ab ab' '. . . . .' 'hint hint hint hint start';
   align-items: center; column-gap: 0; }
 #ui[data-mode="battle"] .gba-pad.deck .pad-left, #ui[data-mode="battle"] .gba-pad.deck .pad-right, #ui[data-mode="battle"] .gba-pad.deck .pad-mid { display: contents; }
 #ui[data-mode="battle"] .gba-pad.deck .pad-hint { grid-area: hint; display: flex; gap: 12px; align-items: center; justify-content: center; margin: 0 0 0 -10px; align-self: stretch;
@@ -149,7 +149,7 @@ body.hc .pad-cur { outline-color: #ff0; }
 #ui[data-mode="battle"] .gba-pad.deck .pad-cap { display: none; }
 #ui[data-mode="battle"] .gba-pad.deck.has-lr .pad-l { grid-area: l; display: block; width: var(--lr); height: 40px; }
 #ui[data-mode="battle"] .gba-pad.deck.has-lr .pad-r { grid-area: r; display: block; width: var(--lr); height: 40px; justify-self: end; }
-#ui[data-mode="battle"] .gba-pad.deck .pad-cross { --arm: var(--barm); grid-area: cross; align-self: start; margin-top: 4px; }
+#ui[data-mode="battle"] .gba-pad.deck .pad-cross { --arm: var(--barm); grid-area: cross; align-self: start; margin-top: 0; }
 #ui[data-mode="battle"] .gba-pad.deck .pad-ab { grid-area: ab; justify-self: end; align-self: center; width: var(--ab-w); height: var(--ab-h); transform: none; }
 #ui[data-mode="battle"] .gba-pad.deck .pad-a { width: var(--a); height: var(--a); }
 #ui[data-mode="battle"] .gba-pad.deck .pad-b { width: var(--b); height: var(--b); }

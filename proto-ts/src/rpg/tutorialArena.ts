@@ -3,7 +3,7 @@
  * weapons. Opened from the menu (Arena tile). Pure logic; main.ts runs the waves and the break window
  * (src/ui/arenaView.ts) between them.
  *
- * Rules of the arena (decision D-279):
+ * Rules of the arena (decision D-281):
  * - Each wave beaten gives every hero 100 XP, fallen heroes too, as other wins do (D-180). No gold and no story effects.
  * - Hit points carry over between waves and out of the arena, as after any fight. Heroes downed in a won wave wake with
  *   1 hit point (D-014). Between waves the party can drink potions, change gear in the Party window and buy from the two

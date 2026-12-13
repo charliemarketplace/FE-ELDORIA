@@ -1301,6 +1301,8 @@ export class BattleScene extends Phaser.Scene {
     const color: Record<string, string> = { banner: C.gold, label: C.dim, status: C.warn, warn: C.warn, terrain: C.dim, budget: C.dim };
     const bold = new Set(['banner', 'name', 'fcTitle', 'status', 'warn']);
     for (const [k, at] of Object.entries(G.at)) t(k, at.x, at.y, G.text[k], color[k] ?? C.text, bold.has(k) ? 'bold' : '', at.w);
+    // The compact panel over the pad deck (D-279): these texts end at their spot's x, so two share a row.
+    for (const k of G.rightAlign ?? []) this.ui[k]?.setOrigin(1, 0).setAlign('right');
     this.ui.fc.setLineSpacing(0);
     this.ui.warn.setLineSpacing(0);
     for (const b of G.buttons) this.button(b.name, b.x, HUD_Y + b.y, b.w, b.h, b.label, act[b.name]);
@@ -1311,6 +1313,8 @@ export class BattleScene extends Phaser.Scene {
     this.ui.log.setData('lines', G.logLines);
     // Long entries wrap, so the log also keeps to its height (refreshHud drops the oldest entries, then cuts the last one).
     this.ui.log.setData('maxH', G.logLines * G.logLineH + 2);
+    // The compact panel has no room for the log; the roll line over the map shows each attack (D-277, D-279).
+    if (G.compact) this.ui.log.setVisible(false);
   }
 
   /** The phone zoom buttons: a third camera shows them over the map's bottom-right corner. */
@@ -1354,8 +1358,8 @@ export class BattleScene extends Phaser.Scene {
     this.coverUnitCard();
     // Landscape: forecast lines the sheet would half cover stay hidden while it is open; the title above it still shows.
     const overForecast = !this.G?.sheetCovers.length;
-    this.ui.fc?.setVisible(!(on && overForecast));
-    this.ui.warn?.setVisible(!(on && overForecast));
+    this.ui.fc?.setVisible(!this.G?.compact && !(on && overForecast));
+    this.ui.warn?.setVisible(!this.G?.compact && !(on && overForecast));
     if (this.sheetBg?.input) this.sheetBg.input.enabled = on;
     for (const [n] of MORE) {
       const b = this.buttons[n];
@@ -1456,6 +1460,14 @@ export class BattleScene extends Phaser.Scene {
       return;
     }
     const st = this.ui.status;
+    if (this.G.compact) {
+      // The compact panel (D-279): conditions, then the square, at the right end of the budget row.
+      st.setVisible(false);
+      const parts = [st.text, this.hoverText].filter(Boolean);
+      tx.setColor(st.text ? C.warn : C.dim).setFontStyle(st.text ? 'bold' : '');
+      this.oneLine(tx, [parts.join(' · '), st.text || this.hoverText]);
+      return;
+    }
     const shared = this.G.at.terrain.y === this.G.at.status.y;
     const x = shared && st.text ? st.x + st.width + 10 : this.G.at.terrain.x;
     const room = this.G.at.terrain.x + this.G.at.terrain.w - x;
@@ -1536,7 +1548,14 @@ export class BattleScene extends Phaser.Scene {
     const shown = this.plan?.kind === 'attack' ? b.unit(this.plan.target) : u;
     this.ui.name.setText(shown.name).setColor(shown.side === 'haterades' ? C.good : C.bad);
     this.ui.label.setText(shown.label);
-    this.ui.hp.setText(`HP ${Math.max(0, shown.hp)}/${shown.maxHp}  AC ${shown.ac}  Speed ${shown.speedFt} ft.`);
+    const hpNow = `HP ${Math.max(0, shown.hp)}/${shown.maxHp}  AC ${shown.ac}`;
+    this.ui.hp.setText(`${hpNow}  Speed ${shown.speedFt} ft.`);
+    if (this.G?.compact) {
+      // One line each in the compact panel (D-279): shorter forms first, then cut with an ellipsis.
+      this.oneLine(this.ui.name, [shown.name]);
+      this.oneLine(this.ui.label, [shown.label]);
+      this.oneLine(this.ui.hp, [`${hpNow}  Speed ${shown.speedFt} ft.`, `${hpNow}  ${shown.speedFt} ft.`, hpNow]);
+    }
     this.hpBar.clear();
     const { nx, hpBarY } = this.geo;
     const barW = this.G ? this.G.hpBar.w : Math.min(200, this.L.hud.w - nx - 16);
@@ -1875,6 +1894,16 @@ export class BattleScene extends Phaser.Scene {
     this.ui.fcTitle.setText(title);
     if (this.details) this.renderDetails(title);
     else if (this.detailEl) this.closeDetails();
+    if (this.G?.compact) {
+      // The compact panel (D-279): one hint line, or the first warning in its place. The pad's line says what each
+      // button does, the forecast card shows the numbers, Details has the full sheet.
+      // The full lines stay in the hidden texts, for the Details sheet and the browser tests.
+      this.ui.warn.setText(warn.join('\n')).setVisible(false);
+      this.ui.fc.setText(lines.join('\n')).setVisible(false);
+      this.ui.fcTitle.setColor(warn.length ? C.warn : C.text);
+      this.oneLine(this.ui.fcTitle, warn.length ? [warn[0]] : [title]);
+      return;
+    }
     // Warnings come first, right under the title, so they always show before Confirm. Detail lines
     // follow and are cut from the end when they would run under the buttons.
     const bottom = HUD_Y + this.geo.btnTop - 4;

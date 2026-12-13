@@ -30,19 +30,44 @@ describe('pad deck layout', () => {
     for (const name of ['act', 'view', 'confirm', 'undo', 'end']) expect(g.buttons.some((b) => b.name === name), name).toBe(false);
   });
 
-  it('the deck HUD keeps every text at 13 css px or more, inside the panel', () => {
-    for (const [w, h] of [[390, 844], [360, 740]]) {
+  it('the deck HUD keeps every text at 13 css px or more, inside the compact panel, with no two texts on top of each other', () => {
+    for (const [w, h] of [[390, 844], [360, 740], [320, 568]]) {
       const L = layoutFor(w, h, deckFor(w));
       const g = phoneHud(L);
       const scale = w / L.w;
+      expect(g.compact).toBe(true);
       for (const [name, size] of Object.entries(g.text)) expect(size * scale, name).toBeGreaterThanOrEqual(PHONE_MIN_TEXT);
-      for (const [name, at] of Object.entries(g.at)) {
-        expect(at.x + at.w, name).toBeLessThanOrEqual(L.w);
-        expect(at.y, name).toBeLessThan(g.logY);
+      const right = new Set(g.rightAlign ?? []);
+      // fc and warn are not used in the compact panel (one hint line, or a warning in its place).
+      const spots = Object.entries(g.at).filter(([k]) => k !== 'fc' && k !== 'warn')
+        .map(([k, at]) => ({ k, x0: right.has(k) ? at.x - at.w : at.x, x1: right.has(k) ? at.x : at.x + at.w, y0: at.y, y1: at.y + g.text[k] + 4 }));
+      for (const s of spots) {
+        expect(s.x0, s.k).toBeGreaterThanOrEqual(0);
+        expect(s.x1, s.k).toBeLessThanOrEqual(L.w);
+        expect(s.y1, s.k).toBeLessThanOrEqual(L.hud.h);
       }
-      expect(g.logY + g.logLines * g.logLineH).toBeLessThanOrEqual(L.hud.h);
+      // status and terrain are one text in the compact panel (conditions, then the square).
+      const solo = spots.filter((s) => s.k !== 'status');
+      for (const a of solo) for (const b of solo) {
+        if (a === b) continue;
+        const apart = a.x1 <= b.x0 || b.x1 <= a.x0 || a.y1 <= b.y0 || b.y1 <= a.y0;
+        expect(apart, `${a.k} and ${b.k}`).toBe(true);
+      }
+      expect(g.portrait.y + g.portrait.size).toBeLessThanOrEqual(g.hpBar.y + 8);
+      expect(g.hpBar.y + 8).toBeLessThanOrEqual(g.at.budget.y);
       for (const b of g.overlay) expect(b.y + b.h / 2, b.name).toBeLessThanOrEqual(L.map.h);
+      // The Expanded sheet: one row of 44 px buttons inside the panel.
+      for (const b of g.buttons) {
+        expect(b.h).toBeGreaterThanOrEqual(44);
+        expect(b.y + b.h / 2, b.name).toBeLessThanOrEqual(L.hud.h);
+      }
     }
+  });
+
+  it('the compact panel is 2/5 of the old 222 px panel, and the map gets the rest (D-279)', () => {
+    expect(PORTRAIT_INFO_H).toBe(90);
+    const L = layoutFor(390, 844, deckFor(390));
+    expect(L.map.h).toBe(844 - deckFor(390) - 90);
   });
 
   it('with no deck the portrait layout is as before', () => {
