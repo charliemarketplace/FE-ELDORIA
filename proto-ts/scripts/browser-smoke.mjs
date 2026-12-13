@@ -138,6 +138,10 @@ for (const sz of sizes) {
       steps.push(`     pad deck line: ${hint}`);
       const size = async (sel) => { const r = await page.locator(sel).first().boundingBox(); return r ? `${Math.round(r.width)}x${Math.round(r.height)}` : 'none'; };
       steps.push(`     pad sizes: cross ${await size('.gba-pad .pad-cross')}, A ${await size('[data-testid="btn-a"]')}, B ${await size('[data-testid="btn-b"]')}, End turn ${await size('[data-testid="pad-sc-end"]')}`);
+      // D-279: the compact panel between map and pad, and the map above it, in css px.
+      const lay = await ev(() => { const L = window.__proto.scene.L; const k = window.innerWidth / L.w; return { map: Math.round(L.map.h * k), panel: Math.round(L.hud.h * k), deck: Math.round((L.deck ?? 0) * k) }; });
+      steps.push(`     heights: map ${lay.map}, panel ${lay.panel}, pad ${lay.deck}`);
+      if (lay.panel > 100) throw new Error(`the panel is ${lay.panel} px tall, more than 100`);
       const cr = await page.locator('.gba-pad .pad-cross').boundingBox();
       if (!cr || cr.width < 180) throw new Error(`the cross is too small on a phone: ${JSON.stringify(cr)}`);
     }
