@@ -23,12 +23,12 @@ add `&fight=mummy` for the second fight.
 
 ## New game
 
-1. Title, then New game. Two choices: make your own party (the default; the Haterades are your rivals) or play as the 7 premade Haterades.
+1. Title, then New game. Three choices: the quick-start squad (Puncho, Frieren, Fern and Clerico, ready at level 3: one tap to the market), make your own party (the Haterades are your rivals in both) or play as the 7 premade Haterades.
 2. Your own party: pick 4 of the 12 pixel figures and type a name for each. The figure sets the race. "Pick for me" fills the empty heroes.
 3. Training at the ford: you command 4 Haterades against 3 fire beetles, with or without hints. You can skip it.
 4. Each hero picks a class (any of 9), then levels up from 1 to 3 with a feat pick at each new feat. Then your party sets out from the market.
 
-A reload during these steps goes back to the same step. Decisions D-240 to D-242 in `docs/decisions.md`.
+A reload during these steps goes back to the same step. Decisions D-240 to D-242 and D-282 in `docs/decisions.md`.
 
 ## Tutorial Arena
 
