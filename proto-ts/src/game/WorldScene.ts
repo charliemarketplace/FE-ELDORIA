@@ -947,7 +947,7 @@ export class WorldScene extends Phaser.Scene {
     } else {
       name.textContent = t.obj.name;
       sub.textContent = '';
-      act.textContent = `A ${t.obj.kind === 'sign' ? 'Read' : t.obj.kind === 'chest' ? 'Open' : 'Use'}`;
+      act.textContent = `A ${t.obj.kind === 'sign' ? 'Read' : t.obj.kind === 'chest' ? 'Open' : t.obj.kind === 'arena' ? 'Enter' : 'Use'}`;
     }
     el.replaceChildren(name, ...(sub.textContent ? [sub] : []), act);
     el.hidden = false;
@@ -1038,6 +1038,17 @@ export class WorldScene extends Phaser.Scene {
         g.fillStyle(0xf2efe6).fillRect(-3, -11, 14, 4);
         g.fillStyle(0xf4d35e, 0.45).fillCircle(4, 6, 8);
         g.fillStyle(0xf4d35e).fillRect(1, 2, 6, 8);
+        break;
+      case 'arena':
+        // The Tutorial Arena's gate: two stone posts, a wooden beam, and a red banner with crossed swords.
+        g.fillStyle(0x8c8577).fillRect(-20, -18, 8, 34).fillRect(12, -18, 8, 34);
+        g.fillStyle(0xa8a8a0).fillRect(-22, -20, 12, 4).fillRect(10, -20, 12, 4);
+        g.fillStyle(0x5e3b1a).fillRect(-22, -24, 44, 6);
+        g.lineStyle(2, 0x3b2410).strokeRect(-22, -24, 44, 6);
+        g.fillStyle(0xb8322a).fillRect(-9, -18, 18, 20);
+        g.fillTriangle(-9, 2, 9, 2, 0, 8);
+        g.lineStyle(2, 0xf2efe6).lineBetween(-5, -14, 5, -2).lineBetween(5, -14, -5, -2);
+        g.lineStyle(2, 0xd8b24a).lineBetween(-7, -5, -3, -1).lineBetween(7, -5, 3, -1);
         break;
     }
     c.add(g);

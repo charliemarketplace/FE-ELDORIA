@@ -1,7 +1,7 @@
 # Field map. Legend: . grass  = road  , floor  # wall  ~ water  T tree  H building  D door  B bridge  s shrub
 # Grass, road, floor, door and bridge can be walked on. x counts columns from 0 (left), y rows from 0 (top).
 # npcs: npc is an id from world/npcs.yaml; when is a story condition (story/README.md).
-# objects: sign (text), chest (flag, loot), shrine (ref: respec view), shop (ref: shop id), camp, inn.
+# objects: sign (text), chest (flag, loot), shrine (ref: respec view), shop (ref: shop id), camp, inn, arena.
 # label: true shows the object's name on the field.
 id: eldoria_market
 title: "Eldoria Market"
@@ -55,6 +55,14 @@ objects:
     label: true
     x: 17
     y: 6
+  # The Tutorial Arena's gate, three squares east of the start square: using it opens the arena (src/rpg/tutorialArena.ts),
+  # as the menu's Arena tile does.
+  - id: arena_gate
+    kind: arena
+    name: "Tutorial Arena"
+    label: true
+    x: 13
+    y: 12
   - id: veras_counter
     kind: shop
     name: "Veras's stall"

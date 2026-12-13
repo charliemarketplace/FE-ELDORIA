@@ -437,6 +437,9 @@ function boot(): void {
         case 'inn':
           openRest(host, s, 'inn');
           break;
+        case 'arena':
+          openArena();
+          break;
         default:
           resumeSoon();
       }
