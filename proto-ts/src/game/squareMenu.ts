@@ -5,7 +5,7 @@
  * - A live foe: Attack (with the action used last when it reaches, else the first one that does), Details, Danger.
  * - An open square: Move here (or 5-foot step), each area spell that can land there, the flask.
  * - A door or palisade next to the hero: Open door or Smash.
- * - The hero's own square: Stand up or Break free, Withdraw (retreat, with a line on what it does, D-282), Equip, Undo, End turn (End turn first once the hero has moved).
+ * - The hero's own square: Stand up or Break free, Withdraw (retreat, with a line on what it does, D-283), Equip, Undo, End turn (End turn first once the hero has moved).
  * - Any other square (an ally, a wall, out of reach): the map menu, as in Fire Emblem (D-275): Back to hero, Danger
  *   area (every foe), Undo, End turn; with Units, Status and Options as in Lex Talionis (D-277).
  */
@@ -24,7 +24,7 @@ export interface MenuItem {
   act?: Act;
   /** The preview the item shows; Confirm (or A again) runs it. */
   plan?: Plan;
-  /** A short line under the label that says what the item does (D-282). */
+  /** A short line under the label that says what the item does (D-283). */
   sub?: string;
 }
 

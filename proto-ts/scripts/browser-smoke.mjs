@@ -160,7 +160,7 @@ for (const sz of sizes) {
     const c0 = (await st()).cursor;
     s = await cross('right');
     expect(s.cursor && s.cursor !== c0, 'the cross moves the cursor', s);
-    // D-282: A on an open square in reach shows the route at once (no menu); B drops it.
+    // D-283: A on an open square in reach shows the route at once (no menu); B drops it.
     const open = await ev(() => { const sc = window.__proto.scene; const u = sc.hero(); const k = [...sc.moves.keys()].find((q) => { const [x, y] = q.split(',').map(Number); return !sc.battle.unitAt({ x, y }) && (x !== u.pos.x || y !== u.pos.y); }); if (!k) return null; const [x, y] = k.split(',').map(Number); sc.setCursor({ x, y }); return k; });
     if (open) {
       s = await press('btn-a');
