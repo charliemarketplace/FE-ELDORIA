@@ -144,6 +144,14 @@ for (const sz of sizes) {
       if (lay.panel > 100) throw new Error(`the panel is ${lay.panel} px tall, more than 100`);
       const cr = await page.locator('.gba-pad .pad-cross').boundingBox();
       if (!cr || cr.width < 180) throw new Error(`the cross is too small on a phone: ${JSON.stringify(cr)}`);
+      // D-280: the cross and A/B sit right under the strip, with the context line at the bottom of the deck.
+      const dk = await page.locator('.gba-pad.deck').boundingBox();
+      const ab = await page.locator('[data-testid="btn-a"]').boundingBox();
+      const vh = await ev(() => window.innerHeight);
+      if (dk && cr && ab) {
+        steps.push(`     pad position: cross top ${Math.round(cr.y - dk.y)} px below the deck top, cross centre at ${Math.round(100 * (cr.y + cr.height / 2) / vh)}% of the screen, A centre at ${Math.round(100 * (ab.y + ab.height / 2) / vh)}%`);
+        if (cr.y - dk.y > 50) throw new Error(`the cross sits ${Math.round(cr.y - dk.y)} px below the deck top, more than 50`);
+      }
     }
     let s = await st();
     if (s.plan) s = await press('btn-b');
