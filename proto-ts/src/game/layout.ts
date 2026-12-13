@@ -35,8 +35,8 @@ export interface Layout {
 /** Portrait phone HUD height: the full HUD with two log lines, and the shortest that still fits every control (battleUx.phoneHud). */
 const PORTRAIT_HUD_FULL = 380;
 const PORTRAIT_HUD_MIN = 362;
-/** Portrait phone with the pad deck (D-275): the info panel between map and deck (battleUx.phoneHud compact). */
-export const PORTRAIT_INFO_H = 222;
+/** Portrait phone with the pad deck (D-275): the info panel between map and deck (battleUx.phoneHud compact). D-279: 90, 2/5 of the old 222, so the map gets the room. */
+export const PORTRAIT_INFO_H = 90;
 
 /**
  * Desktop: game pixels are css pixels (grown up to 1.6x on big screens), so HUD text keeps its real size;
