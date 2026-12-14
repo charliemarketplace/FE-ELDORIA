@@ -36,8 +36,12 @@ const step = async (n, fn) => {
 const closeWindows = async () => { while (await page.locator('.win-close').count()) { await page.locator('.win-close').last().click(); await page.waitForTimeout(100); } };
 const fightWave = async (n) => {
   const xp0 = await xp();
+  const named = await page.locator('[data-testid="arena-next"]').innerText();
   await tap('arena-fight'); await page.waitForTimeout(1500);
   if ((await mode()) !== 'battle') throw new Error('mode ' + (await mode()));
+  // The creatures in the fight are the ones the break window named (picked by the run's seed, D-288).
+  const foes = await ev('window.__eldoria.foes()');
+  if (!foes.length || foes.some((f) => !named.includes(f))) throw new Error(`foes ${foes} not in "${named}"`);
   await shot(`${String(n * 2 + 2).padStart(2, '0')}-wave${n}-battle`);
   const o = await ev('window.__eldoria.finishBattle()');
   if (o !== 'haterades') throw new Error(`wave ${n} outcome ${o}`);
@@ -67,7 +71,7 @@ await step('open the arena from the game menu', async () => {
   await tap('menu-arena'); await see('arena-fight');
   if ((await mode()) !== 'arena') throw new Error('mode ' + (await mode()));
   const next = await page.locator('[data-testid="arena-next"]').innerText();
-  if (!/Wave 1/.test(next) || !/Giant Fire Beetle/.test(next)) throw new Error('next: ' + next);
+  if (!/Wave 1/.test(next) || !/\(CR 1\/[34]\)/.test(next)) throw new Error('next: ' + next);
   // The window has no close button: Escape must not leave the arena.
   await page.keyboard.press('Escape'); await page.waitForTimeout(200);
   if (!(await page.locator('[data-testid="arena-fight"]').count())) throw new Error('Escape closed the arena window');

@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { takeAiTurn } from '../rules/ai';
 import { AttackResult, Battle, BattleEvent, Command, Outcome, SPELLS } from '../rules/battle';
 import { distanceFeet, key, lineOfSight, Pos, Reach, samePos } from '../rules/grid';
-import { Attack, SpellId, Unit } from '../rules/units';
+import { Attack, drText, SpellId, Unit } from '../rules/units';
 import { preloadTiles, TilePainter, type TileSlot } from './tiles';
 import { LEGEND } from '../rules/terrain';
 import { addPaintedMap, CHANGED_TILE_DEPTH, preloadPaintedMap } from './paintedMap';
@@ -2057,7 +2057,7 @@ export class BattleScene extends Phaser.Scene {
     if (shown.stuck) st.push('Stuck in web');
     else if (shown.entangled) st.push('Entangled');
     if (shown.burning) st.push('Burning');
-    if (shown.damageReduction) st.push(`DR ${shown.damageReduction}/-`);
+    if (shown.damageReduction) st.push(drText(shown));
     if (shown.vulnerableToFire) st.push('Fire hurts it more');
     if (shown.despair) st.push(`Despair: Will DC ${shown.despair.dc}`);
     this.ui.status.setText(st.join(' · '));

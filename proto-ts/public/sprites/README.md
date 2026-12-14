@@ -43,7 +43,9 @@ Example `<id>.json` for a 64 by 96 sheet of four 32 by 48 frames in a row:
 - Townsfolk: `npc-veras`, `npc-theodogre`, `npc-saldana`, `npc-lost-boy`, `npc-oriel`, `npc-hesper`,
   `npc-oswin`, `npc-edda`, `npc-wren`.
 - Rivals and the Haterades: `npc-tamsin`, `npc-gorza`, `hat-brannoc`, `hat-pell`, `hat-wren`, `hat-durgan`, `hat-ilsabet`.
-- Foes: `npc-foe` (any soldier or bandit), `ghoul`, `mummy`, `fire-beetle`, `giant-owl`.
+- Foes: `npc-foe` (any soldier or bandit), `ghoul`, `mummy`, `fire-beetle`, `giant-owl`, and the Arena's
+  `kobold`, `goblin`, `skeleton`, `hobgoblin`, `orc`, `wolf`, `gnoll`, `bugbear`, `worg`, `black-bear`, `dire-wolf`,
+  `ogre`, `owlbear`.
 - Places on the field: `crypt-door`, `forge-cellar`, `owl-nest`.
 
 The world checker (`npm run story:check`) accepts a sprite id in `world/npcs.yaml` when either the code draws it

@@ -207,6 +207,8 @@ export interface SheetAttack {
   crossbow?: boolean;
   /** A melee weapon held in two hands (Power Attack doubles its damage gain). */
   twoHanded?: boolean;
+  /** SRD damage type of the weapon ('bludgeoning', 'piercing or slashing'), for DR x/type. */
+  dmgType?: string;
 }
 
 export interface SheetSkill {
@@ -322,6 +324,7 @@ function weaponAttacks(c: Character, sheet: { bab: number; mods: Abilities; size
     return {
       itemId: wd.id, name, bonus, parts: parts.filter((p) => p.value !== 0 || p.label === 'Base attack'), dice: small ? smallDamage(wd.dmg) : wd.dmg, dmgMod,
       crit: wd.crit, mode, rangeIncrement: range, iterative, crossbow: wd.crossbow, twoHanded: (mode === 'melee' && wd.hand === 'two') || undefined,
+      dmgType: wd.dmgType,
     };
   };
   const melee = c.equipment.weapon ? weaponDef(c.equipment.weapon) : undefined;
@@ -818,7 +821,7 @@ export interface UnitGear {
 
 const toAttack = (a: SheetAttack, bonus = a.bonus): Attack => ({
   name: a.name, bonus, dice: parseDice(a.dice), dmgMod: a.dmgMod, crit: parseCrit(a.crit), mode: a.mode,
-  rangeIncrement: a.rangeIncrement, crossbow: a.crossbow || undefined, twoHanded: a.twoHanded,
+  rangeIncrement: a.rangeIncrement, crossbow: a.crossbow || undefined, twoHanded: a.twoHanded, dmgType: a.dmgType,
 });
 
 /**

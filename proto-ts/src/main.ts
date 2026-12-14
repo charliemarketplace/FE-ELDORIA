@@ -200,6 +200,8 @@ function boot(): void {
       fieldHooks().use(obj.id, obj.kind, obj.ref ?? '');
     },
     cutscene: (id: string) => playCutscene(id),
+    /** Names of the creatures in the current battle (tests only). */
+    foes: () => currentBattle?.units.filter((u) => u.side !== 'haterades').map((u) => u.name) ?? [],
     /** Lets the computer play both sides of the current battle to the end (tests only). */
     finishBattle: () => {
       if (mode !== 'battle' || !currentBattle) return null;
@@ -729,7 +731,7 @@ function boot(): void {
       openNote(host, ARENA_TITLE, why, resumeSoon);
       return;
     }
-    arena = newArenaRun();
+    arena = newArenaRun(s.battleSeed());
     // Arena mode first: closing the menu must not resume the field under the arena window.
     setMode('arena');
     worldScene?.pause();
@@ -759,7 +761,7 @@ function boot(): void {
     if (!s || !run || mode !== 'arena') return;
     let battle: Battle;
     try {
-      battle = startArenaWave(run.wave, s.state.party, s.state.settings.difficulty, s.battleSeed(), supportTable(s.state.party, s.state));
+      battle = startArenaWave(run, s.state.party, s.state.settings.difficulty, s.battleSeed(), supportTable(s.state.party, s.state));
     } catch (e) {
       toast(host, `The party cannot fight now: ${(e as Error).message}.`, 4000);
       return;
