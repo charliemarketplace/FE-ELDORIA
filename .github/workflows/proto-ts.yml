@@ -131,6 +131,7 @@ jobs:
               node scripts/browser-spellbook.mjs http://localhost:4173/ shots/spellbook
               node scripts/browser-duel-reload.mjs shots/reload http://localhost:4173/
               node scripts/browser-bet-loss.mjs shots/bet http://localhost:4173/
+              node scripts/browser-cutscene.mjs http://localhost:4173/ shots/cutscene
           - name: story to the end screen
             slug: story-end
             desktop: false

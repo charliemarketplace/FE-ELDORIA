@@ -82,7 +82,14 @@ export function openCutscene(host: Host, session: Session, scene: Cutscene, opts
   const text = h('p.dlg-text', { 'data-testid': 'cutscene-text' });
   const more = h('span.dlg-more', { 'aria-hidden': 'true' }, '▼');
   const choices = h('div.dlg-options', { 'data-testid': 'cutscene-options', role: 'group' });
-  const box = h('div.dlg-box', { 'data-testid': 'cutscene-box', onclick: () => next() }, chip, text, more);
+  // Skip is a small corner button for a tap or Start on the pad (D-287). It is not an answer: A and the d-pad never
+  // land on it, so A always goes on to the next line.
+  const skip = h(
+    'button.cut-skip',
+    { type: 'button', tabindex: '-1', 'data-pad': 'off', 'data-testid': 'cutscene-skip', 'aria-label': 'Skip scene', onclick: (e: Event) => (e.stopPropagation(), skipAll()) },
+    'Skip ▸▸',
+  );
+  const box = h('div.dlg-box', { 'data-testid': 'cutscene-box', onclick: () => next() }, chip, text, more, skip);
   const root = h(
     'section.dlg.cutscene',
     { role: 'dialog', 'aria-label': scene.title, 'data-testid': 'cutscene' },
@@ -92,7 +99,6 @@ export function openCutscene(host: Host, session: Session, scene: Cutscene, opts
     name.textContent = who ? speakerName(session, opts.world, who) : scene.title;
     chip.replaceChildren(...(who ? [face(speakerLook(session, opts.world, who), name.textContent)] : []), name);
   };
-  const skip = h('button.dlg-opt', { 'data-testid': 'cutscene-skip', onclick: () => skipAll() }, h('span.dlg-opt-text', {}, 'Skip scene'));
 
   const close = (): void => {
     if (closed) return;
@@ -124,10 +130,11 @@ export function openCutscene(host: Host, session: Session, scene: Cutscene, opts
       text.textContent = c.prompt;
       choices.append(...c.buttons);
       more.classList.add('hidden');
+      skip.classList.add('hidden');
       return true;
     }
     more.classList.remove('hidden');
-    choices.append(skip);
+    skip.classList.remove('hidden');
     return true;
   };
 
