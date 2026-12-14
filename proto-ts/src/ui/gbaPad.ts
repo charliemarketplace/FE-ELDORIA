@@ -11,7 +11,7 @@
  * What a press does:
  * - A dialogue, cutscene, note or menu is open: A presses the answer or button that has the cursor, or moves the
  *   story on (the same as Enter). The d-pad moves the cursor between answers and buttons. B and Start close a menu
- *   or a talk (the same as Esc).
+ *   or a talk (the same as Esc). In a cutscene A always goes on to the next line, and Start skips (D-287).
  * - Otherwise the field gets the press: the d-pad walks, A talks or opens, B held makes the party walk faster,
  *   Start opens the menu. In a fight the L and R shoulder buttons show: L turns the action, R picks a target (D-270).
  */
@@ -104,8 +104,11 @@ function visible(el: HTMLElement): boolean {
 function stops(win: HTMLElement): HTMLElement[] {
   const answers = Array.from(win.querySelectorAll<HTMLElement>('.dlg-opt, [data-testid^="cutscene-choice-"]')).filter(visible);
   if (answers.length) return answers;
-  return Array.from(win.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((e) => visible(e) && !e.closest('.gba-pad'));
+  return Array.from(win.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((e) => visible(e) && !e.closest('.gba-pad') && !e.matches(OFF_PAD));
 }
+
+/** Tap-only controls the pad's cursor never rests on, such as a cutscene's Skip (D-287). */
+const OFF_PAD = '[data-pad="off"]';
 
 function key(k: string): void {
   const target = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : document;
@@ -172,7 +175,7 @@ function pressA(p: PadState): void {
   const now = performance.now();
   const quick = now - lastA < 600;
   lastA = now;
-  if (focused && win.contains(focused) && focused.matches('button, [href], [role="button"]')) {
+  if (focused && win.contains(focused) && focused.matches('button, [href], [role="button"]') && !focused.matches(OFF_PAD)) {
     // Answers can appear under a thumb that is still pressing A to move the talk on. The first quick press on new
     // answers only shows the cursor; the next press picks.
     const fresh = !seen.has(focused);
@@ -243,6 +246,11 @@ function pressStart(p: PadState): void {
   const win = overlay(p.root);
   if (win) {
     if (win.classList.contains('scrim')) key('Escape');
+    // Start skips a cutscene to its next choice or its end, as the corner Skip does (D-287).
+    else if (win.classList.contains('cutscene')) {
+      const skip = win.querySelector<HTMLElement>('[data-testid="cutscene-skip"]');
+      if (skip && visible(skip)) skip.click();
+    }
     return;
   }
   p.field?.start();

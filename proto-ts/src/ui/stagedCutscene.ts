@@ -66,8 +66,9 @@ export function openStagedCutscene(host: Host, session: Session, world: World, s
   };
   const skip = h(
     'button.stage-skip',
-    { 'data-testid': 'cutscene-skip', onclick: (e: Event) => (e.stopPropagation(), skipAll()) },
-    'Skip scene',
+    // Tap or Start on the pad only (D-287): A and the d-pad never put the cursor here, so A always goes on.
+    { type: 'button', tabindex: '-1', 'data-pad': 'off', 'data-testid': 'cutscene-skip', 'aria-label': 'Skip scene', onclick: (e: Event) => (e.stopPropagation(), skipAll()) },
+    'Skip ▸▸',
   );
   const root = h(
     'section.dlg.cutscene.staged',
