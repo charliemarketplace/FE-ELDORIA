@@ -128,7 +128,9 @@ await step('plain cutscene: the d-pad leaves Skip alone and Start skips to the c
 await step('staged cutscene: A goes on through the bubbles to the choice, all above the pad', async () => {
   const map = await ev('window.__eldoria.session.state.world.map');
   if (map !== 'eldoria_market') throw new Error('not in the market: ' + map);
-  await ev(`window.__eldoria.cutscene('zone_of_truth')`); await see('cutscene'); await page.waitForTimeout(400);
+  // The bet at the end is offered once the party saw the case (as scripts/browser-duel-reload.mjs sets up).
+  await ev(`(() => { const f = window.__eldoria.session.state.story.flags; f.theodogre_case = 'witnessed'; f.gold = 150; window.__eldoria.cutscene('zone_of_truth'); })()`);
+  await see('cutscene'); await page.waitForTimeout(400);
   let s = await look();
   if (!s.staged) throw new Error('zone_of_truth did not play staged');
   steps.push(`     staged scene ${JSON.stringify(s.scene)}; skip ${JSON.stringify(s.skip)}; pad top ${s.padTop}`);
