@@ -240,7 +240,7 @@ async function run(sz) {
   // ------------------------------------------------------------ battle (taps on the battle canvas and its HUD)
   const battleTap = async (p) => { if (sz.mobile) await page.touchscreen.tap(p.x, p.y); else await page.mouse.click(p.x, p.y); counts.battleTaps++; };
   /** A HUD command by real input: its button on the battle canvas, or on the phone's pad deck (D-275) the pad itself:
-   *  A confirms, End turn is the shortcut over the pad (a hold, D-278). */
+   *  A confirms, End turn is the shortcut over the pad (two taps, D-288). */
   const hudButton = async (name) => {
     const at = await ev((n) => window.__proto.buttonToClient(n), name);
     if (at) return battleTap(at);
@@ -248,18 +248,8 @@ async function run(sz) {
     if (!id) return ev((n) => window.__proto.command(n), name);
     const c = await control(id);
     if (name !== 'end') { await battleTap(c); await page.waitForTimeout(120); return; }
-    // D-278: End turn on the pad runs only on a hold.
-    if (cdp) {
-      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: c.x, y: c.y, id: 1 }] });
-      await page.waitForTimeout(950);
-      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-    } else {
-      await page.mouse.move(c.x, c.y);
-      await page.mouse.down();
-      await page.waitForTimeout(950);
-      await page.mouse.up();
-    }
-    counts.battleTaps++;
+    // D-288: End turn on the pad takes two taps.
+    await battleTap(c); await page.waitForTimeout(300); await battleTap(c);
     await page.waitForTimeout(120);
   };
   const waitHeroOrEnd = () => page.waitForFunction(() => {
