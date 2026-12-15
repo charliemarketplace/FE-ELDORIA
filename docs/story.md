@@ -62,7 +62,7 @@ into play. All paths below are relative to `proto-ts/` unless a link says otherw
 | `flags` | Flag id to value. Story flags and field flags share this map. Party gold is the `gold` flag (D-005). |
 | `quests` | Quest id to `hidden`, `available`, `active`, `done` or `failed`. |
 | `party` | Party tags for `party_has`: `mode:<mode>`, `class:<id>`, `race:<id>`, `role:<role>`. `Session.update` rebuilds them with `partyTags`. |
-| `skills` | Best party bonus per skill, for `check` effects. `Session.update` rebuilds it with `partySkills`. |
+| `skills` | Best party bonus per skill, for `check` effects. `Session.update` rebuilds it with `partySkills`. Two names come from feats: `tracking` (best Survival of a hero with Track, absent without one) and `endurance` (best Con modifier, +4 for a hero with Endurance), D-307. |
 | `cutscenes`, `offers`, `battles`, `mapActions` | Queues that effects push to. They only grow. Views read the part added since they opened. |
 
 ### Conditions

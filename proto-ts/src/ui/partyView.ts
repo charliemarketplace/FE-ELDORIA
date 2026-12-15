@@ -3,18 +3,18 @@
  * Simple mode (settings.uiMode 'simple') shows the main numbers; informative mode shows every part of each number.
  * Buttons: Equip, Drink potion, Level up, Respec (only at the shrine). Styles in src/ui/characters.css.
  */
-import { canLevelUp, derive, featPicks, featProblem, featsAtLevel, labelOf, levelUp, sgn, spellsLeft, type Sheet, type Stat } from '../rpg/character';
+import { allFeats, canLevelUp, derive, featChoices, featSlotsAtLevel, featText, focusWeapons, labelOf, levelUp, sgn, spellsLeft, type Sheet, type Stat } from '../rpg/character';
 import { ITEMS } from '../rpg/items';
 import { atShrine, priceText, PRICE_RULE, SHRINE } from '../rpg/respec';
 import type { Session } from '../rpg/session';
 import { drinkPotion, equip, equipChanges, equipProblem, formatChange, slotFor, unequip } from '../rpg/shop';
-import { ABILITY_NAMES, FEATS } from '../rpg/srd';
+import { ABILITY_NAMES } from '../rpg/srd';
 import { lookFigure } from '../rpg/castSprites';
 import { spriteSvg } from '../rpg/sprites';
 import { ABILITIES, type Ability, type Character, type Equipment } from '../rpg/types';
 import { SPELLS } from '../rules/battle';
 import { clear, h, openWindow, toast, type Host } from './dom';
-import { featPicker } from './featPicker';
+import { featOptions, featPicker } from './featPicker';
 import { levelUpLabel } from './uiText';
 import { openRespec } from './respecView';
 import { changeLine } from './shopView';
@@ -104,7 +104,9 @@ export function sheetView(c: Character, sheet: Sheet, informative: boolean): HTM
       h('span', {}, `${s.name}${s.classSkill ? '' : ' (cross-class)'}`), h('b', {}, sgn(s.total)), h('span.dim', {}, s.parts.map((p) => `${sgn(p.value)} ${p.label}`).join(' '))))));
   }
   out.append(
-    h('h4', {}, 'Feats'), h('p', {}, sheet.feats.join(', ') || 'None'),
+    h('h4', {}, 'Feats'), informative && sheet.feats.length
+      ? h('ul.ch-list', { 'data-testid': 'party-feats' }, ...sheet.feats.map((f) => h('li', {}, h('b', {}, f), featText(f) ? `: ${featText(f)}` : '')))
+      : h('p', { 'data-testid': 'party-feats' }, sheet.feats.join(', ') || 'None'),
     h('h4', {}, 'Class features'), h('ul.ch-list', {}, ...sheet.features.map((f) => h('li', {}, f))),
     h('h4', {}, `${sheet.race.name} traits`), h('ul.ch-list', {}, ...sheet.traits.map((f) => h('li', {}, f)), h('li', {}, sheet.race.vision)),
     ...sheet.notes.map((n) => h('p.ch-note', {}, n)),
@@ -291,9 +293,10 @@ export function openParty(host: Host, session: Session): () => void {
   const levelPanel = (c: Character): HTMLElement => {
     const next = c.level + 1;
     const needAbility = next % 4 === 0;
-    const gain = featsAtLevel(c, next);
+    const slots = featSlotsAtLevel(c, next);
     let ability: Ability | undefined;
-    let feat = '';
+    /** The feat picked for each new slot ('' = pick for me). */
+    const picks: string[] = slots.map(() => '');
     const wrap = h('div.col', { 'data-testid': 'party-level-panel' }, h('h3', {}, `${c.name}: level ${next}`),
       h('p', {}, `Hit points go up by the class average plus Con. Skill points are spent for you on class skills.`));
     if (needAbility) {
@@ -302,21 +305,42 @@ export function openParty(host: Host, session: Session): () => void {
       } }, h('option', { value: '' }, 'Choose an ability (+1)'), ...ABILITIES.map((a) => h('option', { value: a }, ABILITY_NAMES[a]))) as HTMLSelectElement;
       wrap.append(h('label.col', {}, 'Raise one ability by 1', sel));
     }
-    if (gain > 0) {
+    if (slots.length) {
       const sim = { ...c, level: next };
-      const legal = FEATS.filter((f) => !f.perWeapon && !featProblem(sim, f.name, [...c.feats])).map((f) => f.name);
-      wrap.append(featPicker({
-        testid: 'party-level-feat',
-        label: `New feat${gain > 1 ? 's' : ''} (${gain}; ${featPicks(sim).combat ? 'fighter bonus feats must be combat feats' : 'any'})`,
-        options: legal.map((f) => ({ name: f, text: FEATS.find((x) => x.name === f)?.text ?? '' })),
-        onPick: (name) => { feat = name; },
-      }));
+      // Weapon Focus can name an equipped weapon or one in the bag the hero is trained with (D-305).
+      const weapons = focusWeapons(c, Object.keys(session.state.party.bag).filter((id) => (session.state.party.bag[id] ?? 0) > 0));
+      const box = h('div.col', { 'data-testid': 'party-level-feats' });
+      // Slot k may use the feats picked in earlier slots as prerequisites (Power Attack, then Cleave); a feat picked in
+      // a later slot is not offered again.
+      const legalFor = (k: number): string[] => featChoices(sim, [...allFeats(sim), ...picks.slice(0, k).filter(Boolean)], { combatOnly: slots[k] === 'combat', weapons })
+        .filter((f) => !picks.slice(k + 1).includes(f));
+      const draw = (): void => {
+        box.replaceChildren(...slots.map((kind, k) => {
+          const testid = k === 0 ? 'party-level-feat' : `party-level-feat-${k + 1}`;
+          return featPicker({
+            testid,
+            label: kind === 'combat' ? 'Fighter bonus feat (a combat feat)' : slots.length > 1 ? `New feat ${k + 1} of ${slots.length}` : 'New feat',
+            options: featOptions(legalFor(k)),
+            value: picks[k],
+            onPick: (name) => {
+              picks[k] = name;
+              // A change can take away a later slot's prerequisite: that slot goes back to "Pick for me".
+              for (let j = k + 1; j < slots.length; j++) if (picks[j] && !legalFor(j).includes(picks[j])) picks[j] = '';
+              draw();
+              (box.querySelector(`[data-testid="${testid}-open"]`) as HTMLElement | null)?.focus();
+            },
+          });
+        }));
+      };
+      draw();
+      wrap.append(box);
     }
     const err = h('p.bad', { role: 'alert' });
     wrap.append(err, h('div.row', {},
       h('button.primary', { 'data-testid': 'party-level-confirm', onclick: () => {
         try {
-          const up = levelUp(c, { ability, feats: feat ? [feat] : undefined });
+          const chosen = picks.filter(Boolean);
+          const up = levelUp(c, { ability, feats: chosen.length ? chosen : undefined });
           session.update((s) => {
             const i = s.party.members.findIndex((m) => m.id === c.id);
             s.party.members[i] = up;

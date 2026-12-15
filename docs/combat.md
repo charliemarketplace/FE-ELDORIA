@@ -42,7 +42,7 @@ Combat is a turn-based fight on a square grid that follows the D&D 3.5e SRD rule
 
 - `rollInitiative`: each unit rolls d20 + `init`. Highest goes first. A tie goes to the higher modifier, then to a second d20 rolled up front, then to setup order.
 - The constructor stores the order in `Battle.order` and logs one `Initiative:` line.
-- Every unit is flat-footed until its first turn starts (`startTurn` clears `flatFooted`). A flat-footed unit loses its Dex bonus to AC and makes no attacks of opportunity.
+- Every unit is flat-footed until its first turn starts (`startTurn` clears `flatFooted`). A flat-footed unit loses its Dex bonus to AC and makes no attacks of opportunity, unless it has Combat Reflexes (SRD, D-308).
 - `endTurn` moves `turnIndex` on and skips downed units. After the last unit, `round` goes up and `startRound` runs.
 
 ### Action budget
@@ -79,7 +79,7 @@ Combat is a turn-based fight on a square grid that follows the D&D 3.5e SRD rule
 ### Attacks of opportunity
 
 - `threatensSquare(u, p)`: `u` is up, not paralyzed, has a melee attack, `p` is next to it, and no wall corner lies between them.
-- `canAoo(u)`: not down, not flat-footed, not paralyzed, and `aooUsed < aooLimit(u)`. `aooLimit` is 1, or 1 + Dex bonus with Combat Reflexes. `aooUsed` resets when the unit's own turn starts.
+- `canAoo(u)`: not down, not flat-footed (Combat Reflexes lifts this), not paralyzed, and `aooUsed < aooLimit(u)`. `aooLimit` is 1, or 1 + Dex bonus with Combat Reflexes. `aooUsed` resets when the unit's own turn starts.
 - What provokes: leaving a threatened square (not on a 5-foot step, not the start square of a withdraw), a ranged attack while threatened (`provoke(u, 'shooting in melee')`), casting while threatened unless cast defensively, throwing a flask, standing up.
 - An attack of opportunity uses the foe's first melee attack (`aoo`).
 - Paralysis from an attack of opportunity stops the rest of the action, and the log says the attack is lost.
@@ -346,7 +346,6 @@ CI (`.github/workflows/proto-ts.yml`) runs the type check and unit tests on ever
 - No dying, stable or dead states: 0 hp is down (HR-DOWN).
 - No charge, grapple, trip, bull rush, disarm, ready, delay, total defense, fighting defensively, aid another or coup de grace.
 - Every creature takes one square with 5 ft. reach. No Large reach or reach weapons (D-290).
-- Combat Reflexes does not let a flat-footed unit make attacks of opportunity: `canAoo` returns false for any flat-footed unit.
 - Cover gives +4 AC only. The SRD +2 on Reflex saves from cover is not modeled.
 - Concealment comes only from the target's terrain. No total concealment, no darkness.
 - Entangled casters make no Concentration check to cast.

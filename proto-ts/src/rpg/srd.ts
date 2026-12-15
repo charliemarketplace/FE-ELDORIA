@@ -292,13 +292,13 @@ export interface FeatDef {
   req?: { ability?: Ability; min?: number; feat?: string; bab?: number; casterOnly?: boolean };
   /** Weapon Focus and the like: one per weapon, written "Weapon Focus (longsword)". */
   perWeapon?: boolean;
-  /** Used by the battle right now. */
+  /** Changes the battle rules (attacks, AC, saves, hit points): the feat list marks these "In battle". */
   inBattle?: boolean;
 }
 
 /** The feats a hero can pick here. Names match the battle's feat checks exactly. */
 export const FEATS: FeatDef[] = [
-  { name: 'Power Attack', text: 'Trade up to your base attack bonus off melee attack rolls for the same on damage (twice with a two-handed weapon). In battle, pick it with the Weapon button under More.', combat: true, req: { ability: 'str', min: 13 }, inBattle: true },
+  { name: 'Power Attack', text: 'Trade up to your base attack bonus off melee attack rolls for the same on damage (twice with a two-handed weapon). In battle, pick the Power act of a weapon on the action bar.', combat: true, req: { ability: 'str', min: 13 }, inBattle: true },
   { name: 'Cleave', text: 'When you drop a foe in melee, make one free attack on another foe next to you.', combat: true, req: { feat: 'Power Attack' }, inBattle: true },
   { name: 'Dodge', text: '+1 AC.', combat: true, req: { ability: 'dex', min: 13 }, inBattle: true },
   { name: 'Improved Initiative', text: '+4 initiative.', combat: true, inBattle: true },
@@ -313,7 +313,17 @@ export const FEATS: FeatDef[] = [
   { name: 'Great Fortitude', text: '+2 Fortitude saves.', inBattle: true },
   { name: 'Lightning Reflexes', text: '+2 Reflex saves.', inBattle: true },
   { name: 'Iron Will', text: '+2 Will saves.', inBattle: true },
-  { name: 'Alertness', text: '+2 Listen and Spot.' },
+  { name: 'Alertness', text: '+2 Listen and Spot. Helps field checks such as Spot at the owl nest.' },
+];
+
+/**
+ * Feats a class gives for free (AUTO_FEATS) that are not in FEATS, so a hero cannot pick them. The text says what
+ * each one does in this game (src/rpg/feats.ts, decisions D-307 and D-309).
+ */
+export const CLASS_FEATS: FeatDef[] = [
+  { name: 'Track', text: 'Follow tracks with Survival. Before a field battle where the foes left a trail, this hero reads it: the battle log says which foes come and how many.' },
+  { name: 'Endurance', text: '+4 on Constitution checks for long effort: running, forced marches, holding your breath, long swims. Story checks of this kind use it.' },
+  { name: 'Scribe Scroll', text: 'At a campfire or the inn, write a scroll of a spell you cast (Grease or Web). It costs half the shop price in gold and a little XP.' },
 ];
 
 /** Feats given by a class or race automatically (not counted against picks). */

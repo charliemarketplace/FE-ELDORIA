@@ -29,7 +29,8 @@ Haterades, items, shops, equip, healing potions, resting and the respec shrine. 
 | [../proto-ts/src/ui/partyView.ts](../proto-ts/src/ui/partyView.ts) | `openParty`: sheets, the equip panel, potions, the level-up panel. |
 | [../proto-ts/src/ui/featPicker.ts](../proto-ts/src/ui/featPicker.ts) | `featPicker`, the feat list used by class choice and level-up. |
 | [../proto-ts/src/ui/shopView.ts](../proto-ts/src/ui/shopView.ts) | `openShop`. |
-| [../proto-ts/src/ui/restView.ts](../proto-ts/src/ui/restView.ts) | `openRest` for a campfire or the inn. |
+| [../proto-ts/src/ui/restView.ts](../proto-ts/src/ui/restView.ts) | `openRest` for a campfire or the inn, with "Scribe a scroll" (`rest-scribe`) for a hero with Scribe Scroll. |
+| [../proto-ts/src/rpg/feats.ts](../proto-ts/src/rpg/feats.ts) | Track (`readTrail`) and Scribe Scroll (`scribeChoices`, `scribeScroll`, `scrollCost`). |
 | [../proto-ts/src/ui/respecView.ts](../proto-ts/src/ui/respecView.ts) | `openRespec`. |
 | [../proto-ts/src/data/codex/heroes.ts](../proto-ts/src/data/codex/heroes.ts) | Encyclopedia entries: `CLASS_ENTRIES`, `RACE_ENTRIES`. |
 | [../proto-ts/src/main.ts](../proto-ts/src/main.ts) | The flow: `newGame`, `begin`, `runPrologue`, `openClasses`, `openStall`. |
@@ -73,10 +74,10 @@ text) and `keyAbilities` (used for suggested scores).
 | Cleric | d8 | average | Fort, Will | 2 | No battle spells yet. |
 | Fighter | d10 | good | Fort | 2 | Bonus combat feats at 1, 2, 4, 6, 8, 10. |
 | Paladin | d10 | good | Fort | 2 | Cha bonus on all saves from 2 (divine grace). |
-| Ranger | d8 | good | Fort, Ref | 6 | Track at 1, Rapid Shot at 2, Endurance at 3 (`AUTO_FEATS`). |
+| Ranger | d8 | good | Fort, Ref | 6 | Track at 1 (reads the foes' trail before a field battle), Rapid Shot at 2, Endurance at 3 (`AUTO_FEATS`; see [feats.md](feats.md)). |
 | Rogue | d6 | average | Ref | 8 | Sneak attack ceil(level / 2) d6. Uncanny dodge from 4. |
 | Sorcerer | d4 | poor | Will | 2 | Magic Missile and Grease, Web from 4 (Cha). |
-| Wizard | d4 | poor | Will | 2 | Magic Missile and Grease, Web from 3 (Int). Scribe Scroll at 1. Bonus feats at 5 and 10. |
+| Wizard | d4 | poor | Will | 2 | Magic Missile and Grease, Web from 3 (Int). Scribe Scroll at 1 (writes Grease and Web scrolls at a rest point). Bonus feats at 5 and 10. |
 
 Rage, smite evil, turn undead, bardic music, favored enemy and cleric, paladin and ranger spells are text only. The
 sheet adds a note for each (`derive` pushes the lines into `Sheet.notes`). Spells are in [spells.md](spells.md).
@@ -137,7 +138,12 @@ numbers of its stat block, so the sheet matches the battle (D-049).
   6, 8 and 10. Wizard bonus feats at 5 and 10 count as general picks.
 - `FEATS` lists the 16 feats a hero can pick. `FeatDef.req` holds the prerequisites (ability and minimum, a feat,
   BAB, caster only). `featProblem` checks them. A `perWeapon` feat is written `Weapon Focus (longsword)`.
-- `AUTO_FEATS` gives class feats that do not use a pick. `allFeats` joins them with the picked ones.
+- `AUTO_FEATS` gives class feats that do not use a pick. `allFeats` joins them with the picked ones. `CLASS_FEATS`
+  holds the text of the class feats that are not in `FEATS` (Track, Endurance, Scribe Scroll); `featText` reads both
+  tables.
+- `featChoices(c, have, { combatOnly, weapons })` lists the feats a picker offers, with a `perWeapon` feat once for
+  each weapon. `focusWeapons(c, extra)` gives those weapons: the equipped melee and ranged weapons, then bag weapons the
+  hero is trained with (D-305).
 
 When the player does not choose, the game picks:
 
@@ -170,12 +176,18 @@ hero is at `MAX_LEVEL`, when the XP is short, or when a choice is illegal.
 1. The level goes up by 1.
 2. At a level that divides by 4, `choices.ability` is required. It adds 1 to `base` and to `increases`.
 3. Skill points for this level only (`skillPointsAtLevel`, D-107). `choices.skills` adds ranks, else `spreadRanks`.
-4. Feats: `featsAtLevel(c, level)` gives the number of new picks. `choices.feats` (or `choices.feat`) is checked with
-   `featProblem`. Picks left open are filled by `autoFeatPicks`.
+4. Feats: `featsAtLevel(c, level)` gives the number of new picks, and `featSlotsAtLevel(c, level)` their kinds,
+   general slots first (fighter 6: `['general', 'combat']`). `choices.feats` (or `choices.feat`) is checked with
+   `featProblem`. A fighter bonus slot takes only a combat feat: `levelUp` throws when the picks hold more non-combat
+   feats than the general slots have room for, so `validBuild` never reports a level-up as wrong (D-306). Picks left
+   open are filled by `autoFeatPicks`.
 5. HP goes up by the change in `derive(...).hpMax`. Current HP keeps its loss.
 
-The Party window (`openParty`, private `levelPanel`) calls `levelUp` with an ability select and one feat from
-`featPicker`. Class choice in the opening calls it through `heroFromRecruit`.
+The Party window (`openParty`, private `levelPanel`) calls `levelUp` with an ability select and one `featPicker` for
+each new slot (`party-level-feat`, then `party-level-feat-2`). A fighter bonus slot lists only combat feats. A later
+slot can use an earlier slot's pick as a prerequisite (Power Attack, then Cleave). Weapon Focus is in the list once for
+each weapon from `focusWeapons`, the party bag included. Class choice in the opening calls `levelUp` through
+`heroFromRecruit`.
 
 ### Party modes
 
@@ -338,6 +350,9 @@ caster's spell uses left (`partySpells`), and its buttons work when a hero is hu
 (`partyNeedsRest`). The first fight that leaves a hero hurt or a spell spent adds `REST_HINT` to the result window
 once (`restHintShown`).
 
+The rest window also has "Scribe a scroll" when a hero has Scribe Scroll (wizards, D-309). Scribing does not rest the
+party. The rules are in `src/rpg/feats.ts` and [feats.md](feats.md).
+
 ### Respec
 
 The Stillwater Font (`SHRINE`, map `eldoria_market`, keeper Oriel the Reshaper, D-042) rebuilds a hero at the same
@@ -483,11 +498,9 @@ See [testing.md](testing.md) and [ci-and-deploy.md](ci-and-deploy.md).
 - Cleric, paladin and ranger spells, turn undead, rage, smite evil, bardic music and favored enemy are not in
   battles. The sheet says so in `notes`.
 - `SpellId` has three spells (Grease, Web, Magic Missile). `castSpells` knows only these.
-- Wizard bonus feats at 5 and 10 count as general picks. No metamagic or item creation feats exist.
-- The level-up panel in the Party window passes one feat. A level with more than one new feat gets the rest from
-  `autoFeatPicks`. Skill ranks at level-up are always picked by the game.
-- The feat pickers in class choice and level-up leave out `perWeapon` feats (Weapon Focus). Only `autoFeatPicks`
-  takes them.
+- Wizard bonus feats at 5 and 10 count as general picks. No metamagic feats exist, and Scribe Scroll (free at wizard
+  1) is the only item creation feat.
+- Skill ranks at level-up are always picked by the game.
 - `openCreator` still has the race, class, point-buy and 4d6 steps for a new hero, but only `openRespec` calls it.
   The `rolled` method cannot be reached in play now. `suggestedParty` and `fillSuggested` are used only by tests.
 - `randomHaterades` uses `Math.random` by default, not the run seed.

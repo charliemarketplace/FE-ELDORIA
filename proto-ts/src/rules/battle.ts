@@ -267,9 +267,9 @@ export class Battle {
     return !u.down && u.paralyzedRounds === 0 && hasMelee(u) && adjacent(u.pos, p) && !hasCover(this.map, u.pos, p, this.solid, true);
   }
 
-  /** Can u make an attack of opportunity now? Flat-footed creatures cannot (SRD). */
+  /** Can u make an attack of opportunity now? Flat-footed creatures cannot, unless they have Combat Reflexes (SRD). */
   canAoo(u: Unit): boolean {
-    return !u.down && !u.flatFooted && u.paralyzedRounds === 0 && u.aooUsed < aooLimit(u);
+    return !u.down && (!u.flatFooted || u.feats.includes('Combat Reflexes')) && u.paralyzedRounds === 0 && u.aooUsed < aooLimit(u);
   }
 
   /** Foes of `mover` that would get an attack of opportunity if it left square p now. */

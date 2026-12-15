@@ -1,6 +1,15 @@
+import { featDef, featText } from '../rpg/character';
 import { h } from './dom';
 
-export interface FeatOption { name: string; text: string }
+export interface FeatOption {
+  name: string;
+  text: string;
+  /** From FeatDef.inBattle: the feat changes battle rules ("In battle") or only the field ("Out of battle"). */
+  inBattle?: boolean;
+}
+
+/** Picker rows for feat names: the rule text of each, with the weapon of a per-weapon feat. */
+export const featOptions = (names: string[]): FeatOption[] => names.map((name) => ({ name, text: featText(name), inBattle: !!featDef(name)?.inBattle }));
 
 /**
  * An in-window feat chooser (D-258). A native <select> opens the phone's own picker,
@@ -32,7 +41,7 @@ export function featPicker(o: {
         ...o.options.map((f) => h(`button.fp-opt${value === f.name ? '.on' : ''}`, {
           'data-testid': `${o.testid}-${f.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`,
           role: 'option', 'aria-selected': value === f.name ? 'true' : 'false', onclick: () => pick(f.name),
-        }, h('b', {}, f.name), h('span.dim', {}, f.text)))));
+        }, h('b', {}, f.name), h('span.dim', {}, f.text), h('span.fp-tag', {}, f.inBattle ? 'In battle' : 'Out of battle')))));
     }
     box.replaceChildren(...kids);
   };
