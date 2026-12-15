@@ -7,7 +7,7 @@ import casters from '../data/haterades-l3-casters.json';
 import { HATERADES } from '../data/roster';
 import { parseCrit, parseDice } from '../rules/dice';
 import { Rng } from '../rules/rng';
-import type { Attack, AttackMode, ExportedNpc, SpellKnown, UnitDef } from '../rules/units';
+import type { Attack, AttackMode, ExportedNpc, SpellId, SpellKnown, UnitDef } from '../rules/units';
 import { armor as armorDef, ITEMS, shield as shieldDef, smallDamage, STARTING_KITS, weapon as weaponDef, type ItemDef, type WeaponDef } from './items';
 import type { Session } from './session';
 import {
@@ -819,6 +819,55 @@ export interface UnitGear {
   scrolls?: { grease?: number; web?: number };
 }
 
+/**
+ * How a battle treats the party's spells. A practice fight (the Tutorial Arena, the new-game training fight) starts
+ * every caster with full spells and leaves the uses spent since the last rest as they were.
+ */
+export interface SpellUse {
+  practice?: boolean;
+}
+
+// ------------------------------------------------------------------ spells between rests (HR-REST)
+
+/** The spentSpells key of a hero's own spell: the spell id, or scroll:<id> for a premade hero's own scroll. */
+export const spentKey = (s: Pick<SpellKnown, 'id' | 'scroll'>): string => (s.scroll ? `scroll:${s.id}` : s.id);
+
+/** The spells a hero has of its own after a rest: cast spells, and a premade hero's own scroll. Not bag scrolls. */
+export function ownSpells(c: Character): SpellKnown[] {
+  const def = c.premadeId ? premadeDef(c.premadeId) : undefined;
+  return (def ? def.spells ?? [] : derive(c).spells).map((s) => ({ ...s }));
+}
+
+/** The spells with the uses spent since the last rest taken off (the first entry of a key loses its uses first). */
+function takeSpent(list: SpellKnown[], spent: Record<string, number> | undefined): SpellKnown[] {
+  if (!spent) return list;
+  const owed: Record<string, number> = { ...spent };
+  return list.map((s) => {
+    const k = spentKey(s);
+    const n = Math.min(s.uses, Math.max(0, owed[k] ?? 0));
+    if (!n) return s;
+    owed[k] -= n;
+    return { ...s, uses: s.uses - n };
+  });
+}
+
+export interface SpellCount {
+  id: SpellId;
+  scroll: boolean;
+  left: number;
+  max: number;
+}
+
+/** Each of a hero's own spells with the uses left until the next rest, and the full count. */
+export function spellsLeft(c: Character): SpellCount[] {
+  const full = ownSpells(c);
+  const now = takeSpent(full, c.spentSpells);
+  return full.map((s, i) => ({ id: s.id, scroll: !!s.scroll, left: now[i].uses, max: s.uses }));
+}
+
+/** True when a hero has spent a spell use since the last rest. */
+export const spellsSpent = (c: Character): boolean => spellsLeft(c).some((s) => s.left < s.max);
+
 const toAttack = (a: SheetAttack, bonus = a.bonus): Attack => ({
   name: a.name, bonus, dice: parseDice(a.dice), dmgMod: a.dmgMod, crit: parseCrit(a.crit), mode: a.mode,
   rangeIncrement: a.rangeIncrement, crossbow: a.crossbow || undefined, twoHanded: a.twoHanded, dmgType: a.dmgType,
@@ -827,8 +876,10 @@ const toAttack = (a: SheetAttack, bonus = a.bonus): Attack => ({
 /**
  * The hero as a battle unit (side 'haterades', decision D-007). Premade heroes return their HATERADES def with current HP.
  * HP is the current HP (at least 1); the battle treats it as the unit's maximum.
+ * Spells: the hero's own spells with the uses spent since the last rest taken off (a spent spell stays in the list
+ * with 0 uses, so the spellbook can say "0 left"), then the bag scrolls. A practice fight gets full spells.
  */
-export function toUnitDef(c: Character, gear: UnitGear = {}): UnitDef {
+export function toUnitDef(c: Character, gear: UnitGear = {}, use: SpellUse = {}): UnitDef {
   const hp = Math.max(1, c.hp);
   const scrolls: SpellKnown[] = [];
   if (gear.scrolls?.grease) scrolls.push({ id: 'grease', uses: gear.scrolls.grease, dc: 11, level: 1, scroll: true });
@@ -836,7 +887,8 @@ export function toUnitDef(c: Character, gear: UnitGear = {}): UnitDef {
   if (c.premadeId) {
     const def = premadeDef(c.premadeId);
     if (def) {
-      const spells = [...(def.spells ?? []).map((s) => ({ ...s })), ...scrolls];
+      const own = ownSpells(c);
+      const spells = [...(use.practice ? own : takeSpent(own, c.spentSpells)), ...scrolls];
       const fire = (def.alchemistsFire ?? 0) + (gear.alchemistsFire ?? 0);
       return { ...def, hp: Math.min(hp, def.hp), maxHp: def.hp, spells: spells.length ? spells : undefined, alchemistsFire: fire || undefined };
     }
@@ -846,7 +898,8 @@ export function toUnitDef(c: Character, gear: UnitGear = {}): UnitDef {
   const feats = s.feats;
   const melee = s.attacks.filter((a) => a.mode === 'melee');
   const main = melee[0];
-  const spells = [...s.spells, ...scrolls];
+  const own = s.spells.map((x) => ({ ...x }));
+  const spells = [...(use.practice ? own : takeSpent(own, c.spentSpells)), ...scrolls];
   const ranged = s.attacks.some((a) => a.mode === 'projectile');
   return {
     id: unitIdFor(c),
@@ -887,7 +940,7 @@ const ARCANE: ClassId[] = ['wizard', 'sorcerer', 'bard'];
  * The whole party as battle units, sharing out the bag's consumables: alchemist's fire goes to the scout (or the
  * best Dex), Grease scrolls to the first arcane caster, Web scrolls to the first wizard or sorcerer.
  */
-export function partyUnitDefs(party: Party): UnitDef[] {
+export function partyUnitDefs(party: Party, use: SpellUse = {}): UnitDef[] {
   const m = party.members;
   const gear: UnitGear[] = m.map(() => ({}));
   const fire = party.bag.alchemistsFire ?? 0;
@@ -905,7 +958,7 @@ export function partyUnitDefs(party: Party): UnitDef[] {
   // Unit ids must be unique in a battle, even for a broken old save with two heroes of one id.
   const seen = new Set<string>();
   return m.map((c, i) => {
-    const def = toUnitDef(c, gear[i]);
+    const def = toUnitDef(c, gear[i], use);
     let id = def.id;
     for (let k = 2; seen.has(id); k++) id = `${def.id}-${k}`;
     seen.add(id);
@@ -996,12 +1049,14 @@ export interface BattleSurvivor {
 }
 
 /**
- * After a battle: copy each hero's HP back (a downed hero keeps 0 HP) and take used alchemist's fire and scrolls
- * out of the bag. Premade heroes' own prototype gear (Pell's 2 flasks, Ilsabet's Web scroll) refills each battle,
- * so only bag items they used are taken. Mutates the party; call it inside session.update.
+ * After a battle: copy each hero's HP back (a downed hero keeps 0 HP), take used alchemist's fire and scrolls out of
+ * the bag, and count the hero's own spell uses spent (HR-REST: they come back only with a rest). Premade heroes'
+ * own prototype flasks (Pell's 2) refill each battle, so only bag flasks they used are taken. A practice fight
+ * (SpellUse.practice) counts no own spell use: it started with full spells. Bag scrolls are used up either way.
+ * Mutates the party; call it inside session.update.
  */
-export function applyBattleResult(party: Party, units: BattleSurvivor[]): void {
-  const start = partyUnitDefs(party);
+export function applyBattleResult(party: Party, units: BattleSurvivor[], use: SpellUse = {}): void {
+  const start = partyUnitDefs(party, use);
   const premadeStart = party.members.map((c) => (c.premadeId ? premadeDef(c.premadeId) : undefined));
   let fireUsed = 0;
   let greaseUsed = 0;
@@ -1014,17 +1069,24 @@ export function applyBattleResult(party: Party, units: BattleSurvivor[]): void {
     const own = premadeStart[i];
     const fireFromBag = (start[i].alchemistsFire ?? 0) - (own?.alchemistsFire ?? 0);
     const fireLeft = u.alchemistsFire ?? 0;
-    // Built-in gear is used first, so bag items count as used only when fewer are left than the bag gave.
+    // Built-in flasks are thrown first, so bag flasks count as used only when fewer are left than the bag gave.
     fireUsed += Math.max(0, fireFromBag - Math.min(fireLeft, fireFromBag));
-    const scrollUses = (id: 'grease' | 'web', list?: SpellKnown[]): number => (list ?? []).filter((s) => s.scroll && s.id === id).reduce((n, s) => n + s.uses, 0);
-    const ownScroll = (id: 'grease' | 'web'): number => scrollUses(id, own?.spells);
-    for (const id of ['grease', 'web'] as const) {
-      const fromBag = scrollUses(id, start[i].spells) - ownScroll(id);
-      const left = scrollUses(id, u.spells);
-      const used = Math.max(0, fromBag - Math.min(left, fromBag));
-      if (id === 'grease') greaseUsed += used;
-      else webUsed += used;
-    }
+    // Spells: the unit keeps the entries of its def in order (the hero's own spells, then the bag scrolls),
+    // so each entry's uses before and after tell what was cast from it.
+    const before = start[i].spells ?? [];
+    const after = u.spells;
+    if (!after || after.length !== before.length) return;
+    const ownCount = ownSpells(c).length;
+    const spent: Record<string, number> = { ...c.spentSpells };
+    before.forEach((s, k) => {
+      const used = Math.max(0, s.uses - Math.max(0, after[k].uses));
+      if (!used) return;
+      if (k >= ownCount) {
+        if (s.id === 'grease') greaseUsed += used;
+        else if (s.id === 'web') webUsed += used;
+      } else if (!use.practice) spent[spentKey(s)] = (spent[spentKey(s)] ?? 0) + used;
+    });
+    if (Object.keys(spent).length) c.spentSpells = spent;
   });
   const take = (id: string, n: number): void => {
     if (n <= 0) return;
@@ -1035,4 +1097,9 @@ export function applyBattleResult(party: Party, units: BattleSurvivor[]): void {
   take('alchemistsFire', fireUsed);
   take('scrollGrease', greaseUsed);
   take('scrollWeb', webUsed);
+}
+
+/** Every spell use comes back (a campfire, a rest coin or the Lantern Inn, HR-REST). Mutates the party. */
+export function restoreSpells(party: Party): void {
+  for (const m of party.members) delete m.spentSpells;
 }

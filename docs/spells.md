@@ -15,16 +15,18 @@ Heroes and foes cast spells in battle as a standard action: Grease, Web and Magi
 | [../proto-ts/src/game/squareMenu.ts](../proto-ts/src/game/squareMenu.ts) | Spellbook and "All spells (N)" items, area spells on an open square. |
 | [../proto-ts/src/game/BattleScene.ts](../proto-ts/src/game/BattleScene.ts) | Ring row (`drawRing`), spellbook (`openBook`, `bookMenu`, `bookTab`, `bookKey`), panel text (`writePanel`), field drawing (`drawFields`), spell event playback (`play`), prefs (`prefsOf`, `setPrefs`). |
 | [../proto-ts/src/rpg/srd.ts](../proto-ts/src/rpg/srd.ts) | `SPELL_SLOTS` (per class and level), `BATTLE_SPELLS` (which class casts which spell), `bonusSpells`, `CLASSES[].castingAbility`. |
-| [../proto-ts/src/rpg/character.ts](../proto-ts/src/rpg/character.ts) | `castSpells` (uses and DCs for a hero), `toUnitDef` (adds scrolls), `partyUnitDefs` (shares bag scrolls), `applyBattleResult` (takes used scrolls from the bag). |
+| [../proto-ts/src/rpg/character.ts](../proto-ts/src/rpg/character.ts) | `castSpells` (uses and DCs for a hero), `ownSpells`, `spellsLeft`, `spentKey`, `restoreSpells`, `SpellUse`, `toUnitDef` (takes spent uses off, adds scrolls), `partyUnitDefs` (shares bag scrolls), `applyBattleResult` (counts spent uses, takes used scrolls from the bag). |
+| [../proto-ts/src/rpg/rest.ts](../proto-ts/src/rpg/rest.ts) | Rests bring spells back (`restoreSpells`). `partySpent`, `partyNeedsRest`, `partySpells`, `spellCountText`. |
+| [../proto-ts/src/ui/restView.ts](../proto-ts/src/ui/restView.ts) | The rest window's spell list (`rest-spells`). |
 | [../proto-ts/src/rpg/items.ts](../proto-ts/src/rpg/items.ts) | Scroll items `scrollGrease` and `scrollWeb`. |
-| [../proto-ts/src/rpg/types.ts](../proto-ts/src/rpg/types.ts) | `Character.spellPicker`, `SpellPrefs`, `SpellSort`. |
-| [../proto-ts/src/rpg/save.ts](../proto-ts/src/rpg/save.ts) | Cleans `spellPicker` on load with `cleanPrefs`. |
+| [../proto-ts/src/rpg/types.ts](../proto-ts/src/rpg/types.ts) | `Character.spellPicker`, `Character.spentSpells`, `SpellPrefs`, `SpellSort`. |
+| [../proto-ts/src/rpg/save.ts](../proto-ts/src/rpg/save.ts) | Cleans `spellPicker` on load with `cleanPrefs`, and `spentSpells` in `repair`. |
 | [../proto-ts/src/main.ts](../proto-ts/src/main.ts) | `hooks.spellPrefs`: reads and writes each hero's `spellPicker`. |
 | [../proto-ts/src/data/roster.ts](../proto-ts/src/data/roster.ts) | Premade casters: Tamsin (Grease), Ilsabet (Magic Missile, Web scroll). |
 | [../proto-ts/src/data/codex/magic.ts](../proto-ts/src/data/codex/magic.ts) | Encyclopedia entries `SPELL_ENTRIES` (`spell.grease`, `spell.web`, `spell.magic-missile`). |
 | [../proto-ts/src/rpg/codex.ts](../proto-ts/src/rpg/codex.ts) | `spellEntryId` (spell id to entry id). |
 | [../proto-ts/src/rpg/codexClips.ts](../proto-ts/src/rpg/codexClips.ts) | Fight clips: a spell name map in the `'spell'` event case. |
-| [../proto-ts/src/rules/houseRules.ts](../proto-ts/src/rules/houseRules.ts) | HR-GREASE, HR-WEB, HR-FIRE (web burns). |
+| [../proto-ts/src/rules/houseRules.ts](../proto-ts/src/rules/houseRules.ts) | HR-GREASE, HR-WEB, HR-FIRE (web burns), HR-REST (spells come back with a rest). |
 
 ## How it works
 
@@ -74,16 +76,22 @@ Called from `exec` for `{ t: 'cast', spell, at, defensive? }`.
 - `UnitDef.concentration` is the skill total. For a custom hero `toUnitDef` takes it from the sheet (`derive(c).skills`). Premade heroes set it in `src/data/roster.ts` (Tamsin 7, Ilsabet 7).
 - The two checks are in step 4 and step 5 above.
 
-### Uses: per battle, not per day
+### Uses: between rests (D-292)
 
 - `SpellKnown.uses` counts uses left in this battle.
-- A custom hero's spells come from `castSpells(cls, level, scores)` each time the battle is built (`toUnitDef`). So every battle starts with the full count. Nothing carries spent uses from one battle to the next.
+- A hero's own spells are its cast spells (`castSpells(cls, level, scores)` for a custom hero, `def.spells` for a premade hero) and a premade hero's own scroll (Ilsabet's Web). `ownSpells(c)` lists them at full count.
+- Spent uses carry from one battle to the next. `Character.spentSpells` counts the uses spent since the last rest, by spell id, or `scroll:<id>` for a premade hero's own scroll. `toUnitDef` takes them off the full count. A spell with no use left stays in the list with 0 uses, so the spellbook shows "0 left".
+- `applyBattleResult` compares each spell entry before and after the battle (the unit keeps its def's order: own spells, then bag scrolls) and adds what was cast to `spentSpells`.
+- A rest brings every use back: `campRest` (also on a missed Heal check), `coinRest` and `innRest` call `restoreSpells`, which deletes `spentSpells` (HR-REST). The test hook `window.__eldoria.rest` does too.
+- Practice fights use full spells and leave `spentSpells` as it was: the Tutorial Arena (`arenaSetup`, `arenaAftermath`) and the new-game training fight (`battleSetup('training')`, `battleAftermath`), through `SpellUse.practice`. Bag scrolls read there are still used up.
+- `spellsLeft(c)` gives each own spell's uses left and full count. The rest window lists them per caster (`partySpells`, `spellCountText`), and the party sheet shows "Magic Missile 1 of 2 left".
+- A save keeps `spentSpells`. An old save has none, so its casters load with full spells. `repair` keeps whole positive counts for known spell keys and drops the rest.
 - `castSpells`: slots per day from `SPELL_SLOTS[cls][spellLevel][level - 1]`, plus `bonusSpells(mod, spellLevel)` from the casting ability. A score below 10 + spell level gives none. Wizards and sorcerers with 2 or more 1st-level slots get 1 Grease and the rest Magic Missile; with 1 slot, Magic Missile only. Bards put every 1st-level slot into Grease. Every 2nd-level slot goes to Web (D-047). Sorcerers get Web at level 4 (D-046).
 - DC: `10 + spell level + casting ability modifier`. Magic Missile has `dc: 0`.
 - `BATTLE_SPELLS`: wizard and sorcerer cast Magic Missile, Grease and Web; bard casts Grease only. Clerics, paladins and rangers have no battle spells yet.
-- Scrolls: `scrollGrease` (DC 11, level 1) and `scrollWeb` (DC 13, level 2) in the party bag. `partyUnitDefs` gives Grease scrolls to the first wizard, sorcerer or bard, and Web scrolls to the first wizard or sorcerer. They become `SpellKnown` entries with `scroll: true`. `applyBattleResult` takes the used ones out of the bag. A premade hero's own scroll (Ilsabet's Web) refills each battle.
+- Scrolls: `scrollGrease` (DC 11, level 1) and `scrollWeb` (DC 13, level 2) in the party bag. `partyUnitDefs` gives Grease scrolls to the first wizard, sorcerer or bard, and Web scrolls to the first wizard or sorcerer. They become `SpellKnown` entries with `scroll: true`. `applyBattleResult` takes the used ones out of the bag, and a rest does not bring them back. A premade hero's own scroll (Ilsabet's Web) is one of the hero's own spells: once read, it comes back only with a rest. The hero's own spells are cast first, then the bag's scrolls.
 - Premade casters have fixed counts in `src/data/roster.ts`: Tamsin Grease 2 (DC 13), Ilsabet Magic Missile 6 and one Web scroll (DC 13).
-- Rest (HR-REST) says spells are prepared again after any rest. Because battle spells refill each battle, rest changes nothing for spells (comment in `src/rpg/rest.ts`).
+- Rest (HR-REST): spells are prepared again after any rest, at a campfire, with a rest coin or at the Lantern Inn. A rest window is open to a party that is not hurt when a spell is spent (`partyNeedsRest`).
 
 ### The action bar and L and R
 
@@ -239,7 +247,8 @@ The example is a new spell id `newSpell`. Work from `proto-ts/`.
 | File | What it checks |
 | --- | --- |
 | `tests/rules.test.ts` | Grease (prone, double cost, save at DC, 3 rounds), Web (stuck, DC 20 Strength), Magic Missile (2 missiles, no roll), Concentration when hit (DC 10 + damage + level), casting defensively and Combat Casting (D-229). |
-| `tests/house-rules.test.ts` | HR-GREASE, HR-WEB, HR-FIRE (web burns). |
+| `tests/house-rules.test.ts` | HR-GREASE, HR-WEB, HR-FIRE (web burns), HR-REST (spent uses stay until a rest). |
+| `tests/spell-rest.test.ts` | Spent uses carry to the next battle; a camp, a rest coin and the inn bring them back; Ilsabet's own Web scroll; bag scrolls stay used; the arena and the training fight are practice; save, old save and repair. |
 | `tests/spell-book.test.ts` | `knownSpells`, `spellDamage`, `autoStars`, stars and swaps, `heroActs` with a ring, `ringPlace`, tabs, sorts, school filter, summary chip, "All spells" in the foe menu, `cleanPrefs`. |
 | `tests/tap-plan.test.ts` | Magic Missile on a foe next to the caster, walk then keep the spell, Magic Missile when no weapon reaches. |
 | `tests/character.test.ts` | Bards cast Grease from level 2; clerics have no battle spell. |
@@ -258,7 +267,6 @@ npx vitest run tests/spell-book.test.ts tests/rules.test.ts
 - Caster level is not modeled. Grease lasts 3 rounds and Magic Missile fires 2 missiles for every caster (caster level 3 values).
 - Spell resistance and spell immunity are not modeled. Breaking out of a web is a DC 20 Strength check (HR-WEB), not the SRD check against the spell's DC. Web stays until fire burns it.
 - `spellDamage` never sets `immune: true`, so the "0 immune" row value never shows. The "vs target" damage is the printed damage.
-- The party sheet shows battle spells as "N/day" (`src/ui/partyView.ts`), but uses refill every battle.
 - Spell Encyclopedia entries are `locked: 'on-unlock'`, but no code calls `unlock` with `spellEntryId`. They do not open when a hero casts.
 - `castSpells` hard-codes the Grease and Magic Missile split. A new 1st-level spell needs new code there.
 - Ilsabet's comment in `src/data/roster.ts` says "Combat Casting not used". D-229 made Combat Casting work.
@@ -268,4 +276,4 @@ npx vitest run tests/spell-book.test.ts tests/rules.test.ts
 ## Related
 
 - [combat.md](combat.md), [feats.md](feats.md) (Combat Casting), [classes-and-party.md](classes-and-party.md), [ui-and-controls.md](ui-and-controls.md), [encyclopedia.md](encyclopedia.md), [saves.md](saves.md), [testing.md](testing.md), [README.md](README.md).
-- Decisions: D-046, D-047, D-060, D-178, D-229, D-257, D-270, D-272, D-284, D-286, D-289.
+- Decisions: D-046, D-047, D-060, D-178, D-229, D-257, D-270, D-272, D-284, D-286, D-289, D-292.

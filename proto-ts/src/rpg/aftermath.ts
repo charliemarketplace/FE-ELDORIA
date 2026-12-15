@@ -5,7 +5,8 @@
  * session.update, then does the scene, window and autosave parts.
  *
  * Order (kept from the old endBattle, because story dice use the run's roll counter in this order):
- *  1. release the held battle, copy hit points and used items back
+ *  1. release the held battle, copy hit points and used items back, count the spell uses spent (HR-REST: they
+ *     come back only with a rest; the training fight is practice and counts none)
  *  2. on a win: count the victory, give XP to every hero in the party, fallen ones too (decision D-180;
  *     it replaces D-018). On a loss nobody gets XP.
  *     Heroes who fought together grow closer (camp supports, src/rpg/camp.ts).
@@ -24,7 +25,7 @@ import { bondAfterWin } from './camp';
 import { applyBattleResult, canLevelUp, derive } from './character';
 import { Session } from './session';
 import type { GameState } from './types';
-import { partyHurt, REST_HINT } from './rest';
+import { partyNeedsRest, REST_HINT } from './rest';
 
 export interface BattleAftermath {
   /** The game after the battle. A new object: the state passed in is not changed. */
@@ -48,7 +49,7 @@ export function battleAftermath(state: GameState, story: Story, world: World | n
   const s = new Session(JSON.parse(JSON.stringify(state)) as GameState, story);
   s.update((st) => {
     releaseBattle(st);
-    applyBattleResult(st.party, battle.units);
+    applyBattleResult(st.party, battle.units, { practice: battleId === 'training' });
     if (won) {
       st.victories[battleId] = (st.victories[battleId] ?? 0) + 1;
       for (const m of st.party.members) m.xp += def.xpEach;
@@ -67,8 +68,8 @@ export function battleAftermath(state: GameState, story: Story, world: World | n
   const lines = battleResultLines(battleId, battle, won);
   if (def.storyMap === 'market_duel') lines.push(...betLines(Number(state.story.flags.duel_wager ?? 0), won), BET_HEAL_LINE);
   if (won) lines.push(...bonds);
-  // Once, after the first fight that leaves a hero hurt: how to heal. Not after the training fight (not the party).
-  if (battleId !== 'training' && !s.state.restHintShown && partyHurt(s.state.party)) {
+  // Once, after the first fight that leaves a hero hurt or a spell spent: how to rest. Not after the training fight (not the party).
+  if (battleId !== 'training' && !s.state.restHintShown && partyNeedsRest(s.state.party)) {
     lines.push(REST_HINT);
     s.update((st) => {
       st.restHintShown = true;

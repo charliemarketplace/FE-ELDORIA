@@ -3,7 +3,7 @@ import { HOUSE_RULES } from '../src/rules/houseRules';
 import { TERRAIN } from '../src/rules/terrain';
 import self from './house-rules.test.ts?raw';
 import { cryptMummy } from '../src/rpg/battles';
-import { startingBag, suggestedParty } from '../src/rpg/character';
+import { partyUnitDefs, startingBag, suggestedParty } from '../src/rpg/character';
 import { campRest, CAMP_HEAL_DC } from '../src/rpg/rest';
 import type { GameState } from '../src/rpg/types';
 import { MUMMY } from '../src/data/roster';
@@ -108,6 +108,18 @@ describe('house rules', () => {
     delete state.campedSinceFight;
     campRest(state, () => 20);
     expect(state.party.members.every((m, i) => m.hp === r.healed[i].max)).toBe(true);
+  });
+
+  it('HR-REST: spent spell uses stay spent between fights until a rest prepares them again', () => {
+    const members = suggestedParty();
+    const state = { party: { mode: 'custom', members, bag: {} }, story: { flags: { gold: 0 } } } as unknown as GameState;
+    const wizard = state.party.members.find((m) => m.cls === 'wizard')!;
+    const missiles = (): number => partyUnitDefs(state.party).find((d) => d.name === wizard.name)!.spells!.find((s) => s.id === 'magicMissile')!.uses;
+    const full = missiles();
+    wizard.spentSpells = { magicMissile: 1 };
+    expect(missiles()).toBe(full - 1);
+    campRest(state, () => 1);
+    expect(missiles()).toBe(full);
   });
 
   it('every house rule has a test named after it', () => {

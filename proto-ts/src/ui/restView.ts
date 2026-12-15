@@ -1,7 +1,7 @@
 /**
- * The rest window: opened at a campfire or at the Lantern Inn. It shows each hero's hit points and the ways to rest
- * that this place offers, with what each costs (src/rpg/rest.ts). After a rest it shows the roll and what each hero
- * got back. "Break camp" (data-testid camp-ok) closes it.
+ * The rest window: opened at a campfire or at the Lantern Inn. It shows each hero's hit points, each caster's spell
+ * uses left, and the ways to rest that this place offers, with what each costs (src/rpg/rest.ts). After a rest it
+ * shows the roll and what each hero got back. "Break camp" (data-testid camp-ok) closes it.
  */
 import {
   campBlocked,
@@ -13,7 +13,10 @@ import {
   innRest,
   partyHp,
   partyHurt,
+  partyNeedsRest,
+  partySpells,
   restCoins,
+  spellCountText,
   type RestResult,
 } from '../rpg/rest';
 import type { Session } from '../rpg/session';
@@ -33,19 +36,27 @@ export function openRest(host: Host, session: Session, place: RestPlace, onClose
     body.replaceChildren();
     const party = session.state.party;
     const hurt = partyHurt(party);
+    // A rest also prepares spells again, so it is worth taking when only spells are spent.
+    const needed = partyNeedsRest(party);
+    const casters = partySpells(party);
     body.append(
       h('p.rest-intro', {}, place === 'inn'
         ? 'Soft beds, a hot meal, and the temple healer looks in on every room.'
-        : 'A ring of stones and dry wood. Heroes stay hurt after a fight until they rest.'),
+        : 'A ring of stones and dry wood. Wounds and spent spells stay until the party rests.'),
       h('ul.rest-party', { 'data-testid': 'rest-party' },
         ...partyHp(party).map((x) => h('li', {}, h('b', {}, first(x.name)), hpBar(x.hp, x.max)))),
     );
+    if (casters.length) {
+      body.append(h('ul.rest-spells', { 'data-testid': 'rest-spells' },
+        ...casters.map((x) => h('li', {}, h('b', {}, first(x.name)), h('span', {}, spellCountText(x.spells))))));
+    }
     if (result) {
       body.append(h('div.rest-result', { 'data-testid': 'rest-result' }, ...result.lines.map((l) => h('p', {}, l))));
       body.append(h('button.primary', { onclick: () => close(), 'data-testid': 'camp-ok' }, place === 'inn' ? 'Leave the inn' : 'Break camp'));
       return;
     }
-    if (!hurt) body.append(h('p.rest-full', { 'data-testid': 'rest-full' }, 'Everyone is at full hit points. There is nothing to heal.'));
+    if (!needed) body.append(h('p.rest-full', { 'data-testid': 'rest-full' }, 'Everyone is at full hit points and every spell is ready. There is nothing to rest for.'));
+    else if (!hurt) body.append(h('p.rest-full', { 'data-testid': 'rest-full' }, 'Everyone is at full hit points. A rest prepares the spent spells again.'));
 
     const options = h('div.rest-options');
     const run = (fn: () => RestResult): void => {
@@ -70,11 +81,11 @@ export function openRest(host: Host, session: Session, place: RestPlace, onClose
       options.append(
         h('section.rest-option', {},
           h('h3', {}, 'Make camp', h('span.rest-cost', {}, 'Free')),
-          h('p', {}, `${first(healer.name)} rolls a Heal check (${sign}) against DC ${CAMP_HEAL_DC}. Success: everyone back to full. Miss: each hero gets back half of what they lost. You can camp once between fights.`),
+          h('p', {}, `${first(healer.name)} rolls a Heal check (${sign}) against DC ${CAMP_HEAL_DC}. Success: everyone back to full. Miss: each hero gets back half of what they lost. Spells are prepared again either way. You can camp once between fights.`),
           blocked ? h('p.rest-why', {}, blocked) : null,
           h('button.primary', {
             'data-testid': 'rest-camp',
-            disabled: !!blocked || !hurt,
+            disabled: !!blocked || !needed,
             onclick: () => run(() => campRest(session.state, () => session.d20())),
           }, 'Make camp')),
       );
@@ -84,11 +95,11 @@ export function openRest(host: Host, session: Session, place: RestPlace, onClose
       options.append(
         h('section.rest-option', {},
           h('h3', {}, 'Stay the night', h('span.rest-cost', {}, `${cost} gp`)),
-          h('p', {}, `Full hit points for every hero, no roll. 10 gp a hero. The party has ${gold} gp.`),
+          h('p', {}, `Full hit points and spells for every hero, no roll. 10 gp a hero. The party has ${gold} gp.`),
           gold < cost ? h('p.rest-why', {}, 'Not enough gold. Campfires are free.') : null,
           h('button.primary', {
             'data-testid': 'rest-inn',
-            disabled: gold < cost || !hurt,
+            disabled: gold < cost || !needed,
             onclick: () => run(() => innRest(session.state)),
           }, `Pay ${cost} gp`)),
       );
@@ -98,8 +109,8 @@ export function openRest(host: Host, session: Session, place: RestPlace, onClose
       options.append(
         h('section.rest-option', {},
           h('h3', {}, 'Spend a rest coin', h('span.rest-cost', {}, `${coins} left`)),
-          h('p', {}, 'Full hit points for every hero, no roll. A rare coin: keep it for a hard fight.'),
-          h('button', { 'data-testid': 'rest-coin', disabled: !hurt, onclick: () => run(() => coinRest(session.state)) }, 'Spend a coin')),
+          h('p', {}, 'Full hit points and spells for every hero, no roll. A rare coin: keep it for a hard fight.'),
+          h('button', { 'data-testid': 'rest-coin', disabled: !needed, onclick: () => run(() => coinRest(session.state)) }, 'Spend a coin')),
       );
     }
     const potions = party.bag.potionCureLight ?? 0;

@@ -12,12 +12,15 @@ import { DEFAULT_SETTINGS, GameState, SAVE_VERSION, SaveMeta, Settings } from '.
 import { ITEMS } from './items';
 import { CLASSES, RACES } from './srd';
 import { cleanPrefs } from '../game/spellBook';
+import { SPELLS } from '../rules/battle';
 
 export const GAME_ID = 'fe-eldoria';
 export const SLOTS = ['auto', 'slot1', 'slot2', 'slot3'] as const;
 export type SlotId = (typeof SLOTS)[number];
 /** A save bigger than this gets a warning (phones give a site about 5 MB). */
 export const BIG_SAVE_BYTES = 1024 * 1024;
+/** A key of Character.spentSpells: a battle spell id, or scroll:<id> for a premade hero's own scroll. */
+const spentKeyOk = (k: string): boolean => Object.prototype.hasOwnProperty.call(SPELLS, k.replace(/^scroll:/, ''));
 const SETTINGS_KEY = 'settings';
 const PREFIX = 'fe-eldoria:';
 
@@ -326,6 +329,17 @@ export function repair(s: Record<string, unknown>): void {
           const sp = cleanPrefs(m.spellPicker);
           if (sp) m.spellPicker = sp;
           else delete m.spellPicker;
+        }
+        // Spell uses spent since the last rest (HR-REST): keep whole counts for known spells. No record means full spells.
+        if ('spentSpells' in m) {
+          const spent: Record<string, number> = {};
+          if (isObj(m.spentSpells)) {
+            for (const [k, n] of Object.entries(m.spentSpells)) {
+              if (spentKeyOk(k) && typeof n === 'number' && Number.isInteger(n) && n > 0) spent[k] = Math.min(n, 99);
+            }
+          }
+          if (Object.keys(spent).length) m.spentSpells = spent;
+          else delete m.spentSpells;
         }
       }
     }
