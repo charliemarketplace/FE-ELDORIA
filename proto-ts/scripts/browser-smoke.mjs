@@ -226,15 +226,18 @@ for (const sz of sizes) {
         if (e) await page.touchscreen.tap(e.x, e.y);
         else {
           // The pad deck (D-275): End turn sits beside the cross and asks once before it ends the turn.
-          // D-278: a tap on End turn does nothing but say to hold; a hold ends the turn.
+          // D-288: End turn takes two taps. The first arms it ("Tap again to end turn"); any other press puts it back.
           const h0 = (await st()).hist;
           await press('pad-sc-end');
-          expect(/Hold to end/.test(await page.getByTestId('pad-sc-end').textContent()), 'a tap on End turn says to hold', {});
-          expect((await st()).hist === h0, 'a tap on End turn does not end the turn', {});
-          const c = await box('pad-sc-end');
-          await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: c.x, y: c.y, id: 1 }] });
-          await page.waitForTimeout(950);
-          await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+          expect(/Tap again to end turn/.test(await page.getByTestId('pad-sc-end').textContent()), 'one tap on End turn asks for a second tap', {});
+          expect((await st()).hist === h0, 'one tap on End turn does not end the turn', {});
+          await press('btn-b');
+          expect((await page.getByTestId('pad-sc-end').textContent()) === 'End turn', 'another press puts End turn back', {});
+          expect((await st()).hist === h0, 'End turn put back does not end the turn', {});
+          await press('pad-sc-end');
+          await page.waitForTimeout(250);
+          await press('pad-sc-end');
+          steps.push('     pad: End turn took two taps; B between them put it back');
         }
         await page.waitForTimeout(400);
         continue;

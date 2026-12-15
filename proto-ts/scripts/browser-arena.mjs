@@ -39,7 +39,7 @@ const fightWave = async (n) => {
   const named = await page.locator('[data-testid="arena-next"]').innerText();
   await tap('arena-fight'); await page.waitForTimeout(1500);
   if ((await mode()) !== 'battle') throw new Error('mode ' + (await mode()));
-  // The creatures in the fight are the ones the break window named (picked by the run's seed, D-288).
+  // The creatures in the fight are the ones the break window named (picked by the run's seed, D-290).
   const foes = await ev('window.__eldoria.foes()');
   if (!foes.length || foes.some((f) => !named.includes(f))) throw new Error(`foes ${foes} not in "${named}"`);
   await shot(`${String(n * 2 + 2).padStart(2, '0')}-wave${n}-battle`);

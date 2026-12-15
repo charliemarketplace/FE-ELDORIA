@@ -2,7 +2,7 @@
 .gba-pad, #ui > .gba-pad { position: absolute; z-index: 22; pointer-events: none; user-select: none; -webkit-user-select: none; touch-action: none; font-family: var(--font); }
 #ui > .gba-pad > * { pointer-events: auto; }
 #ui > .gba-pad.deck { pointer-events: auto; }
-#ui:not([data-mode="field"]):not([data-mode="battle"]):not([data-mode="arena"]) .gba-pad, #ui[data-mode="battle"] .gba-pad.desk { display: none; }
+#ui:not([data-mode="field"]):not([data-mode="battle"]):not([data-mode="arena"]):not([data-mode="title"]) .gba-pad, #ui[data-mode="battle"] .gba-pad.desk { display: none; }
 .gba-pad button { min-width: 0; min-height: 0; padding: 0; font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 
 /* ---------- the cross ---------- */
@@ -76,7 +76,8 @@
 #ui:has(> .scrim) .gba-pad.desk, #ui:has(> .dlg) .gba-pad.desk { display: none; }
 
 /* ---------- windows over the field leave the pad uncovered ---------- */
-#ui[data-mode="field"] > .dlg, #ui[data-mode="field"] > .scrim, #ui[data-mode="arena"] > .scrim {
+#ui[data-mode="field"] > .dlg, #ui[data-mode="field"] > .scrim, #ui[data-mode="arena"] > .scrim,
+#ui[data-mode="battle"] > .dlg, #ui[data-mode="battle"] > .scrim, #ui[data-mode="title"] > .scrim {
   padding-bottom: calc(10px + var(--pad-b, 0px));
   padding-left: calc(10px + var(--pad-x, 0px));
   padding-right: calc(10px + var(--pad-x, 0px));
@@ -127,7 +128,7 @@ body.hc .pad-cur { outline-color: #ff0; }
 
 /* ---------- battle on a portrait phone (D-275, D-278, D-280): the pad has the bottom of the screen to itself ----------
    One control area, as on a DS. Top: L and R at the two ends of a strip with the shortcuts between them (Weapon,
-   End turn, Speed); End turn is in the middle, away from the cross and A, and runs only on a hold. Next: a large
+   End turn, Speed); End turn is in the middle, away from the cross and A, and takes two taps (D-288). Next: a large
    cross on the left, A and B on the right, directly under the strip so the thumbs sit higher (D-280). Bottom: the
    context line (what each button does now) with Start at its right end. The wrappers use display: contents so every piece takes its own place in one grid. The canvas map and info
    panel sit above (layout.ts deck reads this height). */
@@ -159,12 +160,10 @@ body.hc .pad-cur { outline-color: #ff0; }
   font: 700 13px/1.1 var(--font); cursor: pointer; overflow: hidden; text-overflow: ellipsis; word-break: break-word; -webkit-tap-highlight-color: transparent; }
 .pad-sc:active { transform: translateY(1px); }
 .pad-sc.armed { background: #e8b52a; border-color: #8a5a00; }
-/* End turn (D-278): a hold fills the button from the left; letting go early shows "Hold to end turn". */
-.pad-sc[data-hold] { border-style: dashed; }
-.pad-sc[data-hold]::before { content: ''; position: absolute; inset: 0; background: rgba(232, 181, 42, .75); transform: scaleX(0); transform-origin: left center; z-index: -1; }
-.pad-sc[data-hold] { isolation: isolate; }
-.pad-sc.holding::before { transform: scaleX(1); transition: transform var(--hold-ms, 700ms) linear; }
-.pad-sc.told { background: #ffe9b0; font-size: 12px; }
+/* End turn (D-288): the first tap arms it, gold with a pulse and "Tap again to end turn"; the second tap ends the turn. */
+.pad-sc.armed { animation: pad-armed .7s ease-in-out infinite alternate; font-size: 11px; line-height: 1.05; }
+@keyframes pad-armed { from { box-shadow: 0 0 0 0 rgba(232, 181, 42, .9); } to { box-shadow: 0 0 0 4px rgba(232, 181, 42, .35); } }
+.reduced-motion .pad-sc.armed, body.reduced-motion .pad-sc.armed { animation: none; }
 #ui[data-mode="battle"] .gba-pad.deck .pad-sc { min-height: 44px; font-size: 12px; }
 @media (max-width: 380px) { #ui[data-mode="battle"] .gba-pad.deck { --barm: 62px; --ab-w: 144px; --ab-h: 134px; --a: 74px; --b: 62px; --lr: 60px; } }
 @media (max-width: 359px) { #ui[data-mode="battle"] .gba-pad.deck { --barm: 56px; --ab-w: 132px; --ab-h: 124px; --a: 68px; --b: 58px; --lr: 54px; } }
@@ -172,4 +171,10 @@ body.hc .pad-cur { outline-color: #ff0; }
 .pad-hint { display: none; }
 #ui[data-mode="battle"] .gba-pad.deck .pad-hint { display: flex; }
 
-#ui[data-mode="battle"]:has(> .scrim) .gba-pad, #ui[data-mode="battle"]:has(> .dlg) .gba-pad { display: none; }
+/* A window in a fight keeps the pad (D-289): B closes it and A presses the button under the cursor, so no tap is needed.
+   The fight's own lines on the deck say nothing while a window is up. */
+#ui[data-mode="battle"]:has(> .scrim) .gba-pad.deck .pad-hint, #ui[data-mode="battle"]:has(> .dlg) .gba-pad.deck .pad-hint { visibility: hidden; }
+/* The title screen with the pad (D-289): the menu stays above or between the pad's controls. */
+#ui[data-mode="title"] > .title-screen { bottom: var(--pad-b, 0px); }
+#ui[data-mode="title"] .gba-pad.desk { display: none; }
+#ui[data-mode="title"] > .title-screen .ts-content { padding-left: calc(16px + var(--pad-x, 0px)); padding-right: calc(16px + var(--pad-x, 0px)); }

@@ -73,7 +73,7 @@ const plain = (id: string, base: MonsterBase, name: string, plural: string, shor
 });
 
 /**
- * Every creature the arena can send (decision D-288): the four the story has (fire beetle, ghoul, giant owl, crypt
+ * Every creature the arena can send (decision D-290): the four the story has (fire beetle, ghoul, giant owl, crypt
  * mummy) and thirteen SRD creatures from src/data/bestiary.ts, CR 1/4 to 5. The owl has no nest to guard here, so she
  * comes at the party at once; the mummy is the crypt's, with hit points that scale with the party.
  */

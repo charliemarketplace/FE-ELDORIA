@@ -38,7 +38,8 @@ import { monsterEntryId, npcEntryId, placeEntryId } from './rpg/codex';
 import type { TutorialEvent } from './rpg/tutorial';
 import { h, openWindow, toast, type Host } from './ui/dom';
 import { wipe } from './ui/wipe';
-import { battleDeckCss } from './ui/gbaPad';
+import { battleDeckCss, setPadField, setPadLayout } from './ui/gbaPad';
+import { controlsLayout } from './world/camera';
 import { openTitle } from './ui/titleView';
 import { openMenu } from './ui/menuView';
 import { openSaves } from './ui/saveView';
@@ -238,6 +239,18 @@ function boot(): void {
     worldScene = null;
   };
 
+  /**
+   * The pad on the title screen (D-289): the same layout as on the field, so New game, Load and the windows over the
+   * title work with the d-pad and A, and no tap is needed. A desk (keyboard) layout shows no pad.
+   */
+  const titlePad = (): void => {
+    if (mode !== 'title') return;
+    const touch = navigator.maxTouchPoints > 0 || window.matchMedia?.('(pointer: coarse)').matches === true;
+    const kind = controlsLayout(window.innerWidth, window.innerHeight, touch, loadSettings(store).controls ?? 'auto').kind;
+    setPadField(null);
+    setPadLayout(kind);
+  };
+
   const showTitle = (): void => {
     setMode('title');
     stopScenes();
@@ -272,9 +285,10 @@ function boot(): void {
         openSettings(host, null, {
           settings: loadSettings(store),
           store,
-          onChange: (s) => applySettings(s),
+          onChange: (s) => (applySettings(s), titlePad()),
         }),
     });
+    titlePad();
   };
 
   /** A throwaway session so the encyclopedia can open from the title screen. */

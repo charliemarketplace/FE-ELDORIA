@@ -38,7 +38,7 @@ creatures, CR 1/4 (kobold) to CR 5 (mummy), within a CR budget that grows each w
 difficulty. The break window names the next wave and each creature's CR before the fight.
 Between waves, open Party (potions, gear, level up), buy from the Arena Smith (weapons, armor, shields) and the Arena
 Alchemist (potions, fire flasks, scrolls), or leave. Hit points carry over from wave to wave, and a lost wave ends the run
-with the XP already won kept. Code: `src/rpg/tutorialArena.ts`, `src/ui/arenaView.ts`. Stat blocks: `src/data/bestiary.ts`. Decisions D-281, D-285 and D-288.
+with the XP already won kept. Code: `src/rpg/tutorialArena.ts`, `src/ui/arenaView.ts`. Stat blocks: `src/data/bestiary.ts`. Decisions D-281, D-285 and D-290.
 
 ## How to play
 

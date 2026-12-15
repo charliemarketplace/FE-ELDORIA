@@ -1,5 +1,5 @@
 /**
- * More SRD 3.5 creatures for the Tutorial Arena, CR 1/4 to 4 (decision D-288). Stat blocks from d20srd.org
+ * More SRD 3.5 creatures for the Tutorial Arena, CR 1/4 to 4 (decision D-290). Stat blocks from d20srd.org
  * monsters pages, cut to what the battle rules run:
  * - Size changes nothing on the grid: every creature takes one square and reaches 5 feet (the ogre's 10-foot reach
  *   and the Large creatures' space are left out). Size is already in AC and attack bonuses, as the SRD prints them.
