@@ -33,6 +33,7 @@ import { localStore, load, loadSettings, newest, save, storeSettings } from './r
 import { derive, partyUnitDefs } from './rpg/character';
 import { FIELD_BATTLES, holdBattle, openFieldBattle, pendingBattle, releaseBattle } from './rpg/battles';
 import { battleAftermath, replaceState } from './rpg/aftermath';
+import { prepareSpells } from './rpg/rest';
 import { VERAS_STALL } from './rpg/shop';
 import { monsterEntryId, npcEntryId, placeEntryId } from './rpg/codex';
 import type { TutorialEvent } from './rpg/tutorial';
@@ -532,6 +533,7 @@ function boot(): void {
     if (!s) return;
     s.update((st) => {
       for (const m of st.party.members) m.hp = derive(m).hpMax;
+      prepareSpells(st.party);
     });
     s.logLine('Rested at camp: hit points and spells restored.');
     autosave();

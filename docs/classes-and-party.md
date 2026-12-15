@@ -21,7 +21,7 @@ Haterades, items, shops, equip, healing potions, resting and the respec shrine. 
 | [../proto-ts/src/rules/units.ts](../proto-ts/src/rules/units.ts) | `ExportedNpc` (the JSON shape), `fromExport`, `UnitDef`. |
 | [../proto-ts/src/rpg/items.ts](../proto-ts/src/rpg/items.ts) | `ITEMS` (weapons, armor, shields, consumables), `WeaponDef`, `ArmorDef`, `ShieldDef`, `ConsumableDef`, `STARTING_KITS`, `smallDamage`. |
 | [../proto-ts/src/rpg/shop.ts](../proto-ts/src/rpg/shop.ts) | `Shop`, `VERAS_STALL`, `buy`, `undoBuy`, `sell`, `equip`, `unequip`, `equipProblem`, `equipChanges`, `drinkPotion`. |
-| [../proto-ts/src/rpg/rest.ts](../proto-ts/src/rpg/rest.ts) | `campRest`, `innRest`, `coinRest`, `campBlocked`, `INN_FEE`, `CAMP_HEAL_DC`, `REST_HINT`. |
+| [../proto-ts/src/rpg/rest.ts](../proto-ts/src/rpg/rest.ts) | `campRest`, `innRest`, `coinRest`, `campBlocked`, `prepareSpells`, `partySpent`, `partyNeedsRest`, `INN_FEE`, `CAMP_HEAL_DC`, `REST_HINT`. |
 | [../proto-ts/src/rpg/respec.ts](../proto-ts/src/rpg/respec.ts) | The Stillwater Font: `SHRINE`, `respecCost`, `previewRespec`, `respec`, `atShrine`. |
 | [../proto-ts/src/rpg/tutorialArena.ts](../proto-ts/src/rpg/tutorialArena.ts) | `ARENA_SMITH`, `ARENA_ALCHEMIST` (the arena merchants). |
 | [../proto-ts/src/ui/creatorView.ts](../proto-ts/src/ui/creatorView.ts) | `openNewParty` (the new-party screen) and `openCreator` (the step wizard, used now only for a respec). |
@@ -266,8 +266,8 @@ start with `HERO_ID_PREFIX` = `hero-` so a hero never shares an id with a foe (D
 alchemist's fire to the scout (else the best Dex), Grease scrolls to the first wizard, sorcerer or bard, Web scrolls
 to the first wizard or sorcerer.
 
-After a fight, `applyBattleResult(party, units)` copies HP back (a downed hero keeps 0) and takes used flasks and
-scrolls out of the bag. Premade heroes' own built-in flasks and scrolls refill each fight and never drain the bag.
+After a fight, `applyBattleResult(party, units)` copies HP back (a downed hero keeps 0), adds the daily spells cast to
+`Character.spent` (D-292), and takes used flasks and scrolls out of the bag. Premade heroes' own built-in flasks and scrolls refill each fight and never drain the bag.
 
 ### Items and gear
 
@@ -320,7 +320,8 @@ counts one roll in `state.rolls`.
 
 ### Rest
 
-Heroes stay hurt after a fight. `rest.ts` (house rule HR-REST, D-263) has three ways to heal:
+Heroes stay hurt after a fight, and daily spells cast stay spent (D-292). `rest.ts` (house rule HR-REST, D-263) has
+three ways to rest. Each one also prepares spells again (`prepareSpells` clears `Character.spent`); nothing else does:
 
 | Way | Function | Cost | Result |
 | --- | --- | --- | --- |
@@ -463,6 +464,7 @@ Run from `proto-ts/`: `npx vitest run` (all unit tests) or one file, for example
 | `tests/haterades-four.test.ts` | `randomHaterades` gives four different premade heroes and can pick each of the seven (D-264). |
 | `tests/shop.test.ts`, `tests/shop-equip.test.ts` | Items, starting kits, prices, discount, buy, sell, equip rules, `equipChanges`, `undoBuy`, potions. |
 | `tests/rest.test.ts` | Inn, rest coin, camp Heal check, one camp between fights, the rest hint, repair of rest marks. |
+| `tests/spell-rest.test.ts` | Spent spells carry from fight to fight and come back only at a campfire, the inn or with a rest coin; repair of `spent`. |
 | `tests/respec.test.ts` | Respec price, preview, gear to the bag, premade to custom, level-4 increases, `atShrine`. |
 | `tests/aftermath.test.ts` | XP for every hero after a win, the level-up line, XP for one level after the duel and the ford. |
 | `tests/codex.test.ts` | Every class and race has an Encyclopedia entry. |

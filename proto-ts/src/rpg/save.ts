@@ -327,6 +327,14 @@ export function repair(s: Record<string, unknown>): void {
           if (sp) m.spellPicker = sp;
           else delete m.spellPicker;
         }
+        // Daily uses spent since the last rest (D-292): whole numbers above 0 only.
+        if ('spent' in m) {
+          const sp = m.spent;
+          const clean: Record<string, number> = {};
+          if (isObj(sp)) for (const [k, v] of Object.entries(sp)) if (/^spell:\w+:\d$/.test(k) && Number.isInteger(v) && (v as number) > 0) clean[k] = v as number;
+          if (Object.keys(clean).length) m.spent = clean;
+          else delete m.spent;
+        }
       }
     }
   }

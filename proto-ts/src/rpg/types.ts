@@ -58,6 +58,11 @@ export interface Character {
   increases?: Ability[];
   /** The spell picker (D-286): starred spells, the book's tab, filters and sort, spells cast lately. Older saves lack it. */
   spellPicker?: SpellPrefs;
+  /**
+   * Daily uses spent since the last rest (D-292), by key: `spell:<id>:<level>` for spells (spentKey in character.ts).
+   * A campfire, the inn or a rest coin clears it. Scrolls are not counted here: they leave the bag. Older saves lack it.
+   */
+  spent?: Record<string, number>;
 }
 
 /** How the spellbook sorts (D-286). */

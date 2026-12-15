@@ -272,6 +272,17 @@ function slowArmor(c: Character): boolean {
   return !!a && a.armor !== 'light';
 }
 
+/** The key of a daily spell in Character.spent (D-292). Scrolls have none: they leave the bag when used. */
+export const spentKey = (s: Pick<SpellKnown, 'id' | 'level'>): string => `spell:${s.id}:${s.level}`;
+
+/**
+ * A hero's daily spells with the uses spent since the last rest taken off (D-292). A spell with no use left stays in the
+ * list with 0 uses, so the spellbook can show it. The list given is not changed.
+ */
+export function spellsLeft(spells: SpellKnown[], spent: Record<string, number> | undefined): SpellKnown[] {
+  return spells.map((s) => (s.scroll || !spent?.[spentKey(s)] ? { ...s } : { ...s, uses: Math.max(0, s.uses - spent[spentKey(s)]) }));
+}
+
 /** Battle spells per day from the class table, bonus spells and the split between Grease and Magic Missile. */
 export function castSpells(cls: ClassId, level: number, scores: Abilities): SpellKnown[] {
   const def = CLASSES[cls];
@@ -836,7 +847,7 @@ export function toUnitDef(c: Character, gear: UnitGear = {}): UnitDef {
   if (c.premadeId) {
     const def = premadeDef(c.premadeId);
     if (def) {
-      const spells = [...(def.spells ?? []).map((s) => ({ ...s })), ...scrolls];
+      const spells = [...spellsLeft(def.spells ?? [], c.spent), ...scrolls];
       const fire = (def.alchemistsFire ?? 0) + (gear.alchemistsFire ?? 0);
       return { ...def, hp: Math.min(hp, def.hp), maxHp: def.hp, spells: spells.length ? spells : undefined, alchemistsFire: fire || undefined };
     }
@@ -846,7 +857,7 @@ export function toUnitDef(c: Character, gear: UnitGear = {}): UnitDef {
   const feats = s.feats;
   const melee = s.attacks.filter((a) => a.mode === 'melee');
   const main = melee[0];
-  const spells = [...s.spells, ...scrolls];
+  const spells = [...spellsLeft(s.spells, c.spent), ...scrolls];
   const ranged = s.attacks.some((a) => a.mode === 'projectile');
   return {
     id: unitIdFor(c),
@@ -996,8 +1007,8 @@ export interface BattleSurvivor {
 }
 
 /**
- * After a battle: copy each hero's HP back (a downed hero keeps 0 HP) and take used alchemist's fire and scrolls
- * out of the bag. Premade heroes' own prototype gear (Pell's 2 flasks, Ilsabet's Web scroll) refills each battle,
+ * After a battle: copy each hero's HP back (a downed hero keeps 0 HP), add the daily spells cast to Character.spent
+ * (they come back only after a rest, D-292), and take used alchemist's fire and scrolls out of the bag. Premade heroes' own prototype gear (Pell's 2 flasks, Ilsabet's Web scroll) refills each battle,
  * so only bag items they used are taken. Mutates the party; call it inside session.update.
  */
 export function applyBattleResult(party: Party, units: BattleSurvivor[]): void {
@@ -1011,6 +1022,15 @@ export function applyBattleResult(party: Party, units: BattleSurvivor[]): void {
     if (!u) return;
     const max = derive(c).hpMax;
     c.hp = u.down ? 0 : Math.max(0, Math.min(max, u.hp));
+    // Daily spells cast in this fight stay spent until the party rests (D-292).
+    for (const s0 of start[i].spells ?? []) {
+      if (s0.scroll) continue;
+      const left = (u.spells ?? []).find((x) => !x.scroll && x.id === s0.id && x.level === s0.level)?.uses ?? s0.uses;
+      const used = Math.max(0, s0.uses - left);
+      if (!used) continue;
+      const spent = (c.spent ??= {});
+      spent[spentKey(s0)] = (spent[spentKey(s0)] ?? 0) + used;
+    }
     const own = premadeStart[i];
     const fireFromBag = (start[i].alchemistsFire ?? 0) - (own?.alchemistsFire ?? 0);
     const fireLeft = u.alchemistsFire ?? 0;

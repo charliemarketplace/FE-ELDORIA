@@ -3,7 +3,7 @@
  * Simple mode (settings.uiMode 'simple') shows the main numbers; informative mode shows every part of each number.
  * Buttons: Equip, Drink potion, Level up, Respec (only at the shrine). Styles in src/ui/characters.css.
  */
-import { canLevelUp, derive, featPicks, featProblem, featsAtLevel, labelOf, levelUp, sgn, type Sheet, type Stat } from '../rpg/character';
+import { canLevelUp, derive, featPicks, featProblem, featsAtLevel, labelOf, levelUp, sgn, spentKey, type Sheet, type Stat } from '../rpg/character';
 import { ITEMS } from '../rpg/items';
 import { atShrine, priceText, PRICE_RULE, SHRINE } from '../rpg/respec';
 import type { Session } from '../rpg/session';
@@ -53,7 +53,13 @@ function row(label: string, value: string | number, detail?: string, testid?: st
 /** The character sheet body. `informative` shows every part of every number. */
 export function sheetView(c: Character, sheet: Sheet, informative: boolean): HTMLElement {
   const out = h('div.ch-sheet', { 'data-testid': 'ch-sheet' });
-  const spells = sheet.spells.length ? sheet.spells.map((s) => `${SPELLS[s.id].name} ${s.uses}/day${s.dc ? ` (DC ${s.dc})` : ''}`).join(', ') : 'None in battle';
+  // Uses left until the next rest out of the uses a day (D-292).
+  const spells = sheet.spells.length
+    ? sheet.spells.map((s) => {
+      const left = Math.max(0, s.uses - (c.spent?.[spentKey(s)] ?? 0));
+      return `${SPELLS[s.id].name} ${left === s.uses ? `${s.uses}/day` : `${left} of ${s.uses} left`}${s.dc ? ` (DC ${s.dc})` : ''}`;
+    }).join(', ')
+    : 'None in battle';
   const melee = sheet.attacks.filter((a) => a.mode === 'melee');
   const ranged = sheet.attacks.filter((a) => a.mode !== 'melee');
   const atk = (a: Sheet['attacks'][number]): string =>

@@ -69,7 +69,7 @@ export const HOUSE_RULES: HouseRule[] = [
     title: 'Resting between fights',
     rule:
       'At a campfire the party heals for free: the best healer makes a Heal check, DC 15. On a success every hero is back to full; on a miss each hero gets back half the hit points they lost. ' +
-      'The party can camp once between fights. A night at the Lantern Inn costs 10 gp a hero and heals fully. A rest coin heals fully at a campfire or the inn. Spells are prepared again after any rest.',
+      'The party can camp once between fights. A night at the Lantern Inn costs 10 gp a hero and heals fully. A rest coin heals fully at a campfire or the inn. Spells cast stay spent from one fight to the next; a campfire, the inn or a rest coin prepares them again.',
     srd: 'SRD natural healing: 8 hours of rest restore 1 hit point per character level; long-term care (Heal DC 15) doubles it.',
   },
 ];

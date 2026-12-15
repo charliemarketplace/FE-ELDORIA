@@ -15,7 +15,7 @@ Heroes and foes cast spells in battle as a standard action: Grease, Web and Magi
 | [../proto-ts/src/game/squareMenu.ts](../proto-ts/src/game/squareMenu.ts) | Spellbook and "All spells (N)" items, area spells on an open square. |
 | [../proto-ts/src/game/BattleScene.ts](../proto-ts/src/game/BattleScene.ts) | Ring row (`drawRing`), spellbook (`openBook`, `bookMenu`, `bookTab`, `bookKey`), panel text (`writePanel`), field drawing (`drawFields`), spell event playback (`play`), prefs (`prefsOf`, `setPrefs`). |
 | [../proto-ts/src/rpg/srd.ts](../proto-ts/src/rpg/srd.ts) | `SPELL_SLOTS` (per class and level), `BATTLE_SPELLS` (which class casts which spell), `bonusSpells`, `CLASSES[].castingAbility`. |
-| [../proto-ts/src/rpg/character.ts](../proto-ts/src/rpg/character.ts) | `castSpells` (uses and DCs for a hero), `toUnitDef` (adds scrolls), `partyUnitDefs` (shares bag scrolls), `applyBattleResult` (takes used scrolls from the bag). |
+| [../proto-ts/src/rpg/character.ts](../proto-ts/src/rpg/character.ts) | `castSpells` (uses and DCs for a hero), `spentKey`, `spellsLeft` (uses spent since the last rest, D-292), `toUnitDef` (adds scrolls), `partyUnitDefs` (shares bag scrolls), `applyBattleResult` (takes used scrolls from the bag). |
 | [../proto-ts/src/rpg/items.ts](../proto-ts/src/rpg/items.ts) | Scroll items `scrollGrease` and `scrollWeb`. |
 | [../proto-ts/src/rpg/types.ts](../proto-ts/src/rpg/types.ts) | `Character.spellPicker`, `SpellPrefs`, `SpellSort`. |
 | [../proto-ts/src/rpg/save.ts](../proto-ts/src/rpg/save.ts) | Cleans `spellPicker` on load with `cleanPrefs`. |
@@ -74,16 +74,18 @@ Called from `exec` for `{ t: 'cast', spell, at, defensive? }`.
 - `UnitDef.concentration` is the skill total. For a custom hero `toUnitDef` takes it from the sheet (`derive(c).skills`). Premade heroes set it in `src/data/roster.ts` (Tamsin 7, Ilsabet 7).
 - The two checks are in step 4 and step 5 above.
 
-### Uses: per battle, not per day
+### Uses: per day, back after a rest (D-292)
 
-- `SpellKnown.uses` counts uses left in this battle.
-- A custom hero's spells come from `castSpells(cls, level, scores)` each time the battle is built (`toUnitDef`). So every battle starts with the full count. Nothing carries spent uses from one battle to the next.
+- `SpellKnown.uses` counts uses left now: the uses a day less the uses spent since the last rest.
+- A custom hero's spells come from `castSpells(cls, level, scores)` each time the battle is built (`toUnitDef`). `spellsLeft` then takes off the uses spent since the last rest, which `Character.spent` keeps by `spentKey` (`spell:<id>:<level>`). A spell with no use left stays in the list with 0 uses, so the book shows it dimmed. Premade heroes get the same treatment for their own daily spells.
+- After each fight, `applyBattleResult` adds the daily uses each hero cast to `Character.spent`. Scrolls are not counted there; they leave the bag.
+- A rest prepares spells again: `campRest` (also on a missed Heal check), `innRest` and `coinRest` call `prepareSpells`, which deletes `spent` on every hero. The test hook `window.__eldoria.rest` does too. Nothing else gives uses back: a won fight, a lost fight, an arena wave and the market duel's heal all leave spells spent.
 - `castSpells`: slots per day from `SPELL_SLOTS[cls][spellLevel][level - 1]`, plus `bonusSpells(mod, spellLevel)` from the casting ability. A score below 10 + spell level gives none. Wizards and sorcerers with 2 or more 1st-level slots get 1 Grease and the rest Magic Missile; with 1 slot, Magic Missile only. Bards put every 1st-level slot into Grease. Every 2nd-level slot goes to Web (D-047). Sorcerers get Web at level 4 (D-046).
 - DC: `10 + spell level + casting ability modifier`. Magic Missile has `dc: 0`.
 - `BATTLE_SPELLS`: wizard and sorcerer cast Magic Missile, Grease and Web; bard casts Grease only. Clerics, paladins and rangers have no battle spells yet.
 - Scrolls: `scrollGrease` (DC 11, level 1) and `scrollWeb` (DC 13, level 2) in the party bag. `partyUnitDefs` gives Grease scrolls to the first wizard, sorcerer or bard, and Web scrolls to the first wizard or sorcerer. They become `SpellKnown` entries with `scroll: true`. `applyBattleResult` takes the used ones out of the bag. A premade hero's own scroll (Ilsabet's Web) refills each battle.
 - Premade casters have fixed counts in `src/data/roster.ts`: Tamsin Grease 2 (DC 13), Ilsabet Magic Missile 6 and one Web scroll (DC 13).
-- Rest (HR-REST) says spells are prepared again after any rest. Because battle spells refill each battle, rest changes nothing for spells (comment in `src/rpg/rest.ts`).
+- The rest window opens its buttons when a hero is hurt or has spent spells (`partyNeedsRest`). The party sheet shows "N/day" when no use is spent and "L of N left" after a cast.
 
 ### The action bar and L and R
 
@@ -138,7 +140,7 @@ export type SpellId = 'grease' | 'web' | 'magicMissile';
 
 export interface SpellKnown {
   id: SpellId;
-  /** Uses left in this battle (spells per day, or scrolls carried). */
+  /** Uses left now (spells per day less those spent since the last rest, or scrolls carried). */
   uses: number;
   /** Save DC for spells that allow one. */
   dc: number;
@@ -258,7 +260,6 @@ npx vitest run tests/spell-book.test.ts tests/rules.test.ts
 - Caster level is not modeled. Grease lasts 3 rounds and Magic Missile fires 2 missiles for every caster (caster level 3 values).
 - Spell resistance and spell immunity are not modeled. Breaking out of a web is a DC 20 Strength check (HR-WEB), not the SRD check against the spell's DC. Web stays until fire burns it.
 - `spellDamage` never sets `immune: true`, so the "0 immune" row value never shows. The "vs target" damage is the printed damage.
-- The party sheet shows battle spells as "N/day" (`src/ui/partyView.ts`), but uses refill every battle.
 - Spell Encyclopedia entries are `locked: 'on-unlock'`, but no code calls `unlock` with `spellEntryId`. They do not open when a hero casts.
 - `castSpells` hard-codes the Grease and Magic Missile split. A new 1st-level spell needs new code there.
 - Ilsabet's comment in `src/data/roster.ts` says "Combat Casting not used". D-229 made Combat Casting work.
@@ -268,4 +269,4 @@ npx vitest run tests/spell-book.test.ts tests/rules.test.ts
 ## Related
 
 - [combat.md](combat.md), [feats.md](feats.md) (Combat Casting), [classes-and-party.md](classes-and-party.md), [ui-and-controls.md](ui-and-controls.md), [encyclopedia.md](encyclopedia.md), [saves.md](saves.md), [testing.md](testing.md), [README.md](README.md).
-- Decisions: D-046, D-047, D-060, D-178, D-229, D-257, D-270, D-272, D-284, D-286, D-289.
+- Decisions: D-046, D-047, D-060, D-292, D-178, D-229, D-257, D-270, D-272, D-284, D-286, D-289.

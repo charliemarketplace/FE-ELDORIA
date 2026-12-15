@@ -106,7 +106,8 @@ Every read goes through `upgrade(raw)`, in this order:
    - bag items not in `ITEMS` (or with a count that is not a number) are dropped;
    - a hero colour that is not plain `#hex` becomes `#888888` (colours go into style attributes), an unknown shape
      becomes `circle`, an `art` slug with other characters than `a-z`, `0-9` and `-` is dropped;
-   - a hero's `spellPicker` is cleaned with `cleanPrefs` or dropped (D-286).
+   - a hero's `spellPicker` is cleaned with `cleanPrefs` or dropped (D-286);
+   - a hero's `spent` keeps only `spell:<id>:<level>` keys with whole counts above 0, or is dropped (D-292).
 6. `shapeProblems(s)` checks what repair cannot fix and names each broken part: numbers (`version`, `seed`, `rolls`,
    `playSeconds`), the party (each hero's id, name, race, class, level, HP, scores, gear, skills, feats), story
    state, world position, `npcs`, `codex`, `tutorial`, `log`, `victories` and the opening (`validPrologue`).
