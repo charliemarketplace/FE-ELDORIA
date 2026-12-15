@@ -16,9 +16,9 @@ nodes:
     root: true
     when: { flag: theodogre_case, is: witnessed }
     lines:
-      - "You stood against me. Fine. Steel remembers."
+      - "You put me in a ring with a death sentence. No hard feelings. Hard feelings cost extra."
     options:
-      - { text: "So does the law.", end: true }
+      - { text: "We'll pass.", end: true }
 
   - id: investigating
     root: true
@@ -32,7 +32,7 @@ nodes:
     root: true
     when: { memory: met, is: 0 }
     lines:
-      - "Theodogre. Best smith in Eldoria. My prices are fair, whatever the merchant says."
+      - "Theodogre. Cheapest smith in Eldoria. Whatever the other smith says."
     options:
       - { text: "Why does your forge smell of sulfur?", standing: -1, goto: sulfur }
       - { text: "Good day.", end: true }

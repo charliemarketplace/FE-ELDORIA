@@ -6,7 +6,7 @@ nodes:
     root: true
     when: { flag: haterades_attitude, is: hostile }
     lines:
-      - "After what you did, you'd better watch your back."
+      - "We failed floor five in front of the whole city. My mother watched. She wrote me a letter. It was short."
     options:
       - { text: "Noted.", end: true }
 
@@ -14,7 +14,7 @@ nodes:
     root: true
     when: { flag: haterades_attitude, is: friendly }
     lines:
-      - "...Thanks. For before. Don't make it weird."
+      - "Thanks. For before. Don't make it weird."
     options:
       - { text: "Too late.", standing: 1, end: true }
 
@@ -67,6 +67,7 @@ nodes:
     root: true
     lines:
       - "You again. Don't you have a quest?"
+      - "Quit the guild and you hand back your keys. Break the law and the guild hands out your portrait. We asked. For a friend."
       - { text: "Half a bonus, and no climbing. Best deal I made all month.", when: { all: [ { flag: owl_tamsin, is: split }, { flag: owl_hen, not: slain }, { quest: giant_owl_egg, is: done } ] } }
       - { text: "You beat me up that cliff. Once. Don't get used to it.", when: { flag: owl_tamsin, is: party_first } }
     options:

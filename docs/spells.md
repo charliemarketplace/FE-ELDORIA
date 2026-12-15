@@ -279,7 +279,7 @@ The example is a new spell id `newSpell`. Work from `proto-ts/`.
 | `tests/codex.test.ts` | Every spell has an Encyclopedia entry. |
 | `tests/mummy.test.ts` | Magic Missile ignores the mummy's DR. |
 
-Browser: `scripts/browser-spellbook.mjs` (390x844 phone: open the book from the hero menu, tabs, sort, filter, stars, pick, L step, stars saved). It runs in the CI job "smoke, opening, default squad and reload". `scripts/browser-pad-only.mjs` opens the spellbook by pad only (D-289).
+Browser: `scripts/browser-spellbook.mjs` (390x844 phone: open the book from the hero menu, tabs, sort, filter, stars, pick, L step, stars saved). It runs in the CI job "smoke, opening, default squad and spellbook". `scripts/browser-pad-only.mjs` opens the spellbook by pad only (D-289).
 
 ```sh
 npx vitest run tests/spell-book.test.ts tests/rules.test.ts

@@ -15,16 +15,16 @@ const SASH = '#9be22d';
 /** Townsfolk, rivals and foes. NPCs pick theirs in world/npcs.yaml (look.sprite). */
 export const CAST_FIGURES: SpriteDef[] = [
   // Eldoria market
-  { id: 'npc-veras', label: 'Veras, market trader', race: 'human', hair: 'bun', features: [], skin: SKIN.peach, hairColor: '#6b4226', clothes: '#d9a441', hat: 'cap', garment: '#a8452f' },
+  { id: 'npc-veras', label: 'Veras, smith', race: 'human', hair: 'bun', features: [], skin: SKIN.peach, hairColor: '#6b4226', clothes: '#d9a441', hat: 'cap', garment: '#a8452f' },
   { id: 'npc-theodogre', label: 'Theodogre, the smith', race: 'human', hair: 'bald', features: ['beard'], skin: SKIN.tan, hairColor: '#3a2a22', clothes: '#b5381f', outfit: 'apron', garment: '#5a3b22' },
-  { id: 'npc-saldana', label: 'Saldana, guild master', race: 'human', hair: 'long', features: [], skin: SKIN.deep, hairColor: '#2a2230', clothes: '#7a4fd1', outfit: 'robe', trim: '#e3bd4f', hat: 'circlet' },
-  { id: 'npc-lost-boy', label: 'The lost boy', race: 'human', hair: 'short', features: [], skin: SKIN.fair, hairColor: '#8a5a2b', clothes: '#6fb7ff', small: true },
+  { id: 'npc-saldana', label: 'Saldana, God-Empress', race: 'human', hair: 'long', features: [], skin: SKIN.deep, hairColor: '#2a2230', clothes: '#7a4fd1', outfit: 'robe', trim: '#e3bd4f', hat: 'circlet' },
+  { id: 'npc-lost-boy', label: 'Whereza Mamama', race: 'human', hair: 'short', features: [], skin: SKIN.fair, hairColor: '#8a5a2b', clothes: '#6fb7ff', small: true },
   { id: 'npc-oriel', label: 'Oriel the Reshaper', race: 'human', hair: 'long', features: [], skin: SKIN.olive, hairColor: '#d8dce6', clothes: '#3e9e9a', outfit: 'robe', trim: '#d8dce6', hat: 'hood', garment: '#2c6f6c' },
   { id: 'npc-hesper', label: 'Hesper Quill, beast-keeper', race: 'human', hair: 'long', features: [], skin: SKIN.tan, hairColor: '#e0c070', clothes: '#c9a26b', hat: 'cap', garment: '#7a5a2a' },
   // The road, the ford and the roost
   { id: 'npc-oswin', label: 'Brother Oswin, pilgrim', race: 'human', hair: 'bald', features: [], skin: SKIN.peach, hairColor: '#8a6a3a', clothes: '#e8e2c8', outfit: 'robe', trim: '#8a6a3a', hat: 'hood', garment: '#8a6a3a' },
   { id: 'npc-edda', label: 'Edda Thorne, gravedigger', race: 'human', hair: 'short', features: [], skin: SKIN.fair, hairColor: '#9a9aa0', clothes: '#8a7f6a', outfit: 'apron', garment: '#4a3f33' },
-  { id: 'npc-wren', label: 'Wren Fallow, hunter', race: 'human', hair: 'short', features: [], skin: SKIN.brown, hairColor: '#6b4226', clothes: '#a0703a', outfit: 'cloak', hat: 'hood', garment: '#4f6b2f' },
+  { id: 'npc-wren', label: 'Ash Fallow, hunter', race: 'human', hair: 'short', features: [], skin: SKIN.brown, hairColor: '#6b4226', clothes: '#a0703a', outfit: 'cloak', hat: 'hood', garment: '#4f6b2f' },
   // The Haterades (rivals in the field; heroes or foes in battle)
   { id: 'npc-tamsin', label: 'Tamsin Reyl, bard', race: 'halfElf', hair: 'long', features: ['halfEars'], skin: SKIN.peach, hairColor: '#b5492a', clothes: '#2b2d42', outfit: 'cloak', garment: '#5f8f1f' },
   { id: 'npc-gorza', label: 'Gorza Redtusk', race: 'halfOrc', hair: 'crest', features: ['tusks'], skin: SKIN.orc, hairColor: '#1f1a1a', clothes: '#4a5568', outfit: 'armor', trim: SASH },

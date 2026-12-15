@@ -85,7 +85,7 @@ export function endSummary(state: GameState): EndSummary {
         : "You stood as the second witness, and the Zone of Truth exposed Theodogre's devil-pact forge.");
       break;
     case 'walked_free':
-      lines.push('You walked away from the market dispute. Theodogre went free, and his forge still burns.');
+      lines.push('You walked away from the market dispute. Theodogre went free, and his forge still burns. The law was satisfied.');
       break;
     default:
       lines.push('The case against Theodogre is still open.');
@@ -105,9 +105,9 @@ export function endSummary(state: GameState): EndSummary {
   else if (f.saldana_job === 'refused') lines.push("You turned down Saldana's job.");
   else lines.push('Saldana still waits for your answer to her job offer.');
   const boy: Record<string, string> = {
-    helped: "You helped the lost boy. His mother went to the old fortress: a story for a later build.",
+    helped: "You helped the lost boy. His mother went to the old fortress. Nobody has gone after her yet.",
     ignored: 'You did not help the lost boy.',
-    rushed: 'You promised the lost boy to go to the fortress at once. That story is not in this build yet.',
+    rushed: 'You promised the lost boy to go to the fortress at once. The guild has not let you go yet.',
     not_met: 'You never spoke with the lost boy in the market.',
   };
   if (boy[String(f.lost_boy)]) lines.push(boy[String(f.lost_boy)]);
@@ -141,7 +141,7 @@ export function owlLine(state: GameState): string | null {
   const race = f.owl_tamsin === 'party_first' ? ' You beat Tamsin up the cliff.' : '';
   if (f.owl_hen === 'slain') {
     const split = f.owl_tamsin === 'split' ? ', for you or for Tamsin' : '';
-    return `You killed the owl hen for her egg. Hesper paid the 120 gp fee, but no bonus${split}.${race}`;
+    return `You killed the owl hen for her egg. Hesper paid the 120 gp fee, but no bonus${split}.${race} The hen was not in the contract. Fair price.`;
   }
   const how =
     f.owl_hen === 'lured' ? 'You lured the owl hen off her nest with bait and brought her egg to Hesper.'

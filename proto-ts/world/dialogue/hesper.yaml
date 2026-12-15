@@ -11,7 +11,7 @@ nodes:
     lines:
       - "The owl egg sits in a crate of warm straw by Hesper's boots."
       - { text: "\"It will hatch by spring. A guild owl, raised from the shell. Thank you.\"", when: { flag: owl_hen, not: slain } }
-      - { text: "\"It will hatch by spring. I only wish its mother were still flying.\"", when: { flag: owl_hen, is: slain } }
+      - { text: "\"It will hatch by spring. The mother is dead. The egg doesn't know that yet.\"", when: { flag: owl_hen, is: slain } }
     options:
       - { text: "Goodbye.", end: true }
 
@@ -59,7 +59,7 @@ nodes:
     lines:
       - "\"The roost is east off the north road, past the stream bridge. Bring me one egg.\""
       - { text: "\"The hen sleeps by day. Quiet feet can take an egg from under her. Or tempt her off the nest with meat.\"", when: { flag: owl_hen, is: asleep } }
-      - { text: "\"She's awake now? Then it's a fight, I'm afraid. Rest first, and try not to kill her.\"", when: { flag: owl_hen, is: alert } }
+      - { text: "\"She's awake now? Then it's a fight. Rest first, and try not to kill her.\"", when: { flag: owl_hen, is: alert } }
     options:
       - text: "Buy a side of mutton for the lure (15 gp)."
         when:
@@ -86,7 +86,8 @@ nodes:
     lines:
       - "A woman with straw in her hair pins a new notice to the board: WANTED, ONE GIANT OWL EGG."
       - "\"Hesper Quill, beast-keeper to the guild. The guild wants a giant owl to raise as a scout. That means an egg.\""
-      - "\"A hen nests on a cliff east off the north road. I pay 120 gp for one egg, and 80 gp more if she lives. Wild owls keep the forest roads safe.\""
+      - "\"A hen nests on a cliff east off the north road. I pay 120 gp for one egg, and 80 gp more if she lives. A live hen lays again next spring.\""
+      - "\"The bonus needs proof. The Arcane Eye counts. Your word does not.\""
     options:
       - text: "We'll take the job."
         effects: [ { quest: { giant_owl_egg: active } } ]

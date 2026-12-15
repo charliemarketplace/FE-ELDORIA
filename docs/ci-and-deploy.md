@@ -65,7 +65,9 @@ pull request") give the short version. This doc builds on both.
 
    | Matrix `name` | `slug` | `desktop` | Scripts |
    | --- | --- | --- | --- |
-   | smoke, opening, default squad and reload | `smoke` | false | smoke, prologue, default-squad, spellbook, duel-reload, bet-loss, cutscene, pad-only |
+   | smoke, opening, default squad and spellbook | `smoke` | false | smoke, prologue, default-squad, spellbook |
+   | duel reload and bet loss | `duel-bet` | false | duel-reload, bet-loss |
+   | cutscene and pad only | `cutscene-pad` | false | cutscene, pad-only |
    | story to the end screen | `story-end` | false | story-end |
    | owl egg quest and camp talk | `owl-camp` | false | owl-camp |
    | tutorial arena (phone) | `arena` | false | arena |

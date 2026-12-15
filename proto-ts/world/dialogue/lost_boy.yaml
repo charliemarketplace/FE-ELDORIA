@@ -20,6 +20,7 @@ nodes:
     lines:
       - "You're the nice ones! Did you find her yet?"
       - "The old fortress is scary. Goblins live there now."
+      - "I'm not hungry. I show Mama's watch at the bakery, and they give me bread."
       - { text: "You're my best friends.", when: { memory: standing, gte: 3 } }
     options:
       - { text: "We'll find her.", standing: 1, end: true }
@@ -40,13 +41,15 @@ nodes:
   - id: helped_now
     lines:
       - "A woman by the fountain saw her. She went to the old fortress, past the hills."
+      - "The guild lady with the stamp says she can't send anybody. Somebody has to choose to go."
+      - "Mama said to show the watch if I need anything. I need Mama."
       - "Will you bring her back?"
     options:
       - { text: "We'll try.", end: true }
 
   - id: rushed_now
     lines:
-      - "Now? Really? You're heroes!"
+      - "Now? Good. Most people say tomorrow."
 
   - id: ignored_now
     lines:

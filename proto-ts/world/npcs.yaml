@@ -7,25 +7,34 @@ npcs:
     name: Veras
     look: { color: "#d9a441", shape: circle, sprite: npc-veras }
     home: eldoria_market
-    bio: "A market trader with a loud stall and a long memory. Sells rope, oil and potions."
+    bio: "A smith in Section A8. Theodogre's main rival. He sells rope, oil and potions on the side."
     codex: person.veras
   - id: theodogre
     name: Theodogre
     look: { color: "#b5381f", shape: square, sprite: npc-theodogre }
     home: eldoria_market
-    bio: "The market smith. His prices are high and his forge smells of sulfur."
+    bio: "A half-orc smith. His prices are the lowest in the market. His forge smells of sulfur."
     codex: person.theodogre
   - id: saldana
     name: Saldana
     look: { color: "#7a4fd1", shape: hex, sprite: npc-saldana }
     home: eldoria_market
-    bio: "Master of the Eldoria guild. She judges disputes in the market by the city's law."
+    bio: "God-Empress of Eldoria. She leads the Ironfist Vanguard. She still judges market quarrels herself."
     codex: person.saldana
+  # The guild registrar. The diary's "guild master" who turns away a rank F party from a rank C quest (npcs registry:
+  # Lyra Keswick, alias "guild master"). No figure of its own yet: Lyra wears the gravedigger's figure, as Edda never
+  # comes to the market.
+  - id: lyra
+    name: Lyra Keswick
+    look: { color: "#5f6f8a", shape: square, sprite: npc-edda }
+    home: eldoria_market
+    bio: "The guild registrar. Lyra stamps rank cards by the guild door and turns away quests above your rank."
+    codex: person.lyra
   - id: lost_boy
-    name: Lost boy
+    name: Whereza Mamama
     look: { color: "#6fb7ff", shape: circle, sprite: npc-lost-boy }
     home: eldoria_market
-    bio: "A small boy who walks the market looking for his mother."
+    bio: "Whereza Mamama. A small boy of the Mamama clan. He has a pocketwatch and no coins."
     codex: person.lost-boy
   - id: oswin
     name: Brother Oswin
@@ -78,7 +87,7 @@ npcs:
     bio: "The gravedigger at Gravewatch Ford. She keeps the graves by the river and counts the ones that open."
     codex: person.edda
   - id: wren
-    name: Wren Fallow
+    name: Ash Fallow
     look: { color: "#a0703a", shape: hex, sprite: npc-wren }
     home: owl_roost
     bio: "A hunter who camps under the owl cliff and watches the hen through the trees."
