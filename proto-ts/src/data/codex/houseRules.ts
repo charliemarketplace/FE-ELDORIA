@@ -46,8 +46,8 @@ const EXTRA: Record<string, Pick<CodexEntry, 'summary' | 'keywords' | 'see' | 's
     srd: 'Monsters: mummy',
   },
   'HR-REST': {
-    summary: 'Heal at a campfire (free, a Heal check, once between fights), at the Lantern Inn (10 gp a hero, always full), or with a rest coin.',
-    keywords: ['rest', 'resting', 'campfire', 'campfires', 'Lantern Inn', 'inn', 'rest coin', 'rest coins', 'make camp'],
+    summary: 'Heal and prepare spells at a campfire (free, a Heal check, once between fights), at the Lantern Inn (10 gp a hero, always full), or with a rest coin. Spent spells stay spent until then.',
+    keywords: ['rest', 'resting', 'campfire', 'campfires', 'Lantern Inn', 'inn', 'rest coin', 'rest coins', 'make camp', 'spells per day', 'prepare spells', 'spell uses'],
     see: ['rule.hit-points', 'place.market'],
     srd: 'Special abilities: natural healing; Skills: Heal (long-term care)',
   },

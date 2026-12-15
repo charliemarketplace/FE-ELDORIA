@@ -30,7 +30,7 @@ import { finishPrologue, startWithDefaultSquad } from './rpg/prologue';
 import { declineTutorial, startTutorial } from './rpg/tutorial';
 import { openClassChoice, openTraining } from './ui/prologueView';
 import { localStore, load, loadSettings, newest, save, storeSettings } from './rpg/save';
-import { derive, partyUnitDefs } from './rpg/character';
+import { derive, partyUnitDefs, restoreSpells } from './rpg/character';
 import { FIELD_BATTLES, holdBattle, openFieldBattle, pendingBattle, releaseBattle } from './rpg/battles';
 import { battleAftermath, replaceState } from './rpg/aftermath';
 import { VERAS_STALL } from './rpg/shop';
@@ -532,6 +532,7 @@ function boot(): void {
     if (!s) return;
     s.update((st) => {
       for (const m of st.party.members) m.hp = derive(m).hpMax;
+      restoreSpells(st.party);
     });
     s.logLine('Rested at camp: hit points and spells restored.');
     autosave();

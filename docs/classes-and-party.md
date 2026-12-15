@@ -266,8 +266,11 @@ start with `HERO_ID_PREFIX` = `hero-` so a hero never shares an id with a foe (D
 alchemist's fire to the scout (else the best Dex), Grease scrolls to the first wizard, sorcerer or bard, Web scrolls
 to the first wizard or sorcerer.
 
-After a fight, `applyBattleResult(party, units)` copies HP back (a downed hero keeps 0) and takes used flasks and
-scrolls out of the bag. Premade heroes' own built-in flasks and scrolls refill each fight and never drain the bag.
+After a fight, `applyBattleResult(party, units, use)` copies HP back (a downed hero keeps 0), takes used flasks and
+scrolls out of the bag, and adds the hero's own spell uses cast to `Character.spentSpells` (D-292). Premade heroes'
+own built-in flasks refill each fight and never drain the bag. A premade hero's own scroll (Ilsabet's Web) is one of
+the hero's own spells: it comes back only with a rest. A practice fight (`use.practice`: the Tutorial Arena and the
+training fight) starts with full spells and counts no own spell use.
 
 ### Items and gear
 
@@ -320,17 +323,20 @@ counts one roll in `state.rolls`.
 
 ### Rest
 
-Heroes stay hurt after a fight. `rest.ts` (house rule HR-REST, D-263) has three ways to heal:
+Heroes stay hurt after a fight, and spent spell uses stay spent (D-292). `rest.ts` (house rule HR-REST, D-263) has
+three ways to rest. Each one also prepares spells again (`restoreSpells`), even a camp that misses its Heal check:
 
 | Way | Function | Cost | Result |
 | --- | --- | --- | --- |
-| Campfire (field object kind `camp`) | `campRest(state, d20)` | Free. One camp between fights. | The best healer (`campHealer`) rolls Heal against `CAMP_HEAL_DC` = 15. Success: full HP. Miss: each hero gets back half the HP lost, rounded up. |
-| Lantern Inn (field object kind `inn`) | `innRest(state)` | `INN_FEE` = 10 gp a hero. | Full HP. Allows a camp again. |
-| Rest coin | `coinRest(state)` | One `rest_coins` flag. | Full HP. |
+| Campfire (field object kind `camp`) | `campRest(state, d20)` | Free. One camp between fights. | The best healer (`campHealer`) rolls Heal against `CAMP_HEAL_DC` = 15. Success: full HP. Miss: each hero gets back half the HP lost, rounded up. All spells. |
+| Lantern Inn (field object kind `inn`) | `innRest(state)` | `INN_FEE` = 10 gp a hero. | Full HP and all spells. Allows a camp again. |
+| Rest coin | `coinRest(state)` | One `rest_coins` flag. | Full HP and all spells. |
 
 `campRest` sets `GameState.campedSinceFight`. `campBlocked` refuses a second camp until a fight ends (won or lost).
-`battleAftermath` and `arenaAftermath` delete the mark. `openRest(host, session, place)` is the window. The first
-fight that leaves a hero hurt adds `REST_HINT` to the result window once (`restHintShown`).
+`battleAftermath` and `arenaAftermath` delete the mark. `openRest(host, session, place)` is the window. It lists each
+caster's spell uses left (`partySpells`), and its buttons work when a hero is hurt or a spell is spent
+(`partyNeedsRest`). The first fight that leaves a hero hurt or a spell spent adds `REST_HINT` to the result window
+once (`restHintShown`).
 
 ### Respec
 

@@ -106,7 +106,9 @@ Every read goes through `upgrade(raw)`, in this order:
    - bag items not in `ITEMS` (or with a count that is not a number) are dropped;
    - a hero colour that is not plain `#hex` becomes `#888888` (colours go into style attributes), an unknown shape
      becomes `circle`, an `art` slug with other characters than `a-z`, `0-9` and `-` is dropped;
-   - a hero's `spellPicker` is cleaned with `cleanPrefs` or dropped (D-286).
+   - a hero's `spellPicker` is cleaned with `cleanPrefs` or dropped (D-286);
+   - a hero's `spentSpells` keeps only whole positive counts for known spell keys, or is dropped (D-292). No record
+     means full spells, so an old save loads with every spell ready.
 6. `shapeProblems(s)` checks what repair cannot fix and names each broken part: numbers (`version`, `seed`, `rolls`,
    `playSeconds`), the party (each hero's id, name, race, class, level, HP, scores, gear, skills, feats), story
    state, world position, `npcs`, `codex`, `tutorial`, `log`, `victories` and the opening (`validPrologue`).
@@ -168,7 +170,7 @@ Saved (every field of `GameState`):
 | Field | What it holds |
 | --- | --- |
 | `version`, `seed`, `rolls` | Save version, the run seed, the roll counter. |
-| `party` | Mode, heroes (with current HP, gear and spell picker prefs), the bag. Gold is the story flag `gold` (D-005). |
+| `party` | Mode, heroes (with current HP, spell uses spent since the last rest, gear and spell picker prefs), the bag. Gold is the story flag `gold` (D-005). |
 | `story` | Flags, quests, party tags, party skills, cutscenes seen, offers, battles and map actions queued. |
 | `world` | Map id, x, y, facing. |
 | `npcs`, `codex`, `tutorial`, `settings`, `log` (last 200 lines), `playSeconds`, `victories` | NPC memory, unlocked Encyclopedia entries, tutorial state, settings, the out-of-battle log, play time, battles won by id. |
@@ -308,4 +310,4 @@ No browser script opens the save window, exports or imports. See [testing.md](te
 - [classes-and-party.md](classes-and-party.md), [enemies.md](enemies.md), [story.md](story.md),
   [field-map.md](field-map.md), [ui-and-controls.md](ui-and-controls.md), [testing.md](testing.md).
 - Decisions: D-005, D-016, D-021, D-022, D-023, D-070, D-071, D-072, D-073, D-074, D-077, D-079, D-080, D-145,
-  D-146, D-147, D-148, D-225, D-227, D-286.
+  D-146, D-147, D-148, D-225, D-227, D-286, D-292.

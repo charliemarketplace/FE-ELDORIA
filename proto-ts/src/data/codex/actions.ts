@@ -124,12 +124,12 @@ export const ACTIONS: CodexEntry[] = [
     title: 'Casting a spell',
     summary: 'A standard action. Casting next to a foe provokes an attack of opportunity.',
     body: [
-      'Most spells take a standard action to cast. Each hero has a few uses per day.',
+      'Most spells take a standard action to cast. Each caster has a few uses. A use spent in a fight stays spent until the party rests.',
       'Casting while a foe threatens you provokes an attack of opportunity. If it hurts you, you must pass a Concentration check or lose the spell.',
       'Take a 5-foot step away first when you can.',
     ],
     keywords: ['cast', 'casting', 'spellcasting', 'spell'],
-    see: ['rule.concentration', 'rule.aoo', 'spell.grease', 'spell.web', 'spell.magic-missile'],
+    see: ['rule.concentration', 'rule.aoo', 'spell.grease', 'spell.web', 'spell.magic-missile', 'house.rest'],
     srd: 'Magic: casting spells',
   }),
   action({

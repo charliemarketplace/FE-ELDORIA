@@ -1552,7 +1552,7 @@ export class BattleScene extends Phaser.Scene {
     const r = this.bookList()[bk.sel];
     if (!r) return;
     if (r.uses <= 0) {
-      bk.note = `No uses of ${r.name} left in this fight.`;
+      bk.note = `No uses of ${r.name} left. A rest prepares it again.`;
       return this.renderBook();
     }
     const u = bk.u;
