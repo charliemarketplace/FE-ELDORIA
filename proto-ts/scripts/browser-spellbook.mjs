@@ -1,6 +1,6 @@
 // Headless check of the spell picker (decision D-286) at phone size (390x844): the default squad's sorcerer in the
-// first fight. Hold L to open the spellbook; tabs, Max dmg sort, school filter and stars; a pick goes back to the
-// forecast with the ring row; a short tap on L still steps the action; the stars are saved with the hero.
+// first fight. A on the hero, then Spellbook, opens the spellbook (no hold, D-289); tabs, Max dmg sort, school filter
+// and stars; a pick goes back to the forecast with the ring row; a tap on L steps the action; the stars are saved.
 // Build, run 'npx vite preview', then: node scripts/browser-spellbook.mjs http://localhost:4173/ shots/spellbook
 // Set CHROMIUM_PATH to use a Chromium binary instead of Playwright's own download.
 import { chromium } from 'playwright';
@@ -30,16 +30,26 @@ const expectEq = (what, got, want) => { if (JSON.stringify(got) !== JSON.stringi
 const heroTurn = () => page.waitForFunction(() => { const p = window.__proto; return !!p && (!!p.battle.outcome() || (!!p.scene.hero() && p.isIdle())); }, null, { timeout: 30000 });
 const rows = () => ev(`[...document.querySelectorAll('[data-testid="book-list"] [data-testid^="book-row-"]')].map((e) => e.dataset.testid.slice(9))`);
 const actLabel = () => ev('window.__proto.label("act")');
-// Hold a pad button the way a finger does: touch start, wait, touch end (Chrome DevTools touch input).
-let cdp = null;
-const hold = async (id, ms) => {
-  const b = await q(id).boundingBox();
+// A tap on a pad button, as a finger does.
+const padTap = async (id) => {
+  const b = await page.locator(`.gba-pad [data-testid="${id}"]`).first().boundingBox();
   if (!b) throw new Error(`${id} has no box`);
-  cdp ??= await ctx.newCDPSession(page);
-  const pt = { x: b.x + b.width / 2, y: b.y + b.height / 2 };
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [pt] });
-  await page.waitForTimeout(ms);
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2);
+  await page.waitForTimeout(200);
+};
+// The cross walks the cursor onto the hero; A opens the hero menu; the cross moves to Spellbook; A opens the book.
+const bookByPad = async () => {
+  const at = () => ev('(() => { const s = window.__proto.scene; const u = s.hero(); return { c: s.cursorAt ?? u.pos, h: u.pos, menu: s.menu ? s.menu.items.map((i) => i.id) : null, sel: s.menu ? s.menu.items[s.menu.sel].id : null }; })()');
+  for (let i = 0; i < 40; i++) {
+    const { c, h } = await at();
+    if (c.x === h.x && c.y === h.y) break;
+    await padTap(c.x !== h.x ? (c.x < h.x ? 'pad-right' : 'pad-left') : (c.y < h.y ? 'pad-down' : 'pad-up'));
+  }
+  await padTap('btn-a');
+  let m = await at();
+  if (!m.menu || !m.menu.includes('book')) throw new Error(`no Spellbook in the hero menu: ${JSON.stringify(m)}`);
+  for (let i = 0; i < 10 && m.sel !== 'book'; i++) { await padTap('pad-down'); m = await at(); }
+  await padTap('btn-a');
 };
 // What is on screen, for a failure message.
 const state = () => ev(`(() => { const s = window.__proto.scene; return { book: !!document.querySelector('[data-testid="spellbook"]'),
@@ -72,14 +82,14 @@ await step("to a caster's turn", async () => {
   expectEq('no prefs yet', await prefs(), null);
   await shot('01-caster-turn');
 });
-await step('hold L: the spellbook opens on the starred tab, and the action does not step', async () => {
+await step('A on the hero, then Spellbook: the book opens on the starred tab, and the action does not step', async () => {
   await closeWindows();
   const s0 = await state();
   if (s0.window.length) throw new Error(`a window covers the fight: ${JSON.stringify(s0)}`);
   const before = await actLabel();
-  await hold('btn-l', 600);
-  try { await see('spellbook'); } catch { throw new Error(`no spellbook after holding L: ${JSON.stringify(await state())}`); }
-  expectEq('action after the hold', await actLabel(), before);
+  await bookByPad();
+  try { await see('spellbook'); } catch { throw new Error(`no spellbook from the hero menu: ${JSON.stringify(await state())}`); }
+  expectEq('action after opening the book', await actLabel(), before);
   await see('book-tab-star'); await see('book-tab-all'); await see('book-tab-1');
   const r = await rows();
   for (const id of ['grease', 'magicMissile']) if (!r.includes(id)) throw new Error(`starred tab lacks ${id} (${r.join(',')})`);
@@ -130,12 +140,12 @@ await step('pick Magic Missile: the book closes, the spell is in hand, the ring 
   if (!rb || rb.x < 0 || rb.x + rb.width > 391) throw new Error(`ring row off screen ${JSON.stringify(rb)}`);
   await shot('06-ring-row');
 });
-await step('the ring row arrows and a short tap on L step the action; Grease is off the ring', async () => {
+await step('the ring row arrows and a tap on L step the action; Grease is off the ring', async () => {
   const seen = new Set([await actLabel()]);
   for (let i = 0; i < 6; i++) { await page.touchscreen.tap(...(await (async () => { const b = await q('btn-l').boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; })())); await page.waitForTimeout(150); seen.add(await actLabel()); }
   if (seen.size < 2) throw new Error('a tap on L did not step the action');
   if ([...seen].some((s) => /Grease/.test(s))) throw new Error(`Grease is still on L: ${[...seen].join(' | ')}`);
-  if (await q('spellbook').count()) throw new Error('a short tap opened the book');
+  if (await q('spellbook').count()) throw new Error('a tap on L opened the book');
 });
 await step('keyboard: B opens the book, Esc closes it', async () => {
   await closeWindows();

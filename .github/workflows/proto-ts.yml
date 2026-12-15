@@ -132,6 +132,7 @@ jobs:
               node scripts/browser-duel-reload.mjs shots/reload http://localhost:4173/
               node scripts/browser-bet-loss.mjs shots/bet http://localhost:4173/
               node scripts/browser-cutscene.mjs http://localhost:4173/ shots/cutscene
+              node scripts/browser-pad-only.mjs http://localhost:4173/ shots/pad
           - name: story to the end screen
             slug: story-end
             desktop: false
