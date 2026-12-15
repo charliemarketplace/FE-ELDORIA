@@ -304,6 +304,7 @@ function boot(): void {
   const newGame = (closeTitle: () => void): void => {
     const seed = seedParam ? Number(seedParam) : (Date.now() ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0;
     openNewParty(host, null, {
+      seed,
       onDone: ({ party, prologue, squad }: { party: Party; prologue?: Prologue; squad?: true }) => {
         const start = world.maps.eldoria_market ? spawnPos(world.maps.eldoria_market) : undefined;
         const state = newGameState(story, { seed, party, start });
@@ -610,6 +611,8 @@ function boot(): void {
                 st.settings = next;
               });
               applySettings(next);
+              // Confirm moves (D-319) takes effect in a fight that is already on.
+              if (game.scene.isActive('battle')) (game.scene.getScene('battle') as BattleScene).setConfirmMoves(next.confirmMoves);
               try {
                 storeSettings(store, next);
               } catch {
@@ -754,7 +757,7 @@ function boot(): void {
       },
     };
     const looks = Object.fromEntries(s.state.party.members.map((m, i) => [defs[i]?.id ?? m.id, m.look]));
-    game.scene.add('battle', BattleScene, true, { battle, layout, hooks, title, avoidAoO: s.state.settings.avoidAoO, leftHand: s.state.settings.leftHand, sideName, looks });
+    game.scene.add('battle', BattleScene, true, { battle, layout, hooks, title, avoidAoO: s.state.settings.avoidAoO, confirmMoves: s.state.settings.confirmMoves, leftHand: s.state.settings.leftHand, sideName, looks });
     tut('battle:started');
   };
 

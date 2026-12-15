@@ -236,7 +236,7 @@ filtering. With the Canvas renderer R stays 1.
 | `uiMode` | `simple`, `informative` | Character sheets in partyView and creatorView. |
 | `controls` | `auto`, `split`, `over` | `controlsLayout()`. |
 | `battleSpeed` | `normal`, `fast`, `instant` | `animMs()`: fast is 35 %, instant is 5 % of each animation (D-225). Damage numbers keep normal time. |
-| `confirmMoves` | boolean | Shown in Settings. See Known gaps. |
+| `confirmMoves` | boolean | On (default): a tap previews, a second tap acts. Off: a tap moves at once when the move provokes nothing (`skipsPreview`, D-319). |
 | `avoidAoO` | boolean | Route choice in battle. |
 | `tips` | boolean | Tutorial tips. |
 | `textScale` | `1`, `1.25`, `1.5` | `--scale`. |
@@ -357,6 +357,7 @@ setPadField({
 | `tests/battle-screens.test.ts` | Units, Status, Equip rows, the roll line and the speed cycle (D-277). |
 | `tests/back-step.test.ts` | What B and Esc do in a fight (D-262). |
 | `tests/next-target.test.ts` | R picks the nearest foe in reach first (D-270). |
+| `tests/seed-confirm.test.ts` | `skipsPreview`: which taps skip the preview with Confirm moves off (D-319). |
 | `tests/settings.test.ts` | `settingsStyle()`, stored settings, battle speed (D-225), left-hand layout (D-227). |
 | `tests/world-camera.test.ts` | `fieldGameSize()`, `fieldView()`, `controlsLayout()`. |
 | `tests/juice.test.ts`, `tests/wipe.test.ts`, `tests/type-scale.test.ts` | Battle feel helpers, the wipe, the feat picker (D-258). |
@@ -377,8 +378,6 @@ See [testing.md](testing.md) for how to run them.
 
 ## Known gaps
 
-- The `confirmMoves` setting ("Confirm moves") shows in Settings and in the Encyclopedia entry
-  `control.confirm-setting`, but no battle code reads it. A tap always previews first.
 - The comment over the `B` key in `BattleScene.onKey()` says "as holding L or R does on the pad". The hold on L
   and R was removed in D-289.
 - On the desktop layout the pad is hidden in a battle. A desktop fight uses the keyboard or the mouse and the

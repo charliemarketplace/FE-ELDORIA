@@ -22,10 +22,11 @@ export const CONTROL_ENTRIES: CodexEntry[] = [
   control({
     id: 'control.confirm-setting',
     title: 'Confirm moves setting',
-    summary: 'Turn off "Confirm moves" in Settings to act on the first tap.',
+    summary: 'Turn off "Confirm moves" in Settings to move on the first tap.',
     body: [
       'With Confirm moves on (the default), every move and attack needs a second tap. That protects you from slips on a small screen.',
-      'Turn it off in Settings if you would rather act on the first tap. Undo still takes back moves.',
+      'Turn it off in Settings and a tap on a square moves your hero there at once, when the move provokes no attack of opportunity. A move that provokes, an attack and a spell still show a preview first and need a second tap.',
+      'Undo still takes back moves.',
     ],
     keywords: ['confirm moves', 'one tap', 'double tap'],
     see: ['control.preview', 'control.undo'],
