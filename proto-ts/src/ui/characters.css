@@ -174,6 +174,7 @@
 @media (min-width: 760px) { .fp-list { grid-template-columns: 1fr 1fr; } }
 .fp-opt { display: flex; flex-direction: column; align-items: flex-start; text-align: left; gap: 2px; }
 .fp-opt .dim { font-size: var(--fs-sm); }
+.fp-tag { font-size: var(--fs-sm); color: var(--accent); }
 .fp-opt.on { border-color: var(--gold); background: var(--on); }
 
 /* ---- Equip panel paper doll (D-259): the hero figure with its four gear slots, and a visual compare ---- */

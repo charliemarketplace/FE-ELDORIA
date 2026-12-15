@@ -11,6 +11,7 @@ import { Battle, Setup } from '../rules/battle';
 import { DuelBattle, duelResultLines, duelSetup, owlRoostSetup, startDuel, startOwlRoost, withSupports } from './arenas';
 import { supportTable } from './camp';
 import { partyUnitDefs } from './character';
+import { readTrail } from './feats';
 import type { Session } from './session';
 import type { GameState, Party, Settings } from './types';
 import type { UnitDef } from '../rules/units';
@@ -269,8 +270,16 @@ export function openFieldBattle(session: Session, battleId: string): Battle {
   session.update((st) => {
     for (const e of storyEventsFor(battleId, 'start')) fire(session.story, st.story, e.map, e.on, () => session.d20());
   });
-  return startFieldBattle(battleId, session.state.party, session.state.settings.difficulty, session.battleSeed(), {
+  const battle = startFieldBattle(battleId, session.state.party, session.state.settings.difficulty, session.battleSeed(), {
     mapActions: session.state.story.mapActions.slice(before),
     supports: supportTable(session.state.party, session.state),
   });
+  // Track (D-307): a hero with the feat reads the foes' trail; the battle log and the game log name them. No roll, so
+  // the run's dice stay the same. An undo rebuilds the battle from its setup, so the battle log then loses the line.
+  const trail = readTrail(session.state.party, battleId, battle.units.filter((u) => u.side !== 'haterades'));
+  if (trail) {
+    battle.say(trail.line);
+    session.logLine(trail.line);
+  }
+  return battle;
 }

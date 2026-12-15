@@ -19,6 +19,7 @@ import {
   spellCountText,
   type RestResult,
 } from '../rpg/rest';
+import { scribeChoices, scribeScroll } from '../rpg/feats';
 import type { Session } from '../rpg/session';
 import { h, openWindow, type Host } from './dom';
 import { hpBar } from './partyView';
@@ -112,6 +113,36 @@ export function openRest(host: Host, session: Session, place: RestPlace, onClose
           h('p', {}, 'Full hit points and spells for every hero, no roll. A rare coin: keep it for a hard fight.'),
           h('button', { 'data-testid': 'rest-coin', disabled: !needed, onclick: () => run(() => coinRest(session.state)) }, 'Spend a coin')),
       );
+    }
+    // Scribe Scroll (D-309): a hero with the feat writes scrolls of the battle spells they cast. It does not rest the party.
+    const scribes = scribeChoices(session.state);
+    if (scribes.length) {
+      const sec = h('section.rest-option', { 'data-testid': 'rest-scribe' },
+        h('h3', {}, 'Scribe a scroll', h('span.rest-cost', {}, `${session.gold} gp`)),
+        h('p', {}, 'Scribe Scroll: write a scroll of a spell you cast. It costs half the scroll\'s price in gold and a little XP. The scroll goes in the bag.'));
+      for (const x of scribes) {
+        sec.append(h('div.row', {},
+          h('button', {
+            'data-testid': `rest-scribe-${x.heroId}-${x.spell}`,
+            disabled: !!x.problem,
+            onclick: () => {
+              const box: { lines?: string[] } = {};
+              try {
+                session.update((st) => {
+                  box.lines = scribeScroll(st, x.heroId, x.spell);
+                });
+              } catch (e) {
+                sec.append(h('p.rest-error', { role: 'alert' }, (e as Error).message));
+                return;
+              }
+              for (const l of box.lines ?? []) session.logLine(l);
+              render();
+              body.querySelector('[data-testid="rest-scribe"]')?.append(h('p', { 'data-testid': 'rest-scribe-done' }, (box.lines ?? []).join(' ')));
+            },
+          }, `${first(x.hero)}: ${x.item} (${x.gold} gp, ${x.xp} XP)`),
+          x.problem ? h('span.rest-why', {}, x.problem) : null));
+      }
+      options.append(sec);
     }
     const potions = party.bag.potionCureLight ?? 0;
     if (potions > 0) options.append(h('p.rest-note', {}, `You also carry ${potions} healing potion${potions > 1 ? 's' : ''}. Drink one from Party in the menu.`));

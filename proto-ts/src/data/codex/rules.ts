@@ -189,7 +189,7 @@ export const RULES: CodexEntry[] = [
     summary: 'Before its first turn, a creature has no Dexterity bonus to AC and makes no attacks of opportunity.',
     body: [
       'At the start of a battle, nobody has reacted yet. A creature that has not taken its first turn is flat-footed.',
-      'A flat-footed creature loses its Dexterity bonus to AC and cannot make attacks of opportunity. A rogue\'s sneak attack works against it.',
+      'A flat-footed creature loses its Dexterity bonus to AC and cannot make attacks of opportunity, unless it has the feat Combat Reflexes. A rogue\'s sneak attack works against it.',
       'Good initiative means you act before your foes are ready.',
     ],
     keywords: ['flatfooted', 'caught off guard'],
@@ -215,7 +215,7 @@ export const RULES: CodexEntry[] = [
     summary: 'A free melee attack a foe gets when you drop your guard next to it. One per round.',
     body: [
       'Some actions let a foe next to you make a free melee attack, out of turn: leaving a square it threatens, making a ranged attack, casting a spell, throwing a flask, or standing up from prone.',
-      'Each creature gets one attack of opportunity per round (more with the feat Combat Reflexes). Flat-footed and paralyzed creatures get none.',
+      'Each creature gets one attack of opportunity per round (more with the feat Combat Reflexes). Paralyzed creatures get none. Flat-footed creatures get none, unless they have Combat Reflexes.',
       'The game warns you before you commit. When you preview a move, red flags mark the squares that provoke and the foes that would get a free attack. Moves take the shortest route; when it provokes, the preview offers Go round, a route that provokes fewer foes, and you choose.',
       'Turn on Avoid AoO (in the Expanded fight menu, or in Settings) to make moves route around threatened squares whenever such a route exists.',
       'Safe ways out: a 5-foot step never provokes. Withdraw lets you leave your first square without provoking.',
