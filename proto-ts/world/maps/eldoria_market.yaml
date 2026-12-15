@@ -77,7 +77,7 @@ objects:
     x: 12
     y: 4
     when: { flag: ford_cleared, is: false }
-    text: "GUILD NOTICES. Gravewatch Ford: ghouls on the north road. Rank F parties welcome. Report to Saldana first."
+    text: "GUILD NOTICES. Gravewatch Ford: ghouls on the north road. Rank F parties welcome. Report to Saldana first. A party that leaves its alignment hands back its guild keys. A party that breaks the law gets a notice of its own."
   - id: notice_board_owl
     kind: sign
     name: "Notice board"
@@ -85,6 +85,13 @@ objects:
     y: 4
     when: { flag: ford_cleared, is: true }
     text: "GUILD NOTICES. Gravewatch Ford: cleared. WANTED: one giant owl egg, alive hen preferred. See Hesper Quill by this board."
+  # The founders' plaque by the fountain (the Mamama clan cofounded Eldoria with Saldana).
+  - id: founders_plaque
+    kind: sign
+    name: "Founders' plaque"
+    x: 11
+    y: 6
+    text: "A brass plaque by the fountain: SHE FOR WHOM THE EARTH BORE IRON. Below it, in smaller letters: AND THE MAMAMA CLAN, WHO HELPED."
   - id: stillwater_font
     kind: shrine
     name: "the Stillwater Font"

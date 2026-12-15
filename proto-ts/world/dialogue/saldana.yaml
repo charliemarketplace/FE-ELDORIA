@@ -38,6 +38,8 @@ nodes:
         - any: [ { flag: duel_result, not: none }, { flag: theodogre_case, is: walked_free } ]
     lines:
       - "Eldoria needs order, and order needs hands. I have work for you."
+      - "Nine embassies stand on one street in my city. Each flies its flag. Each pays its taxes. Some pay late."
+      - "You may say no. Nothing will happen to you. That rule is older than this city."
     choice: saldana_job
     after:
       agree_vanguard: { standing: 1, end: true }
@@ -74,11 +76,11 @@ nodes:
 
   - id: investigate_after
     lines:
-      - "You have until sundown. Look closely at his forge."
+      - "You have until sundown. Today that is nineteen minutes past seven. Look closely at his forge."
     options:
       - { text: "We'll be back.", end: true }
 
   - id: stay_out_after
     lines:
-      - "Then nobody speaks. Theodogre goes back to his forge."
-      - "He will make a sword tonight. Somebody will buy it."
+      - "Then nobody speaks, and Theodogre goes free. I may not make you."
+      - "He goes back to his forge. He will make a sword tonight. Somebody will buy it."

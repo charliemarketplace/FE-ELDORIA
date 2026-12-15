@@ -67,6 +67,7 @@ nodes:
     root: true
     lines:
       - "You again. Don't you have a quest?"
+      - "Quit the guild and you hand back your keys. Break the law and the guild hands out your portrait. We asked. For a friend."
       - { text: "Half a bonus, and no climbing. Best deal I made all month.", when: { all: [ { flag: owl_tamsin, is: split }, { flag: owl_hen, not: slain }, { quest: giant_owl_egg, is: done } ] } }
       - { text: "You beat me up that cliff. Once. Don't get used to it.", when: { flag: owl_tamsin, is: party_first } }
     options:

@@ -30,6 +30,7 @@ nodes:
       - "The first rebuild of each hero is free. The water likes a new face."
       - "After that, I ask {respec_gp_per_level} gold for each level the hero has. A hero of level 3 pays {respec_gp_level3} gold."
       - "The level and the XP stay. Only the shape of the training changes."
+      - "The Naturalization Office rebuilds whole families. It costs nothing and takes a year. I am faster."
     options:
       - { text: "Rebuild a hero.", opens: { respec: shrine } }
       - { text: "Maybe later.", end: true }

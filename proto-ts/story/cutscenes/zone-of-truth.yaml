@@ -26,7 +26,7 @@ lines:
   - wait: 300
   - say: { who: saldana, text: "Two witnesses. The law is satisfied. Now we'll have the truth." }
   - face: { who: saldana, to: theodogre }
-  - stage: "Saldana raises one hand. A pale light settles over the square. Theodogre's shoulders drop."
+  - stage: "Saldana puts on iron spectacles. Verity Lenses. Pale light settles on Theodogre. He cannot lie now."
   - flash: "#e6dcff"
   - emote: { who: theodogre, icon: "..." }
   - wait: 500

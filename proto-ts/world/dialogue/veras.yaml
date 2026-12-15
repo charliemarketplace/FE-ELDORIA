@@ -118,7 +118,9 @@ nodes:
   - id: smith_talk
     lines:
       - "Theodogre cut his prices again. Nobody sells steel that cheap without a trick."
+      - "Pyronia prints every blade it sells. Theodogre prints nothing."
       - "I asked Saldana for justice. But the law needs a second witness, and nobody will speak."
+      - "I first asked her a year ago. She said knowing is not the same as a witness."
     options:
       - { text: "We'll talk to Saldana.", standing: 1, end: true }
       - { text: "That's not our business.", end: true }
@@ -127,6 +129,7 @@ nodes:
     lines:
       - "Busy. People ask about the ford, and I tell them it was you."
       - "Good stories sell potions."
+      - "Two more villages on the western plain joined Eldoria this spring. They wanted the lanterns. The knights out there are not happy."
     options:
       - { text: "Show us your wares.", opens: { shop: veras_wares } }
       - { text: "Goodbye.", end: true }

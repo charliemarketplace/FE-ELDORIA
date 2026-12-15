@@ -230,6 +230,7 @@ export const PEOPLE_ENTRIES: CodexEntry[] = [
       'Saldana has ruled Eldoria for three hundred years. She still judges market quarrels herself. She can lay a zone of truth over a dispute, and her word ends it.',
       'Under her law an accusation needs a second witness. A wronged party can claim its right to justice in an honor duel.',
       'She hands out the guild\'s trial floors and watches how parties use the law. Her favor opens doors in the city.',
+      'Blessings come from the gods, for deeds that amuse them. Saldana has one. Nobody in the city can name the deed.',
     ],
     keywords: ['judge', 'Lady Saldana', 'God-Empress'],
     see: ['spell.zone-of-truth', 'place.guild-hall', 'place.sanctioned-depths'],
@@ -305,6 +306,7 @@ export const PEOPLE_ENTRIES: CodexEntry[] = [
     body: [
       'Alco Holic runs the Arcane Eye, a magic eye that floats over a party and shows its fights to the whole city.',
       'A sponsorship from Alco Holic brings gear, rest coins and fans who call in with hints and gifts. It also means your foes can watch your plans.',
+      'The guild licenses the Arcane Eye. The Eye shows the guild\'s parties to the city. The city pays to watch. Everyone agrees this is not a tax.',
     ],
     keywords: ['Alco', 'Arcane Eye', 'sponsor', 'broadcast'],
     see: ['place.sanctioned-depths', 'place.guild-hall'],
@@ -419,6 +421,7 @@ export const PLACE_ENTRIES: CodexEntry[] = [
     body: [
       'The Depths are dungeon floors the Guild stocks with monsters for its trials. Each floor has its own terrain and its own trick.',
       'Clear the floors to raise your guild rank. The Arcane Eye may be watching.',
+      'Licensed trappers stock the floors. The guild pays them for each monster that goes in, and again for each one that comes out dead.',
     ],
     keywords: ['Depths', 'trial', 'trials', 'trial floor'],
     see: ['place.guild-hall', 'person.alco-holic'],

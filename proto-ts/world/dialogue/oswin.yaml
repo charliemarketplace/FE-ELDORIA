@@ -28,6 +28,7 @@ nodes:
     when: { here: north_road }
     lines:
       - "Still on the road? So am I. Slow feet, steady prayers."
+      - "Somebody in my family fought Herkeles for Saldana. Nobody remembers who. Then the peace came. It has been boring for three hundred years. We like boring."
     options:
       - { text: "Tell us about the ford again.", goto: ghouls }
       - { text: "Goodbye.", end: true }

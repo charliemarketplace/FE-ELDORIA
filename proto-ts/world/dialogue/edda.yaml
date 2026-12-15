@@ -9,6 +9,7 @@ nodes:
     lines:
       - "Mind the fresh earth. Three graves opened this week, and I did not open them."
       - "The dead climb out at night and wait under the bridge. I dig by day and sleep with a shovel."
+      - "The guild posted a notice. Then it waited for someone to choose it. The dead did not wait."
     options:
       - { text: "What do they want?", goto: want }
       - { text: "We will clear the ford.", standing: 1, end: true }
@@ -36,6 +37,7 @@ nodes:
     lines:
       - "The bridge is clear. I filled four graves this morning and none of them argued."
       - "But the crypt door across the ford is open. The cold comes out of it like breath."
+      - "Saldana came to my grandmother's burial. Grandmother said she came to her grandmother's too, and stood in the same spot."
     options:
       - { text: "We will look inside.", standing: 1, end: true }
       - { text: "Goodbye.", end: true }
