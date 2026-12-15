@@ -20,7 +20,7 @@ import {
 } from './spellBook';
 import { squareMenu, type MenuItem } from './squareMenu';
 import { h, openWindow } from '../ui/dom';
-import { goRoundPlan, noAttackReason, noStepReason, planCommands, plansFullAttack, planTap, type Plan, type TapMode } from './tapPlan';
+import { goRoundPlan, noAttackReason, noStepReason, planCommands, plansFullAttack, planTap, skipsPreview, type Plan, type TapMode } from './tapPlan';
 import { Layout, TILE } from './layout';
 import { extendTrail } from './route';
 import { FIGHTS, FightId, newBattle, nextFight } from '../scenario';
@@ -99,6 +99,8 @@ export interface BattleInit {
   fight?: FightId;
   hooks?: BattleHooks;
   avoidAoO?: boolean;
+  /** Settings > Confirm moves (D-316). Off: a tap on a square the hero can walk to without provoking moves there at once. Default on. */
+  confirmMoves?: boolean;
   /** Left-hand phone layout (Settings): buttons and zoom mirrored. Default off. */
   leftHand?: boolean;
   sideName?: string;
@@ -169,6 +171,8 @@ export class BattleScene extends Phaser.Scene {
   private fullAttack = true;
   /** Off by default: moves take the shortest route and only warn about attacks of opportunity. */
   private avoid = false;
+  /** Settings > Confirm moves (D-316). */
+  private confirmMoves = true;
   private ui: Record<string, Phaser.GameObjects.Text> = {};
   private hpBar!: Phaser.GameObjects.Graphics;
   private buttons: Record<string, Button> = {};
@@ -229,6 +233,7 @@ export class BattleScene extends Phaser.Scene {
     this.hooks = data.hooks ?? {};
     this.expanded = this.hooks.view?.get() ?? this.expanded;
     this.avoid = data.avoidAoO ?? false;
+    this.confirmMoves = data.confirmMoves ?? true;
     this.leftHand = data.leftHand ?? false;
     this.sideName = data.sideName ?? 'The Haterades';
     this.title = data.title ?? FIGHTS[this.fight]?.name ?? 'Battle';
@@ -253,7 +258,7 @@ export class BattleScene extends Phaser.Scene {
 
   /** What to restart this scene with for a new layout: the same battle, fight, hooks, looks and Avoid AoO setting. */
   restartData(layout: Layout): BattleInit {
-    return { battle: this.battle, layout, fight: this.fight, hooks: this.hooks, avoidAoO: this.avoid, leftHand: this.leftHand, sideName: this.sideName, title: this.title, looks: this.looks };
+    return { battle: this.battle, layout, fight: this.fight, hooks: this.hooks, avoidAoO: this.avoid, confirmMoves: this.confirmMoves, leftHand: this.leftHand, sideName: this.sideName, title: this.title, looks: this.looks };
   }
 
   /** Tell the RPG layer about a moment in the fight (tutorial hints, tips, unlocks). */
@@ -2806,6 +2811,11 @@ export class BattleScene extends Phaser.Scene {
     if (t) this.tapTile(t, p);
   }
 
+  /** Settings > Confirm moves changed during the fight (D-316): the next tap uses the new value. */
+  setConfirmMoves(on: boolean): void {
+    this.confirmMoves = on;
+  }
+
   /** A tap, a click or Enter on a square: preview what it would do, or confirm the same preview. */
   private tapTile(t: Pos, p?: Phaser.Input.Pointer): void {
     const u = this.hero();
@@ -2821,6 +2831,12 @@ export class BattleScene extends Phaser.Scene {
       return;
     }
     this.plan = next;
+    // Confirm moves off (D-316): a tap moves at once when the move provokes nothing.
+    if (next && p && skipsPreview(next, this.confirmMoves)) {
+      this.trail = null;
+      this.confirm();
+      return;
+    }
     // A tap away from the drawn route: further d-pad steps go on from the route the game picked to that square.
     const end = this.trail?.[this.trail.length - 1];
     if (!end || !samePos(end, t)) this.trail = next && 'path' in next && next.kind !== 'withdraw' ? next.path.map((q) => ({ ...q })) : null;

@@ -153,7 +153,7 @@ export function openSettings(host: Host, session: Session | null, opts: Settings
         { value: 'fast', label: 'Fast' },
         { value: 'instant', label: 'Instant' },
       ], BATTLE_SPEED_TEXT[cur.battleSpeed]),
-      toggle('confirmMoves', 'Confirm moves', 'Tap a square once to preview the path, again to move.'),
+      toggle('confirmMoves', 'Confirm moves', 'On: tap a square once to preview the path, again to move. Off: a safe move goes on the first tap.'),
       toggle('avoidAoO', 'Avoid attacks of opportunity', 'Moves always warn you about attacks of opportunity; this only makes the path go around threatened squares when it can.'),
       toggle('tips', 'Tips', 'Short tips that show once each, the first time something new happens.'),
       h('h3.set-group', {}, 'Display'),

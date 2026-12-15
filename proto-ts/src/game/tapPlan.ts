@@ -258,3 +258,14 @@ function walkCommands(w: Approach | undefined, avoid: boolean): Command[] {
   if (!w) return [];
   return w.kind === 'step' ? [{ t: 'step', to: w.to }] : [{ t: 'move', to: w.to, avoid, path: w.path }];
 }
+
+/**
+ * Settings > Confirm moves off (decision D-316): a tap on a square moves the hero there at once, with no preview
+ * first. Only a move or a 5-foot step that provokes no attack of opportunity skips the preview; a move that provokes,
+ * a withdraw, an attack, a spell and every other act still preview first and need a second tap.
+ */
+export function skipsPreview(pl: Plan, confirmMoves: boolean): boolean {
+  if (confirmMoves) return false;
+  if (pl.kind !== 'move' && pl.kind !== 'step') return false;
+  return pl.provokers.length === 0;
+}

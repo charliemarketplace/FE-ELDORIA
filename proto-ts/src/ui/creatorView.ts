@@ -4,7 +4,7 @@
  * Styles in src/ui/characters.css.
  */
 import {
-  autoFeatPicks, autoRanks, randomHaterades, freshName, heroId, HERO_NAMES, defaultLook, defaultRole, derive, featDef, featPicks, featProblem, isClassSkill, labelOf, maxRanks, newCharacter,
+  autoFeatPicks, autoRanks, hateradesForSeed, randomHaterades, freshName, heroId, HERO_NAMES, defaultLook, defaultRole, derive, featDef, featPicks, featProblem, isClassSkill, labelOf, maxRanks, newCharacter,
   pointBuyCost, proficiencyProblem, racialScores, rollAbilities, sameName, sessionD6, sgn, skillPointsSpent, skillPointsTotal, slug, suggestedScores, validBuild, abilityMod,
 } from '../rpg/character';
 import { ITEMS, STARTING_KITS } from '../rpg/items';
@@ -432,6 +432,8 @@ export interface NewPartyOpts {
    */
   onDone(start: { party: Party; prologue?: Prologue; squad?: true }): void;
   onClose?: () => void;
+  /** The new run's seed. The Haterades pick comes from it (D-315); with none, the pick is random. */
+  seed?: number;
 }
 
 /**
@@ -462,7 +464,7 @@ export function openNewParty(host: Host, _session: Session | null | undefined, o
       h('button.ch-card', { 'data-testid': 'newparty-custom', onclick: custom },
         h('b', {}, 'Make my party (4 heroes)'),
         h('p', {}, 'Pick a figure and a name for each hero. First you play a short training fight with the Haterades. Then your heroes pick their classes. In the story the Haterades are your rivals.')),
-      h('button.ch-card', { 'data-testid': 'newparty-haterades', onclick: () => finish({ party: { mode: 'haterades', members: randomHaterades(), bag: {} } }) },
+      h('button.ch-card', { 'data-testid': 'newparty-haterades', onclick: () => finish({ party: { mode: 'haterades', members: opts.seed === undefined ? randomHaterades() : hateradesForSeed(opts.seed), bag: {} } }) },
         h('b', {}, 'Play as the Haterades (premade, level 3)'),
         h('p', {}, 'Four ready-made heroes from the Eldoria campaign, picked at random from the seven Haterades: two fighters, a rogue, a ranger, a cleric, a bard and a sorcerer.')),
     ));

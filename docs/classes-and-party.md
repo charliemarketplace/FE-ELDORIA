@@ -12,7 +12,7 @@ Haterades, items, shops, equip, healing potions, resting and the respec shrine. 
 | --- | --- |
 | [../proto-ts/src/rpg/types.ts](../proto-ts/src/rpg/types.ts) | `RaceId`, `ClassId`, `Character`, `Party`, `PartyMode`, `Recruit`, `Prologue`, `GameState`. |
 | [../proto-ts/src/rpg/srd.ts](../proto-ts/src/rpg/srd.ts) | SRD tables: `RACES`, `CLASSES`, `SKILLS`, `FEATS`, `AUTO_FEATS`, `POINT_BUY_COST`, `POINT_BUY_BUDGET`, `XP_TABLE`, `MAX_LEVEL`, `START_LEVEL`, `SPELL_SLOTS`, `BATTLE_SPELLS`, `STARTING_GOLD`, `babFor`, `saveFor`, `bonusSpells`. |
-| [../proto-ts/src/rpg/character.ts](../proto-ts/src/rpg/character.ts) | Point buy, 4d6 rolls, the derived sheet (`derive`), feat and skill rules, automatic picks, `newCharacter`, `validBuild`, `levelUp`, the premade Haterades (`premadeParty`, `randomHaterades`), the battle hand-off (`toUnitDef`, `partyUnitDefs`, `applyBattleResult`). |
+| [../proto-ts/src/rpg/character.ts](../proto-ts/src/rpg/character.ts) | Point buy, 4d6 rolls, the derived sheet (`derive`), feat and skill rules, automatic picks, `newCharacter`, `validBuild`, `levelUp`, the premade Haterades (`premadeParty`, `randomHaterades`, `hateradesForSeed`), the battle hand-off (`toUnitDef`, `partyUnitDefs`, `applyBattleResult`). |
 | [../proto-ts/src/rpg/prologue.ts](../proto-ts/src/rpg/prologue.ts) | The new-game opening: `startPrologue`, `trainingParty`, `heroesFromRecruits`, `finishPrologue`, the default squad (`DEFAULT_SQUAD`, `startWithDefaultSquad`). |
 | [../proto-ts/src/rpg/sprites.ts](../proto-ts/src/rpg/sprites.ts) | `SPRITES`: the 12 hero figures. Each figure sets a race. |
 | [../proto-ts/src/data/roster.ts](../proto-ts/src/data/roster.ts) | `HATERADES`: the seven premade heroes as `UnitDef`s, made from the JSON files below. Also the story monsters (see [enemies.md](enemies.md)). |
@@ -182,8 +182,8 @@ The Party window (`openParty`, private `levelPanel`) calls `levelUp` with an abi
 `Party.mode` is a `PartyMode`:
 
 - `custom`: the player made the party. The Haterades are rivals in the story (D-004, D-241). This is the default.
-- `haterades`: the party is premade Haterades. A new game takes `HATERADES_PLAYED` = 4 of the seven, picked at random
-  by `randomHaterades` (D-264).
+- `haterades`: the party is premade Haterades. A new game takes `HATERADES_PLAYED` = 4 of the seven, picked
+  by `hateradesForSeed(seed)` from the run seed (D-264, D-315), so the same seed gives the same four.
 
 `partyTags` in `src/rpg/session.ts` turns the party into story tags: `mode:<mode>`, `class:<id>`, `race:<id>`,
 `role:<role>`. Story conditions read them with `party_has`. `betRivals` in `src/rpg/arenas.ts` reads the mode too.
@@ -200,7 +200,7 @@ its class's role, or the first free role, so the story always has all four.
 | --- | --- |
 | `newparty-default`: "Puncho's party (quick start, level 3)" | `startPrologue(DEFAULT_SQUAD.recruits)` with `squad: true`. `main.ts` then calls `startWithDefaultSquad(state)`. |
 | `newparty-custom`: "Make my party (4 heroes)" | Opens the figure page. |
-| `newparty-haterades`: "Play as the Haterades (premade, level 3)" | `{ mode: 'haterades', members: randomHaterades(), bag: {} }`, with no prologue. |
+| `newparty-haterades`: "Play as the Haterades (premade, level 3)" | `{ mode: 'haterades', members: hateradesForSeed(seed), bag: {} }` (`openNewParty` gets the run seed from `newGame`; with none, `randomHaterades()`), with no prologue. |
 
 The figure page has four slots (`PARTY_SIZE` = 4). For each slot the player picks one of the 12 figures in
 `SPRITES` and types a name (at most 32 characters). The figure sets the race. "Suggest a name" steps through
@@ -467,6 +467,7 @@ Run from `proto-ts/`: `npx vitest run` (all unit tests) or one file, for example
 | `tests/character-fixes.test.ts` | `fillSuggested`, `freshName`, hero ids (`hero-` prefix, old saves), skill points by level Int, automatic skills. |
 | `tests/prologue.test.ts` | The 12 figures, the opening, the default squad (D-282), a reload during the opening. |
 | `tests/haterades-four.test.ts` | `randomHaterades` gives four different premade heroes and can pick each of the seven (D-264). |
+| `tests/seed-confirm.test.ts` | `hateradesForSeed` gives the same four for the same seed (D-315); `skipsPreview` for Confirm moves (D-316). |
 | `tests/shop.test.ts`, `tests/shop-equip.test.ts` | Items, starting kits, prices, discount, buy, sell, equip rules, `equipChanges`, `undoBuy`, potions. |
 | `tests/rest.test.ts` | Inn, rest coin, camp Heal check, one camp between fights, the rest hint, repair of rest marks. |
 | `tests/respec.test.ts` | Respec price, preview, gear to the bag, premade to custom, level-4 increases, `atShrine`. |
@@ -490,7 +491,6 @@ See [testing.md](testing.md) and [ci-and-deploy.md](ci-and-deploy.md).
   takes them.
 - `openCreator` still has the race, class, point-buy and 4d6 steps for a new hero, but only `openRespec` calls it.
   The `rolled` method cannot be reached in play now. `suggestedParty` and `fillSuggested` are used only by tests.
-- `randomHaterades` uses `Math.random` by default, not the run seed.
 - The comment on `IncreaseHistory` in `character.ts` says the field is not in `types.ts`. `Character.increases` is
   in `types.ts` now.
 - The story flag `xp` ("Story XP given to each party member", `story/flags.yaml`) is never added to `Character.xp`.

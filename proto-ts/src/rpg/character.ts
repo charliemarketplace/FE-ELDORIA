@@ -513,6 +513,18 @@ export function randomHaterades(random: () => number = Math.random): Character[]
   return all.filter((c) => keep.has(c.id));
 }
 
+/** Salt for the Haterades pick, so it does not reuse the first numbers of the run's other rolls. */
+const HATERADES_SALT = 0x48415445;
+
+/**
+ * The Haterades pick for a run seed (decision D-315): the same seed always gives the same four heroes, so a game
+ * started with ?seed=N, a test and a bug report all see the same party.
+ */
+export function hateradesForSeed(seed: number): Character[] {
+  const rng = new Rng((seed ^ HATERADES_SALT) >>> 0);
+  return randomHaterades(() => rng.next());
+}
+
 // ------------------------------------------------------------------ new heroes
 
 /** Skills a class trains first, most useful first. Other class skills follow in SRD order. */
