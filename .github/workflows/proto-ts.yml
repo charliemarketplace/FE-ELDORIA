@@ -121,7 +121,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: smoke, opening, default squad and reload
+          - name: smoke, opening, default squad and spellbook
             slug: smoke
             desktop: false
             run: |
@@ -129,6 +129,11 @@ jobs:
               node scripts/browser-prologue.mjs http://localhost:4173/ shots/prologue
               node scripts/browser-default-squad.mjs http://localhost:4173/ shots/squad
               node scripts/browser-spellbook.mjs http://localhost:4173/ shots/spellbook
+          # Split from the smoke job: on 487cb1f the six scripts took the full 10 minutes on a slow runner.
+          - name: duel reload and bet loss
+            slug: duel-bet
+            desktop: false
+            run: |
               node scripts/browser-duel-reload.mjs shots/reload http://localhost:4173/
               node scripts/browser-bet-loss.mjs shots/bet http://localhost:4173/
           # Split from the smoke job: together the eight scripts took 9 to 10 of the step's 10 minutes.
