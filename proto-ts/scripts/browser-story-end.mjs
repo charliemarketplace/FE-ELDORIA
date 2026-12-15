@@ -71,7 +71,7 @@ for (const sz of [{ name: 'phone', w: 390, h: 844, mobile: true, later: false },
     await page.waitForTimeout(600);
   });
   await step('forge search via Saldana', async () => {
-    await ev('window.__eldoria.talk("saldana")'); await say('Ask for time'); await closeDialogue();
+    await ev('window.__eldoria.talk("saldana")'); await say('Ask Saldana for until sundown'); await closeDialogue();
     await page.waitForTimeout(400); await shot('01-forge-on-map');
     await ev('window.__eldoria.talk("forge_cellar")'); await see('dialogue'); await toOptions(); await page.waitForTimeout(300); await shot('02-forge-search');
     await say('Search the cellar'); await page.locator('[data-testid="dialogue-box"]').last().click(); await page.waitForTimeout(300); await shot('03-forge-result');
@@ -83,15 +83,15 @@ for (const sz of [{ name: 'phone', w: 390, h: 844, mobile: true, later: false },
   await step('Oriel price', async () => {
     await ev('window.__eldoria.talk("oriel")'); await say('What does it cost'); await page.waitForTimeout(300);
     let all = '';
-    for (let i = 0; i < 6; i++) { all += ' ' + await page.locator('[data-testid="dialogue-text"]').last().innerText(); if (i === 1) await shot('04-oriel'); if (await page.locator('[data-testid="dialogue-options"] button').count()) break; await page.locator('[data-testid="dialogue-box"]').last().click(); await page.waitForTimeout(150); }
+    for (let i = 0; i < 12; i++) { all += ' ' + await page.locator('[data-testid="dialogue-text"]').last().innerText(); if (i === 1) await shot('04-oriel'); if (await page.locator('[data-testid="dialogue-options"] button').count()) break; await page.locator('[data-testid="dialogue-box"]').last().click(); await page.waitForTimeout(150); }
     if (!/first rebuild of each hero is free/i.test(all) || !/50 gold for each level/.test(all)) throw new Error('Oriel said: ' + all);
     await closeDialogue();
   });
-  await step('lost boy rush is labelled; journal files it', async () => {
+  await step('lost boy rush is offered; journal files it', async () => {
     await ev('window.__eldoria.talk("lost_boy")'); await see('dialogue'); await toOptions();
     const txt = await page.locator('[data-testid="dialogue-options"]').last().innerText(); await shot('05a-lost-boy');
-    if (!/not in this build yet/i.test(txt)) throw new Error('no label: ' + txt);
-    await say('Promise to go now'); await closeDialogue();
+    if (!/Promise to find her today/i.test(txt)) throw new Error('no rush option: ' + txt);
+    await say('Promise to find her today'); await closeDialogue();
     await ev('window.__eldoria.menu()'); await tap('menu-journal'); await see('journal-later'); await page.waitForTimeout(300); await shot('05-journal-later');
     while (await page.locator('.win-close').count()) await page.locator('.win-close').last().click();
   });
