@@ -45,7 +45,7 @@ Each effect has one key.
 - add: { gold: 125, veras_relation: 1 }   # add to int flags (use a minus number to take away)
 - quest: { theodogre_forge: active }      # hidden, available, active, done or failed
 - cutscene: zone_of_truth                 # queue a cutscene
-- offer: second_croc                      # queue a choice (no view shows state.story.offers yet; see docs/story.md)
+- offer: second_croc                      # queue a choice: it shows as its own panel (see docs/story.md)
 - battle: market_duel                     # start a map
 - map: reveal_exit                        # an action for the battle layer (list in src/story/types.ts, MAP_ACTIONS)
 - check:                                  # d20 + party skill bonus against a DC
@@ -111,8 +111,10 @@ A trigger runs its `do` effects on a battle event: `battle_start`, `round_start`
 `battle_won` and `battle_lost`. Add `once: true` to run it once per battle.
 Triggers run in file order.
 
-The game fires only `battle_start`, `battle_won` and `battle_lost` today, and only for `market_duel` and
-`gravewatch_crypt`. The other events are valid data but nothing sends them yet. See
+The game fires every event for a battle whose `FIELD_BATTLES` entry (`src/rpg/battles.ts`) names the map in
+`storyMap`: `market_duel` and `gravewatch_crypt` today. `foe_defeated` takes a foe's unit id or a group id from the
+entry's `foeGroups`; `unit_enters_zone` takes a zone id from its `zones`. A `cutscene` or `offer` queued at
+`battle_start` plays before the fight; one queued later plays when the field is back. See
 [docs/story.md](../../docs/story.md).
 
 A test in `tests/` can check a quest's current goal with `then: { goals: { main_story: to_the_ford } }`.

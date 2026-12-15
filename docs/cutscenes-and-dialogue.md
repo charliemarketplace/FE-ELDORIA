@@ -24,7 +24,8 @@ All paths below are relative to `proto-ts/` unless a link says otherwise.
 | [../proto-ts/src/ui/cutsceneView.ts](../proto-ts/src/ui/cutsceneView.ts) | `openCutscene` (the panel), plus `speakerName`, `speakerLook`, `choiceButtons`, `playable`, `isStaging`, `CutsceneOpts`. |
 | [../proto-ts/src/ui/stagedCutscene.ts](../proto-ts/src/ui/stagedCutscene.ts) | `openStagedCutscene` and the `Stage` interface that the field implements. |
 | [../proto-ts/src/game/WorldScene.ts](../proto-ts/src/game/WorldScene.ts) | The `stageBegin`, `stageHead`, `stageMove`, `stageFace`, `stageCamera`, `stageFlash`, `stageHurry`, `stageEnd` methods. |
-| [../proto-ts/src/main.ts](../proto-ts/src/main.ts) | `playCutscene` (picks staged or panel), `fieldHooks().talk`, `afterOverlays`, the `__eldoria` test hooks. |
+| [../proto-ts/src/main.ts](../proto-ts/src/main.ts) | `playCutscene`, `playScene` (picks staged or panel), `playQueued`, `fieldHooks().talk`, `afterOverlays`, the `__eldoria` test hooks. |
+| [../proto-ts/src/story/queue.ts](../proto-ts/src/story/queue.ts) | `nextQueued`, `offerScene`, `waitingQueued`, `shownMarks`, `marksForOldSave`: which queued cutscene or choice shows next (D-310). |
 | [../proto-ts/src/rpg/ending.ts](../proto-ts/src/rpg/ending.ts) | `CRYPT_CUTSCENE`, `CODE_CUTSCENES`, `fieldBeat`: the one cutscene that code plays. |
 | [../proto-ts/world/dialogue/](../proto-ts/world/dialogue/) | One dialogue tree per NPC (or per placement). The note at the top of `veras.yaml` sums up the format. |
 | [../proto-ts/world/npcs.yaml](../proto-ts/world/npcs.yaml) | NPC registry: name, look (colour, shape, sprite), home map, bio, Encyclopedia id. |
@@ -85,16 +86,19 @@ All paths below are relative to `proto-ts/` unless a link says otherwise.
 9. A story choice option shows a "?" button, "What could this lead to?". It shows the `short_term` and
    `long_term` text for that choice only (D-101).
 10. `close()` runs the hooks in this order: one `cutscene` hook for each cutscene id that the talk queued, one
-    `battle` hook for each battle id that the talk queued, then `shop`, then `respec`, then `closed`.
+    `battle` hook for each battle id that the talk queued, then `shop`, then `respec`, then `closed`. In the game the
+    `cutscene` hook calls `playQueued`. The first call plays the queue. The other calls find a scene open and do
+    nothing, because the end of each scene plays the next one.
 
 ### How a dialogue line leads to a choice, a cutscene or a battle
 
 | What the writer adds | Where | What happens |
 | --- | --- | --- |
 | `choice: market_dispute` on a node, plus `after:` | `world/dialogue/*.yaml` | The options of the story choice show in the box. `Session.choose` runs the option's effects. `after` picks the next node. |
-| `cutscene: zone_of_truth` in a choice option's `effects` | `story/choices.yaml` | `apply` pushes the id to `state.story.cutscenes`. When the box closes, the `cutscene` hook calls `playCutscene`. |
+| `cutscene: zone_of_truth` in a choice option's `effects` | `story/choices.yaml` | `apply` pushes the id to `state.story.cutscenes`. When the box closes, the `cutscene` hook calls `playQueued`, which plays it. |
 | `cutscene: <id>` in a plain option's `effects` | `world/dialogue/*.yaml` | The same as above. |
 | `battle: market_duel` in a choice option's `effects` | `story/choices.yaml` | `apply` pushes the id to `state.story.battles`. When the box closes, the `battle` hook calls `startBattle`. If a cutscene is open, the id waits in `pendingBattles`. |
+| `offer: <choice id>` in any `effects` | Either | `apply` pushes the id to `state.story.offers`. The choice shows as its own panel when the field takes input again, or when the scene that is open ends (see "Queued cutscenes and choices"). |
 | `battle: owl_roost` in a plain option's `effects`, or in a `check`'s `on_fail` | `world/dialogue/owl_nest.yaml` | The same as above. A story file cannot name `owl_roost`: the story checker accepts only story map ids in `battle`. The world checker also accepts `KNOWN.battles`. |
 | `check: { skill, dc, on_success, on_fail }` in an option's `effects` | Either | `apply` rolls `d20 + state.skills[skill]` with the run's seeded die. The world checker requires the option text to say `(<Skill name> check, DC <n>)` (D-232). |
 
@@ -103,19 +107,54 @@ shows a toast, "There is no battle called ... yet." See [battle-maps.md](battle-
 
 ### Cutscenes: which view plays a scene
 
-`playCutscene(id)` in `src/main.ts` finds the cutscene in `story.cutscenes`, pauses the field and sets
-`cutsceneOpen`. It plays the staged view only when all of these hold: the cutscene has `staged: true`, the game is in
-field mode, the `world` scene is active, and the party stands on the cutscene's `map`. Otherwise it plays the panel.
+`playScene(scene)` in `src/main.ts` pauses the field and sets `cutsceneOpen`. It plays the staged view only when all
+of these hold: the cutscene has `staged: true`, the game is in field mode, the `world` scene is active, and the party
+stands on the cutscene's `map`. Otherwise it plays the panel. `playCutscene(id)` finds the cutscene in
+`story.cutscenes` and calls `playScene`.
 
-Three things call `playCutscene`:
+Four things start a scene:
 
-- The dialogue box's `cutscene` hook, for ids that a talk queued.
-- `afterOverlays`, when `fieldBeat(state)` in `src/rpg/ending.ts` returns `{ kind: 'cutscene', id: 'crypt_door' }`.
-  That is right after Gravewatch Ford is won, on `gravewatch_approach` only (D-163).
+- `playQueued`, for the next queued cutscene or choice (see the next section).
+- `afterOverlays`, when nothing is queued and `fieldBeat(state)` in `src/rpg/ending.ts` returns
+  `{ kind: 'cutscene', id: 'crypt_door' }`. That is right after Gravewatch Ford is won, on `gravewatch_approach` only
+  (D-163).
+- `startBattle`, for the scenes that the battle's `battle_start` triggers queued. They play before the fight.
 - The test hook `window.__eldoria.cutscene(id)`.
 
-When the scene ends, `onDone(battles)` starts the first of `pendingBattles` plus the battles that the scene queued.
-If there are none, the field resumes (D-019).
+When the scene ends, `onDone(battles)` adds the battles that the scene queued to `pendingBattles`. Then the next
+queued cutscene or choice plays, if there is one. When the queue is empty, the first of `pendingBattles` starts. If
+there are none, the field resumes (D-019). A scene that plays before a fight ends differently: when the queue is
+empty, that fight starts, and a battle that the scene queued does not start (one fight already waits).
+
+### Queued cutscenes and choices
+
+A `cutscene` effect pushes an id to `state.story.cutscenes`. An `offer` effect pushes a choice id to
+`state.story.offers`. The lists only grow. `state.story.shown` counts how many entries of each list the player has
+seen (D-310). `nextQueued(story, state)` in `src/story/queue.ts` takes the next entry and moves the count on:
+
+1. Cutscenes first, in queue order, then choices, in queue order.
+2. A cutscene plays when it exists and its `when` holds now. A choice shows when it is offered now (`offered`) and has
+   at least one option now (`optionsFor`). An entry that fails is counted as seen and skipped: the moment it was
+   queued for has passed.
+3. A choice plays as `offerScene(choice)`: a scene with the choice's title and one `choice` line. So it shows in the
+   same panel, with the same keys and pad, as a choice inside a cutscene. The pick goes through `Session.choose`, so
+   its effects apply through the story engine and the Journal lists it.
+
+`playQueued()` in `src/main.ts` calls `nextQueued` and plays the result. It does nothing while a scene is open. The
+game calls it at these moments (D-311):
+
+| Moment | Where | What it plays |
+| --- | --- | --- |
+| A dialogue box closes | the `cutscene` hook | What the talk queued. |
+| A scene ends | `onDone` in `playScene` | What the scene queued, for example the cutscene of a choice picked in it. |
+| The field takes input again (the last window closes, for example the battle result) | `afterOverlays` | What a battle trigger queued during or after the fight, or a window queued. |
+| A battle is built | `startBattle` | What its `battle_start` triggers queued. The fight starts when the queue is empty. |
+
+A cutscene or a choice that a trigger queues during a fight (`round_start`, `foe_defeated`, `unit_enters_zone`)
+waits until the field is back. The fight itself does not stop for it.
+
+An old save (made before 2026-12-15) has no `shown`. `repair` in `src/rpg/save.ts` counts every entry it already
+queued as seen, because the old build played its dialogue cutscenes in the box and never showed an offer.
 
 ### The panel (`openCutscene`)
 
@@ -311,9 +350,10 @@ C:
    initials face.
 4. End the scene with a `choice: <id>` line if the player must decide something. The choice must exist in
    `story/choices.yaml` (see [story.md](story.md)).
-5. Queue the scene. Add `- cutscene: <id>` to the `effects` of a choice option that the player picks in a dialogue,
-   or to the `effects` of a plain dialogue option. Only a dialogue box plays the cutscenes that it queued. A
-   `cutscene` effect from a cutscene's own `do` line or choice, or from a battle trigger, is queued but does not play.
+5. Queue the scene. Add `- cutscene: <id>` to any `effects` list: a choice option, a plain dialogue option, a
+   cutscene's `do` line, or a battle trigger. The scene plays at the next moment in "Queued cutscenes and choices".
+   A trigger at `battle_start` plays it before the fight. A trigger during or after the fight plays it when the field
+   is back.
 6. To make it a staged scene, add `staged: true`, `map: <world map id>` and, if needed, `enter`. Add staging lines
    from the table in `story/README.md`. Every `to`, `path` and `enter` square must be one a character can stand on.
    The scene still has to read well as text, because it plays as the panel on any other map.
@@ -369,6 +409,8 @@ C:
 | `tests/story-build.test.ts` | The Zone of Truth speakers for each party mode; the forge search spot; the crypt door order after the ford. |
 | `tests/camp.test.ts` | Bonds, ranks, support bonus, every talk file (`talkProblems`), the list order, the lowest rank first, `talkLines`. |
 | `tests/react.test.ts` | NPC lines about the owl job; camp talks name no battle or foe. |
+| `tests/story-queue.test.ts` | `nextQueued` order, skips and marks; a queued choice as a one-line scene and its pick through the engine; save repair of the marks. No YAML, so it runs without the yaml package. |
+| `tests/story-queue-data.test.ts` | The same on the real story: a fungal mire trigger queues `second_croc`, a sandstorm crypt win queues `the_true_exit`, an old save counts its queue as seen. |
 | `tests/look.test.ts` | Every NPC has a sprite; the Zone of Truth is staged on the market map; the two checkers report wrong staging lines (a `who` not in the cast, a bad `face`, a long `wait`, a square nobody can stand on, staging lines without `staged: true`). |
 
 Run them:
@@ -390,17 +432,20 @@ Browser scripts in CI (`.github/workflows/proto-ts.yml`):
 ## Known gaps
 
 - `cutsceneView.ts` and `stagedCutscene.ts` have no unit tests. Only the browser scripts cover how they play. The data checks are unit tested.
-- Only a dialogue box plays the cutscenes that it queued. A `cutscene` effect in a cutscene `do` line, in a choice
-  picked inside a cutscene, or in a battle trigger (`story/maps/fungal-mire.yaml`, `sandstorm-crypt.yaml`) is pushed
-  to `state.story.cutscenes` and never plays.
-- `onDone` starts only the first queued battle. Other battles queued in the same scene are dropped.
-- The `offer` effect pushes a choice id to `state.story.offers`. No view reads that list, so the choice never shows.
+- `onDone` starts only the first queued battle. Other battles queued in the same scene are dropped. A battle that a
+  scene queues before a fight (a `battle_start` scene) is dropped too.
+- A cutscene or a choice that a trigger queues during a fight waits until the fight is over. There is no way to show
+  a scene or a choice in the middle of a fight.
+- The queue keeps no order between cutscenes and choices: all waiting cutscenes play before any waiting choice.
+- A queued choice shows no "What could this lead to?" button. The dialogue box has one; the panel does not.
+- The panel writes `Scene: <choice title>` to the log for a queued choice, as for a cutscene.
 - The cast ids `alco_holic` and `professor` (in `arcane_eye_callin`) have no `world/npcs.yaml` entry. The panel shows
   the raw ids as names, with initials faces.
 - The staged scene does not check that a `move` path is walkable at run time. Only the world checker checks the
   squares.
-- `state.story.cutscenes` and `state.story.battles` only grow. Views read the new part with `slice(start)`. The lists
-  are saved with the game.
+- `state.story.cutscenes`, `offers` and `battles` only grow, and are saved with the game. `shown` marks how far the
+  player has seen `cutscenes` and `offers`. The dialogue box and the panels still read the new battles with
+  `slice(start)`.
 - There is no decision row for staged cutscenes in `docs/decisions.md`.
 - The comment at the top of `src/rpg/camp.ts` says `GameState.camp` is not declared in `types.ts` and points to
   `camp-decisions.md`. `types.ts` declares `camp` now, and that file is not in the repo.

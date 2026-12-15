@@ -100,6 +100,10 @@ Every read goes through `upgrade(raw)`, in this order:
 5. `repair(s)` fixes what it can (D-021):
    - missing story lists (`cutscenes`, `offers`, `battles`, `mapActions`, `party`) become `[]`, missing
      `story.skills` becomes `{}`;
+   - missing queue marks `story.shown` are set to the end of each queue, so an old save replays no cutscene or choice;
+     a mark that is not a number is set the same way, and a number is cut to a whole number inside its list (D-310);
+   - a missing `story.made` (the choices made) is rebuilt from the log's `Choice:` lines; entries that are not
+     `{ choice, option }` strings are dropped (D-313);
    - a `pendingBattle` that is not a string is dropped;
    - `campedSinceFight` or `restHintShown` that is not `true` is dropped;
    - missing tutorial fields get defaults, an unknown tutorial status becomes `done`;
@@ -171,7 +175,7 @@ Saved (every field of `GameState`):
 | --- | --- |
 | `version`, `seed`, `rolls` | Save version, the run seed, the roll counter. |
 | `party` | Mode, heroes (with current HP, spell uses spent since the last rest, gear and spell picker prefs), the bag. Gold is the story flag `gold` (D-005). |
-| `story` | Flags, quests, party tags, party skills, cutscenes seen, offers, battles and map actions queued. |
+| `story` | Flags, quests, party tags, party skills, cutscenes, offers, battles and map actions queued, the queue marks (`shown`) and the choices made (`made`). |
 | `world` | Map id, x, y, facing. |
 | `npcs`, `codex`, `tutorial`, `settings`, `log` (last 200 lines), `playSeconds`, `victories` | NPC memory, unlocked Encyclopedia entries, tutorial state, settings, the out-of-battle log, play time, battles won by id. |
 | `prologue?` | The new-game opening, while it runs. |

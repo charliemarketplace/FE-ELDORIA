@@ -81,6 +81,8 @@ export interface BattleHooks {
   end?(outcome: Outcome, battle: Battle): void;
   /** Undo rebuilt the fight as a new Battle object: the game must follow it, or the end of the fight goes unseen. */
   replaced?(battle: Battle): void;
+  /** The fight changed (called with each HUD refresh, so often): the game fires in-battle story events (src/rpg/battleStory.ts). */
+  story?(battle: Battle): void;
   /** The Battle speed setting, read each time so a change in Settings counts at once. Default normal. */
   speed?(): BattleSpeed;
   /** Change the Battle speed setting (Options in the map menu, the Speed shortcut on the pad deck). */
@@ -2034,6 +2036,7 @@ export class BattleScene extends Phaser.Scene {
       this.menuFrom = null;
     }
     const b = this.battle;
+    this.hooks.story?.(b);
     const u = b.current();
     const out = b.outcome();
     // One line: on a narrow phone "Round 1 · Maren's turn" wrapped over the hero's name, so shorter forms are tried first.
