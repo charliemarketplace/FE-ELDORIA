@@ -23,7 +23,7 @@ add `&fight=mummy` for the second fight.
 
 ## New game
 
-1. Title, then New game. Three choices: the quick-start squad (Puncho, Frieren, Fern and Clerico, ready at level 3: one tap to the market), make your own party (the Haterades are your rivals in both) or play as the 7 premade Haterades.
+1. Title, then New game. Three choices: the quick-start squad (Puncho, Frieren, Fern and Clerico, ready at level 3: one tap to the market), make your own party (the Haterades are your rivals in both) or play as the premade Haterades (four of the seven, picked at random, D-264).
 2. Your own party: pick 4 of the 12 pixel figures and type a name for each. The figure sets the race. "Pick for me" fills the empty heroes.
 3. Training at the ford: you command 4 Haterades against 3 fire beetles, with or without hints. You can skip it.
 4. Each hero picks a class (any of 9), then levels up from 1 to 3 with a feat pick at each new feat. Then your party sets out from the market.
@@ -43,15 +43,16 @@ with the XP already won kept. Code: `src/rpg/tutorialArena.ts`, `src/ui/arenaVie
 ## How to play
 
 - Each turn follows D&D 3.5e: a move action and a standard action, or a full-round action. The HUD shows what is left.
-- Tap a blue square to preview the move: the path, the squares that provoke (orange flags) and the foes that get an attack of opportunity. Tap it again or press Confirm to go. Light blue squares are a double move (it uses the attack).
+- Every step below works with the pad or the keyboard alone (D-289): A on a square is the same as a tap on it. See [docs/ui-and-controls.md](../docs/ui-and-controls.md).
+- Tap a blue square to preview the move: the path, the squares that provoke (red) and the foes that get an attack of opportunity. Tap it again or press A to go. A white dot marks a square one move reaches; a pale ring marks a double move (it uses the attack) (D-263, second set).
 - A red edge marks a square a foe threatens. Moves take the shortest route and only warn. Turn on "Avoid AoO" to route around threats where a route exists.
 - 5-ft step: one square, never provokes, and still allows a full attack. Withdraw: double move, the start square does not provoke.
-- Tap a red foe for the forecast, then tap again or press Confirm. Full attack is on when it gives more attacks.
+- Tap a red foe for the forecast, then tap again or press A. Full attack is on when it gives more attacks.
 - Spell: Tamsin casts Grease, Ilsabet casts Magic Missile and Web. Fire flask: Pell throws alchemist's fire.
 - Tap a closed door next to you to open it: the ferryman's shed west of the river, or the graveyard gate. Tap the palisade next to you to smash it.
-- Undo takes back moves until a die is rolled. Auto turn lets the AI play the current Haterade.
+- Undo takes back any command made this turn. It replays the fight from its seed, so the dice come out the same. Auto turn lets the AI play the current Haterade.
 - Zoom: pinch or drag on a phone, mouse wheel or the + and - buttons on a desktop. On a phone the map zooms to the move range at the start of each turn. A phone held sideways gets the map on the left and the controls on the right.
-- Warnings about attacks of opportunity show right under the action title, and Confirm reads "Confirm: provokes".
+- Warnings about attacks of opportunity show right under the action title, and the pad line reads "Move (provokes)" (D-284).
 - When a fight ends, the End turn button becomes "Next fight" (after a won ghoul fight) or "Play again" (a new seed).
 - The mummy: weapons lose 5 damage a hit to its DR 5/-, but Magic Missile does not. Fire does half again as much damage, so Pell's flasks count. Each Haterade who sees it makes one Will save (DC 16) or is paralyzed with fear for 1d4 rounds. It stays in the graveyard until someone comes within 4 squares or hurts it.
 
@@ -70,7 +71,7 @@ with the XP already won kept. Code: `src/rpg/tutorialArena.ts`, `src/ui/arenaVie
 | Ghoul paralysis: Fort DC 12 or paralyzed 1d4+1 rounds, helpless AC | Ghoul |
 | Initiative d20 + modifier, flat-footed until the first turn | Combat: initiative |
 | Move + standard, double move, full attack, 5-ft step, withdraw | Combat: actions in combat |
-| Attacks of opportunity: leaving a threatened square, ranged attacks, casting, standing up; one a round | Combat: attacks of opportunity |
+| Attacks of opportunity: leaving a threatened square, ranged attacks, casting, standing up; one a round, more with Combat Reflexes | Combat: attacks of opportunity |
 | Concentration DC 10 + damage + spell level when hit while casting | Concentration skill |
 | Cover (corner method), soft cover from creatures | Combat: cover |
 | Prone, entangled, helpless; doors; smashing objects (hardness) | Conditions, breaking objects |
@@ -90,7 +91,7 @@ Some that guard the rules core:
 - `tests/mummy.test.ts`: DR, fire vulnerability, despair (and a wall blocking it), the mummy's guard AI, the AI's flask throw and the fight order.
 - `tests/golden.test.ts`: seed 20261211 plays a full AI-vs-AI fight and must end in the recorded state hash.
 - `tests/codex-clips.test.ts`: each Encyclopedia fight clip (`src/data/codex/clips.ts`) still shows what its caption explains. After a rule change, `npx vite-node scripts/clip-seeds.ts write` finds new seeds for the clips that fail.
-- `tests/story.test.ts` (`npm run story:check`): every story and world reference resolves, and the given/when/then cases in `story/tests/` pass.
+- `tests/story.test.ts` (`npm run story:check`): every story reference resolves, and the given/when/then cases in `story/tests/` pass.
 
 Win-rate runs over many seeded fights are in `tests/*.balance.test.ts`. `npm test` leaves them out; `npm run test:balance` runs them.
 

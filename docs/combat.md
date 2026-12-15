@@ -1,0 +1,361 @@
+# Combat
+
+Combat is a turn-based fight on a square grid that follows the D&D 3.5e SRD rules, with a short list of house rules. The player moves heroes and attacks; the computer plays the foes. In the code, the rules core in `proto-ts/src/rules/` holds the whole fight as a `Battle` object with no drawing. `proto-ts/src/game/BattleScene.ts` (Phaser) draws the fight, turns taps and pad presses into `Command` objects, and runs them through `Battle.exec`. A seed and a list of commands rebuild any fight exactly.
+
+## Files
+
+| Path | What it holds |
+| --- | --- |
+| [../proto-ts/src/rules/battle.ts](../proto-ts/src/rules/battle.ts) | `Battle` class: initiative, action budget, movement, attacks of opportunity, attack rolls, crits, cover, spells, flasks, doors, objects, fire, turns and rounds, `snapshot()`, `hash()`. `Command`, `Budget`, `Field`, `AttackResult`, `Forecast`, `BattleEvent`, `SPELLS`. |
+| [../proto-ts/src/rules/units.ts](../proto-ts/src/rules/units.ts) | `UnitDef`, `Unit`, `Attack`, `SpellKnown`, `makeUnit`, `aooLimit` (Combat Reflexes), `drAgainst`, `fromExport` (hero stat blocks from JSON). |
+| [../proto-ts/src/rules/grid.ts](../proto-ts/src/rules/grid.ts) | `GridMap`, `distanceSquares` (1-2-1 diagonals), `reachable` (move search), `walkPath` (a drawn route), `lineOfSight`, `hasCover`, `spreadSquares`. |
+| [../proto-ts/src/rules/terrain.ts](../proto-ts/src/rules/terrain.ts) | `TERRAIN` table (cost, concealment, cover, high ground, flammable, objects, doors) and the map `LEGEND`. |
+| [../proto-ts/src/rules/bonus.ts](../proto-ts/src/rules/bonus.ts) | Typed bonuses and the SRD stacking rule: `bonus`, `stack`, `total`. |
+| [../proto-ts/src/rules/dice.ts](../proto-ts/src/rules/dice.ts) | `parseDice`, `rollDice`, `parseCrit`. |
+| [../proto-ts/src/rules/rng.ts](../proto-ts/src/rules/rng.ts) | `Rng`: seeded mulberry32. `d20()`, `d100()`, `die()`, `getState()`. |
+| [../proto-ts/src/rules/houseRules.ts](../proto-ts/src/rules/houseRules.ts) | `HOUSE_RULES`: every place the game departs from the SRD. |
+| [../proto-ts/src/rules/ai.ts](../proto-ts/src/rules/ai.ts) | `takeAiTurn` (one creature's turn as commands) and `autoBattle` (both sides by the computer). |
+| [../proto-ts/src/game/BattleScene.ts](../proto-ts/src/game/BattleScene.ts) | The Phaser scene: board, HUD, cursor, previews, event playback, undo, enemy turns. `BattleHooks`, `BattleInit`. |
+| [../proto-ts/src/game/tapPlan.ts](../proto-ts/src/game/tapPlan.ts) | What a tap or A press on a square means (`planTap`, `Plan`), and the commands a confirmed plan runs (`planCommands`). Go round (`goRoundPlan`). |
+| [../proto-ts/src/game/forecastCard.ts](../proto-ts/src/game/forecastCard.ts) | Two-sided forecast card: `duel`, `bestReply`, `critPct` (D-276). |
+| [../proto-ts/src/game/battleUx.ts](../proto-ts/src/game/battleUx.ts) | Pure HUD helpers: `phoneHud`, `deskHud`, `frameUnits`, `flagSquares` (AoO flags), `damagePopup` (D-253). |
+| [../proto-ts/src/game/actionBar.ts](../proto-ts/src/game/actionBar.ts) | Action bar: `heroActs`, `nextAct`, `actParts`, `powerPoints`, `backStep` (D-262 B and Esc), `nextTarget` (R). |
+| [../proto-ts/src/game/squareMenu.ts](../proto-ts/src/game/squareMenu.ts) | The square menu on A (D-271) and the map menu (D-275, D-277). |
+| [../proto-ts/src/game/battleScreens.ts](../proto-ts/src/game/battleScreens.ts) | Units, Status and Equip screens, the roll line (`rollLine`), battle speeds. |
+| [../proto-ts/src/scenario.ts](../proto-ts/src/scenario.ts) | `DEFAULT_SEED` (20261211), `FIGHTS` (ghouls, mummy at Gravewatch Ford), `newBattle`. |
+| [../proto-ts/src/data/roster.ts](../proto-ts/src/data/roster.ts) | Haterades heroes and SRD monsters (`GHOUL`, `FIRE_BEETLE`, `MUMMY`), `SCENARIO_UNITS`, `MUMMY_UNITS`. |
+| [../proto-ts/src/data/codex/rules.ts](../proto-ts/src/data/codex/rules.ts), [actions.ts](../proto-ts/src/data/codex/actions.ts), [houseRules.ts](../proto-ts/src/data/codex/houseRules.ts) | Encyclopedia entries for rules, actions, conditions and house rules. |
+| [../proto-ts/tests/helpers.ts](../proto-ts/tests/helpers.ts) | `rigged` (a battle with fixed d20 and d100 rolls), `turnOf`, `at`, `aooLines`, test units. |
+| [../proto-ts/scripts/simulate.ts](../proto-ts/scripts/simulate.ts) | Prints one seeded AI fight log and its state hash. |
+
+## How it works
+
+### Units and the battle object
+
+1. A fight starts as `new Battle(map, setup, seed)`. `setup` is a list of `Setup` (`def: UnitDef`, `pos`, optional `hp`).
+2. `makeUnit` turns each `UnitDef` into a `Unit`. A unit starts `flatFooted: true`, with no conditions.
+3. Heroes come from `toUnitDef` / `partyUnitDefs` in `src/rpg/character.ts` (see [classes-and-party.md](classes-and-party.md)). Foes come from `src/data/roster.ts` and `src/data/bestiary.ts` (see [enemies.md](enemies.md)).
+4. The player side has the id `haterades` in the rules core, even for a custom party (D-007). The other side is `monsters`.
+5. `Battle.outcome()` returns `'haterades'` when no monster stands, `'monsters'` when no hero stands, else `null`.
+
+### Initiative and turn order
+
+- `rollInitiative`: each unit rolls d20 + `init`. Highest goes first. A tie goes to the higher modifier, then to a second d20 rolled up front, then to setup order.
+- The constructor stores the order in `Battle.order` and logs one `Initiative:` line.
+- Every unit is flat-footed until its first turn starts (`startTurn` clears `flatFooted`). A flat-footed unit loses its Dex bonus to AC and makes no attacks of opportunity.
+- `endTurn` moves `turnIndex` on and skips downed units. After the last unit, `round` goes up and `startRound` runs.
+
+### Action budget
+
+`Battle.budget` is a `Budget` for the current unit. `startTurn` resets it to `{ standard: true, move: true, moved: false, stepped: false, fullRound: false }`.
+
+| Action | Command | Check | Budget change |
+| --- | --- | --- | --- |
+| Move (one move action) | `{ t: 'move', to, avoid?, path? }` | `canMove` | Uses `move`; if `move` is gone, uses `standard` (double move). Sets `moved`. |
+| Double move | two `move` commands | `doubleMoveOptions` | Both actions. |
+| 5-foot step | `{ t: 'step', to }` | `canStep`, `stepOptions` | Sets `stepped`. Never provokes. Not into or out of hampered squares. Not after any move. |
+| Withdraw | `{ t: 'withdraw', to, avoid? }` | `canWithdraw`, `withdrawOptions` | Full round. Up to 2 x speed. Leaving the start square provokes nothing. |
+| Attack (one) | `{ t: 'attack', target, weapon, full: false, power? }` | `canStandard`, `canAttack` | Uses `standard`. |
+| Full attack | `{ t: 'attack', ..., full: true }` | `canFullAttack` | Full round. A 5-foot step is still allowed. |
+| Cast | `{ t: 'cast', spell, at, defensive? }` | `canStandard`, `spellArea` | Uses `standard`. See [spells.md](spells.md). |
+| Throw a flask | `{ t: 'throw', at }` | `canThrow` | Uses `standard`. |
+| Open or close a door | `{ t: 'door', at }` | `doorAt` | One move action (`useMoveAction`). |
+| Smash an object | `{ t: 'smash', at, weapon }` | `smashable` | Uses `standard`. |
+| Stand up | `{ t: 'standUp' }` | unit is prone | One move action. Provokes. |
+| Break free of a web | `{ t: 'breakFree' }` | unit is stuck | Full round. Strength check d20 + `strMod` vs DC 20. |
+| End turn | `{ t: 'end' }` | none | Ends the turn. |
+
+- `routine(u, a, full, power)` gives the attacks of one action. A full attack with a melee weapon uses `UnitDef.fullAttack` (iterative attacks, or a ghoul's bite and two claws). Rapid Shot gives two projectile shots at -2. `fullAttackHelps` is true when the full attack gives more than one attack.
+- Speed in squares is `floor(speedFt / 5)`, halved when `entangled` (`speedSquares`).
+
+### Movement
+
+- `reachable` (grid.ts) finds every square one move reaches. Diagonals cost 1, 2, 1, 2. Difficult terrain costs 2 (3 on a diagonal). No diagonal past the corner of an impassable square. Allies can be passed but not ended on. Foes block.
+- `Battle.enterCost` adds field effects: grease doubles the cost, web makes it at least 2.
+- `walk` moves the unit one square at a time. On each square it leaves, each foe that threatens it gets one attack of opportunity (`provokersAt`). Each foe counts once per mover per turn (`moveAoo`). On each square it enters, `enter` applies fire, grease and web.
+- A unit that is paralyzed mid-walk, or stopped on an ally's square, goes back to the last free square (`settle`).
+- A player-drawn route (D-261) arrives as `move.path`. `pathReach` checks it with `walkPath` under the same rules.
+
+### Attacks of opportunity
+
+- `threatensSquare(u, p)`: `u` is up, not paralyzed, has a melee attack, `p` is next to it, and no wall corner lies between them.
+- `canAoo(u)`: not down, not flat-footed, not paralyzed, and `aooUsed < aooLimit(u)`. `aooLimit` is 1, or 1 + Dex bonus with Combat Reflexes. `aooUsed` resets when the unit's own turn starts.
+- What provokes: leaving a threatened square (not on a 5-foot step, not the start square of a withdraw), a ranged attack while threatened (`provoke(u, 'shooting in melee')`), casting while threatened unless cast defensively, throwing a flask, standing up.
+- An attack of opportunity uses the foe's first melee attack (`aoo`).
+- Paralysis from an attack of opportunity stops the rest of the action, and the log says the attack is lost.
+
+**Warn, never auto-avoid.** By default a move takes the shortest route and only warns (`moveRules` with `prefer: 'short'`). The player sees the provoking squares and decides.
+
+- `Settings.avoidAoO` (default `false`, `src/rpg/types.ts`) sets `BattleScene.avoid`. The Avoid AoO button, and Options in the map menu, flip it (`toggleAvoid`). On: `moveOptions(u, true)` keeps the route that provokes the fewest foes (`prefer: 'safe'`), then fewest hazards, then cheapest. When every route provokes, the move is still allowed and flagged.
+- With Avoid AoO on, a caster next to a foe casts defensively (D-229, see [spells.md](spells.md)).
+- Go round (D-264): when the shortest route provokes and another route to the same square provokes fewer foes, `goRoundPlan` offers it. The button left of Undo (Start on the pad) reads Go round. That route runs as a move with `avoid: true` and its own `path`.
+- Warnings: squares on a previewed route where leaving provokes are red (fill, edge and flag) (D-272). `flagSquares` in battleUx.ts picks them (D-089). Confirm reads `Confirm: provokes` (`planProvokes`). The pad line says "Move (provokes)" (D-284).
+- The computer's foes always move with `avoid: true`.
+
+### Attack roll
+
+`resolve(u, target, a)` does one attack:
+
+1. `attackBonuses` lists attack modifiers: the weapon bonus, Power Attack (`-a.power`), flanking +2 (type `flanking`), camp support (type `morale`, best adjacent ally from `UnitDef.supports`), higher ground +1 (melee from a `high` square onto a lower one), +4 melee against a helpless (paralyzed) target, -4 melee while prone, -2 while entangled. Ranged: -2 per full range increment, Point Blank Shot +1 within 30 ft., -4 into melee unless the attacker has Precise Shot.
+2. `acBonuses` lists the target's AC: full AC, or flat-footed AC, or helpless AC (AC - Dex - 5). Cover +4 (walls and closed doors, corner method). Soft cover +4 against ranged attacks (creatures or web on the line). Prone: -4 against melee, +4 against ranged. Entangled -2.
+3. `stack` keeps only the best bonus of each type. Untyped, dodge and all penalties stack.
+4. Roll d20. A natural 20 hits. A natural 1 misses. Otherwise total >= AC hits.
+5. Concealment: if the target's square has `concealment` (undergrowth 20%), a hit rolls d100 and is lost on a roll <= the chance.
+6. Crits: a natural roll >= `a.crit.threat` is a threat. A second d20 confirms on 20, or total >= AC, never on 1. A confirmed crit rolls the dice and flat damage `a.crit.mult` times. Undead are never crit.
+7. Damage: dice + `flatDamage` (weapon `dmgMod`, Point Blank Shot +1 within 30 ft. on ranged, Power Attack points, doubled two-handed). Sneak attack dice are added once, not multiplied. A hit deals at least 1.
+8. Damage reduction: `drAgainst` subtracts DR from the hit unless the weapon `dmgType` matches `drBypass`. DR can bring the damage to 0. Then no rider effect (paralysis) applies.
+9. 0 hp or less: the target is down (HR-DOWN). Ghoul paralysis: Fort save vs `a.paralysis.dc`, or paralyzed for the rolled rounds. Elves are immune (`immuneRace`).
+10. Cleave: once per round, after a melee hit drops a foe, a free attack on the adjacent foe with the lowest hp.
+
+**Flanking** (`flanked`): an ally that threatens the target stands exactly opposite the attacker. Melee only.
+
+**Sneak attack** (`sneakApplies`): the attacker has `sneakAttack` dice, the target is not undead, and either the attack is melee and the target is flanked, or the target is denied its Dex (flat-footed or paralyzed). A ranged sneak attack works only within 30 ft.
+
+### Terrain in combat
+
+| Terrain effect | Where | Rule |
+| --- | --- | --- |
+| Difficult terrain (forest, rubble, hill, grave, charred bridge) | `Terrain.cost` 2 | Double move cost. No 5-foot step into or out of it (`hampered`). |
+| Concealment (undergrowth) | `Terrain.concealment` 20 | 20% miss chance on hits against a unit on it. |
+| Higher ground (hill) | `Terrain.high` | +1 melee from high onto low ground. |
+| Walls and closed doors | `Terrain.blocksSight` | Block line of sight and line of effect. Give cover +4. Block threat across a diagonal corner. |
+| Water, walls | `passable: false` | Cannot enter. |
+| Flammable squares (undergrowth, bridge) | `flammable`, `burnsTo` | Catch fire (HR-FIRE, HR-SPLASH). |
+| Objects (palisade, door) | `object` | Can be smashed (HR-WALL). |
+
+See [battle-maps.md](battle-maps.md) for map layouts and painted maps.
+
+### Conditions
+
+Conditions are fields on `Unit` (units.ts).
+
+| Condition | Field | Effect in battle.ts | Ends |
+| --- | --- | --- | --- |
+| Flat-footed | `flatFooted` | No Dex to AC (`flatFootedAc`), no AoO, sneak attack applies. | Its first turn starts. |
+| Prone | `prone` | -4 melee attack. AC -4 vs melee, +4 vs ranged. No ranged attack except a crossbow. No move or 5-foot step. | `standUp` (move action, provokes). |
+| Entangled | `entangled` | -2 attack, -2 AC, half speed. | Set from the web field each time the unit walks (`walk`). Cleared when the web burns. |
+| Stuck | `stuck` | Cannot move. | `breakFree` (DC 20 Strength, full round), the web burns, or the unit goes down. |
+| Paralyzed (helpless) | `paralyzedRounds` | Cannot act. Threatens nothing. AC = AC - Dex - 5. +4 melee against it. Sneak attack applies. AI picks helpless targets first. | Goes down by 1 at the end of each of its turns. |
+| Burning | `burning` | Takes 1d6 fire at the start of its next turn. | After that damage. |
+| Down | `down` | Out of the fight (HR-DOWN). | After the battle the RPG layer wakes heroes with 1 hp (D-014). |
+
+Mummy despair (`faceDespair`) is checked at turn start: a unit that sees a foe with `despair` makes one Will save or is paralyzed with fear. It faces each such foe once (`despairFaced`).
+
+### Doors, objects and flasks
+
+- Doors: `door` command on a door square next to the unit. A closed door opens; an open door with nobody in it closes. One move action.
+- Smash: a melee attack roll against `object.ac`. Damage minus `hardness`. Hit points per square live in `Battle.objectHp`. At 0 the square turns into `object.breaksTo` (palisade to rubble, door to doorway). HR-WALL sets the palisade values.
+- Alchemist's fire (`throwFlask`, `ALCH_FIRE`): range 50 ft., line of sight. It provokes. Against a foe: a ranged touch attack. A direct hit deals 1d6 fire and sets `burning`. Splash: 1 fire damage to every other unit within 5 ft. A miss lands in the target square (HR-SPLASH). The square then ignites (`ignite`) if flammable or webbed.
+- Fire (`Field.fire`, HR-FIRE): a burning square burns 3 rounds (`FIRE_ROUNDS`). Web on ground that is not flammable burns 1 round. At each round start, each flammable orthogonal neighbour catches on d20 >= 15 (`FIRE_SPREAD_DC`); web next to fire always catches. Entering or starting a turn in fire: 1d6 (2d4 in burning web). Vulnerable to fire: +50%.
+- Only "alchemist's fire" exists as a flask in battle. `UnitDef.alchemistsFire` counts flasks.
+
+### House rules
+
+`HOUSE_RULES` in [houseRules.ts](../proto-ts/src/rules/houseRules.ts) lists each departure from the SRD. Each has `id`, `title`, `rule`, `srd`.
+
+| Id | Summary |
+| --- | --- |
+| HR-DOWN | 0 hp or less is down and out of the fight. |
+| HR-FIRE | Spreading fire on the grid (3 rounds, 15+ to spread). |
+| HR-GREASE | Grease is difficult terrain; enter or start in it: Reflex save or prone and stop. No Balance checks. |
+| HR-WEB | Web costs 2 squares; a failed Reflex save means stuck; DC 20 Strength to break free. |
+| HR-WALL | Palisade per 5-ft. square: hardness 5, 30 hp, AC 3. |
+| HR-SPLASH | A missed flask lands in the target square; a flask lights a flammable square. |
+| HR-MUMMY | The crypt mummy is weaker on Normal and Story (D-262, mummy entry). |
+| HR-REST | Rest at a campfire, the inn, or with a rest coin (D-263, rest entry). |
+
+The Encyclopedia makes one entry per house rule from the same text (D-032), in `src/data/codex/houseRules.ts`.
+
+### The AI (`src/rules/ai.ts`)
+
+`takeAiTurn(b)` plays the current unit with commands, deterministic for the same state and seed:
+
+1. Down, paralyzed, or the fight is over: `end`.
+2. Stuck: attack a foe in reach, else `breakFree`.
+3. Prone: `standUp`.
+4. A guard (`guardsWithin`, the mummy) at full hp with no foe within that many squares only attacks what is already in reach (`holdsGround`).
+5. Else `castSpell` (Web on 3+ foes, Grease on 2+ foes, with no ally in the area, else Magic Missile on the foe with the least hp), else `throwFire` (a foe with fire vulnerability or DR, with at most one ally next to it), else `fight`.
+6. `fight`: archers (`prefersRanged`) take a 5-foot step out of reach, then shoot. A unit next to a foe attacks (full attack when it helps). Else it moves next to a foe and attacks. It scores squares with `squareScore` (flanking +10, +20 with sneak attack; high ground +3; concealment +2; grease or web -15; -0.2 per foe hp) minus `pathPenalty` (8 per AoO, plus up to 30 more for a dangerous foe, 5 per fire square). Else it closes in with up to two moves toward the nearest foe (`approachField`, `closer`), or opens a door.
+7. Every attack takes the Power Attack points with the best average damage (`bestPower`, D-228).
+8. A caster casts defensively when threatened and the check keeps the spell at least half the time (`castsDefensively`, D-229).
+9. Target choice (`pickTarget`): helpless first, then lowest hp, then best expected damage, then id.
+
+`autoBattle(b, maxRounds = 30)` runs `takeAiTurn` until the fight ends. It returns `'draw'` after 30 rounds. The Auto turn button runs `takeAiTurn` for the current hero.
+
+### Forecast and forecast card
+
+- `Battle.forecast(u, target, a, full, power)` returns a `Forecast`: total bonus, AC, roll needed, hit % (after concealment), damage min and max (after DR, with sneak dice), the bonus lists, attacks in the routine, crit text, and the foes the attack provokes. It rolls nothing.
+- `forecastCard.ts` `duel` builds the two-sided card (D-276): the hero side and the foe's best reply next turn (`bestReply`: best hit % x average damage). Each `Side` holds hp, damage text, hit %, crit % (`critPct`: threat roll that hits times the confirm), times (x N for a full attack) and hp left after.
+- `BattleScene.writePanel` writes the panel lines, warnings and the forecast. Expanded view adds every bonus line (D-257).
+- After an attack, the number over the target is the damage dealt, or 0 (`damagePopup`, D-253). The roll line (`rollLine`, D-277) shows the d20.
+
+### Danger area
+
+- `Battle.dangerFrom(u)`: every square foe `u` could hit in melee on its next turn after one move action. Ranged attacks are left out. A prone or stuck foe attacks from its square (D-224).
+- The square menu's Danger area shows one foe; the map menu's Danger area shows every foe (`dangerOf = '*'`).
+- When a foe can strike 85% or more of the open squares, the area is not painted and the note says so (`dangerEverywhere`, D-238).
+- The cursor on a foe outlines its danger squares faintly (D-276).
+
+### Tap and pad plan (`src/game/tapPlan.ts`)
+
+`planTap(b, u, t, o: TapOptions)` turns a tap or A press on square `t` into a `Plan`:
+
+- A foe the chosen weapon reaches: attack from here.
+- A foe out of reach: `attackPlan` walks first to the nearest square in reach (a 5-foot step or one move, so the standard action stays), then attacks (D-272). `approachOptions` sorts by distance, then fewer AoO, then a step before a move.
+- No weapon reaches: Magic Missile if ready.
+- With a spell or flask picked: aim it at `t`, or walk into range first (`castFrom`), or walk to an open square and keep the pick (D-257).
+- An open square: door, smash, 5-foot step, move, or double move (`walkPlan`). A drawn route wins when it is legal (D-261).
+- Withdraw mode: a withdraw.
+
+`planCommands(b, u, pl, { avoid, full, power })` turns a confirmed plan into commands. `plansFullAttack` makes it a full attack only when the hero did not move and it gives more attacks. `noAttackReason` and `noStepReason` give the panel's one-line reasons.
+
+### How BattleScene drives the battle
+
+1. `main.ts` adds the scene with a `BattleInit`: `battle`, `layout`, `hooks` (`BattleHooks`), `avoidAoO`, `leftHand`, `sideName`, `looks`.
+2. `attach(b)` sets `b.onEvent` to push each `BattleEvent` into a queue. `play()` drains the queue and animates each event (`step`, `attack`, `damage`, `status`, `terrain`, `fields`, `spell`, `turn`, `round`).
+3. `runUntilPlayer()` runs `takeAiTurn` for each monster turn (and each paralyzed hero turn) until a hero can act.
+4. A tap, click or A press calls `planTap` and shows the preview. A second press, or Confirm, calls `confirm()`, which calls `planCommands` and `run()`. `run()` calls `battle.exec` for each command.
+5. `afterAction` ends the turn by itself 450 ms after the hero has nothing left to do.
+6. Undo: `Battle.undo()` replays the seed and `history` minus the last command, so the dice come out the same. It cannot go back past `turnStart`. The scene calls `hooks.replaced(b)` so the game follows the new object (D-273).
+7. The scene never changes unit state itself. Every rule change goes through `exec`.
+
+### Seeded RNG and the golden test
+
+- `Rng` is mulberry32. Same seed, same rolls, on every machine. The battle uses only `this.rng` for dice.
+- `Battle.replay(map, setup, seed, commands)` rebuilds the fight. `snapshot()` is stable text of the state: round, turn, rng state, each unit's position, hp, paralysis, down, prone, stuck, the fields, the map, and the log length. `hash()` is FNV-1a of that text.
+- `tests/golden.test.ts` plays `newBattle()` (seed 20261211, the ghouls fight at Gravewatch Ford) with `autoBattle` and expects `{ outcome: 'haterades', rounds: 13, hash: 'ca1bcbcb' }`. Any change to rules, dice order, the AI, or the scenario units can move it.
+
+## Data shape
+
+```ts
+// src/rules/battle.ts
+export type Command =
+  | { t: 'move'; to: Pos; avoid?: boolean; path?: Pos[] }
+  | { t: 'step'; to: Pos }
+  | { t: 'withdraw'; to: Pos; avoid?: boolean }
+  | { t: 'attack'; target: string; weapon: number; full: boolean; power?: number }
+  | { t: 'cast'; spell: SpellId; at: Pos; defensive?: boolean }
+  | { t: 'throw'; at: Pos }
+  | { t: 'door'; at: Pos }
+  | { t: 'smash'; at: Pos; weapon: number }
+  | { t: 'standUp' }
+  | { t: 'breakFree' }
+  | { t: 'end' };
+```
+
+`UnitDef` (units.ts) holds the stat block: `hp`, `ac`, `touchAc`, `flatFootedAc`, `dexMod`, `strMod`, `init`, `speedFt`, saves, `feats`, `bab`, `attacks`, `fullAttack`, `sneakAttack`, `damageReduction`, `drBypass`, `vulnerableToFire`, `despair`, `concentration`, `spells`, `alchemistsFire`, AI hints `prefersRanged` and `guardsWithin`.
+
+Example: `GHOUL` in `src/data/roster.ts`.
+
+```ts
+export const GHOUL: Omit<UnitDef, 'id' | 'name' | 'short'> = {
+  side: 'monsters',
+  type: 'undead',
+  race: 'Ghoul',
+  label: 'Ghoul, CR 1',
+  art: 'ghoul',
+  hp: 13,
+  ac: 14,
+  touchAc: 12,
+  flatFootedAc: 12,
+  dexMod: 2,
+  strMod: 1,
+  init: 2,
+  speedFt: 30,
+  fort: 0,
+  ref: 2,
+  will: 5,
+  feats: ['Multiattack'],
+  attacks: [{ name: 'Bite', bonus: 2, dice: parseDice('1d6'), dmgMod: 1, crit: parseCrit('x2'), mode: 'melee', paralysis }],
+  fullAttack: [
+    { name: 'Bite', bonus: 2, dice: parseDice('1d6'), dmgMod: 1, crit: parseCrit('x2'), mode: 'melee', paralysis },
+    { name: 'Claw', bonus: 0, dice: parseDice('1d3'), dmgMod: 0, crit: parseCrit('x2'), mode: 'melee', paralysis },
+    { name: 'Claw', bonus: 0, dice: parseDice('1d3'), dmgMod: 0, crit: parseCrit('x2'), mode: 'melee', paralysis },
+  ],
+};
+```
+
+`HouseRule` (houseRules.ts): `{ id: string; title: string; rule: string; srd: string }`.
+
+## How to add a new action
+
+1. Add a variant to `Command` in `src/rules/battle.ts`.
+2. Add a `canX(u)` check next to `canMove` and `canStandard`. Use `able(u)` and the `budget` flags.
+3. Add a `case` to `Battle.exec`. Spend the budget (`useMoveAction`, `budget.standard = false`, or the full-round flags). Call `provoke(u, why)` if the SRD says it provokes. Log with `say`. Emit a `BattleEvent` for anything the scene must draw. Roll only with `this.rng`.
+4. If the action leaves new state on a unit or the map, add it to `snapshot()` so the golden hash sees it.
+5. Add a `Plan` kind in `src/game/tapPlan.ts`, the case in `planTap` (or the menu) that makes it, and the case in `planCommands`.
+6. Offer it in `src/game/squareMenu.ts` (`squareItems`, add a `MenuId`) so the pad can reach it (D-289). A tap only is not enough.
+7. Draw the preview text in `BattleScene.writePanel` and handle any new event in `BattleScene.play`.
+8. If the computer should use it, add it to `takeAiTurn` in `src/rules/ai.ts`.
+9. Add an Encyclopedia entry in `src/data/codex/actions.ts` (`ACTIONS`, id `action.<slug>`). Add the id to the `needed` list in `tests/codex.test.ts` if every build must have it.
+10. Add tests in `tests/rules.test.ts` (use `rigged` from `tests/helpers.ts` for fixed rolls) and `tests/tap-plan.test.ts` or `tests/square-menu.test.ts`.
+11. Run `npx vitest run`. If `tests/golden.test.ts` fails because the AI now uses the action, read the new log with `npx vite-node scripts/simulate.ts`, then update `GOLDEN` in the same change and say why (CONTRIBUTING.md). Run `npx vite-node scripts/clip-seeds.ts write` if `tests/codex-clips.test.ts` fails.
+12. Run `npx tsc --noEmit` and `npm run test:balance`. Log the decision in `docs/decisions.md`.
+
+## How to add a new condition
+
+1. Add a field to `Unit` in `src/rules/units.ts` and its start value in `makeUnit`.
+2. Set it in `battle.ts` where it starts (`resolve`, `enter`, `cast`, `startTurn`). Emit a `status` event with a short text.
+3. Apply its effects: attack modifiers in `attackBonuses`, AC in `acBonuses`, actions in `canMove`, `canStep`, `canAttack`, `able`, threat in `threatensSquare`, AoO in `canAoo`.
+4. End it: in `startTurn`, `endTurn`, `startRound`, or by a command. If a downed unit should lose it, clear it in both places a unit goes down: `down` (used by `hurt`) and the down branch in `resolve`.
+5. Add it to `snapshot()` if it can change the outcome of a replay.
+6. Teach the AI in `src/rules/ai.ts` (for example `pickTarget` prefers helpless foes, `takeAiTurn` stands up when prone).
+7. Show it: `stateOf` in `src/game/battleScreens.ts`, the status list in `BattleScene.refreshHud`, and the token tag in `BattleScene.drawHp`.
+8. Add an Encyclopedia entry to `CONDITIONS` in `src/data/codex/actions.ts` (id `condition.<slug>`).
+9. Add a rigged test in `tests/rules.test.ts`. Run the checks in step 11 and 12 above.
+
+## How to add a new house rule
+
+1. Write the rule in code with a comment that names the id (for example `// HR-GREASE`).
+2. Add a `HouseRule` to `HOUSE_RULES` in `src/rules/houseRules.ts`: `id` (`HR-<NAME>`), `title`, `rule` (what the game does), `srd` (what the SRD says, or why the SRD has no grid rule).
+3. Add an `it('HR-<NAME>: ...')` test to `tests/house-rules.test.ts`. The test `every house rule has a test named after it` fails without it.
+4. Add an `EXTRA` row in `src/data/codex/houseRules.ts` (`summary`, `keywords`, `see`, `srd`). Without it the entry uses the first sentence of `rule`. `tests/codex.test.ts` checks that each house rule has an entry with `houseRule` set.
+5. Run `npx vitest run` and log the decision in `docs/decisions.md`.
+
+## Tests
+
+| File | What it checks |
+| --- | --- |
+| `tests/rules.test.ts` | Seeded dice, stat blocks, initiative, grid movement, action budget, AoO (incl. Avoid AoO on and off, Combat Reflexes), casting in melee and Concentration, attack rolls (nat 1, nat 20, equal AC, 1-damage minimum), crits, sneak attack, concealment, paralysis, Power Attack, casting defensively, forecast, typed bonuses, cover, high ground, doors, objects, spells, flasks. |
+| `tests/house-rules.test.ts` | One test per house rule, plus the guard that every rule has a test. |
+| `tests/golden.test.ts` | Seed 20261211 AI-vs-AI ghouls fight ends in the recorded outcome, rounds and hash. |
+| `tests/power-attack.test.ts` | Power Attack on the bar and in the forecast (D-274). |
+| `tests/danger.test.ts` | `dangerFrom`: one move plus one square, walls, downed and paralyzed foes. |
+| `tests/forecast-card.test.ts` | `critPct`, `duel`, no reply from a downed foe. |
+| `tests/tap-plan.test.ts`, `tests/approach-side.test.ts`, `tests/go-round.test.ts` | `planTap`, walk-then-attack, Go round. |
+| `tests/square-menu.test.ts`, `tests/back-step.test.ts`, `tests/next-target.test.ts` | Square menu, B and Esc order, R target order. |
+| `tests/battle-ux.test.ts`, `tests/battle-screens.test.ts`, `tests/damage-popup.test.ts` | HUD geometry, map menu screens, damage popup. |
+| `tests/mummy.test.ts` | DR, fire vulnerability, despair, the guard AI, the flask throw. |
+| `tests/codex-clips.test.ts` | Each Encyclopedia fight clip still shows what its caption says. |
+| `tests/*.balance.test.ts` | Win rates over many seeds. Not in the default run (D-244). |
+
+Commands, from `proto-ts/`:
+
+```sh
+npx vitest run                         # unit tests (default run)
+npx vitest run tests/rules.test.ts     # one file
+npm run test:balance                   # win-rate runs
+npx tsc --noEmit                       # type check
+npx vite-node scripts/simulate.ts 20261211 ghouls   # print one fight log and its hash
+```
+
+CI (`.github/workflows/proto-ts.yml`) runs the type check and unit tests on every change under `proto-ts/`, and the balance runs when `src/rules` or `src/data` change. Browser scripts that play fights: `scripts/browser-smoke.mjs` (one attack by the pad), `scripts/browser-walk.mjs` (fights by real input, D-171), `scripts/browser-pad-only.mjs` (a fight by the pad only, D-289), `scripts/browser-duel-reload.mjs` (undo then win, D-273). See [testing.md](testing.md) and [ci-and-deploy.md](ci-and-deploy.md).
+
+## Known gaps
+
+- No dying, stable or dead states: 0 hp is down (HR-DOWN).
+- No charge, grapple, trip, bull rush, disarm, ready, delay, total defense, fighting defensively, aid another or coup de grace.
+- Every creature takes one square with 5 ft. reach. No Large reach or reach weapons (D-290).
+- Combat Reflexes does not let a flat-footed unit make attacks of opportunity: `canAoo` returns false for any flat-footed unit.
+- Cover gives +4 AC only. The SRD +2 on Reflex saves from cover is not modeled.
+- Concealment comes only from the target's terrain. No total concealment, no darkness.
+- Entangled casters make no Concentration check to cast.
+- `snapshot()` leaves out `entangled`, `burning`, `flatFooted`, `aooUsed` and `objectHp`, so the golden hash does not see them directly.
+- `src/data/roster.ts` says "Combat Casting not used" for Ilsabet. D-229 made Combat Casting work.
+- `BattleScene.onKey` comment says keyboard B opens the spellbook "as holding L or R does on the pad". D-289 removed the hold.
+- `scripts/simulate.ts` and the golden test comment use `npx vite-node`, which is not in `package.json` devDependencies.
+
+## Related
+
+- [spells.md](spells.md), [feats.md](feats.md), [enemies.md](enemies.md), [classes-and-party.md](classes-and-party.md), [battle-maps.md](battle-maps.md), [ui-and-controls.md](ui-and-controls.md), [encyclopedia.md](encyclopedia.md), [testing.md](testing.md), [saves.md](saves.md), [README.md](README.md).
+- Decisions: D-007, D-010, D-014, D-032, D-089, D-156, D-178, D-224, D-228, D-229, D-238, D-244, D-253, D-254, D-257, D-261, D-262 (B and Esc), D-264 (Go round), D-271, D-272, D-273, D-274, D-276, D-277, D-284, D-289, D-290.

@@ -8,6 +8,9 @@ quests, and fight.
 The game is written in TypeScript with [Phaser 3](https://phaser.io/). Menus and dialogue are HTML over
 the Phaser canvas. The code is in [`proto-ts/`](proto-ts/).
 
+**Reference docs for each game system, and for how the work gets done, are in [`docs/`](docs/README.md).**
+Start there before you change a system.
+
 The repo also holds an older Python version of the game, built on the Lex Talionis engine. It is no
 longer the main game. See [The classic Python game](#the-classic-python-game).
 
@@ -20,8 +23,11 @@ Controls:
 
 - **Field:** arrow keys or WASD walk, Space, Enter or E talk and open, Esc or M opens the menu, Shift
   walks faster. Phones get an on-screen game pad.
-- **Battle:** tap or click a square to move, tap a foe to see the attack forecast, then tap again or
-  press Confirm to act. The mouse wheel or pinch zooms.
+- **Battle:** the game plays by the pad alone (on a phone) or the keyboard (D-289). Move the cursor to a
+  square and press A to preview the move, then A again to go. Put the cursor on a foe and press A for the
+  forecast, then A again to attack. L and R step through weapons and spells. End turn takes two taps
+  (D-288). A tap or click on a square is a shortcut. The mouse wheel or pinch zooms.
+  See [docs/ui-and-controls.md](docs/ui-and-controls.md).
 - **Rules:** the in-game Encyclopedia explains each rule.
 
 ## Run it on your computer
@@ -51,7 +57,7 @@ Run these from `proto-ts/`. CI runs the same commands.
 npx tsc --noEmit        # type check (also: npm run typecheck)
 npm test                # unit tests (Vitest)
 npm run test:balance    # win-rate runs over many seeded fights (slower)
-npm run story:check     # only the story and world data checks
+npm run story:check     # only the story data checks (world data is checked in tests/world.test.ts by npm test)
 npm run build           # type check, then a static build in dist/
 ```
 
@@ -87,7 +93,9 @@ Set `BATTLE_SPEED=instant` to skip fight animations.
 | `proto-ts/sprites-src/`, `proto-ts/art-src/` | Source art from Muse that the art scripts turn into `public/`. |
 | `proto-ts/tests/` | Unit tests (`*.test.ts`) and win-rate runs (`*.balance.test.ts`). |
 | `proto-ts/scripts/` | Browser scripts, simulation and balance tools, art scripts. |
+| `docs/` | Reference docs for each game system and the workflow. Index: [`docs/README.md`](docs/README.md). |
 | `docs/decisions.md` | The decision log: one row for each design or code decision, with its reason. |
+| `proto-ts/maps-src/`, `proto-ts/public/maps/` | Painted battle and field maps: guides, Muse paintings and the built WebP files. See [`docs/art-pipeline.md`](docs/art-pipeline.md). |
 | `tools/build-site.mjs` | Builds the folder that Cloudflare serves. |
 | `wrangler.jsonc` | Cloudflare Worker settings. |
 | `.github/workflows/` | CI. |
