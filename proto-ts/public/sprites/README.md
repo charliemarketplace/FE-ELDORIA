@@ -48,12 +48,13 @@ Example `<id>.json` for a 64 by 96 sheet of four 32 by 48 frames in a row:
   `ogre`, `owlbear`.
 - Places on the field: `crypt-door`, `forge-cellar`, `owl-nest`.
 
-The world checker (`npm run story:check`) accepts a sprite id in `world/npcs.yaml` when either the code draws it
+The world checker (`validateWorld`, run by `tests/world.test.ts` in `npm test`) accepts a sprite id in `world/npcs.yaml` when either the code draws it
 or this folder has `<id>.json`.
 
 ## Muse sprites
 
-All the figures above have Muse art. The files here are made by `scripts/make_sprites.py`:
+These figures have Muse art: the heroes' races, the rivals and the Haterades, `npc-foe`, `ghoul`, `mummy`,
+`fire-beetle` and `giant-owl`. The 13 Arena creatures and the three field places are drawn in code only. The files here are made by `scripts/make_sprites.py`:
 
 ```sh
 python3 scripts/make_sprites.py               # every figure; needs numpy and Pillow
