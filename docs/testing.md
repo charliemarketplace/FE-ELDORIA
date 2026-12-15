@@ -19,6 +19,7 @@ and which checks run on a pull request. This doc builds on both.
 | `proto-ts/tests/*.balance.test.ts` | Win-rate runs: `battles`, `duel`, `golden`, `mummy`, `owl-egg`. |
 | [../proto-ts/tests/golden.test.ts](../proto-ts/tests/golden.test.ts) | The golden replay: seed 20261211 to a recorded outcome, round count and state hash. |
 | [../proto-ts/tests/story.test.ts](../proto-ts/tests/story.test.ts) | Story data checker and the given/when/then cases in `story/tests/*.yaml`. |
+| [../proto-ts/tests/story-queue.test.ts](../proto-ts/tests/story-queue.test.ts), [story-queue-data.test.ts](../proto-ts/tests/story-queue-data.test.ts) | Queued cutscenes and choices, in-battle story events, the choices-made list. The first file builds a small story in code and needs no YAML; the second runs the same paths on the real story. |
 | [../proto-ts/story/tests/](../proto-ts/story/tests/) | Story cases: `build-fixes.yaml`, `choice-effects.yaml`, `main-quest.yaml`, `owl-egg.yaml`. |
 | [../proto-ts/tests/world.test.ts](../proto-ts/tests/world.test.ts) | Field data checker (`validateWorld()`) and field rules. |
 | [../proto-ts/tests/house-rules.test.ts](../proto-ts/tests/house-rules.test.ts) | One test per house rule in `src/rules/houseRules.ts`. |

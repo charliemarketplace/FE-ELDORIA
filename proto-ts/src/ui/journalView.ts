@@ -1,7 +1,7 @@
 /**
  * Quest journal: tabs Quests, Choices made, People. Redraws when the session changes.
  */
-import { choicesMade, mainQuests, questLine, questsByStatus, standingRows, type ShownStatus, type StandingWord } from '../rpg/journal';
+import { choicesForJournal, mainQuests, questLine, questsByStatus, standingRows, type ShownStatus, type StandingWord } from '../rpg/journal';
 import { placeName } from '../rpg/save';
 import type { Session } from '../rpg/session';
 import { h, openWindow, type Host } from './dom';
@@ -98,7 +98,7 @@ export function openJournal(host: Host, session: Session, opts: JournalOpts = {}
   };
 
   const choices = (): HTMLElement => {
-    const rows = choicesMade(session.state.log, session.story);
+    const rows = choicesForJournal(session.state, session.story);
     if (!rows.length) return h('p.empty-note', {}, 'No big choices made yet.');
     return h(
       'ol.choice-list',

@@ -21,6 +21,8 @@ import { DEFAULT_SEED, isFight, newBattle } from './scenario';
 import type { Battle, Outcome } from './rules/battle';
 import { buildStory } from './story/load';
 import { fillDefaults } from './story/engine';
+import { nextQueued } from './story/queue';
+import type { Cutscene } from './story/types';
 import { ensureWorldFlags, loadWorld, withWorldFlags } from './world/load';
 import { spawnPos } from './world/field';
 import { autoBattle } from './rules/ai';
@@ -33,6 +35,7 @@ import { localStore, load, loadSettings, newest, save, storeSettings } from './r
 import { derive, partyUnitDefs, restoreSpells } from './rpg/character';
 import { FIELD_BATTLES, holdBattle, openFieldBattle, pendingBattle, releaseBattle } from './rpg/battles';
 import { battleAftermath, replaceState } from './rpg/aftermath';
+import { battleStoryStep, mapActionNotes, watchBattle, type BattleStoryWatch } from './rpg/battleStory';
 import { VERAS_STALL } from './rpg/shop';
 import { monsterEntryId, npcEntryId, placeEntryId } from './rpg/codex';
 import type { TutorialEvent } from './rpg/tutorial';
@@ -147,6 +150,8 @@ function boot(): void {
   let lastMap = '';
   let currentBattle: Battle | null = null;
   let currentBattleId = '';
+  /** In-battle story events of the field battle in progress (src/rpg/battleStory.ts); null with no story map. */
+  let battleWatch: BattleStoryWatch | null = null;
   /** The Tutorial Arena run, from the Arena tile until the party leaves or loses a wave. */
   let arena: ArenaRun | null = null;
   let closeArenaBreak: (() => void) | null = null;
@@ -342,7 +347,8 @@ function boot(): void {
     const held = loaded ? pendingBattle(s.state) : null;
     if (held) {
       startBattle(held);
-      if (mode === 'battle') {
+      // A scene that the battle's battle_start queued plays first (cutsceneOpen); the fight starts when it ends.
+      if (mode === 'battle' || cutsceneOpen) {
         restoreHint(host, s, 'battle');
         toast(host, `Welcome back. ${FIELD_BATTLES[held].title}.`);
         return;
@@ -423,7 +429,8 @@ function boot(): void {
         {
           shop: () => openStall(),
           respec: () => openRespec(host, s),
-          cutscene: (id) => playCutscene(id),
+          // The box calls this once for each cutscene it queued: the first call plays the queue, the rest find a scene open.
+          cutscene: () => playQueued(),
           battle: (id) => (cutsceneOpen ? pendingBattles.push(id) : startBattle(id)),
           closed: resumeSoon,
         },
@@ -490,16 +497,32 @@ function boot(): void {
   let cutsceneOpen = false;
   const pendingBattles: string[] = [];
   const playCutscene = (id: string): void => {
-    const s = session;
     const scene = story.cutscenes.find((c) => c.id === id);
-    if (!s || !scene) return;
+    if (scene) playScene(scene);
+  };
+
+  /**
+   * Play a cutscene, or a queued choice as a one-line scene. When it ends: the next queued cutscene or choice (a choice
+   * in this scene may have queued one), then a battle it queued, else the field. With `then` (scenes that a battle's
+   * battle_start queued) the queue plays out and then `then` starts that fight; a battle these scenes queue is not
+   * started, because one fight is already waiting.
+   */
+  const playScene = (scene: Cutscene, then?: () => void): void => {
+    const s = session;
+    if (!s) return;
     cutsceneOpen = true;
     worldScene?.pause();
     const opts = {
       world,
       onDone: (battles: string[]) => {
         cutsceneOpen = false;
-        const next = [...pendingBattles.splice(0), ...battles];
+        if (then) {
+          if (!playQueued(then)) then();
+          return;
+        }
+        pendingBattles.push(...battles);
+        if (playQueued()) return;
+        const next = pendingBattles.splice(0);
         if (next.length) startBattle(next[0]);
         else resumeSoon();
       },
@@ -510,9 +533,25 @@ function boot(): void {
     else openCutscene(host, s, scene, opts);
   };
 
+  /**
+   * Show the next queued story cutscene or choice (src/story/queue.ts, D-310, D-311). False when nothing waits or a
+   * scene is already open (its end plays the rest of the queue).
+   */
+  const playQueued = (then?: () => void): boolean => {
+    const s = session;
+    if (!s || cutsceneOpen) return false;
+    const next = nextQueued(story, s.state.story);
+    if (!next) return false;
+    s.update(() => {});
+    playScene(next.scene, then);
+    return true;
+  };
+
   /** The field takes input again: the crypt scene after the ford, then the end of this build (src/rpg/ending.ts). */
   const afterOverlays = (): void => {
     const s = session;
+    // Cutscenes and choices that a battle, a scene or a window queued come first (src/story/queue.ts).
+    if (s && mode === 'field' && playQueued()) return;
     const beat = s && mode === 'field' ? fieldBeat(s.state) : null;
     if (beat?.kind === 'cutscene') playCutscene(beat.id);
     else if (beat?.kind === 'end' && s) openEnd(host, s, { key: beat.key, onTitle: () => (autosave(), showTitle()), onClose: resumeSoon });
@@ -617,6 +656,14 @@ function boot(): void {
       openNote(host, def.title, `The party cannot fight now: ${(e as Error).message}.`, resumeSoon);
       return;
     }
+    battleWatch = watchBattle(def);
+    // Cutscenes and choices that battle_start queued (story/maps triggers) play before the fight (D-311).
+    if (!playQueued(() => fight(s, battle, battleId))) fight(s, battle, battleId);
+  };
+
+  /** The battle is built and its battle_start scenes are over: show the fight. */
+  const fight = (s: Session, battle: Battle, battleId: string): void => {
+    const def = FIELD_BATTLES[battleId];
     setMode('battle');
     currentBattle = battle;
     currentBattleId = battleId;
@@ -634,6 +681,16 @@ function boot(): void {
     startBattleScene(s, battle, battleId);
   };
 
+  /** Fire the in-battle story events since the last call (src/rpg/battleStory.ts) and show what their map actions say. */
+  const storyInBattle = (s: Session, b: Battle): void => {
+    const watch = battleWatch;
+    if (!watch) return;
+    const step = battleStoryStep(story, s.state.story, watch, b, () => s.d20());
+    if (!step.ran.length) return;
+    s.update(() => {});
+    for (const note of mapActionNotes(step.mapActions)) toast(host, note, 4000);
+  };
+
   const startBattleScene = (s: Session, battle: Battle, battleId: string, title = FIELD_BATTLES[battleId]?.title): void => {
     if (currentBattle !== battle) return;
     game.scene.sleep('world');
@@ -648,6 +705,7 @@ function boot(): void {
     const hooks: BattleHooks = {
       event: (name) => tut(name as TutorialEvent),
       end: (outcome, b) => endBattle(battleId, outcome, b),
+      story: (b) => storyInBattle(s, b),
       replaced: (b) => {
         if (currentBattle === live) currentBattle = b;
         live = b;
@@ -707,6 +765,9 @@ function boot(): void {
     const s = session;
     if (!s || mode !== 'battle' || currentBattle !== b) return;
     currentBattle = null;
+    // The last in-battle events (the last foe down) fire before battle_won, also when the scene had no refresh since.
+    storyInBattle(s, b);
+    battleWatch = null;
     lastBattleLog = b.log.map((l) => `Round ${l.round}: ${l.text}`);
     if (battleId === ARENA_ID) {
       endArenaWave(s, outcome, b);
