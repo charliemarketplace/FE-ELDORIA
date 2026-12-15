@@ -31,10 +31,48 @@
    ]
   ]
  },
+ "carpet": {
+  "edge": {
+   "prefix": "carpet/edge-",
+   "same": []
+  },
+  "variants": [
+   [
+    "carpet/0",
+    3
+   ],
+   [
+    "carpet/1",
+    1
+   ]
+  ]
+ },
  "charredBridge": {
   "variants": [
    [
     "charredBridge/0",
+    1
+   ]
+  ]
+ },
+ "coffin": {
+  "variants": [
+   [
+    "coffin/0",
+    1
+   ]
+  ]
+ },
+ "dais": {
+  "edge": {
+   "prefix": "dais/edge-",
+   "same": [
+    "coffin"
+   ]
+  },
+  "variants": [
+   [
+    "dais/0",
     1
    ]
   ]
@@ -67,6 +105,34 @@
   "variants": [
    [
     "doorway/0",
+    1
+   ]
+  ]
+ },
+ "fallen": {
+  "variants": [
+   [
+    "fallen/0",
+    1
+   ],
+   [
+    "fallen/1",
+    1
+   ],
+   [
+    "fallen/2",
+    1
+   ]
+  ]
+ },
+ "flagstone": {
+  "variants": [
+   [
+    "flagstone/0",
+    6
+   ],
+   [
+    "flagstone/1",
     1
    ]
   ]
@@ -176,7 +242,9 @@
     "doorOpen",
     "doorway",
     "floor",
-    "door"
+    "door",
+    "sand",
+    "shallows"
    ]
   },
   "variants": [
@@ -210,6 +278,30 @@
    ]
   ]
  },
+ "sand": {
+  "variants": [
+   [
+    "sand/0",
+    3
+   ],
+   [
+    "sand/1",
+    1
+   ]
+  ]
+ },
+ "shallows": {
+  "variants": [
+   [
+    "shallows/0",
+    3
+   ],
+   [
+    "shallows/1",
+    1
+   ]
+  ]
+ },
  "shrub": {
   "variants": [
    [
@@ -218,6 +310,18 @@
    ],
    [
     "shrub/1",
+    1
+   ]
+  ]
+ },
+ "straw": {
+  "variants": [
+   [
+    "straw/0",
+    1
+   ],
+   [
+    "straw/1",
     1
    ]
   ]
@@ -259,7 +363,8 @@
    "prefix": "water/edge-",
    "same": [
     "bridge",
-    "charredBridge"
+    "charredBridge",
+    "shallows"
    ]
   },
   "variants": [

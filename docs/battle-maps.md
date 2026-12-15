@@ -258,8 +258,8 @@ A terrain entry in `public/tiles/terrain.json` (`grass`): `{ "variants": [["gras
 
 ## Open PR 91: Gravewatch Crypt and Ford Shallows (not merged)
 
-Branch `claude/new-battle-maps`. On 2026-12-15 its head is cee063c, "Match the crypt and shallows grids to
-their Muse paintings". It is **not merged into main**. Nothing in this section is on main at 02b854f. Read it with
+Branch `claude/new-battle-maps`. On 2026-12-15 it holds cee063c, "Match the crypt and shallows grids to
+their Muse paintings", a38e1b7 (CI job split) and a merge of main. It is **not merged into main**. Nothing in this section is on main at 02b854f. Read it with
 `git fetch --depth=1 origin claude/new-battle-maps` and `git diff 02b854f FETCH_HEAD`. Decision D-291 on that
 branch explains it.
 
@@ -299,8 +299,9 @@ A stone screen with a two-square arch crosses the nave. A hero in the arch lane 
 and a hero behind the screen is not. Coffins and the dais give higher ground. Straw and carpet burn. A door at
 12,4 closes the east aisle.
 
-Ford Shallows: a road runs into three squares of shallow water between two sandbars. Deep water above and below
-makes the shallows the only crossing. The training party starts west, the three beetles east.
+Ford Shallows: the road crosses the river on one row of firm ground (row 4). Shallow water (cost 2) lies one row
+above and one row below it, between two sandbars. Deep water above and below makes these three rows the only
+crossing. The training party starts west, the three beetles east.
 
 `scripts/browser-maps.mjs <url> <outdir>` runs on five screens (two phone portrait, two phone landscape, one
 desktop). On each it opens `?mode=battle&fight=mummy` and checks the map name is `Gravewatch Crypt`. Then it

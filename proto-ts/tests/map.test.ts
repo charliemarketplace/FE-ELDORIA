@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { GRAVEWATCH_FORD, MAPS } from '../src/data/maps';
+import {
+  CRYPT_HERO_SQUARES, CRYPT_MUMMY_SQUARE, FORD_SHALLOWS, GRAVEWATCH_CRYPT, GRAVEWATCH_FORD, MAPS, SHALLOWS_FOE_SQUARES, SHALLOWS_HERO_SQUARES,
+} from '../src/data/maps';
 import { SCENARIO_UNITS } from '../src/data/roster';
 import { FIGHTS } from '../src/scenario';
-import { GridMap, key, neighbors, Pos } from '../src/rules/grid';
+import { GridMap, key, lineOfSight, neighbors, Pos } from '../src/rules/grid';
 import { TERRAIN } from '../src/rules/terrain';
 import { Battle } from '../src/rules/battle';
 
@@ -48,11 +50,11 @@ describe('Gravewatch Ford', () => {
     expect(() => new GridMap('short', ['...', '..'])).toThrow(/row 1/);
   });
 
-  it('starts every unit of every fight on its own passable square', () => {
+  it('starts every unit of every fight on its own passable square of that fight\'s map', () => {
     for (const [id, fight] of Object.entries(FIGHTS)) {
       const seen = new Set<string>();
       for (const { def, pos } of fight.units) {
-        expect(GRAVEWATCH_FORD.passable(pos), `${id}: ${def.short} at ${key(pos)}`).toBe(true);
+        expect(fight.map.passable(pos), `${id}: ${def.short} at ${key(pos)}`).toBe(true);
         expect(seen.has(key(pos)), `${id}: ${def.short} shares ${key(pos)}`).toBe(false);
         seen.add(key(pos));
       }
@@ -86,5 +88,41 @@ describe('Gravewatch Ford', () => {
     expect(b.map.terrainId(door)).toBe('doorOpen');
     expect(b.canStandard(tamsin)).toBe(false); // the door is a move action: it used her standard action
     expect(GRAVEWATCH_FORD.terrainId(door)).toBe('doorClosed');
+  });
+});
+
+describe('Gravewatch Crypt', () => {
+  it('is 15 x 12 squares, the mummy waits on the dais, and the party starts on the stair', () => {
+    expect([GRAVEWATCH_CRYPT.width, GRAVEWATCH_CRYPT.height]).toEqual([15, 12]);
+    expect(GRAVEWATCH_CRYPT.terrainId(CRYPT_MUMMY_SQUARE)).toBe('dais');
+    expect(GRAVEWATCH_CRYPT.terrainId({ x: 7, y: 1 })).toBe('coffin');
+    for (const p of CRYPT_HERO_SQUARES) expect(p.y, key(p)).toBeGreaterThanOrEqual(10);
+    expect(new Set(CRYPT_HERO_SQUARES.map(key)).size).toBe(CRYPT_HERO_SQUARES.length);
+  });
+
+  it('lets the mummy see down the arch lane but not past the stone screen: west of the lane the stair is hidden from its despair', () => {
+    const seen = CRYPT_HERO_SQUARES.filter((p) => lineOfSight(GRAVEWATCH_CRYPT, p, CRYPT_MUMMY_SQUARE));
+    expect(seen.map(key).sort()).toEqual(['10,11', '7,11', '8,10', '9,10']);
+    for (let y = 7; y <= 9; y++) expect(lineOfSight(GRAVEWATCH_CRYPT, { x: 2, y }, CRYPT_MUMMY_SQUARE), `2,${y}`).toBe(false);
+  });
+
+  it('has fuel for a fire and higher ground on both sides', () => {
+    const ids = [...GRAVEWATCH_CRYPT.squares()].map((p) => GRAVEWATCH_CRYPT.terrainId(p));
+    expect(ids.filter((t) => TERRAIN[t].flammable).length).toBeGreaterThanOrEqual(10);
+    const coffins = [...GRAVEWATCH_CRYPT.squares()].filter((p) => GRAVEWATCH_CRYPT.terrainId(p) === 'coffin');
+    expect(coffins.some((p) => p.x < 7)).toBe(true);
+    expect(coffins.some((p) => p.x > 7)).toBe(true);
+  });
+});
+
+describe('Ford Shallows', () => {
+  it('puts the party west and the beetles east of the river, with the road and the shallows beside it as the ways across', () => {
+    for (const p of SHALLOWS_HERO_SQUARES) expect(FORD_SHALLOWS.passable(p) && p.x < 5, key(p)).toBe(true);
+    for (const p of SHALLOWS_FOE_SQUARES) expect(FORD_SHALLOWS.passable(p) && p.x > 7, key(p)).toBe(true);
+    const crossings = [];
+    for (let y = 0; y < FORD_SHALLOWS.height; y++) if ([5, 6, 7].every((x) => FORD_SHALLOWS.passable({ x, y }))) crossings.push(y);
+    expect(crossings).toEqual([3, 4, 5]);
+    expect(FORD_SHALLOWS.terrainId({ x: 6, y: 4 })).toBe('road');
+    expect([3, 5].map((y) => FORD_SHALLOWS.terrainId({ x: 6, y }))).toEqual(['shallows', 'shallows']);
   });
 });

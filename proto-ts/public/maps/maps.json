@@ -73,5 +73,41 @@
    "==....T..T",
    "===..TTTTT"
   ]
+ },
+ "gravewatch-crypt": {
+  "kind": "battle",
+  "name": "Gravewatch Crypt",
+  "file": "gravewatch-crypt.webp",
+  "small": "gravewatch-crypt-sm.webp",
+  "rows": [
+   "###############",
+   "#:,,___S___,,:#",
+   "#,,,_______,,:#",
+   "#S,,,,,c,,,,,,#",
+   "#,,#,,,c,,,#+##",
+   "#S,,,,,c,,,#,S#",
+   "#S,####c,###,S#",
+   "#xxxx,,c,,,,,S#",
+   "#,x#,,,c,,,#,S#",
+   "#xxx,,,c,,,,::#",
+   "####,,,c,,,####",
+   "####:,,c,,,####"
+  ]
+ },
+ "ford-shallows": {
+  "kind": "battle",
+  "name": "Ford Shallows",
+  "file": "ford-shallows.webp",
+  "small": "ford-shallows-sm.webp",
+  "rows": [
+   "TT.^^~~~..TT",
+   "T..^.~~~...T",
+   "^^T.a~~~a.rT",
+   "....asssa...",
+   "============",
+   "...Tasssa.TT",
+   "..TT.~~~..T.",
+   "T....~~~.rTT"
+  ]
  }
 }

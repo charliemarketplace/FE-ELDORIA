@@ -20,7 +20,8 @@ BG = (250, 247, 238)
 INK = (40, 44, 60)
 
 BATTLE_LEGEND = {'.': 'grass', '=': 'road', 'B': 'bridge', 'T': 'forest', 'r': 'rubble', '^': 'hill', 'g': 'grave',
-                 '~': 'water', '#': 'wall', 'w': 'woodwall', '+': 'doorClosed', '/': 'doorOpen'}
+                 '~': 'water', '#': 'wall', 'w': 'woodwall', '+': 'doorClosed', '/': 'doorOpen',
+                 ',': 'flagstone', 'c': 'carpet', 'S': 'coffin', ':': 'straw', 'x': 'fallen', '_': 'dais', 's': 'shallows', 'a': 'sand'}
 WORLD_LEGEND = {'.': 'grass', '=': 'road', ',': 'floor', '#': 'wall', '~': 'water', 'T': 'tree', 'H': 'building',
                 'D': 'door', 'B': 'bridge', 's': 'shrub'}
 
