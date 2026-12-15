@@ -59,7 +59,7 @@ export function openArenaBreak(host: Host, session: Session, opts: ArenaBreakOpt
   const size = session.state.party.members.length;
   const next = h('section.rest-option', { 'data-testid': 'arena-next' },
     h('h3', {}, `Wave ${run.wave}`),
-    h('p', {}, waveLine(run.wave, size, session.state.settings.difficulty)),
+    h('p', {}, waveLine(run.wave, size, session.state.settings.difficulty, run.seed)),
     h('button.primary', { 'data-testid': 'arena-fight', onclick: () => opts.onFight() }, `Fight wave ${run.wave}`));
 
   const prep = h('section.rest-option', {},

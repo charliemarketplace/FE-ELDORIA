@@ -2,7 +2,9 @@ import { CritSpec, DiceExpr, parseCrit, parseDice } from './dice';
 import { Pos } from './grid';
 
 export type Side = 'haterades' | 'monsters';
-export type CreatureType = 'humanoid' | 'undead' | 'vermin';
+export type CreatureType = 'humanoid' | 'undead' | 'vermin' | 'animal' | 'magicalBeast' | 'giant';
+/** SRD weapon damage types. A weapon may have two ('bludgeoning and piercing', 'piercing or slashing'). */
+export type DamageType = 'bludgeoning' | 'piercing' | 'slashing';
 export type AttackMode = 'melee' | 'thrown' | 'projectile';
 
 export interface Attack {
@@ -22,6 +24,8 @@ export interface Attack {
   twoHanded?: boolean;
   /** Power Attack points taken off the attack roll for this one action (set by the battle, never in a def). */
   power?: number;
+  /** SRD damage type, as the weapon table writes it ('slashing', 'bludgeoning and piercing'). For DR x/type. */
+  dmgType?: string;
 }
 
 export type SpellId = 'grease' | 'web' | 'magicMissile';
@@ -65,6 +69,8 @@ export interface UnitDef {
   sneakAttack?: DiceExpr;
   /** SRD damage reduction x/-: subtracted from each weapon hit. Energy (fire) and force (Magic Missile) ignore it. */
   damageReduction?: number;
+  /** SRD damage reduction x/type (skeleton DR 5/bludgeoning): a weapon of this damage type gets through. Unset: x/-. */
+  drBypass?: DamageType;
   /** SRD vulnerability to fire: half again as much fire damage. */
   vulnerableToFire?: boolean;
   /** SRD mummy despair: each foe that sees it makes one Will save or is paralyzed with fear. */
@@ -127,6 +133,27 @@ export function makeUnit(def: UnitDef, pos: Pos): Unit {
 
 /** SRD: one attack of opportunity per round; Combat Reflexes adds the Dex modifier. */
 export const aooLimit = (u: UnitDef): number => (u.feats.includes('Combat Reflexes') ? 1 + Math.max(0, u.dexMod) : 1);
+
+/** SRD damage reduction against one weapon attack: none when its damage type gets through (a mace against DR 5/bludgeoning). */
+export function drAgainst(target: Pick<UnitDef, 'damageReduction' | 'drBypass'>, a: Pick<Attack, 'dmgType'>): number {
+  const dr = target.damageReduction ?? 0;
+  if (!dr) return 0;
+  return target.drBypass && a.dmgType?.includes(target.drBypass) ? 0 : dr;
+}
+
+/** "DR 5/-" or "DR 5/bludgeoning". */
+export const drText = (u: Pick<UnitDef, 'damageReduction' | 'drBypass'>): string => `DR ${u.damageReduction ?? 0}/${u.drBypass ?? '-'}`;
+
+/** Damage type of an exported NPC's weapon, by its name (SRD weapon table). */
+export function weaponDamageType(name: string): string | undefined {
+  const n = name.toLowerCase();
+  if (/morningstar/.test(n)) return 'bludgeoning and piercing';
+  if (/dagger/.test(n)) return 'piercing or slashing';
+  if (/mace|club|sling|staff|hammer|unarmed|slam/.test(n)) return 'bludgeoning';
+  if (/sword|axe|scimitar|falchion|sickle|claw|kukri|scythe/.test(n)) return 'slashing';
+  if (/bow|javelin|spear|rapier|pick|lance|trident|dart|bite/.test(n)) return 'piercing';
+  return undefined;
+}
 
 export const hasMelee = (u: UnitDef): boolean => u.attacks.some((a) => a.mode === 'melee');
 
@@ -191,6 +218,7 @@ export function fromExport(n: ExportedNpc, extra: Partial<UnitDef> = {}): UnitDe
       mode: a.mode,
       rangeIncrement: a.rangeIncrement ? parseInt(a.rangeIncrement, 10) : undefined,
       crossbow: /crossbow/i.test(a.name) || undefined,
+      dmgType: weaponDamageType(a.name),
       twoHanded: (a.mode === 'melee' && TWO_HANDED.test(a.name)) || undefined,
     })),
     ...extra,

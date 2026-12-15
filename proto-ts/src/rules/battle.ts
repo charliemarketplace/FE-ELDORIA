@@ -4,7 +4,7 @@ import {
   adjacent, distanceFeet, fromKey, GridMap, hasCover, key, lineOfSight, neighbors, orthogonal, Pos, Reach, reachable, samePos, spreadSquares, walkPath,
 } from './grid';
 import { Rng } from './rng';
-import { aooLimit, Attack, hasMelee, makeUnit, Side, SpellId, SpellKnown, Unit, UnitDef } from './units';
+import { aooLimit, Attack, drAgainst, drText, hasMelee, makeUnit, Side, SpellId, SpellKnown, Unit, UnitDef } from './units';
 
 // ---------------------------------------------------------------- commands
 
@@ -842,7 +842,7 @@ export class Battle {
     const hitPct = Math.round(pct * (1 - concealment / 100));
     const flat = this.flatDamage(u, target, steps[0]);
     const sneak = this.sneakApplies(u, target, a) ? u.sneakAttack! : null;
-    const dr = target.damageReduction ?? 0;
+    const dr = drAgainst(target, a);
     const min = Math.max(0, Math.max(1, a.dice.count + flat + (sneak ? sneak.count : 0)) - dr);
     const max = Math.max(0, Math.max(1, a.dice.count * a.dice.sides + flat + (sneak ? sneak.count * sneak.sides : 0)) - dr);
     const critText = target.type === 'undead' ? 'no crits (undead)' : `${a.crit.threat < 20 ? `${a.crit.threat}-20` : '20'}/x${a.crit.mult}`;
@@ -892,9 +892,10 @@ export class Battle {
         dmg += s.total;
       }
       res.damage = Math.max(1, dmg); // SRD: a hit always deals at least 1 damage
-      if (target.damageReduction) {
-        // SRD damage reduction: subtract from each weapon hit; it can bring the damage to 0.
-        res.reduced = Math.min(res.damage, target.damageReduction);
+      const dr = drAgainst(target, a);
+      if (dr) {
+        // SRD damage reduction: subtract from each weapon hit; it can bring the damage to 0. DR x/type lets that type through.
+        res.reduced = Math.min(res.damage, dr);
         res.damage -= res.reduced;
       }
       target.hp -= res.damage;
@@ -1216,7 +1217,7 @@ function describe(u: Unit, t: Unit, r: AttackResult): string {
   if (!r.hit) return `${s}, miss`;
   s += r.critConfirmed ? ', critical hit' : ', hit';
   s += `, ${r.damage} damage`;
-  if (r.reduced) s += ` (${r.reduced} stopped by DR ${t.damageReduction}/-)`;
+  if (r.reduced) s += ` (${r.reduced} stopped by ${drText(t)})`;
   if (r.sneak) s += ` (incl. sneak attack ${r.sneak.join('+')})`;
   if (r.downed) s += `. ${t.short} is down`;
   if (r.paralysis?.immune) s += `. ${t.short} is immune to paralysis`;

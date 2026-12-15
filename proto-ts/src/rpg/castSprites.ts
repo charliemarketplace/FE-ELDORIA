@@ -35,6 +35,44 @@ export const CAST_FIGURES: SpriteDef[] = [
   { id: 'hat-ilsabet', label: 'Ilsabet Marrow, sorcerer', race: 'human', hair: 'long', features: [], skin: SKIN.fair, hairColor: '#1f1a1a', clothes: '#6a2a6a', outfit: 'robe', trim: SASH },
   // A foe with no figure of its own: an armoured fighter in red.
   { id: 'npc-foe', label: 'A fighter in red', race: 'human', hair: 'short', features: [], skin: SKIN.tan, hairColor: '#241c1c', clothes: '#7a2430', outfit: 'armor', hat: 'helm', trim: '#c0392b' },
+  // Arena humanoids (src/data/bestiary.ts).
+  { id: 'kobold', label: 'Kobold', race: 'human', small: true, hair: 'bald', features: ['bigNose'], skin: '#b0603a', hairColor: '#5a2a1a', clothes: '#6b4a2a' },
+  { id: 'goblin', label: 'Goblin', race: 'human', small: true, hair: 'short', features: ['halfEars'], skin: '#c9a22e', hairColor: '#241c1c', clothes: '#6b5a3a' },
+  { id: 'hobgoblin', label: 'Hobgoblin', race: 'human', hair: 'crest', features: [], skin: '#c0602a', hairColor: '#241c1c', clothes: '#4a3a2a', outfit: 'armor', trim: '#8a2a1a' },
+  { id: 'orc', label: 'Orc', race: 'halfOrc', hair: 'crest', features: ['tusks'], skin: '#7f9a5a', hairColor: '#1f1a1a', clothes: '#5a4a3a', outfit: 'armor', trim: '#7a2430' },
+  { id: 'bugbear', label: 'Bugbear', race: 'human', hair: 'long', features: ['bigNose', 'beard'], skin: '#a0703a', hairColor: '#6b4226', clothes: '#5a3b22' },
+  { id: 'ogre', label: 'Ogre', race: 'human', hair: 'bald', features: ['tusks'], skin: '#b89a6a', hairColor: '#3a2a22', clothes: '#7a5a3a', outfit: 'apron', garment: '#5a3b22' },
+];
+
+/** Wolves face left, side on. The worg and the dire wolf use the same shape in their own colours. */
+const WOLF_ROWS = [
+  '................',
+  '................',
+  '................',
+  '...o.o..........',
+  '..oGoGo.........',
+  '..ogggGo........',
+  'ooggyggGoooooo..',
+  'olgggggGgggggGo.',
+  'oolllggGggggggGo',
+  '..ollgGgggggggGo',
+  '...olGgGGGGgGGo.',
+  '...oGo.oGo.oGGo.',
+  '...oGo.oGo.oGo..',
+  '...oGo.oGo.oGo..',
+  '...ooo.ooo.ooo..',
+  '................',
+];
+
+/** The bear's body, side on, facing left. The owlbear puts an owl's head on it. */
+const BEAR_BODY = [
+  '.obbbbbbbbbbbBo.',
+  '.oBbbBbbbbBbBBo.',
+  '.obBo.oBBo.obBo.',
+  '.obBo.oBBo.obBo.',
+  '.owwo.owwo.owwo.',
+  '.oooo.oooo.oooo.',
+  '................',
 ];
 
 /** Creatures and places: fixed 16 x 16 pictures. */
@@ -131,6 +169,89 @@ export const PIXEL_ARTS: Record<string, PixelArt> = {
       '................',
     ],
   },
+  skeleton: {
+    id: 'skeleton',
+    label: 'Skeleton',
+    palette: { o: '#1e1a24', w: '#e8e2d0', W: '#b8b0a0', k: '#8a1c1c', m: '#a7b0bd' },
+    rows: [
+      '................',
+      '.....oooooo.....',
+      '....owwwwwwo....',
+      '....owkwwkwo....',
+      '....owwoowwo....',
+      '.....oWwwWo.....',
+      '......owwo......',
+      '...ooowwwwooo...',
+      '..owoWwWwWwoWo..',
+      '.owo.wWwWwW.owo.',
+      '.ow..oWwWwo..wm.',
+      '.o...owWWwo..mo.',
+      '.....oWooWo..m..',
+      '.....ow..wo.....',
+      '....oWo..oWo....',
+      '....ooo..ooo....',
+    ],
+  },
+  wolf: { id: 'wolf', label: 'Wolf', palette: { o: '#1e1a24', g: '#8a8a90', G: '#5c5c64', l: '#c8c8cc', y: '#f4c430' }, rows: WOLF_ROWS },
+  worg: { id: 'worg', label: 'Worg', palette: { o: '#0e0c12', g: '#4a4650', G: '#2e2a34', l: '#7a7480', y: '#e8503a' }, rows: WOLF_ROWS },
+  'dire-wolf': { id: 'dire-wolf', label: 'Dire wolf', palette: { o: '#1a120c', g: '#7a6450', G: '#54402e', l: '#b8a488', y: '#f4c430' }, rows: WOLF_ROWS },
+  gnoll: {
+    id: 'gnoll',
+    label: 'Gnoll',
+    palette: { o: '#1e1a24', f: '#c9a050', F: '#8a6a30', d: '#5a4020', n: '#3a2a1a', r: '#e05030', l: '#6b4a2a', m: '#a7b0bd' },
+    rows: [
+      '................',
+      '....o......o....',
+      '...oFo....oFo...',
+      '...oFfooooffo...',
+      '....offdfffo....',
+      '....orffffro....',
+      '....offnnffo....',
+      '.....ofnnfo.....',
+      '...ooofffFooo...',
+      '..ofllllllllfo..',
+      '.ofolldlldlofom.',
+      '.of.ollllllo.fmm',
+      '.o..oFfooFfo..m.',
+      '....oFo..oFo....',
+      '....oFo..oFo....',
+      '....ooo..ooo....',
+    ],
+  },
+  'black-bear': {
+    id: 'black-bear',
+    label: 'Black bear',
+    palette: { o: '#0e0b0a', b: '#3a302a', B: '#241e1a', n: '#a07850', y: '#d8c080', w: '#e8e2d0' },
+    rows: [
+      '................',
+      '................',
+      '................',
+      '..o.o...........',
+      '.oBoBo..........',
+      '.obbbbooooooo...',
+      'obybbbbbbbbbbo..',
+      'onbbbbbbbbbbbBo.',
+      'oobbbbbbbbbbbBo.',
+      ...BEAR_BODY,
+    ],
+  },
+  owlbear: {
+    id: 'owlbear',
+    label: 'Owlbear',
+    palette: { o: '#1a120c', b: '#7a5a32', B: '#54401f', c: '#e8d9b0', y: '#f4c430', k: '#e0a020', w: '#e8e2d0' },
+    rows: [
+      '................',
+      '................',
+      '................',
+      '..o..o..........',
+      '.oBooBo.........',
+      'occccccoooooo...',
+      'ocyccycbbbbbbo..',
+      'occkkccbbbbbbBo.',
+      'oocccbbbbbbbbBo.',
+      ...BEAR_BODY,
+    ],
+  },
   'crypt-door': {
     id: 'crypt-door',
     label: 'Crypt door',
@@ -217,7 +338,11 @@ const BY_ART: Record<string, string> = {
 
 /** Battle units by id, then by race. */
 const BY_ID: Record<string, string> = { theodogre: 'npc-theodogre' };
-const BY_RACE: Record<string, string> = { Ghoul: 'ghoul', Mummy: 'mummy', 'Giant Fire Beetle': 'fire-beetle', 'Giant Owl': 'giant-owl' };
+const BY_RACE: Record<string, string> = {
+  Ghoul: 'ghoul', Mummy: 'mummy', 'Giant Fire Beetle': 'fire-beetle', 'Giant Owl': 'giant-owl',
+  Kobold: 'kobold', Goblin: 'goblin', Skeleton: 'skeleton', Hobgoblin: 'hobgoblin', Orc: 'orc', Wolf: 'wolf', Gnoll: 'gnoll',
+  Bugbear: 'bugbear', Worg: 'worg', 'Black Bear': 'black-bear', 'Dire Wolf': 'dire-wolf', Ogre: 'ogre', Owlbear: 'owlbear',
+};
 
 /**
  * The figure for a battle unit with no figure from the party: by art slug, then unit id, then race.
