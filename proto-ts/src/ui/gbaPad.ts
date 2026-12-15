@@ -32,12 +32,6 @@ export interface PadField {
   l?(): void;
   r?(): void;
   /**
-   * Hold L or R (D-286: the spellbook). With these, a tap on L or R runs on release, and a hold of SHOULDER_HOLD_MS
-   * runs the hold instead. A hold that returns false counts as a tap.
-   */
-  lHold?(): boolean;
-  rHold?(): boolean;
-  /**
    * Shortcut buttons in a short column beside the cross (a fight on a portrait phone, D-275). A shortcut with
    * `confirm` takes two taps (D-288): the first shows that text, a second tap within CONFIRM_MS runs it.
    */
@@ -60,10 +54,6 @@ export const CONFIRM_MS = 3000;
 /** A second tap sooner than this after arming is the same touch bouncing, not a second tap. */
 const CONFIRM_MIN_MS = 150;
 
-
-/** How long L or R is held for its hold action (D-286). */
-export const SHOULDER_HOLD_MS = 350;
-
 const REPEAT_FIRST_MS = 340;
 const REPEAT_MS = 150;
 
@@ -84,9 +74,9 @@ let pad: PadState | null = null;
 const seen = new WeakSet<HTMLElement>();
 let lastA = 0;
 
-/** Windows and talks that sit over the field: the last one in #ui is on top. */
+/** Windows and talks that sit over the field, and the title screen (D-289): the last one in #ui is on top. */
 function overlay(root: HTMLElement): HTMLElement | null {
-  const all = root.querySelectorAll<HTMLElement>(':scope > .dlg, :scope > .scrim');
+  const all = root.querySelectorAll<HTMLElement>(':scope > .dlg, :scope > .scrim, :scope > .title-screen');
   return all.length ? all[all.length - 1] : null;
 }
 
@@ -102,7 +92,30 @@ function visible(el: HTMLElement): boolean {
 function stops(win: HTMLElement): HTMLElement[] {
   const answers = Array.from(win.querySelectorAll<HTMLElement>('.dlg-opt, [data-testid^="cutscene-choice-"]')).filter(visible);
   if (answers.length) return answers;
-  return Array.from(win.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((e) => visible(e) && !e.closest('.gba-pad') && !e.matches(OFF_PAD));
+  return Array.from(win.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((e) => visible(e) && !e.closest('.gba-pad') && !e.matches(OFF_PAD) && !e.matches(TYPING));
+}
+
+/**
+ * Text boxes are left out of the cursor's stops (D-289): on a phone, focus on one opens the on-screen keyboard. Each
+ * has a default (a hero's name), so the pad never needs them; a tap still opens one to type.
+ */
+const TYPING = 'input:not([type]), input[type="text"], input[type="search"], input[type="email"], input[type="number"], textarea';
+/** Controls that A presses with a click, as it does a button. */
+const PRESSABLE = 'button, [href], [role="button"], [role="radio"], [role="switch"], [role="tab"], [role="option"], [role="checkbox"], input[type="checkbox"], input[type="radio"]';
+
+/** A on a drop-down list (D-289): the next choice, round to the first after the last. Left and right step it too. */
+function stepSelect(sel: HTMLSelectElement, step: number): void {
+  const n = sel.options.length;
+  if (!n) return;
+  let i = sel.selectedIndex;
+  for (let k = 0; k < n; k++) {
+    i = (i + step + n) % n;
+    if (!sel.options[i].disabled) break;
+  }
+  if (i === sel.selectedIndex) return;
+  sel.selectedIndex = i;
+  sel.dispatchEvent(new Event('input', { bubbles: true }));
+  sel.dispatchEvent(new Event('change', { bubbles: true }));
 }
 
 /** Tap-only controls the pad's cursor never rests on, such as a cutscene's Skip (D-287). */
@@ -148,6 +161,8 @@ function onFocusIn(e: FocusEvent): void {
 }
 
 function moveCursor(win: HTMLElement, d: Facing): void {
+  const at = document.activeElement;
+  if (at instanceof HTMLSelectElement && win.contains(at) && (d === 'left' || d === 'right')) return stepSelect(at, d === 'left' ? -1 : 1);
   const list = stops(win);
   if (!list.length) return;
   const step = d === 'up' || d === 'left' ? -1 : 1;
@@ -173,13 +188,20 @@ function pressA(p: PadState): void {
   const now = performance.now();
   const quick = now - lastA < 600;
   lastA = now;
-  if (focused && win.contains(focused) && focused.matches('button, [href], [role="button"]') && !focused.matches(OFF_PAD)) {
+  if (focused instanceof HTMLSelectElement && win.contains(focused)) return stepSelect(focused, 1);
+  if (focused && win.contains(focused) && focused.matches(PRESSABLE) && !focused.matches(OFF_PAD)) {
     // Answers can appear under a thumb that is still pressing A to move the talk on. The first quick press on new
     // answers only shows the cursor; the next press picks.
     const fresh = !seen.has(focused);
     seen.add(focused);
     if (fresh && quick && focused.matches('.dlg-opt, [data-testid^="cutscene-choice-"]')) return;
     focused.click();
+    // A window that draws itself again after a press (Options) keeps the cursor on the same control (D-289).
+    const id = focused.dataset.testid;
+    if (!focused.isConnected && id && win.isConnected) {
+      const again = win.querySelector<HTMLElement>(`[data-testid="${CSS.escape(id)}"]`);
+      if (again) putCursor(again);
+    }
     return;
   }
   const list = stops(win);
@@ -206,38 +228,6 @@ function pressB(p: PadState, down: boolean): void {
 function pressShoulder(p: PadState, side: 'l' | 'r'): void {
   if (overlay(p.root)) return;
   p.field?.[side]?.();
-}
-
-/** L or R with a hold action (D-286): tap on release, hold after SHOULDER_HOLD_MS. Without one, the press acts at once. */
-function shoulderButton(p: PadState, side: 'l' | 'r'): { down: () => void; up: () => void } {
-  let timer = 0;
-  let held = false;
-  let field: PadField | null = null;
-  return {
-    down: () => {
-      const hold = side === 'l' ? p.field?.lHold : p.field?.rHold;
-      if (!hold || overlay(p.root)) return pressShoulder(p, side);
-      field = p.field;
-      held = false;
-      clearTimeout(timer);
-      timer = window.setTimeout(() => {
-        timer = 0;
-        held = !overlay(p.root) && p.field === field && !!hold.call(field);
-        if (!held) {
-          held = true;
-          if (p.field === field) pressShoulder(p, side);
-        }
-      }, SHOULDER_HOLD_MS);
-    },
-    up: () => {
-      if (!field) return;
-      const was = timer;
-      clearTimeout(timer);
-      timer = 0;
-      if (was && !held && p.field === field) pressShoulder(p, side);
-      field = null;
-    },
-  };
 }
 
 function pressStart(p: PadState): void {
@@ -324,7 +314,7 @@ function build(p: Omit<PadState, 'el'>): HTMLElement {
       up?.();
     };
     b.addEventListener('pointerup', release);
-    // A long press (hold L or R, D-286) must not open the browser's own menu.
+    // A long press (hold B to walk faster) must not open the browser's own menu.
     b.addEventListener('contextmenu', (e) => e.preventDefault());
     b.addEventListener('pointercancel', release);
     b.addEventListener('lostpointercapture', release);
@@ -344,10 +334,9 @@ function build(p: Omit<PadState, 'el'>): HTMLElement {
   const b = button('pad-b', 'btn-b', 'B', 'B: back; hold to walk faster', () => pressB(st, true), () => pressB(st, false));
   const start = button('pad-start', 'btn-menu', '', 'Start: menu', () => pressStart(st));
   const menu = button('pad-menu', 'btn-menu-desk', 'Menu', 'Menu (Esc)', () => pressStart(st));
-  const ls = shoulderButton(st, 'l');
-  const rs = shoulderButton(st, 'r');
-  const l = button('pad-l', 'btn-l', 'L', 'L: next action; hold for spells', ls.down, ls.up);
-  const r = button('pad-r', 'btn-r', 'R', 'R: next target; hold for spells', rs.down, rs.up);
+  // L and R act on the press. No pad button has a hold but B (walk faster), D-289.
+  const l = button('pad-l', 'btn-l', 'L', 'L: next action', () => pressShoulder(st, 'l'));
+  const r = button('pad-r', 'btn-r', 'R', 'R: next target', () => pressShoulder(st, 'r'));
   st.hint = h('div.pad-hint', { 'data-testid': 'pad-hint', 'aria-live': 'polite' });
   st.short = h('div.pad-short', { role: 'group', 'aria-label': 'Shortcuts' });
   return h(
@@ -362,13 +351,21 @@ function build(p: Omit<PadState, 'el'>): HTMLElement {
 }
 
 function ensure(): PadState | null {
-  if (pad && pad.root.isConnected) return pad;
+  if (pad && pad.root.isConnected) {
+    // A screen change that cleared #ui (back to the title) took the pad with it: put it back.
+    if (!pad.el.isConnected) pad.root.append(pad.el);
+    return pad;
+  }
   const root = document.getElementById('ui');
   if (!root) return null;
   const base = { root, kind: 'desk' as PadKind, field: null, dir: null, repeat: 0 } as Omit<PadState, 'el'>;
   const el = build(base);
   pad = Object.assign(base, { el }) as PadState;
   root.append(el);
+  // Windows leave room for the pad (pad.css). A fight's deck is taller than the field's, so follow its height.
+  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => {
+    if (pad?.el === el && pad.kind === 'deck') root.style.setProperty('--pad-b', `${Math.round(el.getBoundingClientRect().height)}px`);
+  }).observe(el);
   document.removeEventListener('focusin', onFocusIn);
   document.addEventListener('focusin', onFocusIn);
   return pad;

@@ -332,9 +332,6 @@ export class BattleScene extends Phaser.Scene {
       // L and R (D-270): L turns the action bar (weapon, spell, flask), R moves the cursor to the next foe in reach.
       l: () => this.shoulder('l'),
       r: () => this.shoulder('r'),
-      // Hold L or R (D-286): the spellbook. A tap still steps the ring.
-      lHold: () => this.holdBook(),
-      rHold: () => this.holdBook(),
       // Portrait phone with the pad deck (D-275): a short column beside the cross. Weapon turns the action, End turn
       // asks once ("Tap to end") and ends the turn on the second tap.
       ...(this.L.deck ? {
@@ -1275,14 +1272,6 @@ export class BattleScene extends Phaser.Scene {
     return ringOf(u, this.prefsOf(u));
   }
 
-  /** Hold L or R: the spellbook, for a caster. False lets the press count as a tap. */
-  private holdBook(): boolean {
-    const u = this.hero();
-    if (!u || this.busy || this.menu || !knownSpells(u).length) return false;
-    this.openBook();
-    return true;
-  }
-
   /**
    * The ring row (D-286): with a preview up for a caster, the action before and after the current one (what L and R
    * give), its place on the bar and uses left. The arrows step the ring; the name opens the spellbook.
@@ -1347,7 +1336,8 @@ export class BattleScene extends Phaser.Scene {
       dir: (d) => { if (d) this.bookDir(d); },
       a: () => this.bookA(),
       b: (down) => { if (down) this.bookB(); },
-      start: () => this.closeBook(),
+      // Start: star, sort and filter by the pad (D-289), with no tap on the chips.
+      start: () => this.bookMenu(),
       l: () => this.bookTab(-1),
       r: () => this.bookTab(1),
       ...(deck ? {
@@ -1371,6 +1361,30 @@ export class BattleScene extends Phaser.Scene {
     this.ringEl = null;
     this.emit('battle:book');
     this.renderBook();
+  }
+
+  /**
+   * Start in the spellbook (D-289): a short list for the pad, so starring, sorting and the school filter need no tap.
+   * The cross moves, A picks, B closes the list.
+   */
+  private bookMenu(): void {
+    const bk = this.book;
+    if (!bk || bk.swap || bk.grid !== null || document.querySelector('[data-testid="book-menu"]')) return;
+    const p = this.prefsOf(bk.u);
+    const r = this.bookList()[bk.sel];
+    const sorts = SORTS[(SORTS.indexOf(sortOf(p)) + 1) % SORTS.length];
+    const sum = filterSummary(bk.u, p, bk.tab, sortOf(p), schoolsOf(p), this.bookList().length);
+    const { body, close } = openWindow(this.host(), { title: 'Spellbook', id: 'book-menu' });
+    const item = (id: string, label: string, fn: () => void): HTMLElement =>
+      h('button.win-opt', { type: 'button', 'data-testid': `book-menu-${id}`, onclick: () => { close(); if (this.book === bk) fn(); } }, label);
+    body.append(h('div.win-list', {},
+      r ? item('star', `${this.ringFor(bk.u).includes(r.id) ? 'Unstar' : 'Star'} ${r.name}`, () => this.bookStar()) : null,
+      item('sort', `Sort by ${SORT_LABEL[sorts]}`, () => this.bookSort()),
+      item('school', 'Filter by school', () => this.bookFilter()),
+      sum ? item('clear', 'Clear the filters', () => this.bookClear()) : null,
+      item('close', 'Close the spellbook', () => this.closeBook()),
+    ));
+    (body.querySelector('button') as HTMLElement | null)?.focus();
   }
 
   /** Close the book. B keeps its filters; the pad goes back to the fight. */
@@ -1435,14 +1449,14 @@ export class BattleScene extends Phaser.Scene {
     if (!rows.length) list.append(h('div.b-book-empty', {}, bk.tab === 'star' ? 'No starred spells. Pick All and star some.' : 'No spells match. Clear the filters.'));
     const kids: Array<HTMLElement | string> = [head, tabs, filters, list];
     if (bk.note) kids.push(h('div.b-book-msg', { 'data-testid': 'book-note', role: 'status' }, bk.note));
-    kids.push(h('div.b-book-hint', {}, this.padText('A pick · B close · L/R level · ★ Star (Weapon) · Filter (End turn) · Sort (Speed)', 'Enter pick · Esc close · Q/E level · F star · G school · O sort')));
+    kids.push(h('div.b-book-hint', {}, this.padText('A pick · B close · L/R level · Start: star, sort, school', 'Enter pick · Esc close · Q/E level · F star · G school · O sort')));
     if (bk.grid !== null) kids.push(this.schoolGrid());
     if (bk.swap) kids.push(this.swapSheet());
     bk.el.replaceChildren(...kids);
     bk.el.querySelector('.b-book-row.sel')?.scrollIntoView?.({ block: 'nearest' });
     const hint: Array<[string, string]> = bk.swap ? [['A', 'Swap'], ['B', 'Cancel'], ['▲▼', 'Pick']]
       : bk.grid !== null ? [['A', 'Toggle'], ['B', 'Apply'], ['✚', 'Move']]
-      : [['A', 'Pick'], ['B', 'Close'], ['L R', 'Level'], ['★', 'Star']];
+      : [['A', 'Pick'], ['B', 'Close'], ['L R', 'Level'], ['Start', 'Star, sort']];
     if (this.L.deck) setPadHint(hint);
   }
 
@@ -2777,8 +2791,6 @@ export class BattleScene extends Phaser.Scene {
     if (back) parts.push(['B', back]);
     if (this.actStage()) parts.push(['L R', 'Weapon']);
     else parts.push(['L', 'Weapon'], ['R', 'Next foe']);
-    // D-286: a caster holds L or R for the spellbook.
-    if (knownSpells(hero).length) parts.push(['Hold L', 'Spells']);
     if (!this.plan) parts.push(['Start', 'More']);
     setPadHint(parts);
   }

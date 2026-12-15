@@ -2,7 +2,7 @@
 .gba-pad, #ui > .gba-pad { position: absolute; z-index: 22; pointer-events: none; user-select: none; -webkit-user-select: none; touch-action: none; font-family: var(--font); }
 #ui > .gba-pad > * { pointer-events: auto; }
 #ui > .gba-pad.deck { pointer-events: auto; }
-#ui:not([data-mode="field"]):not([data-mode="battle"]):not([data-mode="arena"]) .gba-pad, #ui[data-mode="battle"] .gba-pad.desk { display: none; }
+#ui:not([data-mode="field"]):not([data-mode="battle"]):not([data-mode="arena"]):not([data-mode="title"]) .gba-pad, #ui[data-mode="battle"] .gba-pad.desk { display: none; }
 .gba-pad button { min-width: 0; min-height: 0; padding: 0; font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 
 /* ---------- the cross ---------- */
@@ -76,7 +76,8 @@
 #ui:has(> .scrim) .gba-pad.desk, #ui:has(> .dlg) .gba-pad.desk { display: none; }
 
 /* ---------- windows over the field leave the pad uncovered ---------- */
-#ui[data-mode="field"] > .dlg, #ui[data-mode="field"] > .scrim, #ui[data-mode="arena"] > .scrim {
+#ui[data-mode="field"] > .dlg, #ui[data-mode="field"] > .scrim, #ui[data-mode="arena"] > .scrim,
+#ui[data-mode="battle"] > .dlg, #ui[data-mode="battle"] > .scrim, #ui[data-mode="title"] > .scrim {
   padding-bottom: calc(10px + var(--pad-b, 0px));
   padding-left: calc(10px + var(--pad-x, 0px));
   padding-right: calc(10px + var(--pad-x, 0px));
@@ -170,4 +171,10 @@ body.hc .pad-cur { outline-color: #ff0; }
 .pad-hint { display: none; }
 #ui[data-mode="battle"] .gba-pad.deck .pad-hint { display: flex; }
 
-#ui[data-mode="battle"]:has(> .scrim) .gba-pad, #ui[data-mode="battle"]:has(> .dlg) .gba-pad { display: none; }
+/* A window in a fight keeps the pad (D-289): B closes it and A presses the button under the cursor, so no tap is needed.
+   The fight's own lines on the deck say nothing while a window is up. */
+#ui[data-mode="battle"]:has(> .scrim) .gba-pad.deck .pad-hint, #ui[data-mode="battle"]:has(> .dlg) .gba-pad.deck .pad-hint { visibility: hidden; }
+/* The title screen with the pad (D-289): the menu stays above or between the pad's controls. */
+#ui[data-mode="title"] > .title-screen { bottom: var(--pad-b, 0px); }
+#ui[data-mode="title"] .gba-pad.desk { display: none; }
+#ui[data-mode="title"] > .title-screen .ts-content { padding-left: calc(16px + var(--pad-x, 0px)); padding-right: calc(16px + var(--pad-x, 0px)); }
