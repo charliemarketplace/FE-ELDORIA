@@ -186,6 +186,7 @@ export function giantOwl(difficulty: Settings['difficulty']): UnitDef {
     side: 'monsters',
     type: 'vermin', // a magical beast in the SRD; the rules only tell undead apart, and an owl can be critically hit
     race: 'Giant Owl',
+    alignment: 'NG', // SRD giant owl: not evil, so a smite does nothing (D-299)
     label: 'Giant Owl, CR 3',
     hp,
     ac: 15,

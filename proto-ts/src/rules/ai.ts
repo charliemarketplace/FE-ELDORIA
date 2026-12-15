@@ -1,6 +1,6 @@
-import { Battle } from './battle';
+import { Battle, CURES, turningStep } from './battle';
 import { adjacent, DIRS, distanceSquares, key, Pos, Reach, samePos } from './grid';
-import { Attack, SpellId, Unit } from './units';
+import { Attack, isEvil, SpellId, Unit } from './units';
 
 /**
  * Simple deterministic tactics for one creature's turn, issued as commands.
@@ -9,6 +9,11 @@ import { Attack, SpellId, Unit } from './units';
 export function takeAiTurn(b: Battle): void {
   const u = b.current();
   if (u.down || u.paralyzedRounds > 0 || b.outcome()) {
+    b.exec({ t: 'end' });
+    return;
+  }
+  if (u.turnedRounds > 0) {
+    flee(b, u);
     b.exec({ t: 'end' });
     return;
   }
@@ -30,16 +35,96 @@ export function takeAiTurn(b: Battle): void {
   }
   if (holdsGround(b, u)) {
     attackInReach(b, u);
-  } else if (!castSpell(b, u) && !throwFire(b, u)) fight(b, u);
+  } else {
+    // Class magic first (D-302). Each step checks for its own ability, so a creature without one is not changed.
+    if (b.canRage(u) && foesOf(b, u).some((f) => distanceSquares(f.pos, u.pos) <= b.speedSquares(u) + 1)) b.exec({ t: 'rage' });
+    if (!turnUndead(b, u) && !heal(b, u) && !bless(b, u) && !castSpell(b, u) && !throwFire(b, u)) fight(b, u);
+  }
   b.exec({ t: 'end' });
+}
+
+/**
+ * A turned undead (D-298): it moves away from the one who turned it, up to two moves, by routes that provoke as few
+ * attacks of opportunity as it can. It makes no attack. When no move takes it farther, it stays and cowers.
+ */
+function flee(b: Battle, u: Unit): void {
+  const from = b.units.find((x) => x.id === u.turnedBy);
+  if (!from || u.stuck) return;
+  if (u.prone) b.exec({ t: 'standUp' });
+  const away = (p: Pos): number => distanceSquares(p, from.pos);
+  for (let i = 0; i < 2 && b.canMove(u) && !u.down && u.paralyzedRounds === 0; i++) {
+    let best: { pos: Pos; score: number } | null = null;
+    for (const o of b.moveOptions(u, true).values()) {
+      const p = o.path[o.path.length - 1];
+      if (o.cost === 0 || away(p) <= away(u.pos)) continue;
+      const score = away(p) * 10 - pathPenalty(b, u, o);
+      if (!best || score > best.score || (score === best.score && key(p) < key(best.pos))) best = { pos: p, score };
+    }
+    if (!best) return;
+    b.exec({ t: 'move', to: best.pos, avoid: true });
+  }
+}
+
+/** Turn undead when it turns two undead or more, or destroys one (on an average turning check). */
+function turnUndead(b: Battle, u: Unit): boolean {
+  if (!b.canTurn(u)) return false;
+  const t = u.turnUndead!;
+  const maxHd = t.level + turningStep(10 + t.cha);
+  const able = b.turnTargets(u).filter((f) => (f.hd ?? 1) <= maxHd);
+  if (able.length < 2 && !able.some((f) => t.level >= 2 * (f.hd ?? 1))) return false;
+  b.exec({ t: 'turn' });
+  return true;
+}
+
+/**
+ * Cure an ally at half hit points or less, the most hurt first: from where the caster stands, or after one move that
+ * provokes nothing. Cure Moderate Wounds when the ally has lost more than it heals on average, else Cure Light Wounds.
+ */
+function heal(b: Battle, u: Unit): boolean {
+  if (!b.canStandard(u) || u.rageRounds) return false;
+  const ready = (['cureModerateWounds', 'cureLightWounds'] as const).filter((id) => b.spell(u, id));
+  if (!ready.length) return false;
+  const hurt = b.living(u.side).filter((a) => a.hp * 2 <= a.maxHp).sort((x, y) => x.hp / x.maxHp - y.hp / y.maxHp || x.id.localeCompare(y.id));
+  for (const a of hurt) {
+    const avg = (id: SpellId): number => {
+      const c = CURES[id]!;
+      return (c.count * (c.sides + 1)) / 2 + Math.min(c.cap, b.spell(u, id)?.cl ?? 1);
+    };
+    const id = ready.find((x) => a.maxHp - a.hp >= avg(x)) ?? ready[ready.length - 1];
+    if (!b.spellArea(u, id, a.pos) && b.budget.move && b.canMove(u)) {
+      const spot = [...b.moveOptions(u, true).values()]
+        .filter((o) => o.cost > 0 && !o.provokers.length && adjacent(o.path[o.path.length - 1], a.pos))
+        .sort((x, y) => x.cost - y.cost || key(x.path[x.path.length - 1]).localeCompare(key(y.path[y.path.length - 1])))[0];
+      if (!spot) continue;
+      b.exec({ t: 'move', to: spot.path[spot.path.length - 1], avoid: true });
+      if (u.down || u.paralyzedRounds > 0) return true;
+    }
+    if (!b.spellArea(u, id, a.pos) || !b.canStandard(u)) continue;
+    b.exec({ t: 'cast', spell: id, at: a.pos, defensive: castsDefensively(b, u, id) });
+    return true;
+  }
+  return false;
+}
+
+/** Bless when it reaches three allies or more who are not blessed yet. */
+function bless(b: Battle, u: Unit): boolean {
+  if (!b.canStandard(u) || u.rageRounds || !b.spell(u, 'bless')) return false;
+  const area = b.spellArea(u, 'bless', u.pos) ?? [];
+  if (area.filter((p) => !b.unitAt(p)?.blessed).length < 3) return false;
+  b.exec({ t: 'cast', spell: 'bless', at: u.pos, defensive: castsDefensively(b, u, 'bless') });
+  return true;
 }
 
 const foesOf = (b: Battle, u: Unit): Unit[] => b.foesOf(u);
 
-/** Every AI attack: Power Attack for the points that give the most damage on average (SRD feat, D-228). */
+/**
+ * Every AI attack: Power Attack for the points that give the most damage on average (SRD feat, D-228). A paladin
+ * smites an evil foe with a smite left (D-302).
+ */
 function attack(b: Battle, u: Unit, t: Unit, weapon: number, full: boolean): void {
   const power = b.bestPower(u, t, u.attacks[weapon], full);
-  b.exec({ t: 'attack', target: t.id, weapon, full, ...(power > 0 ? { power } : {}) });
+  const smite = isEvil(t) && b.canSmite(u, u.attacks[weapon]);
+  b.exec({ t: 'attack', target: t.id, weapon, full, ...(power > 0 ? { power } : {}), ...(smite ? { smite: true } : {}) });
 }
 
 /** Cast defensively when a foe threatens the caster and the Concentration check keeps the spell at least half the time (D-229). */
@@ -63,7 +148,7 @@ const engagedAt = (b: Battle, u: Unit, p: Pos): boolean => foesOf(b, u).some((f)
 function castSpell(b: Battle, u: Unit): boolean {
   if (!b.canStandard(u) || !u.spells?.length) return false;
   const foes = foesOf(b, u);
-  for (const id of ['web', 'grease'] as const) {
+  for (const id of ['web', 'entangle', 'grease'] as const) {
     if (!b.spell(u, id)) continue;
     let best: { at: Pos; hits: number } | null = null;
     for (const p of b.map.squares()) {
@@ -71,7 +156,7 @@ function castSpell(b: Battle, u: Unit): boolean {
       if (!area) continue;
       const hits = foes.filter((f) => area.some((q) => samePos(q, f.pos))).length;
       const allies = b.living(u.side).some((a) => area.some((q) => samePos(q, a.pos)));
-      if (allies || hits < (id === 'web' ? 3 : 2)) continue;
+      if (allies || hits < (id === 'web' ? 3 : 2)) continue; // Entangle, like Grease, on 2 foes or more
       if (!best || hits > best.hits) best = { at: p, hits };
     }
     if (best) {

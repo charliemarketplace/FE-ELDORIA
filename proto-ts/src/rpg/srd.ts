@@ -3,6 +3,7 @@
  * Rules text is the SRD's (open content), retold in plain words. Pure data: no DOM, no Phaser.
  * Only what the game uses is here; the rest is noted as text so the sheet can show it.
  */
+import type { SpellId } from '../rules/units';
 import type { Ability, Abilities, ClassId, RaceId } from './types';
 
 export type Size = 'Medium' | 'Small';
@@ -115,7 +116,7 @@ export interface ClassDef {
   inBattle: string;
 }
 
-const PRIEST_FEATURES = { 1: ['Turn undead: 3 + Cha bonus times a day, drive undead away (not in battles yet)', 'Two domains'] };
+const PRIEST_FEATURES = { 1: ['Turn undead: 3 + Cha modifier times a day, drive undead away or destroy weak ones', 'Two domains'] };
 
 export const CLASSES: Record<ClassId, ClassDef> = {
   barbarian: {
@@ -123,7 +124,7 @@ export const CLASSES: Record<ClassId, ClassDef> = {
     classSkills: ['climb', 'handleAnimal', 'intimidate', 'jump', 'listen', 'ride', 'survival', 'swim'],
     armor: ['light', 'medium'], shields: true, weaponGroup: 'martial', extraWeapons: [],
     features: {
-      1: ['Fast movement: +10 ft. speed when not in heavy armor', 'Rage 1/day: +4 Str and Con, +2 Will, -2 AC (not in battles yet)'],
+      1: ['Fast movement: +10 ft. speed when not in heavy armor', 'Rage 1/day: +4 Str and Con, +2 Will, -2 AC, then fatigued'],
       2: ['Uncanny dodge: keeps Dex to AC when caught flat-footed'], 3: ['Trap sense +1'], 4: ['Rage 2/day'],
       5: ['Improved uncanny dodge: cannot be flanked by most foes'], 6: ['Trap sense +2'], 7: ['Damage reduction 1/-'], 8: ['Rage 3/day'],
       9: ['Trap sense +3'], 10: ['Damage reduction 2/-'],
@@ -150,10 +151,12 @@ export const CLASSES: Record<ClassId, ClassDef> = {
     id: 'cleric', name: 'Cleric', hitDie: 8, bab: 'average', goodSaves: ['fort', 'will'], skillPoints: 2,
     classSkills: ['concentration', 'diplomacy', 'heal', 'knowledgeArcana', 'knowledgeHistory', 'knowledgeReligion', 'knowledgePlanes', 'spellcraft'],
     armor: ['light', 'medium', 'heavy'], shields: true, weaponGroup: 'simple', extraWeapons: [], castingAbility: 'wis',
-    features: { ...PRIEST_FEATURES, 1: [...PRIEST_FEATURES[1], 'Divine spells (cleric spells are not in battles yet)'] },
+    features: {
+      ...PRIEST_FEATURES, 1: [...PRIEST_FEATURES[1], 'Divine spells: Cure Light Wounds and Bless'], 3: ['2nd-level spells: Cure Moderate Wounds'],
+    },
     keyAbilities: ['wis', 'con', 'str'],
     summary: 'A priest who serves a god with mace and prayer. Clerics heal, guard and turn back the undead.',
-    inBattle: 'Heavy armor and a shield. Cleric spells are not in battles yet, so a cleric fights with mace and crossbow.',
+    inBattle: 'Heavy armor and a shield. Heals allies with cure spells, blesses them, and turns undead.',
   },
   fighter: {
     id: 'fighter', name: 'Fighter', hitDie: 10, bab: 'good', goodSaves: ['fort'], skillPoints: 2,
@@ -169,9 +172,9 @@ export const CLASSES: Record<ClassId, ClassDef> = {
     classSkills: ['concentration', 'diplomacy', 'handleAnimal', 'heal', 'knowledgeNobility', 'knowledgeReligion', 'ride', 'senseMotive'],
     armor: ['light', 'medium', 'heavy'], shields: true, weaponGroup: 'martial', extraWeapons: [], castingAbility: 'wis',
     features: {
-      1: ['Aura of good', 'Detect evil', 'Smite evil 1/day: add Cha to hit and level to damage against an evil foe (not in battles yet)'],
+      1: ['Aura of good', 'Detect evil', 'Smite evil 1/day: add Cha to hit and level to damage against an evil foe'],
       2: ['Divine grace: adds Cha bonus to all saves', 'Lay on hands: heals level x Cha bonus a day'], 3: ['Aura of courage: immune to fear', 'Divine health'],
-      4: ['Turn undead', 'Paladin spells (not in battles yet)'], 5: ['Smite evil 2/day', 'Special mount'], 6: ['Remove disease 1/week'],
+      4: ['Turn undead as a cleric of 3 levels lower', 'Paladin spells: Cure Light Wounds and Bless (Wis 12 for the first one)'], 5: ['Smite evil 2/day', 'Special mount'], 6: ['Remove disease 1/week'],
       9: ['Remove disease 2/week'], 10: ['Smite evil 3/day'],
     },
     keyAbilities: ['str', 'cha', 'con'],
@@ -182,11 +185,12 @@ export const CLASSES: Record<ClassId, ClassDef> = {
     id: 'ranger', name: 'Ranger', hitDie: 8, bab: 'good', goodSaves: ['fort', 'ref'], skillPoints: 6,
     classSkills: ['climb', 'concentration', 'handleAnimal', 'heal', 'hide', 'jump', 'knowledgeDungeoneering', 'knowledgeGeography',
       'knowledgeNature', 'listen', 'moveSilently', 'ride', 'search', 'spot', 'survival', 'swim', 'useRope'],
-    armor: ['light'], shields: true, weaponGroup: 'martial', extraWeapons: [],
+    armor: ['light'], shields: true, weaponGroup: 'martial', extraWeapons: [], castingAbility: 'wis',
     features: {
       1: ['Favored enemy +2 against one kind of foe (not in battles yet)', 'Track', 'Wild empathy'],
-      2: ['Archery style: Rapid Shot (two arrows in a full attack, each at -2)'], 3: ['Endurance'], 4: ['Animal companion', 'Ranger spells (not in battles yet)'],
-      5: ['Second favored enemy'], 6: ['Archery style: Manyshot'], 7: ['Woodland stride'], 8: ['Swift tracker'], 9: ['Evasion'], 10: ['Third favored enemy'],
+      2: ['Archery style: Rapid Shot (two arrows in a full attack, each at -2)'], 3: ['Endurance'],
+      4: ['Animal companion', 'Ranger spells: Entangle (Wis 12 for the first one)'],
+      5: ['Second favored enemy'], 6: ['Archery style: Manyshot'], 7: ['Woodland stride'], 8: ['Swift tracker', '2nd-level ranger spells: Cure Light Wounds'], 9: ['Evasion'], 10: ['Third favored enemy'],
     },
     keyAbilities: ['dex', 'str', 'wis'],
     summary: 'A hunter and tracker of the wild. Rangers shoot well and know their foes.',
@@ -351,14 +355,40 @@ export const SPELL_SLOTS: Partial<Record<ClassId, { 1: Array<number | null>; 2: 
   wizard: { 1: [1, 2, 2, 3, 3, 3, 4, 4, 4, 4], 2: [null, null, 1, 2, 2, 3, 3, 3, 4, 4] },
   sorcerer: { 1: [3, 4, 5, 6, 6, 6, 6, 6, 6, 6], 2: [null, null, null, 3, 4, 5, 6, 6, 6, 6] },
   bard: { 1: [null, 0, 1, 2, 3, 3, 3, 3, 3, 3], 2: [null, null, null, 0, 1, 2, 2, 3, 3, 3] },
+  // Cleric slots before the domain slot (DOMAIN_SLOT adds it).
+  cleric: { 1: [1, 2, 2, 3, 3, 3, 4, 4, 4, 4], 2: [null, null, 1, 2, 2, 3, 3, 3, 4, 4] },
+  paladin: { 1: [null, null, null, 0, 0, 1, 1, 1, 1, 1], 2: [null, null, null, null, null, null, null, 0, 0, 1] },
+  ranger: { 1: [null, null, null, 0, 0, 1, 1, 1, 1, 1], 2: [null, null, null, null, null, null, null, 0, 0, 1] },
 };
 
-/** Which battle spells each arcane class can use, by spell level. Web is not a bard spell. */
-export const BATTLE_SPELLS: Partial<Record<ClassId, { 1: Array<'magicMissile' | 'grease'>; 2: Array<'web'> }>> = {
+/**
+ * Which battle spells each class can use, by spell level (D-295, D-296). Web is not a bard spell. A paladin has no
+ * 2nd-level battle spell (Cure Moderate Wounds is 3rd level for paladins). For a ranger, Cure Light Wounds is 2nd level.
+ */
+export const BATTLE_SPELLS: Partial<Record<ClassId, { 1: SpellId[]; 2: SpellId[] }>> = {
   wizard: { 1: ['magicMissile', 'grease'], 2: ['web'] },
   sorcerer: { 1: ['magicMissile', 'grease'], 2: ['web'] },
   bard: { 1: ['grease'], 2: [] },
+  cleric: { 1: ['cureLightWounds', 'bless'], 2: ['cureModerateWounds'] },
+  paladin: { 1: ['cureLightWounds', 'bless'], 2: [] },
+  ranger: { 1: ['entangle'], 2: ['cureLightWounds'] },
 };
+
+/**
+ * SRD: a cleric gets one domain spell a day of each level it can cast. The domains are not chosen here, so the slot
+ * holds the Healing domain spell of that level (Cure Light Wounds, Cure Moderate Wounds) (D-295).
+ */
+export const DOMAIN_SLOT: ClassId[] = ['cleric'];
+
+/** SRD caster level: the class level, but half of it for paladins and rangers. */
+export const casterLevel = (cls: ClassId, level: number): number => (cls === 'paladin' || cls === 'ranger' ? Math.floor(level / 2) : level);
+
+/** SRD rage a day: 1 at 1st level, 2 at 4th, 3 at 8th. */
+export const rageUses = (level: number): number => 1 + Math.floor(level / 4);
+/** SRD smite evil a day: 1 at 1st level, 2 at 5th, 3 at 10th. */
+export const smiteUses = (level: number): number => 1 + Math.floor(level / 5);
+/** SRD turn undead: a cleric at its level; a paladin from 4th level as a cleric of its level - 3. 0: cannot turn. */
+export const turnLevel = (cls: ClassId, level: number): number => (cls === 'cleric' ? level : cls === 'paladin' && level >= 4 ? level - 3 : 0);
 
 /** SRD bonus spells a day for a spell level from the casting ability modifier. */
 export function bonusSpells(mod: number, spellLevel: number): number {

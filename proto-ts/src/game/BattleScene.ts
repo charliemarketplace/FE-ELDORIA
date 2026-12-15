@@ -1,8 +1,8 @@
 import Phaser from 'phaser';
 import { takeAiTurn } from '../rules/ai';
-import { AttackResult, Battle, BattleEvent, Command, Outcome, SPELLS } from '../rules/battle';
+import { AttackResult, Battle, BattleEvent, Command, CURES, Outcome, SPELLS } from '../rules/battle';
 import { distanceFeet, key, lineOfSight, Pos, Reach, samePos } from '../rules/grid';
-import { Attack, drText, SpellId, Unit } from '../rules/units';
+import { Attack, drText, isEvil, SpellId, Unit } from '../rules/units';
 import { preloadTiles, TilePainter, type TileSlot } from './tiles';
 import { LEGEND } from '../rules/terrain';
 import { addPaintedMap, CHANGED_TILE_DEPTH, preloadPaintedMap } from './paintedMap';
@@ -159,6 +159,8 @@ export class BattleScene extends Phaser.Scene {
   private weapon = new Map<string, number>();
   /** Heroes whose Weapon button is on the Power Attack choice (D-228). */
   private powerOn = new Set<string>();
+  /** Heroes with smite evil on the action bar (D-303): the next melee attack smites. */
+  private smiteOn = new Set<string>();
   private spellPick = new Map<string, number>();
   /** What each hero used last: a caster's next turn starts with the spell on the action bar. */
   private lastAct = new Map<string, 'spell' | 'weapon'>();
@@ -555,9 +557,10 @@ export class BattleScene extends Phaser.Scene {
     const y = standee ? TILE / 2 - 6 : this.figureId(u) ? -TILE / 2 - 3 : -TILE / 2 + 1;
     t.hp.fillStyle(0x000000, 0.75).fillRect(-w / 2 - 1, y, w + 2, 6);
     t.hp.fillStyle(frac > 0.5 ? 0x63d471 : frac > 0.25 ? 0xf4d35e : 0xe5533d).fillRect(-w / 2, y + 1, w * frac, 4);
-    const tag = u.paralyzedRounds > 0 ? `PARA ${u.paralyzedRounds}` : u.stuck ? 'STUCK' : u.prone ? 'PRONE' : u.burning ? 'BURNING' : '';
+    const tag = u.paralyzedRounds > 0 ? `PARA ${u.paralyzedRounds}` : u.stuck ? 'STUCK' : u.prone ? 'PRONE' : u.burning ? 'BURNING'
+      : u.turnedRounds > 0 ? `TURNED ${u.turnedRounds}` : u.rageRounds > 0 ? `RAGE ${u.rageRounds}` : u.fatigued ? 'TIRED' : '';
     t.tag.setText(tag ? ` ${tag} ` : '').setVisible(!!tag && !u.down)
-      .setBackgroundColor(u.paralyzedRounds > 0 ? '#6a4cff' : u.burning ? '#c2410c' : '#8a6d1f');
+      .setBackgroundColor(u.paralyzedRounds > 0 ? '#6a4cff' : u.burning || u.rageRounds > 0 ? '#c2410c' : u.turnedRounds > 0 ? '#b45309' : '#8a6d1f');
   }
 
   private drawFields(): void {
@@ -575,6 +578,12 @@ export class BattleScene extends Phaser.Scene {
         g.lineStyle(1.5, 0xf5f5f5, 0.75);
         g.lineBetween(X, Y, X + TILE, Y + TILE).lineBetween(X + TILE, Y, X, Y + TILE).lineBetween(X + TILE / 2, Y, X + TILE / 2, Y + TILE).lineBetween(X, Y + TILE / 2, X + TILE, Y + TILE / 2);
         g.strokeCircle(X + TILE / 2, Y + TILE / 2, 9).strokeCircle(X + TILE / 2, Y + TILE / 2, 18);
+      }
+      if (f.entangle) {
+        // Entangle (D-303): green plants, a few curling stems in each square.
+        g.fillStyle(0x3f7d20, 0.35).fillRect(X, Y, TILE, TILE);
+        g.lineStyle(2, 0x9be564, 0.8);
+        for (const fx of [10, 24, 38]) g.lineBetween(X + fx, Y + TILE - 4, X + fx + 6, Y + TILE / 2).lineBetween(X + fx + 6, Y + TILE / 2, X + fx, Y + 10);
       }
       if (f.fire) {
         g.fillStyle(0xd9480f, 0.5).fillRect(X, Y, TILE, TILE);
@@ -669,6 +678,15 @@ export class BattleScene extends Phaser.Scene {
           }
           g.fillStyle(0xe5533d, 0.45).fillRect(f.pos.x * TILE + 1, f.pos.y * TILE + 1, TILE - 2, TILE - 2);
           g.lineStyle(3, 0xff6b5b, 1).strokeRect(f.pos.x * TILE + 2, f.pos.y * TILE + 2, TILE - 4, TILE - 4);
+        }
+        // A cure (D-303): allies it can heal, the hero too, in green; an outline when a walk comes first.
+        if (this.mode === 'spell' && spell && CURES[spell]) {
+          for (const a of b.living(u.side)) {
+            const ap = this.planFor(u, a.pos);
+            if (ap?.kind !== 'cast') continue;
+            if (!ap.approach) g.fillStyle(0x22c55e, 0.4).fillRect(a.pos.x * TILE + 1, a.pos.y * TILE + 1, TILE - 2, TILE - 2);
+            g.lineStyle(3, 0x86efac, 1).strokeRect(a.pos.x * TILE + 2, a.pos.y * TILE + 2, TILE - 4, TILE - 4);
+          }
         }
       }
     }
@@ -1891,7 +1909,8 @@ export class BattleScene extends Phaser.Scene {
       if (id) return { kind: 'spell', id };
     }
     if (this.mode === 'throw') return { kind: 'flask' };
-    return { kind: 'weapon', index: this.weapon.get(u.id) ?? 0, power: this.powerOn.has(u.id) };
+    const smite = this.smiteOn.has(u.id) && (u.smite?.uses ?? 0) > 0;
+    return { kind: 'weapon', index: this.weapon.get(u.id) ?? 0, power: this.powerOn.has(u.id), ...(smite ? { smite } : {}) };
   }
 
   /** The action bar: pick the next action (step -1: the one before). The planned target stays when it can. */
@@ -1929,9 +1948,11 @@ export class BattleScene extends Phaser.Scene {
 
   /** True when action a, put on the bar, gives an attack, cast or throw on square t. The bar is put back after. */
   private reaches(u: Unit, a: Act, t: Pos): boolean {
-    const keep = { weapon: this.weapon.get(u.id), power: this.powerOn.has(u.id), mode: this.mode, spell: this.spellPick.get(u.id) };
+    const keep = { weapon: this.weapon.get(u.id), power: this.powerOn.has(u.id), smite: this.smiteOn.has(u.id), mode: this.mode, spell: this.spellPick.get(u.id) };
     this.applyAct(u, a);
     const k = this.planFor(u, t)?.kind;
+    if (keep.smite) this.smiteOn.add(u.id);
+    else this.smiteOn.delete(u.id);
     if (keep.weapon === undefined) this.weapon.delete(u.id);
     else this.weapon.set(u.id, keep.weapon);
     if (keep.power) this.powerOn.add(u.id);
@@ -1948,6 +1969,8 @@ export class BattleScene extends Phaser.Scene {
       this.weapon.set(u.id, next.index);
       if (next.power) this.powerOn.add(u.id);
       else this.powerOn.delete(u.id);
+      if (next.smite) this.smiteOn.add(u.id);
+      else this.smiteOn.delete(u.id);
       if (this.mode === 'spell' || this.mode === 'throw') this.mode = 'move';
     } else if (next.kind === 'spell') {
       const ready = (u.spells ?? []).filter((s) => s.uses > 0);
@@ -2071,8 +2094,19 @@ export class BattleScene extends Phaser.Scene {
     if (shown.flatFooted) st.push('Flat-footed');
     if (shown.paralyzedRounds > 0) st.push(`Paralyzed ${shown.paralyzedRounds} rd`);
     if (shown.prone) st.push('Prone');
-    if (shown.stuck) st.push('Stuck in web');
+    if (shown.stuck) st.push(this.battle.field(shown.pos).entangle && !this.battle.field(shown.pos).web ? 'Held by plants' : 'Stuck in web');
     else if (shown.entangled) st.push('Entangled');
+    // Class magic (D-303): rage, fatigue, Bless, turned undead, and what the hero has left today.
+    if (shown.rageRounds > 0) st.push(`Raging ${shown.rageRounds} rd`);
+    if (shown.fatigued) st.push('Fatigued');
+    if (shown.blessed) st.push('Blessed');
+    if (shown.turnedRounds > 0) st.push(`Turned ${shown.turnedRounds} rd${shown.cowering ? ', cowering' : ''}`);
+    if (shown.side === 'haterades') {
+      if (shown.rage && shown.rage.uses > 0 && !shown.raged) st.push(`Rage ×${shown.rage.uses}`);
+      if (shown.smite && shown.smite.uses > 0) st.push(`Smite ×${shown.smite.uses}`);
+      if (shown.turnUndead && shown.turnUndead.uses > 0) st.push(`Turn undead ×${shown.turnUndead.uses}`);
+    }
+    if (shown.alignment && shown.side !== 'haterades' && isEvil(shown)) st.push('Evil');
     if (shown.burning) st.push('Burning');
     if (shown.damageReduction) st.push(drText(shown));
     if (shown.vulnerableToFire) st.push('Fire hurts it more');
@@ -2284,8 +2318,9 @@ export class BattleScene extends Phaser.Scene {
       const a = u.attacks[pl.weapon];
       const full = plansFullAttack(b, u, pl, this.fullAttack);
       const power = this.attackPower(u, pl);
-      const f = this.fromSquare(u, pl, () => b.forecast(u, t, a, full, power));
-      duelCard = this.fromSquare(u, pl, () => duel(b, u, t, a, full, power));
+      const smite = this.smiting(u, pl);
+      const f = this.fromSquare(u, pl, () => b.forecast(u, t, a, full, power, smite));
+      duelCard = this.fromSquare(u, pl, () => duel(b, u, t, a, full, power, smite));
       const v = this.cameras.main.worldView;
       duelLow = (t.pos.y + 0.5) * TILE < v.y + v.height / 2;
       title = `${a.name}${full ? ` full attack x${f.attacks}` : ''} → ${t.short}`;
@@ -2297,6 +2332,11 @@ export class BattleScene extends Phaser.Scene {
       }
       if (this.powerOn.has(u.id) && b.powerAttackMax(u, a) > 0) {
         lines.push(`Power Attack ${power}: -${power} to hit, +${power * (a.twoHanded ? 2 : 1)} damage. L turns it off.`);
+      }
+      if (smite) {
+        // Smite evil (D-303): say plainly whether it counts against this foe, since a wasted smite is still spent.
+        if (isEvil(t)) lines.push(`Smite evil: ${t.short} is evil. ${sgn(u.smite!.cha)} to hit, +${u.smite!.level} damage on the first attack.`);
+        else warn.push(`Smite evil: ${t.short} is not evil. The smite is used up and does nothing.`);
       }
       lines.push(`d20 ${f.mods.map((m, i) => (i === 0 ? sgn(m.value) : `${sgn(m.value)} ${m.label.toLowerCase()}`)).join(' ')} vs AC ${f.ac}`);
       const acx = f.acMods.slice(1).map((m) => `${sgn(m.value)} ${m.label.toLowerCase()}`);
@@ -2327,9 +2367,19 @@ export class BattleScene extends Phaser.Scene {
       const s = SPELLS[pl.spell];
       title = `${s.name} (${s.area})`;
       const hit = pl.area.map((p) => b.unitAt(p)).filter((x): x is Unit => !!x);
+      const cure = CURES[pl.spell];
+      const target = b.unitAt(pl.at);
       if (pl.spell === 'magicMissile') lines.push('2 missiles, 1d4+1 force each, no attack roll');
+      else if (cure && target) {
+        // A cure (D-303): who it heals and by how much, or the touch attack on an undead foe.
+        const cl = b.spell(u, pl.spell)?.cl ?? 1;
+        const dice = `${cure.count}d${cure.sides}+${Math.min(cure.cap, cl)}`;
+        title = `${s.name} → ${target === u ? 'yourself' : target.short}`;
+        if (target.type === 'undead') lines.push(`Melee touch attack. Hit: ${dice} positive energy damage, Will save (DC ${b.spell(u, pl.spell)?.dc}) for half.`);
+        else lines.push(`Heals ${dice}: ${Math.max(0, target.hp)}/${target.maxHp} hp now${target.hp >= target.maxHp ? ', already at full' : ''}.`);
+      } else if (pl.spell === 'bless') lines.push(`Blessed: ${hit.map((x) => x.short).join(', ')}. +1 to hit for the rest of the battle.`);
       else lines.push(`Caught: ${hit.length ? hit.map((x) => x.short).join(', ') : 'nobody yet'}`);
-      if (hit.some((x) => x.side === u.side)) warn.push('Your own allies are in the area');
+      if (!cure && pl.spell !== 'bless' && hit.some((x) => x.side === u.side)) warn.push('Your own allies are in the area');
       if (pl.approach) {
         lines.push(pl.approach.kind === 'step' ? 'First a 5-foot step into range (never provokes).' : `First move ${pl.approach.feet} ft. into range, the nearest square.`);
         if (pl.approach.provokers.length) warn.push(`The walk provokes attacks of opportunity: ${names(pl.approach.provokers)}`);
@@ -2360,8 +2410,18 @@ export class BattleScene extends Phaser.Scene {
       lines.push('Move action.');
       const pv = b.provokersHere(u);
       if (pv.length) warn.push(`Standing up provokes: ${names(pv)}`);
+    } else if (pl?.kind === 'rage') {
+      const r = u.rage!;
+      title = 'Rage';
+      lines.push(`Free action: you can still move and attack. +4 Str and Con (+${2 * r.level} hp), +2 on Will saves, -2 AC, for ${5 + r.conMod} rounds.`);
+      lines.push('No spells while raging. After it you are fatigued for the rest of the battle (-1 to hit, -1 AC).');
+    } else if (pl?.kind === 'turn') {
+      const t = u.turnUndead!;
+      title = `Turn undead (${t.uses} left today)`;
+      lines.push(`Standard action. Undead in range, nearest first: ${names(pl.targets)}.`);
+      lines.push(`Turning check d20 ${sgn(t.cha)}: up to ${t.level - 4}-${t.level + 4} Hit Dice. Total Hit Dice 2d6+${t.level + t.cha}. Turned undead flee for 10 rounds; weak ones (${Math.floor(t.level / 2)} HD or less) are destroyed.`);
     } else if (pl?.kind === 'breakFree') {
-      title = 'Break free of the web';
+      title = u.entangled && b.field(u.pos).entangle && !b.field(u.pos).web ? 'Break free of the plants' : 'Break free of the web';
       lines.push(`Full round. Strength check d20 ${sgn(u.strMod)} vs DC 20.`);
     } else if (this.mode === 'move') {
       title = b.canMove(u) || b.canStep(u) ? `${V} a white dot to move, or a red foe to attack` : `${V} a red foe to attack, or end the turn`;
@@ -2949,9 +3009,17 @@ export class BattleScene extends Phaser.Scene {
     this.plan = null;
     this.note = '';
     const power = pl.kind === 'attack' ? this.attackPower(u, pl) : 0;
-    const cmds = planCommands(this.battle, u, pl, { avoid: this.avoid, full: this.fullAttack, power });
+    const smite = pl.kind === 'attack' && this.smiting(u, pl);
+    // One smite a use: the bar goes back to the plain weapon after it (D-303).
+    if (smite) this.smiteOn.delete(u.id);
+    const cmds = planCommands(this.battle, u, pl, { avoid: this.avoid, full: this.fullAttack, power, smite });
     this.emit(pl.kind === 'attack' ? 'battle:attacked' : 'path' in pl ? 'battle:moved' : `battle:${pl.kind}`);
     void this.run(cmds, 'path' in pl || ((pl.kind === 'attack' || pl.kind === 'cast') && !!pl.approach));
+  }
+
+  /** Does this attack plan smite evil? Smite is on the bar and the planned weapon can smite (D-303). */
+  private smiting(u: Unit, pl: Extract<Plan, { kind: 'attack' }>): boolean {
+    return this.smiteOn.has(u.id) && this.battle.canSmite(u, u.attacks[pl.weapon]);
   }
 
   /** Power Attack points for an attack plan, worked out from the square the hero attacks from. */
@@ -3268,6 +3336,14 @@ export class BattleScene extends Phaser.Scene {
           this.drawHp(u);
           await this.wait(260);
           if (u.down) await this.animDown(t);
+          break;
+        }
+        case 'heal': {
+          // Cure spells (D-303): a green number over the healed unit.
+          const t = this.tokens.get(e.unit)!;
+          this.floater(t.c.x, t.c.y - 4, `+${e.amount}`, '#86efac', 18);
+          this.drawHp(this.battle.unit(e.unit));
+          await this.wait(260);
           break;
         }
         case 'status': {

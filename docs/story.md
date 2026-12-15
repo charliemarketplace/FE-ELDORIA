@@ -139,7 +139,7 @@ what its `battle_start` triggers queued (D-311). An entry that a trigger queues 
   `crypt_done`, `crypt_done_after_owl` (D-135, D-210). Each `*_after_owl` goal is the same step once the owl egg quest
   is done. It comes right after its pair, so it wins when both hold.
 - `later: true` marks a quest whose content is not in this build. Its unlock rules still run. The Journal leaves it
-  out while it is `available`, and lists it under "Promises" once a choice makes it active (D-157, D-294).
+  out while it is `available`, and lists it under "Promises" once a choice makes it active (D-157, D-316).
 
 ### Battles and triggers
 
