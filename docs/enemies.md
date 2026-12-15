@@ -304,7 +304,7 @@ scaling by party size and difficulty. Update `tests/battles.test.ts` and the bal
 To make a new field battle:
 
 1. Add a `FieldBattle` row to `FIELD_BATTLES` in `src/rpg/battles.ts`: `id`, `title`, `xpEach`, `gold`. Add
-   `winFlag`, `storyMap`, `foundWhere`, `lostLines` or `winHeadline` when you need them.
+   `storyMap`, `zones`, `foeGroups`, `foundWhere`, `lostLines` or `winHeadline` when you need them.
 2. Build the foes. For a fight on `GRAVEWATCH_FORD`, add a branch for the id in `foesFor`. For a fight on a new map,
    write a setup function and a start function like `owlRoostSetup` and `startOwlRoost` in `src/rpg/arenas.ts`, and
    add a branch for the id in `battleSetup` and `startFieldBattle`.
@@ -312,8 +312,9 @@ To make a new field battle:
    - A world map trigger or a world dialogue effect `battle: <id>`: add the id to `KNOWN.battles` in
      `src/world/types.ts`, or the world checker rejects it.
    - A story effect `battle: <id>` (a choice or a cutscene): the id must be a story map id in `story/maps/`. Set
-     `storyMap` in the `FieldBattle` row to that id, so its `battle_start`, `battle_won` and `battle_lost` triggers
-     fire ([story.md](story.md)).
+     `storyMap` in the `FieldBattle` row to that id, so its triggers fire ([story.md](story.md)): `battle_start`,
+     `round_start`, `foe_defeated` (a foe's unit id, or a group in `foeGroups`), `unit_enters_zone` (a zone in
+     `zones`), `battle_won` and `battle_lost`.
 4. Add result lines in `battleResultLines` when the default lines do not fit.
 5. Add a test that the battle builds and scales (as in `tests/battles.test.ts`), and a seeded balance test
    (`tests/*.balance.test.ts`).
