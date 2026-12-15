@@ -131,6 +131,11 @@ jobs:
               node scripts/browser-spellbook.mjs http://localhost:4173/ shots/spellbook
               node scripts/browser-duel-reload.mjs shots/reload http://localhost:4173/
               node scripts/browser-bet-loss.mjs shots/bet http://localhost:4173/
+          # Split from the smoke job: together the eight scripts took 9 to 10 of the step's 10 minutes.
+          - name: cutscene and pad only
+            slug: cutscene-pad
+            desktop: false
+            run: |
               node scripts/browser-cutscene.mjs http://localhost:4173/ shots/cutscene
               node scripts/browser-pad-only.mjs http://localhost:4173/ shots/pad
           - name: story to the end screen
