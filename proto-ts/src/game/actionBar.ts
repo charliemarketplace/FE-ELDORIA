@@ -2,7 +2,8 @@
  * The fight menu's action bar (D-257): what the hero uses on the next tap, in one line, and the list it cycles
  * through. No Phaser here, so the tests can check it. BattleScene draws the bar and keeps the pick per hero.
  *
- * - Each weapon, then the same melee weapon with Power Attack when the hero has the feat.
+ * - Each weapon, then the same melee weapon with Power Attack when the hero has the feat, and with smite evil while a
+ *   paladin has a smite left (D-303).
  * - Each spell with uses left (Magic Missile hits any foe in range and sight, the one next to the caster too).
  * - Alchemist's fire, while the hero carries a flask.
  */
@@ -10,7 +11,7 @@ import { SPELLS, type Battle } from '../rules/battle';
 import type { Attack, SpellId, Unit } from '../rules/units';
 
 export type Act =
-  | { kind: 'weapon'; index: number; power: boolean }
+  | { kind: 'weapon'; index: number; power: boolean; smite?: boolean }
   | { kind: 'spell'; id: SpellId }
   | { kind: 'flask' };
 
@@ -23,6 +24,7 @@ export function heroActs(b: Battle, u: Unit, ring?: SpellId[]): Act[] {
   u.attacks.forEach((a, index) => {
     out.push({ kind: 'weapon', index, power: false });
     if (b.powerAttackMax(u, a) > 0) out.push({ kind: 'weapon', index, power: true });
+    if (b.canSmite(u, a)) out.push({ kind: 'weapon', index, power: false, smite: true });
   });
   if (ring) {
     for (const id of ring) if ((u.spells ?? []).some((s) => s.id === id && s.uses > 0)) out.push({ kind: 'spell', id });
@@ -33,7 +35,7 @@ export function heroActs(b: Battle, u: Unit, ring?: SpellId[]): Act[] {
 
 export const sameAct = (a: Act, b: Act): boolean =>
   a.kind === b.kind &&
-  (a.kind !== 'weapon' || (b.kind === 'weapon' && a.index === b.index && a.power === b.power)) &&
+  (a.kind !== 'weapon' || (b.kind === 'weapon' && a.index === b.index && a.power === b.power && !!a.smite === !!b.smite)) &&
   (a.kind !== 'spell' || (b.kind === 'spell' && a.id === b.id));
 
 /** The action after `cur` in the list (the first one when `cur` is not in it). `step` -1 goes back. */
@@ -87,6 +89,12 @@ export function actParts(u: Unit, act: Act): { icon: string; name: string; reach
   if (act.kind === 'weapon') {
     const a = u.attacks[act.index];
     const pw = powerPoints(u, act);
+    if (act.smite && u.smite) {
+      return {
+        icon: '⚔', name: `${a.name}: Smite evil ×${u.smite.uses}`, reach: reachText(a),
+        effect: `${sgn(a.bonus + u.smite.cha)} to hit, ${damageText(a, u.smite.level)} if the foe is evil`,
+      };
+    }
     return {
       icon: a.mode === 'melee' ? '⚔' : '➶',
       name: `${a.name}${act.power ? `: Power ${pw}` : ''}`,
@@ -96,11 +104,32 @@ export function actParts(u: Unit, act: Act): { icon: string; name: string; reach
   }
   if (act.kind === 'spell') {
     const s = SPELLS[act.id];
-    const uses = u.spells?.find((x) => x.id === act.id)?.uses ?? 0;
-    const effect = act.id === 'magicMissile' ? '2 × 1d4+1, never misses' : act.id === 'grease' ? `${s.area}, foes may fall` : `${s.area}, foes stick`;
-    return { icon: '✦', name: `${s.name} ×${uses}`, reach: `${s.rangeFt} ft.`, effect };
+    const known = u.spells?.find((x) => x.id === act.id);
+    const uses = known?.uses ?? 0;
+    return { icon: '✦', name: `${s.name} ×${uses}`, reach: act.id === 'bless' ? 'you' : act.id.startsWith('cure') ? 'touch' : `${s.rangeFt} ft.`, effect: spellEffect(act.id, known?.cl ?? 1) };
   }
   return { icon: '♨', name: `Fire flask ×${u.alchemistsFire ?? 0}`, reach: '50 ft.', effect: '1d6 fire, splash 1' };
+}
+
+/** What a spell does, in a few words, for the bar and the spellbook (D-303). cl: the caster level. */
+export function spellEffect(id: SpellId, cl: number): string {
+  const s = SPELLS[id];
+  switch (id) {
+    case 'magicMissile':
+      return '2 × 1d4+1, never misses';
+    case 'grease':
+      return `${s.area}, foes may fall`;
+    case 'web':
+      return `${s.area}, foes stick`;
+    case 'cureLightWounds':
+      return `heal 1d8${sgn(Math.min(5, cl))}, you or an ally next to you`;
+    case 'cureModerateWounds':
+      return `heal 2d8${sgn(Math.min(10, cl))}, you or an ally next to you`;
+    case 'bless':
+      return '+1 to hit for you and allies within 50 ft.';
+    case 'entangle':
+      return `${s.area}, plants hold foes (and allies)`;
+  }
 }
 
 /** One line for the bar button: "⚔ Longsword · next to you · +7 to hit, 1d8+2 ▸". */

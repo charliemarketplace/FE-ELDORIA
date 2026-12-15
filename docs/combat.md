@@ -96,13 +96,13 @@ Combat is a turn-based fight on a square grid that follows the D&D 3.5e SRD rule
 
 `resolve(u, target, a)` does one attack:
 
-1. `attackBonuses` lists attack modifiers: the weapon bonus, Power Attack (`-a.power`), flanking +2 (type `flanking`), camp support (type `morale`, best adjacent ally from `UnitDef.supports`), higher ground +1 (melee from a `high` square onto a lower one), +4 melee against a helpless (paralyzed) target, -4 melee while prone, -2 while entangled. Ranged: -2 per full range increment, Point Blank Shot +1 within 30 ft., -4 into melee unless the attacker has Precise Shot.
-2. `acBonuses` lists the target's AC: full AC, or flat-footed AC, or helpless AC (AC - Dex - 5). Cover +4 (walls and closed doors, corner method). Soft cover +4 against ranged attacks (creatures or web on the line). Prone: -4 against melee, +4 against ranged. Entangled -2.
+1. `attackBonuses` lists attack modifiers: the weapon bonus, Power Attack (`-a.power`), flanking +2 (type `flanking`), camp support (type `morale`, best adjacent ally from `UnitDef.supports`), higher ground +1 (melee from a `high` square onto a lower one), +4 melee against a helpless (paralyzed) target, -4 melee while prone, -2 while entangled. Class magic (D-296 to D-298): smite evil (+ Cha bonus), Bless +1 (type `morale`), rage +2 melee, fatigued -1, +2 against a turned undead that cowers. Ranged: -2 per full range increment, Point Blank Shot +1 within 30 ft., -4 into melee unless the attacker has Precise Shot.
+2. `acBonuses` lists the target's AC: full AC, or flat-footed AC, or helpless AC (AC - Dex - 5). Cover +4 (walls and closed doors, corner method). Soft cover +4 against ranged attacks (creatures or web on the line). Prone: -4 against melee, +4 against ranged. Entangled -2. Rage -2. Fatigued -1 (not when helpless or flat-footed).
 3. `stack` keeps only the best bonus of each type. Untyped, dodge and all penalties stack.
 4. Roll d20. A natural 20 hits. A natural 1 misses. Otherwise total >= AC hits.
 5. Concealment: if the target's square has `concealment` (undergrowth 20%), a hit rolls d100 and is lost on a roll <= the chance.
 6. Crits: a natural roll >= `a.crit.threat` is a threat. A second d20 confirms on 20, or total >= AC, never on 1. A confirmed crit rolls the dice and flat damage `a.crit.mult` times. Undead are never crit.
-7. Damage: dice + `flatDamage` (weapon `dmgMod`, Point Blank Shot +1 within 30 ft. on ranged, Power Attack points, doubled two-handed). Sneak attack dice are added once, not multiplied. A hit deals at least 1.
+7. Damage: dice + `flatDamage` (weapon `dmgMod`, Point Blank Shot +1 within 30 ft. on ranged, Power Attack points, doubled two-handed, `strChange` for rage +2 Str modifier or fatigue -1 on a melee or thrown weapon, x1.5 two-handed, and the smite damage). Sneak attack dice are added once, not multiplied. A hit deals at least 1.
 8. Damage reduction: `drAgainst` subtracts DR from the hit unless the weapon `dmgType` matches `drBypass`. DR can bring the damage to 0. Then no rider effect (paralysis) applies.
 9. 0 hp or less: the target is down (HR-DOWN). Ghoul paralysis: Fort save vs `a.paralysis.dc`, or paralyzed for the rolled rounds. Elves are immune (`immuneRace`).
 10. Cleave: once per round, after a melee hit drops a foe, a free attack on the adjacent foe with the lowest hp.
@@ -137,9 +137,24 @@ Conditions are fields on `Unit` (units.ts).
 | Stuck | `stuck` | Cannot move. | `breakFree` (DC 20 Strength, full round), the web burns, or the unit goes down. |
 | Paralyzed (helpless) | `paralyzedRounds` | Cannot act. Threatens nothing. AC = AC - Dex - 5. +4 melee against it. Sneak attack applies. AI picks helpless targets first. | Goes down by 1 at the end of each of its turns. |
 | Burning | `burning` | Takes 1d6 fire at the start of its next turn. | After that damage. |
+| Held by plants | `stuck` and `entangled` in an `entangle` field | As stuck. | `breakFree`, or the Entangle runs out (HR-ENTANGLE). |
+| Raging | `rageRounds` (and `rageHp`) | +4 Str, +4 Con (`rageHp` = 2 a level, added to hp and max hp), +2 Fort, +2 morale on Will, -2 AC. No spells, no turn undead. | At the start of its own turn when `rageRounds` reaches 0 (`endRage`, HR-RAGE). |
+| Fatigued | `fatigued` | -1 attack, -1 melee and thrown damage, -1 AC, -1 Reflex. Cannot rage. | The battle ends. |
+| Blessed | `blessed` | +1 morale on attack rolls and on saves against fear. | The battle ends (HR-BLESS). |
+| Turned | `turnedRounds`, `turnedBy`, `cowering` | Threatens nothing, no attacks or spells (`canStandard` and `canFullAttack` are false). The AI flees from `turnedBy`. Ends its turn without moving: `cowering`, +2 to hit it. | After 10 of its own turns, or when `turnedBy` comes within 10 ft. and closer (`approach`, HR-TURN). |
 | Down | `down` | Out of the fight (HR-DOWN). | After the battle the RPG layer wakes heroes with 1 hp (D-014). |
 
-Mummy despair (`faceDespair`) is checked at turn start: a unit that sees a foe with `despair` makes one Will save or is paralyzed with fear. It faces each such foe once (`despairFaced`).
+Mummy despair (`faceDespair`) is checked at turn start: a unit that sees a foe with `despair` makes one Will save or is paralyzed with fear. It faces each such foe once (`despairFaced`). The save is a fear save, so Bless adds +1 and rage +2 (morale bonuses do not stack: `saveExtra` takes the best).
+
+### Class abilities (D-297, D-298)
+
+| Ability | Command | Who | Rule |
+| --- | --- | --- | --- |
+| Rage | `{ t: 'rage' }` | Barbarian, `UnitDef.rage` | Free action on its own turn (`canRage`): uses > 0, not raged this battle, not fatigued. Lasts 3 + the new Con modifier rounds. |
+| Smite evil | `{ t: 'attack', ..., smite: true }` | Paladin, `UnitDef.smite` | Melee weapon only (`canSmite`). The use is spent. Against an evil foe (`isEvil`: the alignment ends in E) the first attack gets `smite: { hit: cha, dmg: level }` (`smitten`). Against any other foe it does nothing. Cleave drops the smite. |
+| Turn undead | `{ t: 'turn' }` | Cleric, paladin from 4th level, `UnitDef.turnUndead` | Standard action, no attack of opportunity. Undead foes within 60 ft. in line of effect (`turnTargets`), nearest first. Turning check d20 + Cha: most Hit Dice = level + `turningStep(check)` (-4 to +4, as the SRD table). Turning damage 2d6 + level + Cha. An undead with too many Hit Dice is skipped; the turning stops at the first one the damage left cannot cover. Level >= 2 x HD: destroyed. Else turned for `TURN_ROUNDS` (10). |
+
+Uses come from the sheet (`classAbilities` in `src/rpg/character.ts`): rage 1, 2, 3 a day at 1, 4, 8; smite 1, 2, 3 at 1, 5, 10; turn undead 3 + Cha modifier (none when that is 0 or less), at the cleric level or paladin level - 3. Used uses stay spent until a rest (`Character.spentSpells`, `ability:<id>`).
 
 ### Doors, objects and flasks
 
@@ -163,6 +178,10 @@ Mummy despair (`faceDespair`) is checked at turn start: a unit that sees a foe w
 | HR-SPLASH | A missed flask lands in the target square; a flask lights a flammable square. |
 | HR-MUMMY | The crypt mummy is weaker on Normal and Story (D-262, mummy entry). |
 | HR-REST | Rest at a campfire, the inn, or with a rest coin (D-263, rest entry). |
+| HR-ENTANGLE | Entangle covers a 20-ft. radius on any open square, holds on a failed Reflex save, and tries again each round. |
+| HR-BLESS | Bless lasts the battle. |
+| HR-RAGE | Rage once a battle; the lost hit points never take the barbarian below 1; fatigued for the rest of the battle. |
+| HR-TURN | Turned undead always flee and never attack; one that does not move cowers. |
 
 The Encyclopedia makes one entry per house rule from the same text (D-032), in `src/data/codex/houseRules.ts`.
 
@@ -174,11 +193,12 @@ The Encyclopedia makes one entry per house rule from the same text (D-032), in `
 2. Stuck: attack a foe in reach, else `breakFree`.
 3. Prone: `standUp`.
 4. A guard (`guardsWithin`, the mummy) at full hp with no foe within that many squares only attacks what is already in reach (`holdsGround`).
-5. Else `castSpell` (Web on 3+ foes, Grease on 2+ foes, with no ally in the area, else Magic Missile on the foe with the least hp), else `throwFire` (a foe with fire vulnerability or DR, with at most one ally next to it), else `fight`.
+5. Else, class magic first (D-302): rage when a foe is within one move; turn undead when it turns 2 undead or destroys 1 on an average check; `heal` an ally at half hp or less; `bless` when it reaches 3 allies. Then `castSpell` (Web on 3+ foes, Entangle or Grease on 2+ foes, with no ally in the area, else Magic Missile on the foe with the least hp), else `throwFire` (a foe with fire vulnerability or DR, with at most one ally next to it), else `fight`.
 6. `fight`: archers (`prefersRanged`) take a 5-foot step out of reach, then shoot. A unit next to a foe attacks (full attack when it helps). Else it moves next to a foe and attacks. It scores squares with `squareScore` (flanking +10, +20 with sneak attack; high ground +3; concealment +2; grease or web -15; -0.2 per foe hp) minus `pathPenalty` (8 per AoO, plus up to 30 more for a dangerous foe, 5 per fire square). Else it closes in with up to two moves toward the nearest foe (`approachField`, `closer`), or opens a door.
-7. Every attack takes the Power Attack points with the best average damage (`bestPower`, D-228).
-8. A caster casts defensively when threatened and the check keeps the spell at least half the time (`castsDefensively`, D-229).
-9. Target choice (`pickTarget`): helpless first, then lowest hp, then best expected damage, then id.
+7. Every attack takes the Power Attack points with the best average damage (`bestPower`, D-228). A paladin smites an evil foe while a smite is left.
+8. A turned undead (`turnedRounds`) only runs (`flee`): up to two moves that each take it farther from `turnedBy`, by the route with the fewest attacks of opportunity.
+9. A caster casts defensively when threatened and the check keeps the spell at least half the time (`castsDefensively`, D-229).
+10. Target choice (`pickTarget`): helpless first, then lowest hp, then best expected damage, then id.
 
 `autoBattle(b, maxRounds = 30)` runs `takeAiTurn` until the fight ends. It returns `'draw'` after 30 rounds. The Auto turn button runs `takeAiTurn` for the current hero.
 
@@ -318,6 +338,7 @@ export const GHOUL: Omit<UnitDef, 'id' | 'name' | 'short'> = {
 | --- | --- |
 | `tests/rules.test.ts` | Seeded dice, stat blocks, initiative, grid movement, action budget, AoO (incl. Avoid AoO on and off, Combat Reflexes), casting in melee and Concentration, attack rolls (nat 1, nat 20, equal AC, 1-damage minimum), crits, sneak attack, concealment, paralysis, Power Attack, casting defensively, forecast, typed bonuses, cover, high ground, doors, objects, spells, flasks. |
 | `tests/house-rules.test.ts` | One test per house rule, plus the guard that every rule has a test. |
+| `tests/class-magic.test.ts` | Rage (hp, to hit, damage, AC, end, fatigue), smite evil (evil and not evil, melee only), turn undead (turn, destroy, too strong, flee, cower, approach), alignments, the AI with class magic, the square menu and bar items. |
 | `tests/golden.test.ts` | Seed 20261211 AI-vs-AI ghouls fight ends in the recorded outcome, rounds and hash. |
 | `tests/power-attack.test.ts` | Power Attack on the bar and in the forecast (D-274). |
 | `tests/danger.test.ts` | `dangerFrom`: one move plus one square, walls, downed and paralyzed foes. |
@@ -350,7 +371,10 @@ CI (`.github/workflows/proto-ts.yml`) runs the type check and unit tests on ever
 - Cover gives +4 AC only. The SRD +2 on Reflex saves from cover is not modeled.
 - Concealment comes only from the target's terrain. No total concealment, no darkness.
 - Entangled casters make no Concentration check to cast.
-- `snapshot()` leaves out `entangled`, `burning`, `flatFooted`, `aooUsed` and `objectHp`, so the golden hash does not see them directly.
+- `snapshot()` leaves out `entangled`, `burning`, `flatFooted`, `aooUsed`, `objectHp` and the class magic fields (`rageRounds`, `fatigued`, `blessed`, `turnedRounds` and the rest), so the golden hash does not see them directly.
+- A turned undead never fights back, even when it is cornered (HR-TURN). Rebuke and command undead (evil clerics) are not modeled.
+- Rage and fatigue do not change a bow's damage; the sheet does not say which bows are composite. Weapon Finesse is not checked against the rage Str bonus.
+- Smite evil works only on the first attack of a full attack and does not combine with Power Attack on the action bar.
 - `src/data/roster.ts` says "Combat Casting not used" for Ilsabet. D-229 made Combat Casting work.
 - `BattleScene.onKey` comment says keyboard B opens the spellbook "as holding L or R does on the pad". D-289 removed the hold.
 - `scripts/simulate.ts` and the golden test comment use `npx vite-node`, which is not in `package.json` devDependencies.
@@ -358,4 +382,4 @@ CI (`.github/workflows/proto-ts.yml`) runs the type check and unit tests on ever
 ## Related
 
 - [spells.md](spells.md), [feats.md](feats.md), [enemies.md](enemies.md), [classes-and-party.md](classes-and-party.md), [battle-maps.md](battle-maps.md), [ui-and-controls.md](ui-and-controls.md), [encyclopedia.md](encyclopedia.md), [testing.md](testing.md), [saves.md](saves.md), [README.md](README.md).
-- Decisions: D-007, D-010, D-014, D-032, D-089, D-156, D-178, D-224, D-228, D-229, D-238, D-244, D-253, D-254, D-257, D-261, D-262 (B and Esc), D-264 (Go round), D-271, D-272, D-273, D-274, D-276, D-277, D-284, D-289, D-290.
+- Decisions: D-007, D-010, D-014, D-032, D-089, D-156, D-178, D-224, D-228, D-229, D-238, D-244, D-253, D-254, D-257, D-261, D-262 (B and Esc), D-264 (Go round), D-271, D-272, D-273, D-274, D-276, D-277, D-284, D-289, D-290, D-296, D-297, D-298, D-299, D-302, D-303.

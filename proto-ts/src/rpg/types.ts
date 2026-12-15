@@ -60,7 +60,7 @@ export interface Character {
   spellPicker?: SpellPrefs;
   /**
    * Spell uses spent since the last rest (HR-REST), by spell id, or scroll:<id> for a premade hero's own scroll
-   * (Ilsabet's Web). Absent in older saves, and after a rest: absent means every spell is ready.
+   * (Ilsabet's Web), or ability:<id> for rage, smite evil and turn undead (abilityKey, D-297, D-298). Absent in older saves, and after a rest: absent means every spell is ready.
    */
   spentSpells?: Record<string, number>;
 }

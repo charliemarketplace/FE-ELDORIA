@@ -68,18 +68,25 @@ text) and `keyAbilities` (used for suggested scores).
 
 | Class | Hit die | BAB | Good saves | Skill points | Battle features the code runs |
 | --- | --- | --- | --- | --- | --- |
-| Barbarian | d12 | good | Fort | 4 | +10 ft speed unless in heavy armor. Uncanny dodge from 2. |
+| Barbarian | d12 | good | Fort | 4 | +10 ft speed unless in heavy armor. Uncanny dodge from 2. Rage 1, 2, 3 a day at 1, 4, 8 (D-297). |
 | Bard | d6 | average | Ref, Will | 6 | Grease from level 2 (Cha). |
-| Cleric | d8 | average | Fort, Will | 2 | No battle spells yet. |
+| Cleric | d8 | average | Fort, Will | 2 | Cure Light Wounds and Bless, Cure Moderate Wounds from 3, a Healing domain slot (Wis, D-295). Turn undead 3 + Cha a day (D-298). |
 | Fighter | d10 | good | Fort | 2 | Bonus combat feats at 1, 2, 4, 6, 8, 10. |
-| Paladin | d10 | good | Fort | 2 | Cha bonus on all saves from 2 (divine grace). |
-| Ranger | d8 | good | Fort, Ref | 6 | Track at 1, Rapid Shot at 2, Endurance at 3 (`AUTO_FEATS`). |
+| Paladin | d10 | good | Fort | 2 | Cha bonus on all saves from 2 (divine grace). Smite evil 1, 2, 3 a day at 1, 5, 10. Turn undead from 4 as a cleric of level - 3. Cure Light Wounds and Bless from 4 with Wis 12 (D-295, D-298). |
+| Ranger | d8 | good | Fort, Ref | 6 | Track at 1, Rapid Shot at 2, Endurance at 3 (`AUTO_FEATS`). Entangle from 4 with Wis 12, Cure Light Wounds (2nd level) from 8 with Wis 14 (D-296). |
 | Rogue | d6 | average | Ref | 8 | Sneak attack ceil(level / 2) d6. Uncanny dodge from 4. |
 | Sorcerer | d4 | poor | Will | 2 | Magic Missile and Grease, Web from 4 (Cha). |
 | Wizard | d4 | poor | Will | 2 | Magic Missile and Grease, Web from 3 (Int). Scribe Scroll at 1. Bonus feats at 5 and 10. |
 
-Rage, smite evil, turn undead, bardic music, favored enemy and cleric, paladin and ranger spells are text only. The
-sheet adds a note for each (`derive` pushes the lines into `Sheet.notes`). Spells are in [spells.md](spells.md).
+Bardic music and favored enemy are text only. The feature text says "(not in battles yet)" for them. A paladin or
+ranger below 4th level, or with Wis below 12, gets a note that says when its first spell comes (`Sheet.notes`). Spells
+are in [spells.md](spells.md); rage, smite evil and turn undead in [combat.md](combat.md).
+
+`classAbilities(cls, level, scores)` gives the daily class abilities for the battle (`Sheet.daily`): `rage` (uses,
+level, Con modifier), `smite` (uses, level, Cha bonus, 0 when the modifier is negative), `turnUndead` (3 + Cha
+modifier uses, the effective cleric level, the Cha modifier; none when the uses are 0 or less). `abilitiesLeft` takes
+off the uses spent since the last rest (`Character.spentSpells`, key `abilityKey(id)` = `ability:<id>`). The party sheet shows
+them in an Abilities row ("Rage 1/day", "Turn undead 0 of 1 left").
 
 `babFor` gives BAB: good = level, average = floor(3 x level / 4), poor = floor(level / 2). `saveFor` gives a base
 save: good = 2 + floor(level / 2), poor = floor(level / 3).
@@ -121,9 +128,10 @@ Rules in `derive` and its helpers:
   melee weapon adds 1.5 x Str. Bows take only a Str penalty, crossbows ignore Str, slings and thrown weapons add Str.
   Melee iterative attacks come at BAB 6 and 11.
 - Skills: ranks + ability mod + race bonus + Alertness + armor check penalty (twice for Swim).
-- Spells (`castSpells`): `SPELL_SLOTS` by class and level, plus `bonusSpells` from the casting ability. A score
-  below 10 + spell level gives no spells of that level. With two or more 1st-level slots, wizards and sorcerers get
-  one Grease and the rest Magic Missile (D-047).
+- Spells (`castSpells`): `SPELL_SLOTS` by class and level, plus `bonusSpells` from the casting ability, plus the
+  cleric's domain slot. A score below 10 + spell level gives no spells of that level. With two or more 1st-level
+  slots, wizards and sorcerers get one Grease and the rest Magic Missile (D-047), and clerics and paladins one Bless
+  and the rest Cure Light Wounds (D-295). Divine spells carry the caster level (`cl`).
 
 For a premade hero, `premadeOverride` replaces HP, AC, saves, initiative, speed, attacks, spells and feats with the
 numbers of its stat block, so the sheet matches the battle (D-049).
@@ -253,7 +261,9 @@ slug, Pell's two alchemist's fire flasks and the cut-down spell lists of Tamsin 
 `premadeId` set. Base scores are the stat block scores minus the racial changes. Gear and colours come from the
 private `PREMADE_LOOK` table. A premade hero:
 
-- shows its stat block numbers on the sheet (`premadeOverride`) and fights as its `HATERADES` def (`toUnitDef`);
+- shows its stat block numbers on the sheet (`premadeOverride`) and fights as its `HATERADES` def (`toUnitDef`), plus
+  its divine spells (`premadeDivine`: Brother Durgan, cleric 3, casts Cure Light Wounds 3, Bless 1 and Cure Moderate
+  Wounds 3) and its class abilities (Durgan turns undead once a day, Cha 6) (D-301);
 - cannot change gear (`equipProblem`, D-049);
 - adds nothing to `partySkills` (story checks) and rolls the camp Heal check with +0;
 - becomes a normal point-buy hero after a respec.
@@ -270,7 +280,7 @@ After a fight, `applyBattleResult(party, units, use)` copies HP back (a downed h
 scrolls out of the bag, and adds the hero's own spell uses cast to `Character.spentSpells` (D-292). Premade heroes'
 own built-in flasks refill each fight and never drain the bag. A premade hero's own scroll (Ilsabet's Web) is one of
 the hero's own spells: it comes back only with a rest. A practice fight (`use.practice`: the Tutorial Arena and the
-training fight) starts with full spells and counts no own spell use.
+training fight) starts with full spells and counts no own spell use. Class abilities used (rage, smite evil, turn undead) count under `ability:<id>` keys in the same record (D-297), and a barbarian still raging at the end loses the rage hit points, but not below 1 (HR-RAGE).
 
 ### Items and gear
 
@@ -323,7 +333,7 @@ counts one roll in `state.rolls`.
 
 ### Rest
 
-Heroes stay hurt after a fight, and spent spell uses stay spent (D-292). `rest.ts` (house rule HR-REST, D-263) has
+Heroes stay hurt after a fight, and spent spell uses and class abilities used stay spent (D-292, D-297). `rest.ts` (house rule HR-REST, D-263) has
 three ways to rest. Each one also prepares spells again (`restoreSpells`), even a camp that misses its Heal check:
 
 | Way | Function | Cost | Result |
@@ -469,6 +479,7 @@ Run from `proto-ts/`: `npx vitest run` (all unit tests) or one file, for example
 | `tests/haterades-four.test.ts` | `randomHaterades` gives four different premade heroes and can pick each of the seven (D-264). |
 | `tests/shop.test.ts`, `tests/shop-equip.test.ts` | Items, starting kits, prices, discount, buy, sell, equip rules, `equipChanges`, `undoBuy`, potions. |
 | `tests/rest.test.ts` | Inn, rest coin, camp Heal check, one camp between fights, the rest hint, repair of rest marks. |
+| `tests/class-magic.test.ts` | `castSpells` for cleric, paladin and ranger, `classAbilities`, a used turn undead stays spent until a rest and the save keeps it. |
 | `tests/respec.test.ts` | Respec price, preview, gear to the bag, premade to custom, level-4 increases, `atShrine`. |
 | `tests/aftermath.test.ts` | XP for every hero after a win, the level-up line, XP for one level after the duel and the ford. |
 | `tests/codex.test.ts` | Every class and race has an Encyclopedia entry. |
@@ -480,9 +491,10 @@ See [testing.md](testing.md) and [ci-and-deploy.md](ci-and-deploy.md).
 
 ## Known gaps
 
-- Cleric, paladin and ranger spells, turn undead, rage, smite evil, bardic music and favored enemy are not in
-  battles. The sheet says so in `notes`.
-- `SpellId` has three spells (Grease, Web, Magic Missile). `castSpells` knows only these.
+- Bardic music and favored enemy are not in battles. The feature text says so.
+- Lay on hands, divine health, the paladin's mount and aura of courage, and the cleric's domain powers are not
+  modeled. The domain slot is always a cure (a Healing domain).
+- Divine casters get only the battle spells in `BATTLE_SPELLS`; they do not pick or prepare spells.
 - Wizard bonus feats at 5 and 10 count as general picks. No metamagic or item creation feats exist.
 - The level-up panel in the Party window passes one feat. A level with more than one new feat gets the rest from
   `autoFeatPicks`. Skill ranks at level-up are always picked by the game.
@@ -506,4 +518,4 @@ See [testing.md](testing.md) and [ci-and-deploy.md](ci-and-deploy.md).
   [ui-and-controls.md](ui-and-controls.md), [art-pipeline.md](art-pipeline.md), [encyclopedia.md](encyclopedia.md),
   [testing.md](testing.md).
 - Decisions: D-004, D-005, D-007, D-011, D-012, D-042, D-043, D-044, D-047, D-048, D-049, D-052, D-104, D-106,
-  D-107, D-108, D-109, D-111, D-112, D-180, D-241, D-242, D-263, D-264, D-281, D-282.
+  D-107, D-108, D-109, D-111, D-112, D-180, D-241, D-242, D-263, D-264, D-281, D-282, D-295, D-297, D-298, D-301.

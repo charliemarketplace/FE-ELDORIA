@@ -61,6 +61,16 @@ Rules that `bestiary.ts` leaves out (its header comment):
 | `guardsWithin` | `MUMMY` (4), `giantOwl` (3) | AI hook: the unit stays and attacks only in reach while it has full HP and no foe is within that many squares. |
 | `prefersRanged` | Wren and Ilsabet in `HATERADES`; custom wizards, sorcerers and rangers with a bow (`toUnitDef`) | AI hook: the unit shoots first and keeps out of melee. |
 | `alchemistsFire`, `spells` | Haterades as foes | AI hook: the unit throws fire or casts before it fights. |
+| `alignment` | Every bestiary and roster creature, the giant owl (D-299) | `isEvil` (the code ends in E) decides if a paladin's smite evil counts. The status line shows "Evil". |
+| `hd` | `GHOUL` (2), `MUMMY` (8), `SKELETON` (1) | Hit Dice for turn undead: the most Hit Dice the check allows, the total the turning damage covers, and destruction at half the cleric level or less. Unset counts as 1. |
+| `turnedRounds`, `turnedBy`, `cowering` | Any undead a cleric or paladin turns | The AI only runs from `turnedBy` (`flee`). It threatens nothing and makes no attacks (HR-TURN). |
+
+#### Alignments (D-299)
+
+From the SRD stat blocks. Evil (smite evil counts): kobold LE, goblin NE, skeleton NE, hobgoblin LE, orc CE, gnoll CE,
+bugbear CE, worg NE, ogre CE, ghoul CE, mummy LE. Not evil: wolf N, black bear N, dire wolf N, owlbear N, giant fire
+beetle N, giant owl NG. Theodogre and the Haterades as rivals have no alignment, so a smite against them does
+nothing.
 
 ### Challenge rating and CR value
 
@@ -190,8 +200,8 @@ HP 18, 26 or 34. Attacks -2 on Story, +1 on Hard. She has `guardsWithin: 3`: she
 
 Every unit on side `monsters` is played by `takeAiTurn` in `ai.ts`. In order:
 
-1. A down or paralyzed unit ends its turn.
-2. A unit stuck in a web attacks a foe in reach, else tries to break free.
+1. A down or paralyzed unit ends its turn. A turned undead runs from the one who turned it and ends its turn (D-298).
+2. A unit stuck in a web or held by plants attacks a foe in reach, else tries to break free.
 3. A prone unit stands up.
 4. A unit for which `holdsGround` is true (see `guardsWithin`) only attacks in reach.
 5. Else it casts a spell (`spells`), else throws alchemist's fire (`alchemistsFire`) at a foe that is vulnerable to
@@ -245,6 +255,8 @@ export interface UnitDef {
   sneakAttack?: DiceExpr;
   damageReduction?: number;
   drBypass?: DamageType;      // 'bludgeoning' | 'piercing' | 'slashing'
+  alignment?: string;         // SRD alignment code, 'LE', 'N' (D-299)
+  hd?: number;                // Hit Dice, for turn undead (D-298)
   vulnerableToFire?: boolean;
   despair?: { dc: number; duration: DiceExpr };
   attacks: Attack[];
@@ -256,6 +268,9 @@ export interface UnitDef {
   prefersRanged?: boolean;
   guardsWithin?: number;
   maxHp?: number;
+  rage?: RageAbility;         // barbarian (D-297)
+  smite?: SmiteAbility;       // paladin (D-298)
+  turnUndead?: TurnAbility;   // cleric or paladin (D-298)
 }
 ```
 
@@ -264,7 +279,7 @@ Example: `KOBOLD` in `src/data/bestiary.ts`.
 ```ts
 /** SRD Kobold, 1st-level warrior (monsters/kobold.htm). Small humanoid, CR 1/4. */
 export const KOBOLD: MonsterBase = {
-  side: 'monsters', type: 'humanoid', race: 'Kobold', label: 'Kobold, CR 1/4',
+  side: 'monsters', type: 'humanoid', race: 'Kobold', label: 'Kobold, CR 1/4', alignment: 'LE',
   hp: 4, ac: 15, touchAc: 12, flatFootedAc: 14, dexMod: 1, strMod: -1, init: 1, speedFt: 30,
   fort: 2, ref: 1, will: -1, feats: ['Alertness'], bab: 1,
   attacks: [atk('Spear', 1, '1d6', -1, 'x3', 'piercing', { twoHanded: true }), shot('Sling', 3, '1d3', -1, 'x2', 50, 'bludgeoning')],
@@ -275,7 +290,7 @@ export const KOBOLD: MonsterBase = {
 
 1. In `src/data/bestiary.ts`, add a `MonsterBase` constant. Copy the numbers from the SRD stat block. Use `atk`,
    `thrown` and `shot` for the attacks and give each attack its SRD damage type. Write a doc comment with the SRD
-   page and the CR.
+   page and the CR. Give it the SRD `alignment`, and `hd` when it is undead.
 2. Use only rules the battle runs. For a new special rule, add an optional field to `UnitDef` in
    `src/rules/units.ts` and its rule in `src/rules/battle.ts` or `src/rules/ai.ts` ([combat.md](combat.md)).
 3. Give it a figure in `src/rpg/castSprites.ts`: a `PixelArt` in `PIXEL_ARTS` (a creature) or a `SpriteDef` in
@@ -334,6 +349,7 @@ Run from `proto-ts/`: `npx vitest run` for the unit tests, `npm run test:balance
 | `tests/owl-egg.test.ts` | The owl egg quest, `giantOwl` by difficulty and `owlRoostSetup`. |
 | `tests/duel.test.ts` | The Market Square map, `duelSetup` (Theodogre and the Haterades, rival order), `theodogre` by difficulty, the duel terms, a seeded replay. |
 | `tests/codex.test.ts` | Every roster monster has an Encyclopedia entry. |
+| `tests/class-magic.test.ts` | Alignments (goblin, bugbear, skeleton, ghoul, mummy evil; owlbear not), turn undead against ghouls and the mummy, the turned undead's flight. |
 | `tests/battles.balance.test.ts`, `tests/mummy.balance.test.ts`, `tests/owl-egg.balance.test.ts`, `tests/duel.balance.test.ts`, `tests/golden.balance.test.ts` | Win rates over many seeds with `autoBattle`. |
 
 Browser scripts that run in CI (`.github/workflows/proto-ts.yml`): `scripts/browser-arena.mjs` (the arena gate,
@@ -345,6 +361,7 @@ waves, break window, merchants), `scripts/browser-smoke.mjs` (the ford), `script
 
 - Size and reach are not modelled: Large creatures fill one square and reach 5 feet.
 - No trip, grapple, flight, darkvision, scent or light sensitivity.
+- Turn resistance and evil clerics who rebuke undead are not modeled. No monster casts the new divine spells.
 - `giantOwl` has `type: 'vermin'`, though the SRD owl is a magical beast and `CreatureType` has `magicalBeast`. The
   rules only treat `undead` in a special way, so this has no effect in battle now.
 - Arena entries made with `plain` do not scale with party size or difficulty. Only the wave budget scales.
@@ -360,4 +377,4 @@ waves, break window, merchants), `scripts/browser-smoke.mjs` (the ford), `script
 - [combat.md](combat.md), [classes-and-party.md](classes-and-party.md), [battle-maps.md](battle-maps.md),
   [story.md](story.md), [field-map.md](field-map.md), [encyclopedia.md](encyclopedia.md),
   [art-pipeline.md](art-pipeline.md), [saves.md](saves.md), [testing.md](testing.md).
-- Decisions: D-007, D-012, D-180, D-262 (HR-MUMMY), D-281, D-283, D-285, D-290.
+- Decisions: D-007, D-012, D-180, D-262 (HR-MUMMY), D-281, D-283, D-285, D-290, D-298, D-299.

@@ -8,7 +8,7 @@
  * Because the clips run the real engine, a rule change shows up in the clips too. Each clip says what it must
  * show (`shows`), and a unit test checks that its seed still shows it.
  */
-import { AttackResult, Battle, BattleEvent, Command, Setup } from '../rules/battle';
+import { AttackResult, Battle, BattleEvent, Command, Setup, SPELLS } from '../rules/battle';
 import { Bonus, total } from '../rules/bonus';
 import { distanceSquares, GridMap, key, Pos } from '../rules/grid';
 import type { TerrainId } from '../rules/terrain';
@@ -291,7 +291,7 @@ export function playClip(spec: ClipSpec): ClipRun {
       }
       case 'spell': {
         const u = b.unit(e.unit);
-        const name = { grease: 'Grease', web: 'Web', magicMissile: 'Magic Missile' }[e.spell];
+        const name = SPELLS[e.spell].name;
         push({
           kind: 'spell', text: e.lost ? `${u.short}'s ${name} is lost.` : `${u.short} casts ${name}.`,
           tags: e.lost ? [{ at: posOf(u.id), text: 'Spell lost', tone: 'miss' }] : [{ at: posOf(u.id), text: name, tone: 'info' }],

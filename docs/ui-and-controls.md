@@ -177,9 +177,23 @@ A on a square calls `squareMenu(b, u, t, options, currentAct)`:
 | Square | Items |
 | --- | --- |
 | A live foe | Attack (`attackOn()` picks the action used last if it reaches, else the first that does), All spells (when spells are off the ring), Details, Danger area. |
-| The hero's own square | Stand up or Break free, Withdraw (retreat), Equip, Spellbook (casters), Undo, End turn. After a move, End turn comes first (D-276). |
+| The hero's own square | Stand up or Break free, Rage and Turn undead with the uses left (D-303), Cast Bless and Cast a cure on yourself, Withdraw (retreat), Equip, Spellbook (casters), Undo, End turn. After a move, End turn comes first (D-276). |
+| An ally | Cast a cure on that ally, after a walk next to it when it is not next to the hero (D-303). Else the map menu. |
 | An open square | Move here, Double move here or 5-foot step here, Open door, Smash, each area spell, Throw flask here. |
 | Anything else | `mapMenu()`: Back to hero, Units, Status, Danger area (all foes), Options, Undo, End turn (D-277). |
+
+Rage and Turn undead open a preview with what they do (rage: the bonuses, the rounds and the fatigue after; turn
+undead: the undead in range and the Hit Dice the check can reach). A again, or Confirm, uses them. Rage is a free
+action: the hero can still move and attack after it.
+
+The action bar (`heroActs`) has one more entry for a paladin with a smite left: the melee weapon with "Smite evil"
+(D-303). The forecast says whether the foe is evil; against a foe that is not evil it warns that the smite is used
+up and does nothing. After one smite the bar goes back to the plain weapon.
+
+The map and the status line show class magic: green squares on allies a picked cure can heal, green plants on
+Entangle squares, token tags `RAGE n`, `TIRED`, `TURNED n`, and status words Raging, Fatigued, Blessed, Turned,
+Held by plants, Evil, and the hero's uses left (Rage x1, Smite x1, Turn undead x1). A cure shows a green +N over the
+healed unit.
 
 Since D-284, A on an open square the hero can walk to shows the route at once (`walkPreview()`). The menu does
 not open for a plain move. A again moves.
@@ -375,6 +389,7 @@ See [testing.md](testing.md) for how to run them.
 - Square menu items use the test id pattern `menu-<MenuId>`, the same pattern as the game menu tiles
   (`menu-party`). No id is in both lists today. A new `MenuId` or menu tile must not take an id from the other list.
 - No unit test covers gbaPad.ts, dom.ts or any view module, because Vitest has no DOM here.
+- No browser script plays rage, smite evil, turn undead or a cure. `tests/class-magic.test.ts` covers the menu items, the plans and the bar text.
 
 ## Related
 
@@ -382,4 +397,4 @@ See [testing.md](testing.md) for how to run them.
   [cutscenes-and-dialogue.md](cutscenes-and-dialogue.md), [saves.md](saves.md), [encyclopedia.md](encyclopedia.md),
   [testing.md](testing.md), [ci-and-deploy.md](ci-and-deploy.md), [README.md](README.md).
 - Decisions: D-003, D-013, D-015, D-017, D-020, D-225, D-227, D-254 to D-258, D-260, D-262, D-264, D-269 to D-271,
-  D-275 to D-280, D-284, D-286 to D-289.
+  D-275 to D-280, D-284, D-286 to D-289, D-303.

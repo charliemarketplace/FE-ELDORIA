@@ -5,8 +5,10 @@
  * - A live foe: Attack (with the action used last when it reaches, else the first one that does), Details, Danger.
  * - An open square: Move here (or 5-foot step), each area spell that can land there, the flask.
  * - A door or palisade next to the hero: Open door or Smash.
- * - The hero's own square: Stand up or Break free, Withdraw (retreat, with a line on what it does, D-284), Equip,
- *   Spellbook for a caster (D-286), Undo, End turn (End turn first once the hero has moved).
+ * - The hero's own square: Stand up or Break free, Rage and Turn undead (D-303), the spells cast on the hero's own
+ *   square (Bless, a cure), Withdraw (retreat, with a line on what it does, D-284), Equip, Spellbook for a caster
+ *   (D-286), Undo, End turn (End turn first once the hero has moved).
+ * - An ally: each cure spell that can reach it, after a walk when it is not next to the hero (D-303).
  * - A foe, for a caster with spells off the starred ring: All spells, which opens the book (D-286).
  * - Any other square (an ally, a wall, out of reach): the map menu, as in Fire Emblem (D-275): Back to hero, Danger
  *   area (every foe), Undo, End turn; with Units, Status and Options as in Lex Talionis (D-277).
@@ -15,7 +17,7 @@ import { SPELLS, type Battle } from '../rules/battle';
 import { samePos, type Pos } from '../rules/grid';
 import type { Unit } from '../rules/units';
 import { heroActs, sameAct, type Act } from './actionBar';
-import { planTap, type Plan, type TapMode, type TapOptions } from './tapPlan';
+import { isCure, planTap, type Plan, type TapMode, type TapOptions } from './tapPlan';
 import { knownSpells } from './spellBook';
 
 /** Spells with uses left that are not on the starred ring (D-286): the book is the way to them. */
@@ -24,7 +26,7 @@ function offRing(u: Unit, o: TapOptions): number {
   return knownSpells(u).filter((s) => s.uses > 0 && !o.ring!.includes(s.id)).length;
 }
 
-export type MenuId = 'attack' | 'move' | 'cast' | 'throw' | 'door' | 'smash' | 'rise' | 'withdraw' | 'undo' | 'end' | 'details' | 'danger' | 'hero' | 'units' | 'status' | 'options' | 'equip' | 'book';
+export type MenuId = 'attack' | 'move' | 'cast' | 'throw' | 'door' | 'smash' | 'rise' | 'withdraw' | 'undo' | 'end' | 'details' | 'danger' | 'hero' | 'units' | 'status' | 'options' | 'equip' | 'book' | 'rage' | 'turn';
 
 export interface MenuItem {
   id: MenuId;
@@ -92,6 +94,8 @@ function squareItems(b: Battle, u: Unit, t: Pos, o: TapOptions, cur: Act): MenuI
   }
   if (samePos(t, u.pos)) {
     if ((u.prone && !u.stuck) || (u.stuck && b.canFullAttack(u))) items.push({ id: 'rise', label: u.stuck ? 'Break free' : 'Stand up', plan: u.stuck ? { kind: 'breakFree' } : { kind: 'standUp' } });
+    items.push(...abilityItems(b, u));
+    items.push(...castItems(b, u, t, o, (name) => (name === 'Bless' ? 'Cast Bless' : `Cast ${name} on yourself`)));
     if (b.canWithdraw(u)) items.push({ id: 'withdraw', label: 'Withdraw (retreat)', sub: 'Whole turn: run up to twice your speed. Leaving this square draws no free attacks.' });
     items.push({ id: 'equip', label: 'Equip' });
     if (knownSpells(u).length) items.push({ id: 'book', label: 'Spellbook', sub: 'Star spells for L and R, sort and filter' });
@@ -101,7 +105,10 @@ function squareItems(b: Battle, u: Unit, t: Pos, o: TapOptions, cur: Act): MenuI
     else items.push({ id: 'end', label: 'End turn' });
     return items;
   }
-  if (there) return items;
+  if (there) {
+    if (there.side === u.side && !there.down) items.push(...castItems(b, u, t, o, (name) => `Cast ${name} on ${there.short}`));
+    return items;
+  }
   const go = planTap(b, u, t, walk);
   if (go?.kind === 'move' || go?.kind === 'step') items.push({ id: 'move', label: go.kind === 'move' ? (go.mid ? 'Double move here' : 'Move here') : '5-foot step here', plan: go });
   else if (go?.kind === 'door') items.push({ id: 'door', label: 'Open door', plan: go });
@@ -111,6 +118,37 @@ function squareItems(b: Battle, u: Unit, t: Pos, o: TapOptions, cur: Act): MenuI
     const plan = planTap(b, u, t, optionsFor(o, act));
     if (plan?.kind === 'cast') items.push({ id: 'cast', label: `Cast ${SPELLS[plan.spell].name} here`, act, plan });
     else if (plan?.kind === 'throw') items.push({ id: 'throw', label: 'Throw flask here', act, plan });
+  }
+  return items;
+}
+
+/** Rage and Turn undead on the hero's own square (D-303), with a line on what each does. */
+function abilityItems(b: Battle, u: Unit): MenuItem[] {
+  const items: MenuItem[] = [];
+  if (b.canRage(u)) {
+    const r = u.rage!;
+    items.push({
+      id: 'rage', label: `Rage (${r.uses} left today)`, plan: { kind: 'rage' },
+      sub: `Free action. +4 Str and Con (+${2 * r.level} hp), +2 Will, -2 AC for ${5 + r.conMod} rounds; then fatigued.`,
+    });
+  }
+  if (b.canTurn(u)) {
+    const targets = b.turnTargets(u);
+    items.push({
+      id: 'turn', label: `Turn undead (${u.turnUndead!.uses} left today)`, plan: { kind: 'turn', targets: targets.map((x) => x.id) },
+      sub: `Standard action. ${targets.length} undead within 60 ft. may flee for 10 rounds or be destroyed.`,
+    });
+  }
+  return items;
+}
+
+/** Each spell on the bar that can be cast on square t (a cure on an ally, after a walk when needed; Bless). */
+function castItems(b: Battle, u: Unit, t: Pos, o: TapOptions, label: (name: string) => string): MenuItem[] {
+  const items: MenuItem[] = [];
+  for (const act of heroActs(b, u, o.ring)) {
+    if (act.kind !== 'spell' || (act.id !== 'bless' && !isCure(act.id))) continue;
+    const plan = planTap(b, u, t, optionsFor(o, act));
+    if (plan?.kind === 'cast') items.push({ id: 'cast', label: label(SPELLS[plan.spell].name), act, plan });
   }
   return items;
 }

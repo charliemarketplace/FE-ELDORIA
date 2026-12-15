@@ -28,8 +28,8 @@ export function critPct(need: number, threat: number, hitPct: number, undead: bo
   return Math.max(0, Math.round((threatPct * hitPct) / 100));
 }
 
-function side(b: Battle, u: Unit, t: Unit, a: Attack, full: boolean, power: number): Side {
-  const f = b.forecast(u, t, a, full, power);
+function side(b: Battle, u: Unit, t: Unit, a: Attack, full: boolean, power: number, smite = false): Side {
+  const f = b.forecast(u, t, a, full, power, smite);
   const times = f.attacks;
   return {
     name: u.short, hp: Math.max(0, u.hp), maxHp: u.maxHp, weapon: a.name,
@@ -51,8 +51,8 @@ export function bestReply(b: Battle, t: Unit, u: Unit): Attack | null {
   return best;
 }
 
-export function duel(b: Battle, u: Unit, t: Unit, a: Attack, full: boolean, power: number): { hero: Side; foe: Side | null } {
-  const hero = side(b, u, t, a, full, power);
+export function duel(b: Battle, u: Unit, t: Unit, a: Attack, full: boolean, power: number, smite = false): { hero: Side; foe: Side | null } {
+  const hero = side(b, u, t, a, full, power, smite);
   const r = t.down ? null : bestReply(b, t, u);
   return { hero, foe: r ? side(b, t, u, r, false, 0) : null };
 }
