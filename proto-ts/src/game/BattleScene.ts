@@ -1645,7 +1645,7 @@ export class BattleScene extends Phaser.Scene {
 
   private shortcuts(): PadShortcut[] {
     this.padShortcuts = [
-      { id: 'weapon', label: 'Weapon' }, { id: 'end', label: 'End turn', confirm: 'Press again to end', hold: 'Hold to end turn' },
+      { id: 'weapon', label: 'Weapon' }, { id: 'end', label: 'End turn', confirm: 'Tap again to end turn' },
       { id: 'speed', label: this.speedLabel() },
     ];
     return this.padShortcuts;
