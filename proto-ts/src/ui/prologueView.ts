@@ -3,14 +3,14 @@
  * player's heroes after the training fight. Both windows are modal: the game cannot go on without an answer.
  * Styles in src/ui/characters.css (np-*).
  */
-import { allFeats, featPicks, featProblem, featsAtLevel, labelOf } from '../rpg/character';
+import { allFeats, featChoices, featSlotsAtLevel, focusWeapons, labelOf } from '../rpg/character';
 import { assignRoles, heroAtLevel1, heroesFromRecruits, SUGGESTED_CLASSES, TRAINING_HATERADES, type LevelFeats } from '../rpg/prologue';
 import type { Session } from '../rpg/session';
 import { spriteDef } from '../rpg/sprites';
-import { CLASSES, FEATS, RACES, START_LEVEL } from '../rpg/srd';
+import { CLASSES, RACES, START_LEVEL } from '../rpg/srd';
 import type { Character, ClassId, Recruit } from '../rpg/types';
 import { clear, h, openWindow, type Host } from './dom';
-import { featPicker } from './featPicker';
+import { featOptions, featPicker } from './featPicker';
 import { lookFor, roleName } from './creatorView';
 import { token } from './partyView';
 
@@ -99,20 +99,24 @@ export function openClassChoice(host: Host, session: Session, opts: ClassChoiceO
       const c1 = heroAtLevel1(r, cls[i], { role: roles[i] });
       const sec = h('section.np-hero', { 'data-testid': `level-hero-${i}` }, who(r, `${labelOf(c1)} → ${START_LEVEL}`),
         h('p.dim', {}, `Feats from level 1: ${allFeats(c1).join(', ') || 'none'}.`));
+      // Weapon Focus names one of the hero's starting weapons (D-305).
+      const weapons = focusWeapons(c1);
       for (let level = 2; level <= START_LEVEL; level++) {
-        const gain = featsAtLevel(c1, level);
-        for (let k = 0; k < gain; k++) {
+        const slots = featSlotsAtLevel(c1, level);
+        for (let k = 0; k < slots.length; k++) {
           const sim = { ...c1, level };
           const mine = feats[i][level] ?? [];
-          // Feats chosen in this hero's other slots are taken; the slot's own choice stays in its list.
-          const others = Object.entries(feats[i]).flatMap(([lv, list]) => (list ?? []).filter((f, j) => !!f && !(Number(lv) === level && j === k)));
-          const combat = featPicks(sim).combat > featPicks({ ...c1, level: level - 1 }).combat;
-          const legal = FEATS.filter((f) => !f.perWeapon && (!combat || f.combat) && !featProblem(sim, f.name, [...allFeats(c1), ...others])).map((f) => f.name);
+          // Feats chosen at earlier levels, or in earlier slots of this level, count as prerequisites. Feats chosen in
+          // later slots are taken. The slot's own choice stays in its list.
+          const before = Object.entries(feats[i]).flatMap(([lv, list]) => (list ?? []).filter((f, j) => !!f && (Number(lv) < level || (Number(lv) === level && j < k))));
+          const after = Object.entries(feats[i]).flatMap(([lv, list]) => (list ?? []).filter((f, j) => !!f && (Number(lv) > level || (Number(lv) === level && j > k))));
+          const combat = slots[k] === 'combat';
+          const legal = featChoices(sim, [...allFeats(sim), ...before], { combatOnly: combat, weapons }).filter((f) => !after.includes(f));
           const id = `level-${i}-feat-${level}-${k}`;
           sec.append(featPicker({
             testid: id,
             label: `Level ${level} feat${combat ? ' (fighter bonus: a combat feat)' : ''}`,
-            options: legal.map((f) => ({ name: f, text: FEATS.find((x) => x.name === f)?.text ?? '' })),
+            options: featOptions(legal),
             value: mine[k] ?? '',
             onPick: (name) => {
               const list = [...(feats[i][level] ?? [])];

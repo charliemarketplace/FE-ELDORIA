@@ -11,9 +11,9 @@ import type { AbilityId, Attack, AttackMode, ExportedNpc, RageAbility, SmiteAbil
 import { armor as armorDef, ITEMS, shield as shieldDef, smallDamage, STARTING_KITS, weapon as weaponDef, type ItemDef, type WeaponDef } from './items';
 import type { Session } from './session';
 import {
-  AUTO_FEATS, babFor, BATTLE_SPELLS, bonusSpells, casterLevel, CLASSES, DOMAIN_SLOT, FEATS, MAX_LEVEL, POINT_BUY_BUDGET, POINT_BUY_COST, RACES,
-  rageUses, saveFor, SKILLS, smiteUses, SPELL_SLOTS, START_LEVEL, turnLevel, WIZARD_WEAPONS, XP_TABLE, type ClassDef, type FeatDef, type RaceDef,
-  type SaveId, type Size,
+  AUTO_FEATS, babFor, BATTLE_SPELLS, bonusSpells, casterLevel, CLASS_FEATS, CLASSES, DOMAIN_SLOT, FEATS, MAX_LEVEL, POINT_BUY_BUDGET,
+  POINT_BUY_COST, RACES, rageUses, saveFor, SKILLS, smiteUses, SPELL_SLOTS, START_LEVEL, turnLevel, WIZARD_WEAPONS, XP_TABLE, type ClassDef,
+  type FeatDef, type RaceDef, type SaveId, type Size,
 } from './srd';
 import { ABILITIES, type Abilities, type Ability, type Character, type ClassId, type Equipment, type Look, type Party, type PartyRole, type RaceId } from './types';
 
@@ -157,6 +157,44 @@ export function autoFeats(cls: ClassId, level: number): string[] {
 
 export const featBase = (name: string): string => name.replace(/\s*\(.*\)$/, '');
 export const featDef = (name: string): FeatDef | undefined => FEATS.find((f) => f.name === featBase(name));
+
+/** What a feat does, in plain words: picked feats (FEATS), class feats (CLASS_FEATS), and the weapon of a per-weapon feat. */
+export function featText(name: string): string {
+  const f = featDef(name) ?? CLASS_FEATS.find((x) => x.name === name);
+  if (!f) return '';
+  const w = /\((.+)\)$/.exec(name)?.[1];
+  return f.perWeapon && w ? f.text.replace('one kind of weapon', `the ${w}`) : f.text;
+}
+
+/**
+ * Weapons a per-weapon feat (Weapon Focus) can name for this hero, as feat names write them (lower case): the equipped
+ * melee and ranged weapons first, then `extra` item ids (the party bag) the hero is trained with.
+ */
+export function focusWeapons(c: Pick<Character, 'cls' | 'race' | 'equipment'>, extra: string[] = []): string[] {
+  const ids = [c.equipment.weapon, c.equipment.ranged, ...extra].filter((id): id is string => !!id);
+  const out: string[] = [];
+  for (const id of ids) {
+    const it = ITEMS[id];
+    if (!it || it.kind !== 'weapon' || proficiencyProblem(c, it)) continue;
+    const n = it.name.toLowerCase();
+    if (!out.includes(n)) out.push(n);
+  }
+  return out;
+}
+
+/**
+ * The feats a picker offers: every feat in FEATS the hero can take now (featProblem), with a per-weapon feat once
+ * for each weapon in `weapons` ("Weapon Focus (longsword)"). `combatOnly`: a fighter bonus slot.
+ */
+export function featChoices(
+  c: Pick<Character, 'cls' | 'race' | 'level' | 'base'>,
+  have: string[],
+  opts: { combatOnly?: boolean; weapons?: string[] } = {},
+): string[] {
+  return FEATS.filter((f) => !opts.combatOnly || f.combat)
+    .flatMap((f) => (f.perWeapon ? (opts.weapons ?? []).map((w) => `${f.name} (${w})`) : [f.name]))
+    .filter((name) => !featProblem(c, name, have));
+}
 
 /** Why the hero cannot take this feat, or null. `have` = feats it already has. */
 export function featProblem(c: Pick<Character, 'cls' | 'race' | 'level' | 'base'>, name: string, have: string[]): string | null {
@@ -829,6 +867,18 @@ export function featsAtLevel(c: Pick<Character, 'cls' | 'race'>, level: number):
   return a.general + a.combat - (b.general + b.combat);
 }
 
+/**
+ * The new feat slots on reaching this level, general slots first: 'combat' is a fighter bonus slot, which takes only a
+ * combat feat. Fighter 6 gives ['general', 'combat'].
+ */
+export function featSlotsAtLevel(c: Pick<Character, 'cls' | 'race'>, level: number): Array<'general' | 'combat'> {
+  const a = featPicks({ ...c, level });
+  const b = featPicks({ ...c, level: level - 1 });
+  return [...Array<'general'>(Math.max(0, a.general - b.general)).fill('general'), ...Array<'combat'>(Math.max(0, a.combat - b.combat)).fill('combat')];
+}
+
+const nonCombatCount = (feats: string[]): number => feats.filter((f) => !featDef(f)?.combat).length;
+
 /** One level up. Returns a new Character; throws with a plain reason when the XP or a choice is missing or wrong. */
 export function levelUp(c: Character, choices: LevelChoices): Character {
   if (c.level >= MAX_LEVEL) throw new Error(`${c.name} is at the top level (${MAX_LEVEL}).`);
@@ -857,6 +907,10 @@ export function levelUp(c: Character, choices: LevelChoices): Character {
   const picked = choices.feats ?? (choices.feat ? [choices.feat] : undefined);
   if (picked) {
     if (picked.length > gain) throw new Error(`Level ${level} gives ${gain} new feat${gain === 1 ? '' : 's'}.`);
+    // A fighter bonus slot takes only a combat feat, so validBuild never finds too many other feats (D-306).
+    const general = featPicks(next).general;
+    const room = Math.max(general - featPicks(c).general, general - nonCombatCount(c.feats));
+    if (nonCombatCount(picked) > room) throw new Error(`Level ${level} gives a fighter bonus feat: pick a combat feat for it.`);
     const have = [...allFeats(next)];
     for (const f of picked) {
       const p = featProblem(next, f, have);
@@ -1030,12 +1084,19 @@ export function partyUnitDefs(party: Party, use: SpellUse = {}): UnitDef[] {
   });
 }
 
-/** Best skill total in the party for each skill, for story checks (StoryState.skills). */
+/**
+ * Best skill total in the party for each skill, for story checks (StoryState.skills). Two more check names come from
+ * feats (D-307): `tracking` is the best Survival of a hero with Track (no entry without one: an SRD hero
+ * without Track cannot follow a hard trail), and `endurance` is the best Con bonus, +4 for a hero with Endurance.
+ */
 export function partySkills(party: Party): Record<string, number> {
   const out: Record<string, number> = {};
   for (const c of party.members) {
     if (c.premadeId) continue;
-    for (const sk of derive(c).skills) out[sk.id] = Math.max(out[sk.id] ?? -99, sk.total);
+    const s = derive(c);
+    for (const sk of s.skills) out[sk.id] = Math.max(out[sk.id] ?? -99, sk.total);
+    if (s.feats.includes('Track')) out.tracking = Math.max(out.tracking ?? -99, s.skills.find((k) => k.id === 'survival')?.total ?? 0);
+    out.endurance = Math.max(out.endurance ?? -99, s.mods.con + (s.feats.includes('Endurance') ? 4 : 0));
   }
   return out;
 }
