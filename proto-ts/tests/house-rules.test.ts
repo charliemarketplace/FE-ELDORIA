@@ -7,7 +7,8 @@ import { partyUnitDefs, startingBag, suggestedParty } from '../src/rpg/character
 import { campRest, CAMP_HEAL_DC } from '../src/rpg/rest';
 import type { GameState } from '../src/rpg/types';
 import { MUMMY } from '../src/data/roster';
-import { at, beetle, brannoc, ghoul, ilsabet, OPEN, pell, rigged, tamsin } from './helpers';
+import { at, beetle, brannoc, ghoul, gorza, hero, ilsabet, OPEN, pell, rigged, tamsin, wren } from './helpers';
+import { takeAiTurn } from '../src/rules/ai';
 
 /** One test per house rule. Each test name starts with the rule id. */
 describe('house rules', () => {
@@ -120,6 +121,66 @@ describe('house rules', () => {
     expect(missiles()).toBe(full - 1);
     campRest(state, () => 1);
     expect(missiles()).toBe(full);
+  });
+
+  it('HR-ENTANGLE: Entangle fills a 20-ft. radius on open ground, holds on a failed save, and tries again each round', () => {
+    const map = ['.........', '.........', '.........', '.........', '.........', '.........', '.........'];
+    const ranger = { ...wren, spells: [{ id: 'entangle' as const, uses: 1, dc: 13, level: 1, cl: 2 }] };
+    const b = rigged(map, [{ def: ranger, pos: at(0, 0) }, { def: beetle, pos: at(5, 3) }]);
+    b.rng.d20 = () => 20;
+    b.exec({ t: 'cast', spell: 'entangle', at: at(5, 3) });
+    expect(b.field(at(5, 0)).entangle).toBeDefined(); // 3 squares from the center: inside 20 ft.
+    expect(b.field(at(0, 3)).entangle).toBeUndefined();
+    expect(b.enterCost(at(5, 0))).toBe(2);
+    expect(b.unit('b').stuck).toBe(false);
+    b.rng.d20 = () => 1;
+    b.exec({ t: 'end' });
+    b.exec({ t: 'end' }); // the next round starts: the plants try again
+    expect(b.unit('b').stuck).toBe(true);
+    expect(b.unit('b').entangled).toBe(true);
+  });
+
+  it('HR-BLESS: Bless lasts until the battle ends', () => {
+    const cleric = { ...hero('brother'), spells: [{ id: 'bless' as const, uses: 1, dc: 13, level: 1, cl: 3 }] };
+    const b = rigged(OPEN, [{ def: cleric, pos: at(0, 0) }, { def: brannoc, pos: at(1, 0) }, { def: beetle, pos: at(4, 4) }]);
+    b.exec({ t: 'cast', spell: 'bless', at: at(0, 0) });
+    for (let i = 0; i < 60; i++) b.exec({ t: 'end' }); // 20 rounds
+    expect(b.unit('brannoc').blessed).toBe(true);
+  });
+
+  it('HR-RAGE: once a battle; the lost hit points never take the barbarian below 1; then fatigued', () => {
+    const b = rigged(OPEN, [{ def: { ...gorza, rage: { uses: 2, level: 3, conMod: 2 } }, pos: at(0, 0) }, { def: beetle, pos: at(4, 4) }]);
+    const u = b.unit('gorza');
+    b.exec({ t: 'rage' });
+    u.hp = 2;
+    u.rageRounds = 1;
+    b.exec({ t: 'end' });
+    while (b.current().id !== 'gorza') b.exec({ t: 'end' });
+    expect(u.hp).toBe(1);
+    expect(u.fatigued).toBe(true);
+    expect(u.rage!.uses).toBe(1);
+    expect(b.canRage(u)).toBe(false);
+    const f = b.forecast(u, b.unit('b'), u.attacks[0], false);
+    expect(f.mods.find((m) => m.label === 'Fatigued')?.value).toBe(-1);
+  });
+
+  it('HR-TURN: a turned undead runs from the one who turned it, makes no attack, and cowers if it does not move', () => {
+    const map = ['.........', '.........', '.........', '.........', '.........'];
+    const cleric = { ...hero('brother'), turnUndead: { uses: 1, level: 3, cha: 0 } };
+    const b = rigged(map, [{ def: cleric, pos: at(0, 0) }, { def: ghoul, pos: at(1, 0) }], [10]);
+    b.rng.die = () => 3;
+    b.exec({ t: 'turn' });
+    const g = b.unit('g');
+    expect(g.turnedRounds).toBe(10);
+    expect(b.threatensSquare(g, at(0, 0))).toBe(false);
+    while (b.current().id !== 'g') b.exec({ t: 'end' });
+    const hp = b.unit('brother').hp;
+    takeAiTurn(b);
+    expect(b.unit('brother').hp).toBe(hp);
+    expect(g.pos.x).toBeGreaterThan(1);
+    while (b.current().id !== 'g') b.exec({ t: 'end' });
+    b.exec({ t: 'end' }); // stays put
+    expect(g.cowering).toBe(true);
   });
 
   it('every house rule has a test named after it', () => {

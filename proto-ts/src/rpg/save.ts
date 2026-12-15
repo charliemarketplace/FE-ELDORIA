@@ -19,8 +19,9 @@ export const SLOTS = ['auto', 'slot1', 'slot2', 'slot3'] as const;
 export type SlotId = (typeof SLOTS)[number];
 /** A save bigger than this gets a warning (phones give a site about 5 MB). */
 export const BIG_SAVE_BYTES = 1024 * 1024;
-/** A key of Character.spentSpells: a battle spell id, or scroll:<id> for a premade hero's own scroll. */
-const spentKeyOk = (k: string): boolean => Object.prototype.hasOwnProperty.call(SPELLS, k.replace(/^scroll:/, ''));
+/** A key of Character.spentSpells: a battle spell id, scroll:<id> for a premade hero's own scroll, or ability:<id> (D-297). */
+const spentKeyOk = (k: string): boolean =>
+  /^ability:(rage|smite|turnUndead)$/.test(k) || Object.prototype.hasOwnProperty.call(SPELLS, k.replace(/^scroll:/, ''));
 const SETTINGS_KEY = 'settings';
 const PREFIX = 'fe-eldoria:';
 
@@ -330,7 +331,7 @@ export function repair(s: Record<string, unknown>): void {
           if (sp) m.spellPicker = sp;
           else delete m.spellPicker;
         }
-        // Spell uses spent since the last rest (HR-REST): keep whole counts for known spells. No record means full spells.
+        // Spell uses spent since the last rest (HR-REST): keep whole counts for known spells and class abilities (D-297, D-298). No record means full spells.
         if ('spentSpells' in m) {
           const spent: Record<string, number> = {};
           if (isObj(m.spentSpells)) {

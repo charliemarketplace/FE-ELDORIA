@@ -199,14 +199,19 @@ describe('class features in battle', () => {
     expect(s4.spells?.some((s) => s.id === 'web')).toBe(true);
   });
 
-  it('bard casts Grease from level 2; cleric has no battle spell yet', () => {
+  it('bard casts Grease from level 2; a cleric with Wis 11 casts Bless and Cure Light Wounds (D-295)', () => {
     const b1 = toUnitDef(newCharacter({ name: 'B', race: 'human', cls: 'bard', level: 1, base: { ...TEN, cha: 14 }, method: 'pointBuy' }));
     expect(b1.spells ?? []).toEqual([]);
     const b3 = toUnitDef(newCharacter({ name: 'B', race: 'human', cls: 'bard', level: 3, base: { ...TEN, cha: 14 }, method: 'pointBuy' }));
     expect(b3.spells).toEqual([{ id: 'grease', uses: 2, dc: 13, level: 1 }]);
-    const cl = newCharacter({ name: 'C', race: 'human', cls: 'cleric', level: 3, base: TEN, method: 'pointBuy' });
-    expect(toUnitDef(cl).spells ?? []).toEqual([]);
-    expect(derive(cl).notes.join(' ')).toMatch(/not in battles yet/);
+    const cl = newCharacter({ name: 'C', race: 'human', cls: 'cleric', level: 3, base: { ...TEN, wis: 11 }, method: 'pointBuy' });
+    // 2 slots + the domain slot at 3rd level; Wis 11 gives no bonus spell and no 2nd-level spell (needs Wis 12).
+    expect(toUnitDef(cl).spells).toEqual([
+      { id: 'cureLightWounds', uses: 2, dc: 11, level: 1, cl: 3 }, { id: 'bless', uses: 1, dc: 11, level: 1, cl: 3 },
+    ]);
+    expect(derive(cl).notes.join(' ')).not.toMatch(/not in battles yet/);
+    // SRD: a spell needs the casting ability at 10 + the spell level. A Wis 10 cleric casts no spells.
+    expect(toUnitDef(newCharacter({ name: 'C', race: 'human', cls: 'cleric', level: 3, base: TEN, method: 'pointBuy' })).spells ?? []).toEqual([]);
   });
 
   it('adds an iterative attack at BAB +6 only', () => {
