@@ -13,6 +13,8 @@ import { ITEMS } from './items';
 import { CLASSES, RACES } from './srd';
 import { cleanPrefs } from '../game/spellBook';
 import { SPELLS } from '../rules/battle';
+import { madeFromLog } from './journal';
+import { marksForOldSave } from '../story/queue';
 
 export const GAME_ID = 'fe-eldoria';
 export const SLOTS = ['auto', 'slot1', 'slot2', 'slot3'] as const;
@@ -305,6 +307,22 @@ export function repair(s: Record<string, unknown>): void {
   if (isObj(story)) {
     for (const k of ['cutscenes', 'offers', 'battles', 'mapActions', 'party']) if (!Array.isArray(story[k])) story[k] = [];
     if (!isObj(story.skills)) story.skills = {};
+    // Queue marks (D-310): an older save has none, and every entry it queued counts as seen. A bad mark is fixed to
+    // a whole number inside its list, so a hand-edited file can neither replay the whole queue nor skip past its end.
+    const lists = { cutscenes: story.cutscenes as unknown[], offers: story.offers as unknown[] };
+    const old = marksForOldSave({ cutscenes: lists.cutscenes as string[], offers: lists.offers as string[] });
+    const marks = isObj(story.shown) ? story.shown : {};
+    const mark = (k: 'cutscenes' | 'offers'): number => {
+      const v = marks[k];
+      return typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.min(lists[k].length, Math.floor(v))) : old[k];
+    };
+    story.shown = { cutscenes: mark('cutscenes'), offers: mark('offers') };
+    // Choices made (D-313): an older save has no list, so it is rebuilt from the "Choice:" lines still in the log.
+    if (Array.isArray(story.made)) {
+      story.made = story.made.filter((x) => isObj(x) && typeof x.choice === 'string' && typeof x.option === 'string').map((x) => ({ choice: x.choice, option: x.option }));
+    } else {
+      story.made = madeFromLog(Array.isArray(s.log) ? s.log.filter((l): l is string => typeof l === 'string') : []);
+    }
   }
   if ('pendingBattle' in s && typeof s.pendingBattle !== 'string') delete s.pendingBattle;
   for (const k of ['campedSinceFight', 'restHintShown']) if (k in s && s[k] !== true) delete s[k];

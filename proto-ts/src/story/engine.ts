@@ -24,7 +24,9 @@ export function newState(story: Story, party: string[] = [], skills: Record<stri
   for (const [id, def] of Object.entries(story.flags)) flags[id] = def.default;
   const quests: Record<string, QuestStatus> = {};
   for (const q of story.quests) quests[q.id] = 'hidden';
-  const state: StoryState = { flags, quests, party, skills, cutscenes: [], offers: [], battles: [], mapActions: [] };
+  const state: StoryState = {
+    flags, quests, party, skills, cutscenes: [], offers: [], battles: [], mapActions: [], shown: { cutscenes: 0, offers: 0 }, made: [],
+  };
   refreshQuests(story, state);
   return state;
 }
@@ -131,6 +133,8 @@ export function choose(story: Story, state: StoryState, choiceId: string, option
   if (!offered(choice, state)) throw new Error(`choice "${choiceId}" is not offered now`);
   const opt = optionsFor(choice, state).find((o) => o.id === optionId);
   if (!opt) throw new Error(`option "${choiceId}.${optionId}" is not offered now`);
+  // Recorded before the effects run, so the list stays in the order the player chose, also when an effect leads on.
+  (state.made ??= []).push({ choice: choiceId, option: optionId });
   apply(story, state, opt.effects, d20);
 }
 
