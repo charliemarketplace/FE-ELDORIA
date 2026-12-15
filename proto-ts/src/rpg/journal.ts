@@ -3,7 +3,7 @@
  * choices made, NPC standing words and log rows. No DOM.
  */
 import { currentGoal } from '../story/engine';
-import type { Quest, QuestStatus, Story, Value } from '../story/types';
+import type { ChoiceMade, Quest, QuestStatus, Story, Value } from '../story/types';
 import type { GameState } from './types';
 
 /** Journal groups: the quest statuses a player sees, plus 'later' for quests whose content is not in this build yet. */
@@ -103,19 +103,37 @@ export interface ChoiceRow {
   text: string;
 }
 
-/** Choices made, oldest first, from the session log lines "Choice: <choice> → <option>". */
-export function choicesMade(log: string[], story?: Story): ChoiceRow[] {
-  const out: ChoiceRow[] = [];
+/** The choices in the log lines "Choice: <choice> → <option>", oldest first. Only lines still in the log count. */
+export function madeFromLog(log: readonly string[]): ChoiceMade[] {
+  const out: ChoiceMade[] = [];
   for (const line of log) {
     if (!line.startsWith('Choice:')) continue;
     const m = /^Choice:\s*(\S+)\s*(?:→|->)\s*(\S+)/.exec(line);
-    if (!m) continue;
-    const [, choiceId, optionId] = m;
-    const c = story?.choices.find((x) => x.id === choiceId);
-    const o = c?.options.find((x) => x.id === optionId);
-    out.push({ choiceId, optionId, title: c?.title ?? prettyId(choiceId), text: o?.text ?? optionId });
+    if (m) out.push({ choice: m[1], option: m[2] });
   }
   return out;
+}
+
+/** Journal rows for choices made, oldest first, with titles and option text when the story knows them. */
+export function choiceRows(made: readonly ChoiceMade[], story?: Story): ChoiceRow[] {
+  return made.map(({ choice: choiceId, option: optionId }) => {
+    const c = story?.choices.find((x) => x.id === choiceId);
+    const o = c?.options.find((x) => x.id === optionId);
+    return { choiceId, optionId, title: c?.title ?? prettyId(choiceId), text: o?.text ?? optionId };
+  });
+}
+
+/**
+ * The Journal's Choices made rows for a game: the story state's own list (StoryState.made, D-313). The log keeps only
+ * its last 200 lines, so it is read only for a state with no list.
+ */
+export function choicesForJournal(state: Pick<GameState, 'story' | 'log'>, story?: Story): ChoiceRow[] {
+  return choiceRows(state.story.made ?? madeFromLog(state.log), story);
+}
+
+/** Choices made, oldest first, from the session log lines "Choice: <choice> → <option>". */
+export function choicesMade(log: string[], story?: Story): ChoiceRow[] {
+  return choiceRows(madeFromLog(log), story);
 }
 
 export type StandingWord = 'hostile' | 'cold' | 'neutral' | 'warm' | 'friendly' | 'devoted';

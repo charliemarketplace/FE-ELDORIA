@@ -26,10 +26,20 @@ export interface FieldBattle {
    */
   xpEach: number;
   gold: number;
-  /** Story flag set on a win. */
-  winFlag?: string;
-  /** Story map (story/maps) whose battle_start, battle_won and battle_lost triggers belong to this battle. */
+  /**
+   * Story map (story/maps) whose triggers belong to this battle: battle_start (openFieldBattle), round_start,
+   * foe_defeated and unit_enters_zone during the fight (src/rpg/battleStory.ts), battle_won and battle_lost
+   * (src/rpg/aftermath.ts). A flag to set on a win goes in a battle_won trigger, or in the field trigger's on_win
+   * (world/maps), not here (D-312).
+   */
   storyMap?: string;
+  /** Zones for unit_enters_zone triggers: zone id (the trigger's target) to the squares of the zone. */
+  zones?: Record<string, Pos[]>;
+  /**
+   * Foe groups for foe_defeated triggers: group id (the trigger's target) to the unit ids in it. The group's event
+   * fires once, when its last member is down. Each foe also fires foe_defeated with its own unit id.
+   */
+  foeGroups?: Record<string, string[]>;
   /** Where the gold is found, for the result window ("on the riverbank"). */
   foundWhere?: string;
   /** Result window lines after a loss. */
@@ -41,7 +51,8 @@ export interface FieldBattle {
 const FORD_LOST = ['The party pulls back across the river and wakes on the bank, hurt but alive.', 'Rest at a camp before you try again.'];
 
 export const FIELD_BATTLES: Record<string, FieldBattle> = {
-  gravewatch_ford: { id: 'gravewatch_ford', title: 'Gravewatch Ford', xpEach: 1800, gold: 120, winFlag: 'ford_cleared' },
+  // ford_cleared is set by the field trigger's on_win (world/maps/gravewatch_approach.yaml, afterBattle).
+  gravewatch_ford: { id: 'gravewatch_ford', title: 'Gravewatch Ford', xpEach: 1800, gold: 120 },
   // The bet with Theodogre: the party against him and the Haterades (src/rpg/arenas.ts). The story's duel_won and
   // duel_lost triggers pay or take the bet and set the axe; gold 0 here so the bet is never paid twice. XP only on a win.
   market_duel: { id: 'market_duel', title: 'Market Square fight', xpEach: 1200, gold: 0, storyMap: 'market_duel' },

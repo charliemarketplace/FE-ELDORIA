@@ -240,6 +240,22 @@ export interface StoryState {
   battles: string[];
   /** Map actions sent to the battle layer, in order. */
   mapActions: string[];
+  /**
+   * How many entries of `cutscenes` and `offers` the player has seen (src/story/queue.ts). The entries after these
+   * marks wait to show. Absent in saves made before 2026-12-15: repair marks every old entry seen (D-310).
+   */
+  shown?: { cutscenes: number; offers: number };
+  /**
+   * Every choice the player made, oldest first: the choice id and the option id (the Journal's Choices made tab).
+   * Absent in saves made before 2026-12-15: repair rebuilds it from the log's "Choice:" lines (D-313).
+   */
+  made?: ChoiceMade[];
+}
+
+/** One choice the player made. */
+export interface ChoiceMade {
+  choice: string;
+  option: string;
 }
 
 export interface Story {
