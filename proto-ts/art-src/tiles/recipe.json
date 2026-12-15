@@ -16,8 +16,8 @@
     "hill": {"variants": [{"base": "hill.1@ground", "match": "grass-light.1"}, {"base": "hill.2@ground", "match": "grass-light.1"}]},
     "grave": {"variants": [{"base": "grass-light.1", "prop": "gravestone.1"}, {"base": "grass-light.2", "prop": "grave-cross.1"}, {"base": "grass-light.1", "prop": "grave-mound.1"}, {"base": "grass-light.2", "prop": "gravestone.2"}]},
     "rubble": {"variants": [{"base": "grass-light.1", "prop": "rocks.1"}, {"base": "grass-light.2", "prop": "rocks.2"}, {"base": "grass-light.1", "prop": "boulder.2"}]},
-    "road": {"variants": [["dirt.1", 3], ["dirt.2", 3], [{"base": "dirt-pebbles.1", "match": "dirt.1"}, 1]], "edge": {"material": "grass-light.1", "same": ["bridge", "charredBridge", "doorOpen", "doorway", "floor", "door"], "depth": [1, 2]}},
-    "water": {"variants": [["water-ripples.1", 3], ["water-ripples.2", 3], [{"base": "water-sparkles.1", "match": "water-ripples.1"}, 1], [{"base": "water-glint.1", "match": "water-ripples.1"}, 1]], "edge": {"material": "sand.1", "rim": [236, 250, 255], "same": ["bridge", "charredBridge"], "depth": [2, 4]}},
+    "road": {"variants": [["dirt.1", 3], ["dirt.2", 3], [{"base": "dirt-pebbles.1", "match": "dirt.1"}, 1]], "edge": {"material": "grass-light.1", "same": ["bridge", "charredBridge", "doorOpen", "doorway", "floor", "door", "sand", "shallows"], "depth": [1, 2]}},
+    "water": {"variants": [["water-ripples.1", 3], ["water-ripples.2", 3], [{"base": "water-sparkles.1", "match": "water-ripples.1"}, 1], [{"base": "water-glint.1", "match": "water-ripples.1"}, 1]], "edge": {"material": "sand.1", "rim": [236, 250, 255], "same": ["bridge", "charredBridge", "shallows"], "depth": [2, 4]}},
     "bridge": {"variants": ["bridge.c1"]},
     "charredBridge": {"variants": [{"base": "bridge.c1", "tint": [40, 22, 14, 170], "holes_from": "water-ripples.1", "holes": [[6, 5], [6, 6], [7, 5], [7, 6], [8, 6], [9, 10], [9, 11], [10, 10]]}]},
     "wall": {"variants": [["wall-brick.c1", 3], [{"base": "wall-fieldstone.c1", "match": "wall-brick.c1"}, 1]]},
@@ -28,7 +28,15 @@
     "ash": {"variants": [["ash.1", 2], ["ash.2", 2], ["ash-embers.1", 1]]},
     "floor": {"variants": [["sandstone-paving.c1", 3], [{"base": "flagstones.c1", "match": "sandstone-paving.c1"}, 1]]},
     "building": {"variants": ["roof-red.c1"]},
-    "door": {"variants": ["door.c1"]}
+    "door": {"variants": ["door.c1"]},
+    "flagstone": {"variants": [[{"base": "flagstones.c1", "tint": [30, 26, 44, 70]}, 6], [{"base": {"base": "cobbles.c1", "match": "flagstones.c1"}, "tint": [30, 26, 44, 70]}, 1]]},
+    "coffin": {"variants": [{"base": "bridge-stone.c1", "tint": [30, 26, 44, 40]}]},
+    "straw": {"variants": [{"base": {"base": "flagstones.c1", "tint": [30, 26, 44, 70]}, "prop": "hay.1"}, {"base": {"base": "flagstones.c1", "tint": [30, 26, 44, 70]}, "prop": "hay.2"}]},
+    "fallen": {"variants": [{"base": {"base": "flagstones.c1", "tint": [30, 26, 44, 70]}, "prop": "rocks.1"}, {"base": {"base": "flagstones.c1", "tint": [30, 26, 44, 70]}, "prop": "rocks.2"}, {"base": {"base": "flagstones.c1", "tint": [30, 26, 44, 70]}, "prop": "boulder.2"}]},
+    "dais": {"variants": [{"base": "floor-checkered.2", "tint": [60, 30, 90, 110]}], "edge": {"material": "wall-brick.c1", "rim": [30, 26, 40], "same": ["coffin"], "depth": [2, 3]}},
+    "shallows": {"variants": [[{"base": "water-shallow.1", "tint": [40, 120, 200, 90]}, 3], [{"base": {"base": "water-shallow.2", "match": "water-shallow.1"}, "tint": [40, 120, 200, 90]}, 1]]},
+    "sand": {"variants": [["sand.1", 3], [{"base": "sand-ripples.1", "match": "sand.1"}, 1]]},
+    "carpet": {"variants": [[{"base": "carpet.1", "tint": [30, 10, 30, 60]}, 3], [{"base": {"base": "carpet.2", "match": "carpet.1"}, "tint": [30, 10, 30, 60]}, 1]], "edge": {"material": {"base": "flagstones.c1", "tint": [30, 26, 44, 70]}, "rim": [176, 132, 52], "same": [], "depth": [1, 1]}}
   },
   "aliases": {"tree": "forest"}
 }

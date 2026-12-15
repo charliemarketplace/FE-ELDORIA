@@ -2,6 +2,7 @@ import exported from './haterades-l3.json';
 import casters from './haterades-l3-casters.json';
 import { parseCrit, parseDice } from '../rules/dice';
 import { ExportedNpc, fromExport, UnitDef } from '../rules/units';
+import { CRYPT_HERO_SQUARES, CRYPT_MUMMY_SQUARE } from './maps';
 
 const byName = (name: string): ExportedNpc => {
   const n = ([...exported.units, ...casters.units] as ExportedNpc[]).find((u) => u.name === name);
@@ -129,8 +130,11 @@ export const SCENARIO_UNITS: Array<{ def: UnitDef; pos: { x: number; y: number }
   { def: monster(FIRE_BEETLE, 'beetle3', 'Giant Fire Beetle', 'B3'), pos: { x: 11, y: 8 } },
 ];
 
-/** Second fight at Gravewatch Ford: the mummy in the graveyard wakes. Same heroes, fresh. */
+/**
+ * Second fight: the mummy wakes in the crypt under the Gravewatch graveyard (src/data/maps.ts GRAVEWATCH_CRYPT).
+ * Same heroes, fresh, at the foot of the crypt stair; the mummy on its dais.
+ */
 export const MUMMY_UNITS: Array<{ def: UnitDef; pos: { x: number; y: number } }> = [
-  ...SCENARIO_UNITS.filter((u) => u.def.side === 'haterades'),
-  { def: monster(MUMMY, 'mummy', 'Mummy', 'M'), pos: { x: 14, y: 2 } },
+  ...SCENARIO_UNITS.filter((u) => u.def.side === 'haterades').map((u, i) => ({ def: u.def, pos: CRYPT_HERO_SQUARES[i] })),
+  { def: monster(MUMMY, 'mummy', 'Mummy', 'M'), pos: CRYPT_MUMMY_SQUARE },
 ];

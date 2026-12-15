@@ -1,18 +1,30 @@
 # The prototype's second fight (src/scenario.ts 'mummy') as a story battle. The field battle is
-# src/rpg/battles.ts gravewatch_crypt: the party on the Gravewatch Ford map, the mummy in the graveyard.
+# src/rpg/battles.ts gravewatch_crypt: the party comes down the stair into the crypt (src/data/maps.ts GRAVEWATCH_CRYPT).
 id: gravewatch_crypt
 title: "The Gravewatch crypt"
 source: "The prototype's mummy fight (README: the mummy in the graveyard); dnd-eldoria-story npcs/enemies/mummy.md"
-art_ref: "the Gravewatch Ford battle map (src/data/maps.ts)"
-size: [16, 12]
-weather: "Night. Mist on the river; the crypt door stands open in the graveyard."
+art_ref: "the Gravewatch Crypt battle map (src/data/maps.ts GRAVEWATCH_CRYPT)"
+size: [15, 12]
+weather: "Night. Cold air and dust under the graveyard; the only light is what the party carries."
 features:
-  - id: graveyard
-    terrain: graves
-    behaviour: "The mummy guards it. It moves only when a hero comes within 4 squares or hurts it."
-  - id: river
-    terrain: water
-    behaviour: "Deep water. The bridge is the only crossing."
+  - id: dais
+    terrain: dais
+    behaviour: "The mummy waits here in front of its open coffin. Higher ground. It moves only when a hero comes within 4 squares or hurts it."
+  - id: screen
+    terrain: wall
+    behaviour: "A stone screen across the nave. Its two-square arch is a straight lane to the dais; behind the screen the mummy cannot see you, so its despair cannot reach you."
+  - id: coffins
+    terrain: coffin
+    behaviour: "Stone coffins along the walls. Difficult terrain and higher ground."
+  - id: fuel
+    terrain: straw
+    behaviour: "Dry straw in the corners and a rotted carpet up the nave. Both burn and fire spreads between them."
+  - id: fallen_stone
+    terrain: rubble
+    behaviour: "Fallen stone half blocks the west aisle. Difficult terrain."
+  - id: east_door
+    terrain: door
+    behaviour: "A closed door at the end of the east aisle. Open it to go round to the dais."
 foes:
   - { id: mummy, count: "1", notes: "SRD mummy, CR 5. Hit points scale with party size (src/rpg/battles.ts mummyHp)." }
 objectives:

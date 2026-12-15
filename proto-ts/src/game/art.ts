@@ -131,6 +131,51 @@ export function makeTerrainTextures(scene: Phaser.Scene): void {
     for (let x = 6; x < TILE; x += 9) g.lineBetween(x, 4, x, TILE - 4);
     g.fillStyle(0x2f6fa8).fillRect(18, 18, 8, 10);
   });
+  // Crypt and river ground. These draw only when the tile atlas has no frame for the terrain.
+  const stone = (g: Phaser.GameObjects.Graphics) => {
+    g.fillStyle(0x6d6a72).fillRect(0, 0, TILE, TILE);
+    g.lineStyle(2, 0x4f4c55).strokeRect(1, 1, 22, 22).strokeRect(25, 1, 22, 22).strokeRect(1, 25, 22, 22).strokeRect(25, 25, 22, 22);
+  };
+  draw('flagstone', stone);
+  draw('carpet', (g) => {
+    g.fillStyle(0x8a1d22).fillRect(0, 0, TILE, TILE);
+    g.fillStyle(0xb0843a).fillRect(0, 0, 3, TILE).fillRect(TILE - 3, 0, 3, TILE);
+    g.fillStyle(0x6a141a);
+    for (let i = 0; i < 4; i++) g.fillRect(8 + noise(i + 160) * 28, 6 + noise(i + 170) * 34, 6, 3);
+  });
+  draw('coffin', (g) => {
+    stone(g);
+    g.fillStyle(0x9a96a0).fillRoundedRect(8, 4, 32, 40, 4);
+    g.lineStyle(2, 0x56525c).strokeRoundedRect(8, 4, 32, 40, 4).lineBetween(24, 10, 24, 38).lineBetween(16, 18, 32, 18);
+  });
+  draw('straw', (g) => {
+    stone(g);
+    g.lineStyle(2, 0xd4b45a);
+    for (let i = 0; i < 12; i++) {
+      const x = 4 + noise(i + 180) * 38, y = 6 + noise(i + 200) * 36;
+      g.lineBetween(x, y, x + 8, y - 3 + noise(i) * 6);
+    }
+  });
+  draw('fallen', (g) => {
+    stone(g);
+    g.fillStyle(0x8c8577);
+    for (let i = 0; i < 5; i++) g.fillRect(4 + noise(i + 220) * 32, 4 + noise(i + 240) * 32, 8 + noise(i) * 6, 6 + noise(i + 1) * 5);
+  });
+  draw('dais', (g) => {
+    g.fillStyle(0x5a3f6e).fillRect(0, 0, TILE, TILE);
+    g.fillStyle(0x47325a);
+    for (let y = 0; y < TILE; y += 12) for (let x = (y / 12) % 2 ? 12 : 0; x < TILE; x += 24) g.fillRect(x, y, 12, 12);
+  });
+  draw('shallows', (g) => {
+    g.fillStyle(0x4d97c4).fillRect(0, 0, TILE, TILE);
+    g.fillStyle(0xd9c48f, 0.35).fillEllipse(24, 30, 34, 16);
+    g.lineStyle(2, 0x9ccbe6).lineBetween(6, 14, 18, 14).lineBetween(26, 34, 40, 34);
+  });
+  draw('sand', (g) => {
+    g.fillStyle(0xdcc58d).fillRect(0, 0, TILE, TILE);
+    g.fillStyle(0xc4ab72);
+    for (let i = 0; i < 6; i++) g.fillCircle(5 + noise(i + 260) * 38, 5 + noise(i + 280) * 38, 1.5);
+  });
   g.destroy();
 }
 

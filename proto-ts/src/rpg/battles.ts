@@ -3,7 +3,10 @@
  * The battle rules and the map come from src/rules and src/data unchanged.
  */
 import { FIRE_BEETLE, GHOUL, MUMMY, monster, SCENARIO_UNITS } from '../data/roster';
-import { GRAVEWATCH_FORD } from '../data/maps';
+import {
+  CRYPT_HERO_SQUARES, CRYPT_MUMMY_SQUARE, FORD_SHALLOWS, GRAVEWATCH_CRYPT, GRAVEWATCH_FORD, SHALLOWS_FOE_SQUARES, SHALLOWS_HERO_SQUARES,
+} from '../data/maps';
+import type { GridMap, Pos } from '../rules/grid';
 import { Battle, Setup } from '../rules/battle';
 import { DuelBattle, duelResultLines, duelSetup, owlRoostSetup, startDuel, startOwlRoost, withSupports } from './arenas';
 import { supportTable } from './camp';
@@ -64,7 +67,8 @@ export const FIELD_BATTLES: Record<string, FieldBattle> = {
     gold: 0,
     lostLines: ['The hen drives the party off the ledge. Everyone wakes at the foot of the cliff, hurt but alive.', 'She is still awake. Rest at the camp before you climb back up.'],
   },
-  // The new-game training fight (src/rpg/prologue.ts): four Haterades against three fire beetles at the ford, so the
+  // The new-game training fight (src/rpg/prologue.ts): four Haterades against three fire beetles in the shallows
+  // below the ford's bridge (src/data/maps.ts FORD_SHALLOWS), so the
   // player learns the controls before their own heroes pick classes. No XP or gold: the Haterades are not the party.
   training: {
     id: 'training',
@@ -144,10 +148,11 @@ export function cryptMummy(partySize: number, difficulty: Settings['difficulty']
   };
 }
 
-/** The foes of a field battle on the ford map. The mummy waits in the graveyard, east of the river, as in the prototype's second fight. */
+/** The foes of a field battle. The mummy waits on the dais of its crypt (src/data/maps.ts GRAVEWATCH_CRYPT). */
 export function foesFor(battleId: string, partySize: number, difficulty: Settings['difficulty']): typeof FORD_FOES {
-  if (battleId === 'gravewatch_crypt') return [{ def: cryptMummy(partySize, difficulty), pos: { x: 14, y: 2 } }];
-  if (battleId === 'training') return FORD_FOES.filter((f) => f.def.race === FIRE_BEETLE.race);
+  if (battleId === 'gravewatch_crypt') return [{ def: cryptMummy(partySize, difficulty), pos: CRYPT_MUMMY_SQUARE }];
+  // Training: the three beetles on the far side of the shallows.
+  if (battleId === 'training') return FORD_FOES.filter((f) => f.def.race === FIRE_BEETLE.race).map((f, i) => ({ ...f, pos: SHALLOWS_FOE_SQUARES[i] }));
   return FORD_FOES.slice(0, foeCount(partySize, difficulty));
 }
 
@@ -161,13 +166,28 @@ export function foeCount(partySize: number, difficulty: Settings['difficulty']):
   return Math.max(1, Math.min(FORD_FOES.length, n));
 }
 
+/** The map a field battle is fought on (the duel and the owl roost build their own in src/rpg/arenas.ts). */
+export function mapFor(battleId: string): GridMap {
+  if (battleId === 'gravewatch_crypt') return GRAVEWATCH_CRYPT;
+  if (battleId === 'training') return FORD_SHALLOWS;
+  return GRAVEWATCH_FORD;
+}
+
+/** Where the party starts on a field battle's map, best first. */
+function heroSquaresFor(battleId: string): Pos[] {
+  if (battleId === 'gravewatch_crypt') return CRYPT_HERO_SQUARES;
+  if (battleId === 'training') return SHALLOWS_HERO_SQUARES;
+  return HERO_SQUARES;
+}
+
 export function battleSetup(battleId: string, party: Party, difficulty: Settings['difficulty']): Setup[] {
   if (!FIELD_BATTLES[battleId]) throw new Error(`no field battle "${battleId}"`);
   if (battleId === 'market_duel') return duelSetup(party, difficulty);
   if (battleId === 'owl_roost') return owlRoostSetup(party, difficulty);
   const heroes = partyUnitDefs(party).filter((_, i) => party.members[i].hp > 0);
   if (!heroes.length) throw new Error('every hero is down: rest at a camp first');
-  const setup: Setup[] = heroes.slice(0, HERO_SQUARES.length).map((def, i) => ({ def, pos: HERO_SQUARES[i] }));
+  const squares = heroSquaresFor(battleId);
+  const setup: Setup[] = heroes.slice(0, squares.length).map((def, i) => ({ def, pos: squares[i] }));
   for (const f of foesFor(battleId, party.members.length, difficulty)) setup.push(f);
   return setup;
 }
@@ -182,7 +202,7 @@ export function startFieldBattle(
 ): Battle {
   if (battleId === 'market_duel') return startDuel(party, difficulty, seed, opts.mapActions, opts.supports);
   if (battleId === 'owl_roost') return startOwlRoost(party, difficulty, seed, opts.supports);
-  return new Battle(GRAVEWATCH_FORD, withSupports(battleSetup(battleId, party, difficulty), opts.supports), seed);
+  return new Battle(mapFor(battleId), withSupports(battleSetup(battleId, party, difficulty), opts.supports), seed);
 }
 
 /**

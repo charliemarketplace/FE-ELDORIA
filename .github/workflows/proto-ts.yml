@@ -145,6 +145,10 @@ jobs:
             slug: arena
             desktop: false
             run: node scripts/browser-arena.mjs http://localhost:4173/ shots/arena
+          - name: battle maps on phone and desktop screens
+            slug: maps
+            desktop: false
+            run: node scripts/browser-maps.mjs http://localhost:4173/ shots/maps
           - name: walk by real input (phone)
             slug: walk-phone
             desktop: false

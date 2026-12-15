@@ -72,6 +72,40 @@
         "===..TTTTT"
       ],
       "look": "Owl Roost, a cliff ledge on a mountainside: grey cliff rock walls around the north, west and east edges; a raised rocky ledge with a big twig nest at the top middle; a grassy clearing in the middle with a few fallen rocks; thick brush and bushes in the south-east and along the edges; a narrow dirt trail climbing in from the south-west corner."
+    },
+    "gravewatch-crypt": {
+      "kind": "battle",
+      "name": "Gravewatch Crypt",
+      "rows": [
+        "###############",
+        "#S,:___S___:,S#",
+        "#,,,_______,,,#",
+        "#:,,,,,c,,,,,:#",
+        "#,,#,x,c,,,#+##",
+        "#S,,,,,c,,,#,S#",
+        "#x,####c,###,,#",
+        "#xx,,,,c,,,,,S#",
+        "#,x#,,xc,,,#,,#",
+        "#S,,,,,c,,,,::#",
+        "####,,,c,,,####",
+        "####,,,c,,,####"
+      ],
+      "look": "Gravewatch Crypt, a dark stone burial hall seen from above, lit by cold blue-grey light: thick grey brick walls around every edge, with a stair opening at the bottom middle; a raised dais of dark purple checkered stone across the top middle, with one large stone coffin in the middle of it; smaller stone coffins along the west and east walls; a worn red carpet with a thin gold edge runs straight up the middle from the stair to the dais; a low brick screen crosses the hall about halfway, broken by a two-square arch where the carpet passes; heaps of pale dry straw in the corners; fallen stone blocks on the floor of the west aisle; a small wooden door near the top of the east aisle."
+    },
+    "ford-shallows": {
+      "kind": "battle",
+      "name": "Ford Shallows",
+      "rows": [
+        "TT.^^~~~..TT",
+        "T..^.~~~...T",
+        "....a~~~a.r.",
+        "....asssa...",
+        "====asssa===",
+        "...Tasssa.TT",
+        "..TT.~~~..T.",
+        "T....~~~.rTT"
+      ],
+      "look": "Ford Shallows, a river crossing in green country seen from above in daylight: a blue river three squares wide runs north to south down the middle; in the middle rows the river turns shallow and clear over pale sand, with sandbars on both banks; a dirt road runs west to east across the map and down into the shallows on both sides; clumps of bushes and small trees along both banks; a low grassy hill in the north-west; a few loose stones on the east bank."
     }
   }
 }

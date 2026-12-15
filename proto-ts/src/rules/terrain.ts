@@ -6,7 +6,8 @@
  */
 export type TerrainId =
   | 'grass' | 'road' | 'forest' | 'rubble' | 'hill' | 'water' | 'wall' | 'bridge' | 'grave'
-  | 'woodwall' | 'doorClosed' | 'doorOpen' | 'doorway' | 'ash' | 'charredBridge';
+  | 'woodwall' | 'doorClosed' | 'doorOpen' | 'doorway' | 'ash' | 'charredBridge'
+  | 'flagstone' | 'carpet' | 'coffin' | 'straw' | 'fallen' | 'dais' | 'shallows' | 'sand';
 
 /** A breakable object square: a wooden wall section or a door. */
 export interface ObjectStats {
@@ -68,6 +69,21 @@ export const TERRAIN: Record<TerrainId, Terrain> = {
     object: { hp: 15, hardness: 5, ac: 3, breaksTo: 'doorway' } }),
   doorOpen: T({ id: 'doorOpen', name: 'Open door', passable: true, cost: 1, door: 'open' }),
   doorway: T({ id: 'doorway', name: 'Broken door', passable: true, cost: 1 }),
+  // Crypt ground (Gravewatch Crypt).
+  flagstone: T({ id: 'flagstone', name: 'Stone floor', passable: true, cost: 1 }),
+  // The rotted red runner up the crypt nave. Open ground, but old wool burns (HR-FIRE).
+  carpet: T({ id: 'carpet', name: 'Rotted carpet', passable: true, cost: 1, flammable: true, burnsTo: 'flagstone' }),
+  // A waist-high stone coffin: climbing onto the lid costs 2 squares, and from the top you have higher ground.
+  coffin: T({ id: 'coffin', name: 'Stone coffin', passable: true, cost: 2, high: true }),
+  // Old burial straw and grave linen heaped by the walls: hard to wade through, and it burns (HR-FIRE).
+  straw: T({ id: 'straw', name: 'Dry straw', passable: true, cost: 2, flammable: true, burnsTo: 'ash' }),
+  // Stone fallen from the crypt roof: dungeon rubble, as the SRD counts it.
+  fallen: T({ id: 'fallen', name: 'Fallen stone', passable: true, cost: 2 }),
+  // The raised floor round a tomb: a step up, so climbing it costs 2 squares and it gives higher ground.
+  dais: T({ id: 'dais', name: 'Raised dais', passable: true, cost: 2, high: true }),
+  // River ground (Ford Shallows). SRD: shallow water is difficult terrain.
+  shallows: T({ id: 'shallows', name: 'Shallow water', passable: true, cost: 2 }),
+  sand: T({ id: 'sand', name: 'Sandbar', passable: true, cost: 1 }),
 };
 
 /** One character per square in a map's text layout. */
@@ -84,4 +100,12 @@ export const LEGEND: Record<string, TerrainId> = {
   w: 'woodwall',
   '+': 'doorClosed',
   '/': 'doorOpen',
+  ',': 'flagstone',
+  c: 'carpet',
+  S: 'coffin',
+  ':': 'straw',
+  x: 'fallen',
+  _: 'dais',
+  s: 'shallows',
+  a: 'sand',
 };

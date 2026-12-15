@@ -19,7 +19,17 @@ npm run build      # type check, then a static site in dist/
 ```
 
 Add `?seed=123` for a fixed run seed. `?mode=battle` opens the plain prototype battle;
-add `&fight=mummy` for the second fight.
+add `&fight=mummy` for the second fight, in the crypt.
+
+## Battle maps
+
+`src/data/maps.ts` holds the field battle maps, one character per square (legend in `src/rules/terrain.ts`):
+
+- Gravewatch Ford: the river, the bridge and the walled graveyard. The ghoul fight.
+- Gravewatch Crypt: the crypt under the graveyard. The mummy waits on a raised dais at the north end. A stone screen with a two-square arch crosses the nave, so a hero in the arch's lane meets the mummy's despair and a hero behind the screen does not. Stone coffins and the dais give higher ground. Dry straw and the carpet up the nave burn.
+- Ford Shallows: the shallow crossing below the bridge, for the training fight. Deep water above and below, so the shallows (difficult terrain) are the only way across.
+
+`node scripts/browser-maps.mjs <url> <outdir>` takes screenshots of each map on phone portrait, phone landscape and desktop screens.
 
 ## New game
 
@@ -53,7 +63,7 @@ with the XP already won kept. Code: `src/rpg/tutorialArena.ts`, `src/ui/arenaVie
 - Zoom: pinch or drag on a phone, mouse wheel or the + and - buttons on a desktop. On a phone the map zooms to the move range at the start of each turn. A phone held sideways gets the map on the left and the controls on the right.
 - Warnings about attacks of opportunity show right under the action title, and Confirm reads "Confirm: provokes".
 - When a fight ends, the End turn button becomes "Next fight" (after a won ghoul fight) or "Play again" (a new seed).
-- The mummy: weapons lose 5 damage a hit to its DR 5/-, but Magic Missile does not. Fire does half again as much damage, so Pell's flasks count. Each Haterade who sees it makes one Will save (DC 16) or is paralyzed with fear for 1d4 rounds. It stays in the graveyard until someone comes within 4 squares or hurts it.
+- The mummy: weapons lose 5 damage a hit to its DR 5/-, but Magic Missile does not. Fire does half again as much damage, so Pell's flasks count. Each Haterade who sees it makes one Will save (DC 16) or is paralyzed with fear for 1d4 rounds. It stays on its dais until someone comes within 4 squares or hurts it.
 
 ## Rules in the core (src/rules, no rendering)
 

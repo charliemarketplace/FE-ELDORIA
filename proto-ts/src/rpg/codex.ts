@@ -230,5 +230,13 @@ const TERRAIN_ENTRY: Record<TerrainId, string> = {
   doorClosed: 'rule.doors',
   doorOpen: 'rule.doors',
   doorway: 'rule.doors',
+  flagstone: 'terrain.open-ground',
+  sand: 'terrain.open-ground',
+  fallen: 'terrain.rubble',
+  carpet: 'terrain.crypt-fuel',
+  straw: 'terrain.crypt-fuel',
+  coffin: 'terrain.coffin-and-dais',
+  dais: 'terrain.coffin-and-dais',
+  shallows: 'terrain.shallow-water',
 };
 export const terrainEntryId = (t: TerrainId): string => TERRAIN_ENTRY[t];
