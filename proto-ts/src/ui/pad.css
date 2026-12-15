@@ -2,7 +2,7 @@
 .gba-pad, #ui > .gba-pad { position: absolute; z-index: 22; pointer-events: none; user-select: none; -webkit-user-select: none; touch-action: none; font-family: var(--font); }
 #ui > .gba-pad > * { pointer-events: auto; }
 #ui > .gba-pad.deck { pointer-events: auto; }
-#ui:not([data-mode="field"]):not([data-mode="battle"]):not([data-mode="arena"]) .gba-pad, #ui[data-mode="battle"] .gba-pad.desk { display: none; }
+#ui:not([data-mode="field"]):not([data-mode="battle"]):not([data-mode="arena"]):not([data-mode="title"]) .gba-pad, #ui[data-mode="battle"] .gba-pad.desk { display: none; }
 .gba-pad button { min-width: 0; min-height: 0; padding: 0; font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 
 /* ---------- the cross ---------- */
