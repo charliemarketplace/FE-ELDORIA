@@ -14,14 +14,14 @@ lines:
     when: { flag: crypt_strategy, not: true_exit }
   - say: { who: alco_holic, text: "Floor five is done! Pour one out for the ghouls, Eldoria." }
     when: { flag: arcane_eye, is: true }
-  - say: { who: saldana, text: "Five floors in one sprint. You are no longer rank F." }
+  - say: { who: saldana, text: "Five floors in one sprint. Rank D. Floor five is your new start point. Lyra will stamp your cards." }
   - say:
       who: saldana
-      text: "You left a commander and nine ghouls in my crypt. The trappers will thank you for the savings."
+      text: "You left a commander and nine ghouls in my crypt. That saves me a restock. The trappers will not thank you."
     when: { flag: crypt_strategy, is: true_exit }
   - say:
       who: saldana
-      text: "You broke a commander my trappers paid good money for. That is the point of the Depths."
+      text: "You broke a commander. I paid a trapper good money for him. That is what he was for."
     when: { flag: crypt_strategy, not: true_exit }
   - stage: "Across the hall, the Haterades check their gear at the crypt gate."
   - say: { who: saldana, text: "The Haterades run next." }

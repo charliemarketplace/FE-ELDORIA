@@ -32,7 +32,7 @@ nodes:
     root: true
     when: { memory: met, is: 0 }
     lines:
-      - "Theodogre. Best smith in Eldoria. My prices are fair, whatever the merchant says."
+      - "Theodogre. Cheapest smith in Eldoria. Whatever the other smith says."
     options:
       - { text: "Why does your forge smell of sulfur?", standing: -1, goto: sulfur }
       - { text: "Good day.", end: true }

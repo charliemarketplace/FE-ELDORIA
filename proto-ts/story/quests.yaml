@@ -14,10 +14,10 @@ quests:
     main: true
     title: "The Guild's Newest Party"
     source: "Diary 2026-11-01; story/key-decision-points.md, Decisions 1 and 2; the guild notice board on the Gravewatch Ford job"
-    summary: "Your party is the newest rank F party in Eldoria's guild. Prove yourselves to Saldana, the guild master, and to the city."
+    summary: "The annual call is today. Dozens of rank F parties want in. Pass the trials, reach rank D, and decide whether to sign with Eldoria."
     goals:
       - id: meet_saldana
-        text: "Talk to Saldana, the guild master, in the market. Veras says the smith Theodogre cheats, and the law needs a second witness."
+        text: "Talk to Saldana in the market. Veras says the smith Theodogre cheats, and the law needs a second witness."
       - id: search_forge
         when: { flag: theodogre_case, is: investigating }
         text: "Look for proof at Theodogre's forge before sundown. Then go back to Saldana and decide what to do."

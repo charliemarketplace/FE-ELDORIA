@@ -132,6 +132,9 @@ export function duelResultLines(b: DuelBattle, won: boolean): string[] {
     lines.push(`Your party goes down and yields. Saldana's healers keep everyone alive.`);
   }
   lines.push(won ? `The axe from ${foe.name}'s forge is yours to keep or sell.` : `${foe.name} keeps his axe and walks away.`);
+  // A won duel sets blessing_coordination (story/maps/market-duel.yaml). In the diary Saldana calls the Haterades
+  // embarrassing and hands it over; in the lore a god gives a blessing for a deed that amused it.
+  if (won) lines.push('Saldana: "Enough. That was embarrassing. The gods laughed, so you get a blessing. I only deliver it."');
   return lines;
 }
 

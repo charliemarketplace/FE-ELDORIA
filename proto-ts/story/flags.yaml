@@ -29,7 +29,7 @@ flags:
   duel_result:        { type: enum, values: [none, won, lost], default: none, about: "Result of the honor duel." }
   blessing_coordination: { type: bool, default: false, about: "Saldana's Blessing of Eldorian Coordination. The party sees and places all units together before a fight." }
   theodogre_axe:      { type: enum, values: [none, held, sold, kept, given], default: none, about: "What the party did with Theodogre's axe." }
-  veras_relation:     { type: int, default: 0, about: "How Veras the merchant feels about the party. 1 or more gives a shop discount." }
+  veras_relation:     { type: int, default: 0, about: "How Veras the smith feels about the party. 1 or more gives a shop discount." }
 
   # The rivals
   haterades_attitude: { type: enum, values: [rival, hostile, friendly], default: rival, about: "How the Haterades treat the party." }

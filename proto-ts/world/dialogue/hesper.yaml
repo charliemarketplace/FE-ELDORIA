@@ -87,6 +87,7 @@ nodes:
       - "A woman with straw in her hair pins a new notice to the board: WANTED, ONE GIANT OWL EGG."
       - "\"Hesper Quill, beast-keeper to the guild. The guild wants a giant owl to raise as a scout. That means an egg.\""
       - "\"A hen nests on a cliff east off the north road. I pay 120 gp for one egg, and 80 gp more if she lives. Wild owls keep the forest roads safe.\""
+      - "\"The bonus needs proof. The Arcane Eye counts. Your word does not.\""
     options:
       - text: "We'll take the job."
         effects: [ { quest: { giant_owl_egg: active } } ]

@@ -40,6 +40,7 @@ nodes:
   - id: helped_now
     lines:
       - "A woman by the fountain saw her. She went to the old fortress, past the hills."
+      - "Mama said to show the watch if I need anything. I need Mama."
       - "Will you bring her back?"
     options:
       - { text: "We'll try.", end: true }

@@ -1,0 +1,23 @@
+# Dialogue tree. See the note at the top of veras.yaml.
+# Lyra Keswick, the guild registrar, by the guild door in the market. Lyra turns away a party that promised the lost
+# boy a rank C rescue (story/choices.yaml lost_boy, option rush).
+id: lyra
+npc: lyra
+nodes:
+  - id: rushed
+    root: true
+    once: true
+    when: { flag: lost_boy, is: rushed }
+    lines:
+      - "I hear you promised that boy a rescue at the old fortress."
+      - "Rank F card. Rank C quest. No. Pass the trials first."
+    options:
+      - { text: "We promised.", end: true }
+
+  - id: hello
+    root: true
+    lines:
+      - "Lyra Keswick, registrar. Rank F, rank F, rank F. Dozens of you today."
+      - "Sign here. Then go and do something I can write down."
+    options:
+      - { text: "Goodbye.", end: true }

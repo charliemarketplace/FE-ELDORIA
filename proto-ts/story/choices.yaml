@@ -9,7 +9,7 @@ choices:
     title: "Whose to judge?"
     source: "Diary 2026-11-01; story/key-decision-points.md, Decision 1"
     when: { flag: theodogre_case, in: [open, investigating] }
-    prompt: "Veras says the smith Theodogre cheats on his prices. Under Eldorian law an accusation needs a second witness. Saldana looks at the crowd."
+    prompt: "Veras, a smith, says his rival Theodogre sells too cheap to be clean. Veras holds Theodogre's account books. He did not buy them. Under Eldorian law an accusation needs a second witness. Saldana looks at the crowd."
     options:
       - id: second_witness
         text: "Stand as the second witness against Theodogre."
@@ -146,7 +146,7 @@ choices:
           - set: { lost_boy: rushed }
           - add: { guild_standing: -2, saldana_favor: -1 }
           - quest: { stolen_fortress: active }
-        short_term: "The guild master says rank F parties cannot take rank C quests. The party promises anyway. The fortress itself is not in this build yet: the journal keeps the promise under Not in this build yet."
+        short_term: "Lyra Keswick, the guild registrar, says rank F parties cannot take rank C quests. The party promises anyway. The fortress itself is not in this build yet: the journal keeps the promise under Not in this build yet."
         long_term: "No days are lost before the fortress, so the mother is in the outer keep. The guild trusts the party less, and the fight is at rank C difficulty."
 
   - id: sponsorship
@@ -277,7 +277,7 @@ choices:
       all:
         - { flag: saldana_job, in: [open, waiting] }
         - any: [ { flag: duel_result, not: none }, { flag: theodogre_case, is: walked_free } ]
-    prompt: "Saldana offers the party a job under her alignment contract: her vision of order for all ten cities."
+    prompt: "Saldana unrolls maps and charts. Ten cities. One set of rules. One ruler. She says some people disagree. The contract has exit fees, renewal bonuses and some required quests. Nobody is punished for saying no."
     options:
       - id: agree_vanguard
         text: "Take the job and join the Ironfist Vanguard."
@@ -304,9 +304,8 @@ choices:
         text: "Disagree with her design and leave."
         effects:
           - set: { saldana_job: refused, gate_open: true }
-          - add: { saldana_favor: -1 }
-        short_term: "The city gate opens anyway. Saldana lets the party go."
-        long_term: "-1 Saldana favor. The side story Return to Saldana opens. When it is done, the job is on offer again."
+        short_term: "The city gate opens anyway. Saldana lets the party go. Nothing happens to you."
+        long_term: "The side story Return to Saldana opens. When it is done, the job is on offer again."
 
   - id: crypt_door
     title: "The crypt door"

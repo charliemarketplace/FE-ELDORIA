@@ -7,7 +7,7 @@ tests:
   - name: "A custom party: Tamsin and Gorza stand with Theodogre in the Zone of Truth"
     given: { party: ["mode:custom"] }
     then:
-      speakers: { zone_of_truth: [saldana, theodogre, veras, saldana, party.lead, saldana, tamsin, gorza, theodogre] }
+      speakers: { zone_of_truth: [saldana, theodogre, veras, saldana, party.lead, saldana, tamsin, tamsin, gorza, theodogre] }
 
   - name: "The Haterades party: the Haterades on the bench join Theodogre, and he makes the bet"
     given: { party: ["mode:haterades"] }

@@ -38,6 +38,8 @@ npcs:
   - { id: theodogre, npc: theodogre, x: 4, y: 7, facing: right }
   - { id: saldana, npc: saldana, x: 5, y: 4, facing: down }
   - { id: lost_boy, npc: lost_boy, x: 7, y: 10, facing: down }
+  # The guild registrar, by the guild door.
+  - { id: lyra, npc: lyra, x: 3, y: 4, facing: down }
   # While she waits for the party at the owl roost (owl_roost.yaml), Tamsin is not here too.
   - { id: tamsin, npc: tamsin, x: 12, y: 10, facing: left, when: { all: [ { party_has: "mode:custom" }, { none: [ { all: [ { flag: haterades_attitude, is: rival }, { quest: giant_owl_egg, is: active }, { flag: owl_tamsin, is: none }, { flag: owl_egg, is: none }, { flag: owl_hen, is: asleep } ] } ] } ] } }
   - { id: gorza, npc: gorza, x: 13, y: 10, facing: left, when: { party_has: "mode:custom" } }
