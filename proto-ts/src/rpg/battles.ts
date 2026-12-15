@@ -184,7 +184,8 @@ export function battleSetup(battleId: string, party: Party, difficulty: Settings
   if (!FIELD_BATTLES[battleId]) throw new Error(`no field battle "${battleId}"`);
   if (battleId === 'market_duel') return duelSetup(party, difficulty);
   if (battleId === 'owl_roost') return owlRoostSetup(party, difficulty);
-  const heroes = partyUnitDefs(party).filter((_, i) => party.members[i].hp > 0);
+  // The training fight is practice with a borrowed party: full spells, nothing counted (HR-REST).
+  const heroes = partyUnitDefs(party, { practice: battleId === 'training' }).filter((_, i) => party.members[i].hp > 0);
   if (!heroes.length) throw new Error('every hero is down: rest at a camp first');
   const squares = heroSquaresFor(battleId);
   const setup: Setup[] = heroes.slice(0, squares.length).map((def, i) => ({ def, pos: squares[i] }));

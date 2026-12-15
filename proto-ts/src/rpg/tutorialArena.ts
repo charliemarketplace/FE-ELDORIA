@@ -10,6 +10,8 @@
  *   arena merchants at list price.
  * - A lost wave ends the run: the XP of the waves already beaten stays.
  * - The party can leave after any wave. Nothing is held in the save: a reload during a wave goes back to the field.
+ * - Spells are practice: each wave starts every caster with full spells, and the uses spent since the last rest stay
+ *   as they were (HR-REST). Bag scrolls read in a wave are used up, as after any fight.
  */
 import { BLACK_BEAR, BUGBEAR, DIRE_WOLF, GNOLL, GOBLIN, HOBGOBLIN, KOBOLD, OGRE, ORC, OWLBEAR, SKELETON, WOLF, WORG, type MonsterBase } from '../data/bestiary';
 import { FIRE_BEETLE, GHOUL, monster } from '../data/roster';
@@ -207,7 +209,8 @@ export function waveFoes(wave: number, partySize: number, difficulty: Settings['
 
 /** Heroes who stand on the west side, the wave's creatures on the east side. Throws when every hero is down. */
 export function arenaSetup(wave: number, party: Party, difficulty: Settings['difficulty'], runSeed = 1): Setup[] {
-  const heroes = partyUnitDefs(party).filter((_, i) => party.members[i].hp > 0);
+  // Practice: every wave starts with full spells and spends none of the party's real uses (HR-REST).
+  const heroes = partyUnitDefs(party, { practice: true }).filter((_, i) => party.members[i].hp > 0);
   if (!heroes.length) throw new Error('every hero is down: rest at a camp first');
   const setup: Setup[] = heroes.slice(0, ARENA_HERO_SQUARES.length).map((def, i) => ({ def, pos: ARENA_HERO_SQUARES[i] }));
   const size = party.members.length;
@@ -271,7 +274,7 @@ export interface ArenaAftermath {
 export function arenaAftermath(state: GameState, run: ArenaRun, outcome: Outcome, battle: Battle): ArenaAftermath {
   const won = outcome === 'haterades';
   const st = JSON.parse(JSON.stringify(state)) as GameState;
-  applyBattleResult(st.party, battle.units);
+  applyBattleResult(st.party, battle.units, { practice: true });
   if (won) for (const m of st.party.members) m.xp += ARENA_XP_PER_WAVE;
   for (const m of st.party.members) m.hp = Math.max(1, m.hp);
   delete st.campedSinceFight;

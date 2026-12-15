@@ -58,6 +58,11 @@ export interface Character {
   increases?: Ability[];
   /** The spell picker (D-286): starred spells, the book's tab, filters and sort, spells cast lately. Older saves lack it. */
   spellPicker?: SpellPrefs;
+  /**
+   * Spell uses spent since the last rest (HR-REST), by spell id, or scroll:<id> for a premade hero's own scroll
+   * (Ilsabet's Web). Absent in older saves, and after a rest: absent means every spell is ready.
+   */
+  spentSpells?: Record<string, number>;
 }
 
 /** How the spellbook sorts (D-286). */

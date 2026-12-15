@@ -1,5 +1,5 @@
 /**
- * Resting: how the party gets its hit points back between fights. Pure TypeScript (no DOM, no Phaser).
+ * Resting: how the party gets its hit points and spells back between fights. Pure TypeScript (no DOM, no Phaser).
  *
  * Three ways, each with its own cost (house rule HR-REST):
  * - Campfire (on the field): free. The best healer in the party makes a Heal check, DC 15 (the SRD's long-term care
@@ -7,9 +7,11 @@
  *   One camp between fights: after a camp the party must fight (win or lose) before it can camp again.
  * - The Lantern Inn (Eldoria Market): INN_FEE gp a hero. Full hit points, no roll.
  * - A rest coin (story flag rest_coins): full hit points, no roll, at any campfire or the inn.
- * Spells are prepared again in every case. Battle spells refill each battle anyway, so only the words say so.
+ * Spells are prepared again in every case: each hero's spentSpells is cleared (restoreSpells). Spell uses spent in a
+ * fight stay spent until then, also a premade hero's own scroll (Ilsabet's Web). Bag scrolls are used up for good.
  */
-import { derive } from './character';
+import { SPELLS } from '../rules/battle';
+import { derive, restoreSpells, spellsLeft, spellsSpent, type SpellCount } from './character';
 import type { GameState, Party } from './types';
 
 /** Gold a hero for a night at the Lantern Inn: a good room and meal (SRD about 3 gp) and the temple healer's care. */
@@ -43,6 +45,21 @@ export function partyHp(party: Party): HeroHp[] {
 
 /** True when any hero is below full hit points. */
 export const partyHurt = (party: Party): boolean => partyHp(party).some((h) => h.hp < h.max);
+
+/** True when any hero has spent a spell use since the last rest. */
+export const partySpent = (party: Party): boolean => party.members.some((m) => spellsSpent(m));
+
+/** True when a rest would change something: a hero is hurt or has spent a spell. */
+export const partyNeedsRest = (party: Party): boolean => partyHurt(party) || partySpent(party);
+
+/** Each caster's own spells with the uses left until the next rest, in party order. Heroes with no spell are left out. */
+export function partySpells(party: Party): Array<{ name: string; spells: SpellCount[] }> {
+  return party.members.map((m) => ({ name: m.name, spells: spellsLeft(m) })).filter((x) => x.spells.length);
+}
+
+/** One caster's spells for the rest window: "Magic Missile 2 of 6, Web scroll 0 of 1". */
+export const spellCountText = (spells: SpellCount[]): string =>
+  spells.map((x) => `${SPELLS[x.id].name}${x.scroll ? ' scroll' : ''} ${x.left} of ${x.max}`).join(', ');
 
 export const innCost = (party: Party): number => INN_FEE * party.members.length;
 
@@ -88,12 +105,13 @@ export function campRest(state: GameState, d20: () => number): RestResult {
   const total = roll + healer.mod;
   const success = total >= CAMP_HEAL_DC;
   const healed = heal(state.party, (lost) => (success ? lost : Math.ceil(lost / 2)));
+  restoreSpells(state.party);
   state.campedSinceFight = true;
   const sign = healer.mod >= 0 ? `+ ${healer.mod}` : `- ${-healer.mod}`;
   const lines = [
     `${firstName(healer.name)} tends the wounds: Heal check d20 ${roll} ${sign} = ${total} vs DC ${CAMP_HEAL_DC}, ${success ? 'success' : 'miss'}.`,
     success ? 'Everyone sleeps well and wakes at full hit points.' : 'A rough night: each hero gets back half the hit points they lost.',
-    'Spells are prepared again.',
+    'Spells are prepared again: every spell use is back.',
   ];
   return { kind: 'camp', check: { roll, mod: healer.mod, total, dc: CAMP_HEAL_DC, success, healer: healer.name }, healed, lines };
 }
@@ -105,8 +123,9 @@ export function innRest(state: GameState): RestResult {
   if (gold < cost) throw new Error(`A night at the inn costs ${cost} gp. The party has ${gold} gp.`);
   state.story.flags.gold = gold - cost;
   const healed = heal(state.party, (lost) => lost);
+  restoreSpells(state.party);
   delete state.campedSinceFight;
-  return { kind: 'inn', healed, lines: [`The party pays ${cost} gp for rooms, a hot meal and the healer's care.`, 'Everyone wakes at full hit points. Spells are prepared again.'] };
+  return { kind: 'inn', healed, lines: [`The party pays ${cost} gp for rooms, a hot meal and the healer's care.`, 'Everyone wakes at full hit points. Spells are prepared again: every spell use is back.'] };
 }
 
 /** Spend one rest coin: full hit points, no roll. Throws with no coin. Changes the state. */
@@ -115,9 +134,10 @@ export function coinRest(state: GameState): RestResult {
   if (n < 1) throw new Error('The party has no rest coin.');
   state.story.flags.rest_coins = n - 1;
   const healed = heal(state.party, (lost) => lost);
-  return { kind: 'coin', healed, lines: ['The rest coin glows and goes dark. Everyone is fully rested, as after a full night.', 'Spells are prepared again.'] };
+  restoreSpells(state.party);
+  return { kind: 'coin', healed, lines: ['The rest coin glows and goes dark. Everyone is fully rested, as after a full night.', 'Spells are prepared again: every spell use is back.'] };
 }
 
-/** The one-time line after the first fight that leaves a hero hurt (battle result window). */
+/** The one-time line after the first fight that leaves a hero hurt or a spell spent (battle result window). */
 export const REST_HINT =
-  'Heroes stay hurt after a fight. To heal, rest at a campfire (free, with a Heal check) or at the Lantern Inn in Eldoria Market (10 gp a hero, always full).';
+  'Heroes stay hurt after a fight, and spent spells stay spent. Rest to get them back: at a campfire (free, with a Heal check), with a rest coin, or at the Lantern Inn in Eldoria Market (10 gp a hero, always full).';
