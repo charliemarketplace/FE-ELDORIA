@@ -134,9 +134,11 @@ describe('spells between rests (HR-REST)', () => {
   it('the rest window lists each caster with the uses left', () => {
     const { state } = fordFight(game(), 1);
     const rows = partySpells(state.party);
-    expect(rows.map((r) => r.name)).toEqual(['Sorrel Vane']);
+    // The suggested party's casters: Sorrel (wizard) and, since clerics cast in battle (D-295), Hild (cleric).
+    expect(rows.map((r) => r.name)).toEqual(['Sorrel Vane', 'Hild Stonebrow']);
     const max = fullMissiles();
     expect(spellCountText(rows[0].spells)).toContain(`Magic Missile ${max - 1} of ${max}`);
+    expect(rows[1].spells.every((s) => s.left === s.max)).toBe(true);
   });
 });
 
