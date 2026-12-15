@@ -1,5 +1,5 @@
 /**
- * "End of this build" window: shown after the last fight the player chooses to take past Gravewatch Ford
+ * "The story so far" window: shown after the last fight the player chooses to take past Gravewatch Ford
  * (src/rpg/ending.ts decides when). A short summary from the story flags, each hero's level, and two buttons.
  */
 import { endReached, endSummary, type EndKey } from '../rpg/ending';
@@ -18,13 +18,13 @@ export interface EndOpts {
 
 export function openEnd(host: Host, session: Session, opts: EndOpts): () => void {
   session.update((s) => endReached(session.story, s, opts.key, () => session.d20()));
-  session.logLine(`End of this build reached (${opts.key}).`);
+  session.logLine(`The end of the story so far (${opts.key}).`);
   const sum = endSummary(session.state);
   // A battle tip toast (tutorialView, 9 s) can outlive a quick fight and sit over this window's header.
   host.root.querySelector('[data-testid="tut-tip"]')?.remove();
   let toTitle = false;
   const { body, close, win } = openWindow(host, {
-    title: 'End of this build',
+    title: 'The story so far',
     id: 'end-window',
     onClose: () => (toTitle ? opts.onTitle() : opts.onClose?.()),
   });
@@ -32,7 +32,7 @@ export function openEnd(host: Host, session: Session, opts: EndOpts): () => void
   body.append(
     h('p.end-kicker', {}, 'Thank you for playing'),
     h('h3.end-title', { 'data-testid': 'end-title' }, sum.title),
-    h('p', {}, 'This is as far as the story goes in this build. Here is what your party did:'),
+    h('p', {}, 'This is the end of the story so far. Here is what your party did:'),
     h('ul.end-lines', { 'data-testid': 'end-summary' }, ...sum.lines.map((l) => h('li', {}, l))),
     h(
       'table.end-heroes',

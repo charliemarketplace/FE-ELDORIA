@@ -109,7 +109,7 @@ export interface Quest {
   /**
    * The quest's content is not in this build yet. Its unlock rules still run (they are the design for later),
    * but the journal never offers it: while it is only available it stays out of the journal, and when a
-   * choice makes it active anyway, the journal files it under "Not in this build yet", not as active.
+   * choice makes it active anyway, the journal files it under "Promises", not as active.
    */
   later?: boolean;
 }

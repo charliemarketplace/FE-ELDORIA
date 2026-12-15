@@ -293,8 +293,8 @@ export const PEOPLE_ENTRIES: CodexEntry[] = [
   person({
     id: 'person.gorza',
     title: 'Gorza Redtusk',
-    summary: 'The Haterades\' half-orc fighter, who hopes you do not back down.',
-    body: ['Gorza is a half-orc fighter with a big weapon and a bigger wish for a good fight.'],
+    summary: 'The Haterades\' half-orc fighter. Food first, then the score.',
+    body: ['Gorza is a half-orc fighter with a big weapon. Gorza keeps score of every fight, and of every meal.'],
     keywords: ['Gorza'],
     see: ['person.haterades', 'race.half-orc', 'class.fighter'],
   }),

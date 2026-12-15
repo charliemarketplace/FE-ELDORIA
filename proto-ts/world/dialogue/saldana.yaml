@@ -51,7 +51,7 @@ nodes:
     root: true
     when: { quest: return_to_saldana, is: available }
     lines:
-      - "Back already? You told me what you think of my design."
+      - "Back already? You told me what you think of my plan."
       - "The offer stands. Eldoria still needs hands."
     options:
       - { text: "We will take the job after all.", effects: [ { quest: { return_to_saldana: done } } ], goto: job }
@@ -62,13 +62,13 @@ nodes:
     lines:
       - { text: "I am Saldana. Eldoria keeps its laws. So will you.", when: { memory: met, is: 0 } }
       - "Stay out of trouble. If you can't, bring witnesses."
-      - { text: "The ford is clear, I hear. Good work.", when: { flag: ford_cleared, is: true } }
+      - { text: "The ford is clear. It was in the Ledger before you got back.", when: { flag: ford_cleared, is: true } }
     options:
       - { text: "Goodbye.", end: true }
 
   - id: witness_after
     lines:
-      - "Then the law is satisfied. Stand back while I cast."
+      - "Good. Stand back."
     options:
       - { text: "Go on.", end: true }
 
@@ -80,4 +80,5 @@ nodes:
 
   - id: stay_out_after
     lines:
-      - "Then nobody speaks, and Theodogre goes free. Remember this day."
+      - "Then nobody speaks. Theodogre goes back to his forge."
+      - "He will make a sword tonight. Somebody will buy it."

@@ -6,7 +6,7 @@ nodes:
     root: true
     when: { flag: haterades_attitude, is: hostile }
     lines:
-      - "After what you did, you'd better watch your back."
+      - "We failed floor five in front of the whole city. My mother watched. She wrote me a letter. It was short."
     options:
       - { text: "Noted.", end: true }
 
@@ -14,7 +14,7 @@ nodes:
     root: true
     when: { flag: haterades_attitude, is: friendly }
     lines:
-      - "...Thanks. For before. Don't make it weird."
+      - "Thanks. For before. Don't make it weird."
     options:
       - { text: "Too late.", standing: 1, end: true }
 

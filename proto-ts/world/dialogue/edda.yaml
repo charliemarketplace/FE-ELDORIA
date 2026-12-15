@@ -42,7 +42,7 @@ nodes:
 
   - id: want
     lines:
-      - "Want? Nothing a living person wants. They are hungry, that is all."
-      - "Their claws freeze you stiff. Keep a friend close to drag you clear."
+      - "Want? To eat. They touch you, you go stiff as a fence post. Then they eat."
+      - "Bring a friend who pulls."
     options:
       - { text: "Thank you for the warning.", standing: 1, end: true }

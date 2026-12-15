@@ -47,7 +47,7 @@ nodes:
 
   - id: rushed_now
     lines:
-      - "Now? Really? You're heroes!"
+      - "Now? Good. Most people say tomorrow."
 
   - id: ignored_now
     lines:

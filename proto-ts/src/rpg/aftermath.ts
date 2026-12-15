@@ -96,7 +96,7 @@ export const BET_HEAL_LINE = "Saldana's healers patch up the whole party: everyo
 
 export function betLines(wager: number, won: boolean): string[] {
   if (won) return wager > 0 ? [`You win the bet: +${wager} gp.`] : [];
-  return [wager > 0 ? `You lose the bet: -${wager} gp, and no XP.` : 'No XP for a lost fight.', 'The story goes on: Gravewatch Ford is next.'];
+  return [wager > 0 ? `You lose the bet: -${wager} gp, and no XP.` : 'No XP for a lost fight.', 'Gravewatch Ford is next.'];
 }
 
 /**

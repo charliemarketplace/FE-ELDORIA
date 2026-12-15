@@ -27,7 +27,7 @@ lines:
   - say: { who: saldana, text: "The Haterades run next." }
   - say:
       who: tamsin
-      text: "Was it hard? Do not answer. We will find out."
+      text: "Was it hard? Don't answer. We'll find out."
     when: { flag: haterades_attitude, not: hostile }
   - choice: warn_haterades
     when: { flag: crypt_strategy, is: true_exit }

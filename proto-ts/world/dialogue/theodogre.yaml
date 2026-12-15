@@ -16,9 +16,9 @@ nodes:
     root: true
     when: { flag: theodogre_case, is: witnessed }
     lines:
-      - "You stood against me. Fine. Steel remembers."
+      - "You put me in a ring with a death sentence. No hard feelings. Hard feelings cost extra."
     options:
-      - { text: "So does the law.", end: true }
+      - { text: "We'll pass.", end: true }
 
   - id: investigating
     root: true

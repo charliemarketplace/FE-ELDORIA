@@ -120,7 +120,7 @@ same rolls (D-009). `Session.effects` and `Session.choose` both run inside `Sess
   `crypt_done`, `crypt_done_after_owl` (D-135, D-210). Each `*_after_owl` goal is the same step once the owl egg quest
   is done. It comes right after its pair, so it wins when both hold.
 - `later: true` marks a quest whose content is not in this build. Its unlock rules still run. The Journal leaves it
-  out while it is `available`, and lists it under "Not in this build yet" once a choice makes it active (D-157).
+  out while it is `available`, and lists it under "Promises" once a choice makes it active (D-157, D-293).
 
 ### Battles and triggers
 
@@ -165,7 +165,7 @@ The game fires only three events, and only for field battles whose `FIELD_BATTLE
 
 | Tab | Source |
 | --- | --- |
-| Quests | `mainQuests` on top with a "Goal:" line (D-136). Then `questsByStatus` groups side quests: Active, Available, Done, Failed, Not in this build yet. Done and failed quests show "Outcome:" with the last goal (D-216) and hide branch notes (D-081). |
+| Quests | `mainQuests` on top with a "Goal:" line (D-136). Then `questsByStatus` groups side quests: Active, Available, Done, Failed, Promises. Done and failed quests show "Outcome:" with the last goal (D-216) and hide branch notes (D-081). |
 | Choices made | `choicesMade(log, story)` reads the `Choice:` log lines. |
 | People | `standingRows` from `GameState.npcs`, with `standingWord` (-3 hostile, -2 and -1 cold, 0 neutral, 1 warm, 2 friendly, 3 devoted, D-076). |
 
@@ -232,9 +232,9 @@ interface ChoiceOption { id; text; when?: Condition; effects: Effect[]; short_te
 # story/choices.yaml, choice crypt_door (two of its three options)
   - id: crypt_door
     title: "The crypt door"
-    source: "Invented for this build from the prototype's second fight: the mummy in the graveyard at Gravewatch Ford (src/scenario.ts)"
+    source: "Invented for the game from the prototype's second fight: the mummy in the graveyard at Gravewatch Ford (src/scenario.ts)"
     when: { all: [ { flag: ford_cleared, is: true }, { flag: crypt_cleared, is: false } ] }
-    prompt: "A crypt door stands open in the graveyard across Gravewatch Ford. A mummy walks inside. It is the hardest fight in this build."
+    prompt: "A crypt door stands open in the graveyard across Gravewatch Ford. A mummy walks inside. It is the hardest fight on this side of the river."
     options:
       - id: face_it
         text: "Go into the crypt and face what is inside."
@@ -249,7 +249,7 @@ interface ChoiceOption { id; text; when?: Condition; effects: Effect[]; short_te
         effects:
           - set: { crypt_door: later }
         short_term: "The party stays on the riverbank. The crypt door stays open, so you can come back to it."
-        long_term: "This is the end of the story in this build. You can keep exploring and face the crypt later."
+        long_term: "This is the end of the story so far. You can keep exploring and face the crypt later."
 ```
 
 (`short_term` of `face_it` is cut here.)

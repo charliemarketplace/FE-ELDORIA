@@ -82,7 +82,7 @@ describe('1b: the Zone of Truth knows whose side the Haterades are on', () => {
     const said = sceneSpeakers(zone, s.state.story);
     expect(said).toEqual(expect.arrayContaining(['tamsin', 'gorza']));
     const text = sceneLines(zone, s.state.story).map((l) => ('say' in l ? `${l.say.who}: ${l.say.text}` : 'stage' in l ? l.stage : ''));
-    expect(text.join('\n')).toMatch(/tamsin: We will stand with him/);
+    expect(text.join('\n')).toMatch(/tamsin: We'll stand with him/);
     expect(text.join('\n')).toMatch(/Haterades push to the front/);
     expect(text.join('\n')).toMatch(/theodogre: Let's bet 100 coins on this/);
     expect(promptFor(duel, s.state.story)).toMatch(/Haterades stand with Theodogre, for their own amusement/);
@@ -92,7 +92,7 @@ describe('1b: the Zone of Truth knows whose side the Haterades are on', () => {
     const s = session('haterades');
     const lines = sceneLines(zone, s.state.story);
     const said = lines.filter((l) => 'say' in l).map((l) => ('say' in l ? `${l.say.who}: ${l.say.text}` : ''));
-    expect(said.join('\n')).not.toMatch(/We will stand with him/);
+    expect(said.join('\n')).not.toMatch(/We'll stand with him/);
     expect(said.join('\n')).toMatch(/theodogre: Let's bet 100 coins on this/);
     const stage = lines.filter((l) => 'stage' in l).map((l) => ('stage' in l ? l.stage : '')).join(' ');
     expect(stage).toMatch(/sat this one out .* stand with Theodogre, for their own amusement/);
@@ -128,7 +128,7 @@ describe('1c: Oriel quotes the price the code charges', () => {
 });
 
 describe('2a: the forge search', () => {
-  const ask = (s: Session) => play(s, 'saldana', 'eldoria_market', ['Ask for time']);
+  const ask = (s: Session) => play(s, 'saldana', 'eldoria_market', ['Ask Saldana for until sundown']);
 
   it('shows the forge only while the search is on', () => {
     const s = session();
@@ -164,11 +164,12 @@ describe('2a: the forge search', () => {
 });
 
 describe('2b and 2d: quests with no content are labelled, not left active', () => {
-  it('the lost boy rush option says the fortress is not in this build, and the journal files it there', () => {
+  it('the lost boy rush option says what the party does, its outcome says the journal keeps the promise, and the journal files it there', () => {
     const s = session();
     const run = startDialogue(world, story, s.state, 'lost_boy', 'eldoria_market', actions(s));
     const rush = run.node!.options.find((o) => o.choice?.option === 'rush')!;
-    expect(rush.text).toMatch(/not in this build yet/i);
+    expect(rush.text).not.toMatch(/build/i);
+    expect(rush.choice?.shortTerm).toMatch(/journal keeps the promise/i);
     run.choose(rush.index);
     const g = questsByStatus(story, s.state);
     expect(g.active.map((q) => q.id)).not.toContain('stolen_fortress');
@@ -190,7 +191,7 @@ describe('2b and 2d: quests with no content are labelled, not left active', () =
   it('refusing Saldana opens Return to Saldana, and she takes the job back', () => {
     const s = session();
     set(s, { theodogre_case: 'walked_free' });
-    play(s, 'saldana', 'eldoria_market', ['Disagree']);
+    play(s, 'saldana', 'eldoria_market', ['Say no to her plan']);
     expect(s.state.story.quests.return_to_saldana).toBe('available');
     const run = play(s, 'saldana', 'eldoria_market', ['We will take the job']);
     expect(s.state.story.quests.return_to_saldana).toBe('done');
