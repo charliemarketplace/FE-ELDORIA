@@ -35,17 +35,17 @@ export const GRAVEWATCH_FORD = new GridMap('Gravewatch Ford', [
  */
 export const GRAVEWATCH_CRYPT = new GridMap('Gravewatch Crypt', [
   '###############',
-  '#S,:___S___:,S#',
-  '#,,,_______,,,#',
-  '#:,,,,,c,,,,,:#',
-  '#,,#,x,c,,,#+##',
+  '#:,,___S___,,:#',
+  '#,,,_______,,:#',
+  '#S,,,,,c,,,,,,#',
+  '#,,#,,,c,,,#+##',
   '#S,,,,,c,,,#,S#',
-  '#x,####c,###,,#',
-  '#xx,,,,c,,,,,S#',
-  '#,x#,,xc,,,#,,#',
-  '#S,,,,,c,,,,::#',
+  '#S,####c,###,S#',
+  '#xxxx,,c,,,,,S#',
+  '#,x#,,,c,,,#,S#',
+  '#xxx,,,c,,,,::#',
   '####,,,c,,,####',
-  '####,,,c,,,####',
+  '####:,,c,,,####',
 ]);
 /** Where the party stands in the crypt, best first: the foot of the stair. */
 export const CRYPT_HERO_SQUARES = [
@@ -57,16 +57,16 @@ export const CRYPT_MUMMY_SQUARE = { x: 7, y: 2 };
 /**
  * The shallows below the Gravewatch bridge, where the Haterades train new recruits (field battle training).
  * Legend: ~ deep water  s shallow water (difficult)  a sandbar  = the ford road  T undergrowth  ^ hill  r rubble
- * The road runs into the river and out the far side: the ford itself, three squares of shallow water between two
- * sandbars. Deep water above and below means the shallows are the only way across, so the fight teaches
- * difficult terrain, cover in the brush and high ground on the west bank's hill in a few turns.
+ * The ford: the road crosses the river on one row of firm ground, with shallow water on each side of it between two
+ * sandbars. Deep water above and below means the road and the shallows are the only way across, so the fight teaches
+ * a choke point, difficult terrain, cover in the brush and high ground on the west bank's hill in a few turns.
  */
 export const FORD_SHALLOWS = new GridMap('Ford Shallows', [
   'TT.^^~~~..TT',
   'T..^.~~~...T',
-  '....a~~~a.r.',
+  '^^T.a~~~a.rT',
   '....asssa...',
-  '====asssa===',
+  '============',
   '...Tasssa.TT',
   '..TT.~~~..T.',
   'T....~~~.rTT',

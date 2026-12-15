@@ -116,12 +116,13 @@ describe('Gravewatch Crypt', () => {
 });
 
 describe('Ford Shallows', () => {
-  it('puts the party west and the beetles east of the river, with the shallows and the road as the ways across', () => {
+  it('puts the party west and the beetles east of the river, with the road and the shallows beside it as the ways across', () => {
     for (const p of SHALLOWS_HERO_SQUARES) expect(FORD_SHALLOWS.passable(p) && p.x < 5, key(p)).toBe(true);
     for (const p of SHALLOWS_FOE_SQUARES) expect(FORD_SHALLOWS.passable(p) && p.x > 7, key(p)).toBe(true);
     const crossings = [];
     for (let y = 0; y < FORD_SHALLOWS.height; y++) if ([5, 6, 7].every((x) => FORD_SHALLOWS.passable({ x, y }))) crossings.push(y);
     expect(crossings).toEqual([3, 4, 5]);
-    expect(FORD_SHALLOWS.terrainId({ x: 6, y: 4 })).toBe('shallows');
+    expect(FORD_SHALLOWS.terrainId({ x: 6, y: 4 })).toBe('road');
+    expect([3, 5].map((y) => FORD_SHALLOWS.terrainId({ x: 6, y }))).toEqual(['shallows', 'shallows']);
   });
 });

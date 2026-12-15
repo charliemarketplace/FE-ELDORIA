@@ -27,7 +27,7 @@ add `&fight=mummy` for the second fight, in the crypt.
 
 - Gravewatch Ford: the river, the bridge and the walled graveyard. The ghoul fight.
 - Gravewatch Crypt: the crypt under the graveyard. The mummy waits on a raised dais at the north end. A stone screen with a two-square arch crosses the nave, so a hero in the arch's lane meets the mummy's despair and a hero behind the screen does not. Stone coffins and the dais give higher ground. Dry straw and the carpet up the nave burn.
-- Ford Shallows: the shallow crossing below the bridge, for the training fight. Deep water above and below, so the shallows (difficult terrain) are the only way across.
+- Ford Shallows: the ford below the bridge, for the training fight. The road crosses the river on one row of firm ground, with shallow water (difficult terrain) on each side; deep water above and below.
 
 `node scripts/browser-maps.mjs <url> <outdir>` takes screenshots of each map on phone portrait, phone landscape and desktop screens.
 

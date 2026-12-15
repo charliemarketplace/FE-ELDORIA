@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { MARKET_SQUARE } from '../src/data/arenas';
-import { GRAVEWATCH_FORD } from '../src/data/maps';
+import { FORD_SHALLOWS, GRAVEWATCH_CRYPT, GRAVEWATCH_FORD } from '../src/data/maps';
 import { OWL_ROOST } from '../src/rpg/arenas';
 import { loadWorld } from '../src/world/load';
 
@@ -22,9 +22,11 @@ function webpSize(file: URL): [number, number] {
 }
 
 describe('painted map layers', () => {
-  it('paint the three battle maps and the town field, each from the layout the game uses', () => {
+  it('paint the five battle maps and the town field, each from the layout the game uses', () => {
     const want: Record<string, string[]> = {
       'Gravewatch Ford': GRAVEWATCH_FORD.rows,
+      'Gravewatch Crypt': GRAVEWATCH_CRYPT.rows,
+      'Ford Shallows': FORD_SHALLOWS.rows,
       'Market Square': MARKET_SQUARE.rows,
       'Owl Roost': OWL_ROOST.rows,
       eldoria_market: loadWorld().maps.eldoria_market.tiles,
