@@ -9,6 +9,7 @@
  * - A rest coin (story flag rest_coins): full hit points, no roll, at any campfire or the inn.
  * Spells are prepared again in every case: each hero's spentSpells is cleared (restoreSpells). Spell uses spent in a
  * fight stay spent until then, also a premade hero's own scroll (Ilsabet's Web). Bag scrolls are used up for good.
+ * Daily class abilities (rage, smite evil, turn undead) are in the same record and come back the same way (D-297).
  */
 import { SPELLS } from '../rules/battle';
 import { derive, restoreSpells, spellsLeft, spellsSpent, type SpellCount } from './character';

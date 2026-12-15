@@ -4,7 +4,7 @@ import {
   adjacent, distanceFeet, fromKey, GridMap, hasCover, key, lineOfSight, neighbors, orthogonal, Pos, Reach, reachable, samePos, spreadSquares, walkPath,
 } from './grid';
 import { Rng } from './rng';
-import { aooLimit, Attack, drAgainst, drText, hasMelee, makeUnit, Side, SpellId, SpellKnown, Unit, UnitDef } from './units';
+import { aooLimit, Attack, drAgainst, drText, hasMelee, isEvil, makeUnit, Side, SpellId, SpellKnown, Unit, UnitDef } from './units';
 
 // ---------------------------------------------------------------- commands
 
@@ -14,13 +14,18 @@ export type Command =
   | { t: 'move'; to: Pos; avoid?: boolean; path?: Pos[] }
   | { t: 'step'; to: Pos }
   | { t: 'withdraw'; to: Pos; avoid?: boolean }
-  | { t: 'attack'; target: string; weapon: number; full: boolean; power?: number }
+  /** smite: the paladin's smite evil on the first attack (D-298). */
+  | { t: 'attack'; target: string; weapon: number; full: boolean; power?: number; smite?: boolean }
   | { t: 'cast'; spell: SpellId; at: Pos; defensive?: boolean }
   | { t: 'throw'; at: Pos }
   | { t: 'door'; at: Pos }
   | { t: 'smash'; at: Pos; weapon: number }
   | { t: 'standUp' }
   | { t: 'breakFree' }
+  /** Barbarian rage: a free action on the barbarian's own turn (D-297). */
+  | { t: 'rage' }
+  /** Turn undead: a standard action (D-298). */
+  | { t: 'turn' }
   | { t: 'end' };
 
 /** SRD action budget for one turn. */
@@ -39,6 +44,8 @@ export interface Field {
   grease?: { rounds: number; dc: number };
   web?: { dc: number };
   fire?: { rounds: number };
+  /** Entangle (D-296): grasping plants for `rounds` more rounds. */
+  entangle?: { rounds: number; dc: number };
 }
 
 export interface AttackResult {
@@ -79,6 +86,7 @@ export type BattleEvent =
   | { kind: 'step'; unit: string; from: Pos; to: Pos }
   | { kind: 'attack'; result: AttackResult }
   | { kind: 'damage'; unit: string; amount: number; cause: string }
+  | { kind: 'heal'; unit: string; amount: number }
   | { kind: 'status'; unit: string; text: string }
   | { kind: 'terrain'; at: Pos }
   | { kind: 'fields' }
@@ -114,7 +122,27 @@ export const SPELLS: Record<SpellId, { name: string; rangeFt: number; area: stri
   grease: { name: 'Grease', rangeFt: 30, area: '10-ft. square' },
   web: { name: 'Web', rangeFt: 130, area: '20-ft.-radius spread' },
   magicMissile: { name: 'Magic Missile', rangeFt: 130, area: 'one creature, 2 missiles' },
+  cureLightWounds: { name: 'Cure Light Wounds', rangeFt: 5, area: 'one creature touched' },
+  cureModerateWounds: { name: 'Cure Moderate Wounds', rangeFt: 5, area: 'one creature touched' },
+  bless: { name: 'Bless', rangeFt: 50, area: 'you and allies within 50 ft.' },
+  // SRD: long range (400 ft. + 40 ft. a level) and a 40-ft.-radius spread; cut to Web's 20-ft. spread for these maps (D-296).
+  entangle: { name: 'Entangle', rangeFt: 400, area: '20-ft.-radius spread' },
 };
+
+/** SRD cure spells: dice and the cap on the caster level bonus. */
+export const CURES: Partial<Record<SpellId, { count: number; sides: number; cap: number }>> = {
+  cureLightWounds: { count: 1, sides: 8, cap: 5 },
+  cureModerateWounds: { count: 2, sides: 8, cap: 10 },
+};
+
+/** SRD turn undead: rounds a turned undead flees. */
+export const TURN_ROUNDS = 10;
+
+/** SRD turning check: the highest Hit Dice affected is the cleric level plus this step for the check result. */
+export const turningStep = (check: number): number => Math.max(-4, Math.min(4, Math.floor((check - 10) / 3)));
+
+/** SRD barbarian rage: Str change to melee or thrown damage, with 1.5 x Str for a two-handed weapon. */
+const strDamage = (mod: number, twoHanded: boolean): number => (twoHanded && mod > 0 ? Math.floor(mod * 1.5) : mod);
 
 const FIRE_ROUNDS = 3;
 const FIRE_SPREAD_DC = 15;
@@ -232,7 +260,7 @@ export class Battle {
   }
 
   private setField(p: Pos, f: Field): void {
-    if (!f.grease && !f.web && !f.fire) this.fields.delete(key(p));
+    if (!f.grease && !f.web && !f.fire && !f.entangle) this.fields.delete(key(p));
     else this.fields.set(key(p), f);
   }
 
@@ -253,7 +281,7 @@ export class Battle {
     const f = this.field(p);
     let c = t.cost;
     if (f.grease) c *= 2;
-    if (f.web) c = Math.max(c, 2);
+    if (f.web || f.entangle) c = Math.max(c, 2);
     return c;
   }
 
@@ -264,7 +292,7 @@ export class Battle {
 
   /** Does u threaten square p? SRD: a creature with a melee weapon threatens the squares next to it. */
   threatensSquare(u: Unit, p: Pos): boolean {
-    return !u.down && u.paralyzedRounds === 0 && hasMelee(u) && adjacent(u.pos, p) && !hasCover(this.map, u.pos, p, this.solid, true);
+    return !u.down && u.paralyzedRounds === 0 && u.turnedRounds === 0 && hasMelee(u) && adjacent(u.pos, p) && !hasCover(this.map, u.pos, p, this.solid, true);
   }
 
   /** Can u make an attack of opportunity now? Flat-footed creatures cannot, unless they have Combat Reflexes (SRD). */
@@ -419,11 +447,34 @@ export class Battle {
 
   canFullAttack(u: Unit): boolean {
     const b = this.budget;
-    return this.able(u) && b.standard && b.move && !b.moved && !b.fullRound;
+    return this.able(u) && b.standard && b.move && !b.moved && !b.fullRound && u.turnedRounds === 0;
   }
 
+  /** A turned undead flees: it uses no standard action (D-298). */
   canStandard(u: Unit): boolean {
-    return this.able(u) && this.budget.standard && !this.budget.fullRound;
+    return this.able(u) && this.budget.standard && !this.budget.fullRound && u.turnedRounds === 0;
+  }
+
+  /** SRD rage: a free action on the barbarian's own turn, once per battle, not while fatigued. */
+  canRage(u: Unit): boolean {
+    return this.able(u) && (u.rage?.uses ?? 0) > 0 && !u.raged && !u.fatigued && u.rageRounds === 0;
+  }
+
+  /** Can u smite evil with this attack? A use left and a melee weapon (SRD: one normal melee attack). */
+  canSmite(u: Unit, a: Attack): boolean {
+    return (u.smite?.uses ?? 0) > 0 && a.mode === 'melee';
+  }
+
+  /** Undead foes within 60 ft. and in line of effect of u, nearest first (SRD turn undead). */
+  turnTargets(u: Unit): Unit[] {
+    return this.foesOf(u)
+      .filter((f) => f.type === 'undead' && distanceFeet(u.pos, f.pos) <= 60 && lineOfSight(this.map, u.pos, f.pos, this.solid))
+      .sort((x, y) => distanceFeet(u.pos, x.pos) - distanceFeet(u.pos, y.pos) || x.id.localeCompare(y.id));
+  }
+
+  /** Turn undead: a use left, the standard action, no rage, and an undead foe in range. */
+  canTurn(u: Unit): boolean {
+    return this.canStandard(u) && (u.turnUndead?.uses ?? 0) > 0 && u.rageRounds === 0 && this.turnTargets(u).length > 0;
   }
 
   /** Can this attack reach the target from a square? */
@@ -472,7 +523,18 @@ export class Battle {
   private flatDamage(u: Unit, target: Unit, a: Attack): number {
     const pbs = a.mode !== 'melee' && u.feats.includes('Point Blank Shot') && distanceFeet(u.pos, target.pos) <= 30 ? 1 : 0;
     const power = a.mode === 'melee' ? (a.power ?? 0) * (a.twoHanded ? 2 : 1) : 0;
-    return a.dmgMod + pbs + power;
+    return a.dmgMod + pbs + power + this.strChange(u, a) + (a.smite?.dmg ?? 0);
+  }
+
+  /**
+   * Damage change from rage (+4 Str) or fatigue (-2 Str) on a melee or thrown weapon (D-297). A projectile adds no Str
+   * here: the sheet does not say which bows add it.
+   */
+  private strChange(u: Unit, a: Attack): number {
+    if (a.mode === 'projectile' || (!u.rageRounds && !u.fatigued)) return 0;
+    const two = a.mode === 'melee' && !!a.twoHanded;
+    const now = u.strMod + (u.rageRounds ? 2 : 0) - (u.fatigued ? 1 : 0);
+    return strDamage(now, two) - strDamage(u.strMod, two);
   }
 
   /**
@@ -513,6 +575,17 @@ export class Battle {
     if (id === 'magicMissile') {
       const t = this.unitAt(at);
       return t && t.side !== u.side ? [at] : null;
+    }
+    if (CURES[id]) {
+      // SRD touch: the caster or a creature next to it. An ally to heal, or an undead foe to hurt (D-295).
+      const t = this.unitAt(at);
+      if (!t || (t !== u && !adjacent(u.pos, at)) || hasCover(this.map, u.pos, at, this.solid, true)) return null;
+      return t.side === u.side || t.type === 'undead' ? [at] : null;
+    }
+    if (id === 'bless') {
+      // SRD: a 50-ft. burst centred on the caster; it reaches the caster and every ally in line of effect.
+      if (!samePos(at, u.pos)) return null;
+      return [u.pos, ...this.living(u.side).filter((a) => a !== u && distanceFeet(u.pos, a.pos) <= 50 && lineOfSight(this.map, u.pos, a.pos, this.solid)).map((a) => a.pos)];
     }
     if (!this.map.passable(at)) return null;
     if (id === 'grease') {
@@ -577,6 +650,7 @@ export class Battle {
         if (!a || !this.canAttack(u, target, a)) throw new Error(`${u.short} cannot reach ${target.short}`);
         const power = c.power ?? 0;
         if (!Number.isInteger(power) || power < 0 || power > this.powerAttackMax(u, a)) throw new Error(`${u.short} cannot Power Attack for ${power}`);
+        if (c.smite && !this.canSmite(u, a)) throw new Error(`${u.short} cannot smite evil with the ${a.name}`);
         if (c.full) {
           if (!this.canFullAttack(u)) throw new Error(`${u.short} cannot make a full attack now`);
           Object.assign(this.budget, { standard: false, move: false, fullRound: true });
@@ -588,12 +662,28 @@ export class Battle {
         if (u.paralyzedRounds > 0 && !u.down) this.say(`${u.short} is paralyzed and loses the ${c.full ? 'full attack' : 'attack'} with the ${a.name}`);
         if (u.down || u.paralyzedRounds > 0) break;
         if (power > 0) this.say(`${u.short} Power Attacks: -${power} to hit, +${power * (a.twoHanded ? 2 : 1)} damage`);
-        for (const step of this.routine(u, a, c.full, power)) {
-          if (target.down) break;
-          this.resolve(u, target, step);
+        if (c.smite) {
+          // SRD: the smite is declared before the roll; against a foe that is not evil the use is spent for nothing.
+          u.smite!.uses -= 1;
+          this.say(isEvil(target)
+            ? `${u.short} smites evil: ${sgn(u.smite!.cha)} to hit, +${u.smite!.level} damage`
+            : `${u.short} tries to smite ${target.short}, but ${target.short} is not evil: the smite is spent with no effect`);
         }
+        this.routine(u, a, c.full, power).forEach((step, i) => {
+          if (target.down) return;
+          this.resolve(u, target, c.smite && i === 0 ? this.smitten(u, target, step) : step);
+        });
         break;
       }
+      case 'rage':
+        if (!this.canRage(u)) throw new Error(`${u.short} cannot rage now`);
+        this.enterRage(u);
+        break;
+      case 'turn':
+        if (!this.canTurn(u)) throw new Error(`${u.short} cannot turn undead now`);
+        this.budget.standard = false;
+        this.turnUndead(u);
+        break;
       case 'cast':
         this.cast(u, c.spell, c.at, c.defensive ?? false);
         break;
@@ -630,7 +720,10 @@ export class Battle {
         const roll = this.rng.d20();
         const res = roll + u.strMod;
         const ok = res >= 20;
-        if (ok) u.stuck = false;
+        if (ok) {
+          u.stuck = false;
+          u.entangled = !!this.field(u.pos).web; // out of Entangle's plants; a web still entangles (D-296)
+        }
         this.say(`${u.short} Strength check ${roll}${sgn(u.strMod)} = ${res} vs DC 20: ${ok ? 'breaks loose' : 'still stuck'}`);
         this.emit({ kind: 'status', unit: u.id, text: ok ? 'Breaks loose' : 'Still stuck' });
         break;
@@ -654,6 +747,32 @@ export class Battle {
 
   /** Walk a path one square at a time: attacks of opportunity on leaving threatened squares, hazards on entering. */
   private walk(u: Unit, path: Pos[], noAoo: boolean, exemptStart = false): void {
+    try {
+      this.walkPath(u, path, noAoo, exemptStart);
+    } finally {
+      this.approach(u, path[0]);
+    }
+  }
+
+  /**
+   * SRD turn undead: a turned undead overcomes the turning when the one who turned it comes within 10 ft. of it.
+   * Standing within 10 ft. does not break it; only coming closer does.
+   */
+  private approach(u: Unit, from: Pos): void {
+    for (const f of this.units) {
+      if (f.down || f.turnedRounds === 0 || f.turnedBy !== u.id) continue;
+      const now = distanceFeet(u.pos, f.pos);
+      if (now <= 10 && now < distanceFeet(from, f.pos)) {
+        f.turnedRounds = 0;
+        f.turnedBy = undefined;
+        f.cowering = false;
+        this.say(`${u.short} comes within 10 ft. of ${f.short}: it is no longer turned`);
+        this.emit({ kind: 'status', unit: f.id, text: 'No longer turned' });
+      }
+    }
+  }
+
+  private walkPath(u: Unit, path: Pos[], noAoo: boolean, exemptStart: boolean): void {
     let lastFree = 0;
     for (let i = 0; i + 1 < path.length; i++) {
       if (!noAoo && !(exemptStart && i === 0)) {
@@ -680,7 +799,7 @@ export class Battle {
         break;
       }
     }
-    u.entangled = !!this.field(u.pos).web;
+    u.entangled = !!this.field(u.pos).web || (u.stuck && !!this.field(u.pos).entangle);
   }
 
   /** A creature stopped on an ally's square moves back to the last free square it passed (SRD: no shared squares). */
@@ -710,12 +829,32 @@ export class Battle {
         return false;
       }
     }
+    if (f.entangle && !u.stuck && !this.grabbed(u, f.entangle.dc)) return false;
     return true;
   }
 
-  private save(u: Unit, kind: 'ref' | 'fort' | 'will', dc: number, what: string): boolean {
+  /** SRD Entangle: Reflex save or the plants hold the creature (entangled, and stuck until it breaks free). */
+  private grabbed(u: Unit, dc: number): boolean {
+    if (this.save(u, 'ref', dc, 'entangle')) return true;
+    u.entangled = true;
+    u.stuck = true;
+    this.emit({ kind: 'status', unit: u.id, text: 'Held by plants' });
+    return false;
+  }
+
+  /**
+   * Save changes from class magic (D-296, D-297): rage +2 Fort (+4 Con) and +2 morale on Will, fatigue -1 Reflex
+   * (-2 Dex), Bless +1 morale against fear. Morale bonuses do not stack: the best one counts. 0 for other units.
+   */
+  private saveExtra(u: Unit, kind: 'ref' | 'fort' | 'will', fear: boolean): number {
+    if (kind === 'fort') return u.rageRounds ? 2 : 0;
+    if (kind === 'ref') return u.fatigued ? -1 : 0;
+    return Math.max(u.rageRounds ? 2 : 0, fear && u.blessed ? 1 : 0);
+  }
+
+  private save(u: Unit, kind: 'ref' | 'fort' | 'will', dc: number, what: string, fear = false): boolean {
     const roll = this.rng.d20();
-    const bonusV = u[kind];
+    const bonusV = u[kind] + this.saveExtra(u, kind, fear);
     const res = roll + bonusV;
     const ok = roll !== 1 && (roll === 20 || res >= dc);
     const name = { ref: 'Reflex', fort: 'Fortitude', will: 'Will' }[kind];
@@ -791,6 +930,12 @@ export class Battle {
     if (melee && target.paralyzedRounds > 0) mods.push(bonus('Helpless target', 4));
     if (melee && u.prone) mods.push(bonus('Prone', -4));
     if (u.entangled) mods.push(bonus('Entangled', -2));
+    // Class magic (D-296 to D-298). None of these is set on a unit that does not use them.
+    if (a.smite) mods.push(bonus('Smite evil', a.smite.hit));
+    if (u.blessed) mods.push(bonus('Bless', 1, 'morale'));
+    if (melee && u.rageRounds) mods.push(bonus('Rage (+4 Str)', 2));
+    if (u.fatigued) mods.push(bonus('Fatigued', -1));
+    if (target.cowering && target.turnedRounds > 0) mods.push(bonus('Cowering target', 2));
     if (!melee) {
       const ft = distanceFeet(from, target.pos);
       const increments = Math.floor((ft - 1) / (a.rangeIncrement ?? 1));
@@ -820,6 +965,8 @@ export class Battle {
     }
     if (target.prone) mods.push(melee ? bonus('Prone', -4) : bonus('Prone', 4));
     if (target.entangled && !helpless) mods.push(bonus('Entangled', -2));
+    if (target.rageRounds) mods.push(bonus('Rage', -2));
+    if (target.fatigued && !helpless && !target.flatFooted) mods.push(bonus('Fatigued (-2 Dex)', -1));
     return mods;
   }
 
@@ -830,8 +977,9 @@ export class Battle {
   }
 
   /** Chance to hit and damage range for one attack, without rolling. */
-  forecast(u: Unit, target: Unit, a: Attack, full: boolean, power = 0): Forecast {
+  forecast(u: Unit, target: Unit, a: Attack, full: boolean, power = 0, smite = false): Forecast {
     const steps = this.routine(u, a, full, power);
+    if (smite && this.canSmite(u, a)) steps[0] = this.smitten(u, target, steps[0]);
     const mods = stack(this.attackBonuses(u, target, steps[0]));
     const acMods = stack(this.acBonuses(target, steps[0], u.pos));
     const bonusV = total(mods);
@@ -850,6 +998,12 @@ export class Battle {
       bonus: bonusV, ac, need, hitPct, odds: `needs ${need}+ (${hitPct}%)`, min, max, mods, acMods, concealment,
       attacks: steps.length, critText, sneak: !!sneak, provokes: a.mode !== 'melee' ? this.provokersHere(u) : [],
     };
+  }
+
+  /** SRD smite evil: Cha bonus on the roll and paladin level on damage, against an evil foe only (D-298). */
+  private smitten(u: Unit, target: Unit, a: Attack): Attack {
+    if (!u.smite || !isEvil(target)) return a;
+    return { ...a, name: `${a.name} (smite evil)`, smite: { hit: u.smite.cha, dmg: u.smite.level } };
   }
 
   /** One attack roll and its damage. */
@@ -926,7 +1080,7 @@ export class Battle {
       if (next) {
         this.markCleave(u);
         this.say(`${u.short} cleaves into ${next.short}`);
-        this.resolve(u, next, { ...a, name: `${a.name} (Cleave)` }, opts);
+        this.resolve(u, next, { ...a, smite: undefined, name: `${a.name.replace(' (smite evil)', '')} (Cleave)` }, opts);
       }
     }
     return res;
@@ -945,6 +1099,7 @@ export class Battle {
   private cast(u: Unit, id: SpellId, at: Pos, defensive = false): void {
     const s = this.spell(u, id);
     if (!s) throw new Error(`${u.short} cannot cast ${SPELLS[id].name}`);
+    if (u.rageRounds) throw new Error(`${u.short} cannot cast in a rage`);
     const area = this.spellArea(u, id, at);
     if (!area) throw new Error(`${SPELLS[id].name} cannot reach ${key(at)}`);
     if (!this.canStandard(u)) throw new Error(`${u.short} has no standard action left`);
@@ -985,9 +1140,25 @@ export class Battle {
       for (let i = 0; i < 2 && !t.down; i++) this.hurt(t, { count: 1, sides: 4, mod: 1 }, 'force (Magic Missile)');
       return;
     }
+    if (CURES[id]) {
+      this.cure(u, s, at);
+      return;
+    }
+    if (id === 'bless') {
+      this.emit({ kind: 'spell', unit: u.id, spell: id, squares: area, lost: false });
+      for (const p of area) {
+        const t = this.unitAt(p);
+        if (!t || t.blessed) continue;
+        t.blessed = true;
+        this.emit({ kind: 'status', unit: t.id, text: 'Blessed' });
+      }
+      this.say(`Blessed: ${area.map((p) => this.unitAt(p)?.short).filter(Boolean).join(', ')} (+1 morale on attack rolls and on saves against fear)`);
+      return;
+    }
     for (const p of area) {
       const f = { ...this.field(p) };
       if (id === 'grease') f.grease = { rounds: 3, dc: s.dc }; // 1 round per caster level
+      else if (id === 'entangle') f.entangle = { rounds: 10 * (s.cl ?? 1), dc: s.dc }; // 1 minute per caster level
       else f.web = { dc: s.dc };
       this.setField(p, f);
     }
@@ -1002,6 +1173,8 @@ export class Battle {
           t.prone = true;
           this.emit({ kind: 'status', unit: t.id, text: 'Falls prone' });
         }
+      } else if (id === 'entangle') {
+        if (!t.stuck) this.grabbed(t, s.dc);
       } else {
         t.entangled = true;
         if (!this.save(t, 'ref', s.dc, 'web')) {
@@ -1010,6 +1183,118 @@ export class Battle {
         } else this.emit({ kind: 'status', unit: t.id, text: 'Entangled' });
       }
     }
+  }
+
+  /**
+   * SRD Cure Light and Cure Moderate Wounds (D-295): a living creature heals the dice + caster level (capped). An
+   * undead foe takes that much positive energy damage instead: a melee touch attack, then a Will save for half.
+   */
+  private cure(u: Unit, s: SpellKnown, at: Pos): void {
+    const c = CURES[s.id]!;
+    const t = this.unitAt(at);
+    if (!t) return;
+    const name = SPELLS[s.id].name;
+    this.emit({ kind: 'spell', unit: u.id, spell: s.id, squares: [at], lost: false });
+    const dice = { count: c.count, sides: c.sides, mod: Math.min(c.cap, s.cl ?? 1) };
+    if (t.type !== 'undead') {
+      const r = rollDice(this.rng, dice);
+      const gain = Math.max(0, Math.min(r.total, t.maxHp - t.hp));
+      t.hp += gain;
+      this.say(`${t.short} heals ${gain} (${name}: ${r.rolls.join('+')}${sgn(dice.mod)} = ${r.total}) to ${t.hp}/${t.maxHp}`);
+      this.emit({ kind: 'heal', unit: t.id, amount: gain });
+      return;
+    }
+    // SRD: a touch spell on an unwilling target needs a melee touch attack (base attack + Str).
+    const touch: Attack = { name: `${name} (touch)`, bonus: (u.bab ?? 0) + u.strMod, dice: { count: 0, sides: 1, mod: 0 }, dmgMod: 0, crit: { threat: 21, mult: 1 }, mode: 'melee' };
+    const mods = stack(this.attackBonuses(u, t, touch));
+    const acMods = stack(this.acBonuses(t, touch, u.pos, true));
+    const nat = this.rng.d20();
+    const hit = nat === 20 || (nat !== 1 && nat + total(mods) >= total(acMods));
+    this.say(`${u.short} touches ${t.short} with ${name}: d20 ${nat} ${sgn(total(mods))} = ${nat + total(mods)} vs touch AC ${total(acMods)}, ${hit ? 'hit' : 'miss'}`);
+    if (!hit) {
+      this.emit({ kind: 'status', unit: t.id, text: 'Missed' });
+      return;
+    }
+    const r = rollDice(this.rng, dice);
+    const half = this.save(t, 'will', s.dc, name);
+    const dmg = Math.max(1, half ? Math.floor(r.total / 2) : r.total);
+    t.hp -= dmg;
+    this.say(`${t.short} takes ${dmg} positive energy damage (${r.rolls.join('+')}${sgn(dice.mod)} = ${r.total}${half ? ', half on a save' : ''})`);
+    this.emit({ kind: 'damage', unit: t.id, amount: dmg, cause: `positive energy (${name})` });
+    if (t.hp <= 0) this.down(t);
+  }
+
+  /**
+   * SRD barbarian rage (D-297): +4 Str and Con (+2 hit points a level), +2 morale on Will saves, -2 AC, for 3 + the new
+   * Con modifier rounds. The attack, damage and save changes are worked out where they apply (strChange, saveExtra).
+   */
+  private enterRage(u: Unit): void {
+    const r = u.rage!;
+    r.uses -= 1;
+    u.raged = true;
+    u.rageRounds = 3 + r.conMod + 2;
+    u.rageHp = 2 * r.level;
+    u.maxHp += u.rageHp;
+    u.hp += u.rageHp;
+    this.say(`${u.short} flies into a rage: +4 Str, +4 Con (+${u.rageHp} hp), +2 on Will saves, -2 AC for ${u.rageRounds} rounds`);
+    this.emit({ kind: 'status', unit: u.id, text: 'Rage!' });
+  }
+
+  /**
+   * The rage ends at the start of the barbarian's turn: the Con hit points go away (HR-RAGE: never below 1 from that
+   * loss alone), and the barbarian is fatigued for the rest of the battle.
+   */
+  private endRage(u: Unit): void {
+    u.rageRounds = 0;
+    u.maxHp -= u.rageHp;
+    u.hp = Math.max(Math.min(u.hp, 1), u.hp - u.rageHp);
+    u.rageHp = 0;
+    u.fatigued = true;
+    this.say(`${u.short}'s rage ends: the extra hit points go, and ${u.short} is fatigued (-2 Str, -2 Dex)`);
+    this.emit({ kind: 'status', unit: u.id, text: 'Rage ends: fatigued' });
+  }
+
+  /**
+   * SRD turn undead (D-298): the turning check (d20 + Cha) gives the most Hit Dice affected; the turning damage
+   * (2d6 + cleric level + Cha) the total Hit Dice turned, nearest undead first. An undead with half the cleric level
+   * in Hit Dice or less is destroyed. Turned undead flee for 10 rounds.
+   */
+  private turnUndead(u: Unit): void {
+    const t = u.turnUndead!;
+    t.uses -= 1;
+    const roll = this.rng.d20();
+    const check = roll + t.cha;
+    const maxHd = t.level + turningStep(check);
+    const r = rollDice(this.rng, { count: 2, sides: 6, mod: 0 });
+    let left = r.total + t.level + t.cha;
+    this.say(`${u.short} turns undead: check ${roll}${sgn(t.cha)} = ${check}, up to ${maxHd} HD; turning damage ${r.rolls.join('+')}+${t.level}${sgn(t.cha)} = ${left} HD`);
+    this.emit({ kind: 'status', unit: u.id, text: 'Turn undead' });
+    let any = false;
+    for (const f of this.turnTargets(u)) {
+      const hd = f.hd ?? 1;
+      if (hd > maxHd) {
+        this.say(`${f.short} (${hd} HD) is too strong to turn`);
+        continue;
+      }
+      // Nearest first: the turning stops at the first undead it has too few Hit Dice left for.
+      if (hd > left) break;
+      left -= hd;
+      any = true;
+      if (t.level >= 2 * hd) {
+        const was = Math.max(0, f.hp);
+        f.hp = 0;
+        this.say(`${f.short} is destroyed`);
+        this.emit({ kind: 'damage', unit: f.id, amount: was, cause: 'turn undead (destroyed)' });
+        this.down(f);
+      } else {
+        f.turnedRounds = TURN_ROUNDS;
+        f.turnedBy = u.id;
+        f.cowering = false;
+        this.say(`${f.short} is turned: it flees for ${TURN_ROUNDS} rounds`);
+        this.emit({ kind: 'status', unit: f.id, text: 'Turned' });
+      }
+    }
+    if (!any) this.say('No undead is turned');
   }
 
   private throwFlask(u: Unit, at: Pos): void {
@@ -1098,6 +1383,10 @@ export class Battle {
     this.cleaveUsed.delete(u.id);
     this.say(`Round ${this.round}: ${u.short}'s turn`);
     this.emit({ kind: 'turn', unit: u.id, round: this.round });
+    if (u.rageRounds > 0) {
+      u.rageRounds -= 1;
+      if (u.rageRounds === 0) this.endRage(u);
+    }
     if (u.burning) {
       u.burning = false;
       this.hurt(u, ALCH_FIRE.dice, 'fire (burning)');
@@ -1121,7 +1410,7 @@ export class Battle {
       if (!f.despair || u.despairFaced.includes(f.id)) continue;
       if (!lineOfSight(this.map, u.pos, f.pos)) continue;
       u.despairFaced.push(f.id);
-      if (!this.save(u, 'will', f.despair.dc, `${f.short}'s despair`)) {
+      if (!this.save(u, 'will', f.despair.dc, `${f.short}'s despair`, true)) {
         const rounds = rollDice(this.rng, f.despair.duration).total;
         u.paralyzedRounds = Math.max(u.paralyzedRounds, rounds);
         this.say(`${u.short} is paralyzed with fear for ${rounds} round${rounds > 1 ? 's' : ''}`);
@@ -1171,6 +1460,7 @@ export class Battle {
       this.setField(p, f);
     }
     for (const p of lit) this.ignite(p);
+    this.entangleRound();
     for (const [k, f0] of [...this.fields.entries()]) {
       if (!f0.grease) continue;
       const f = { ...f0 };
@@ -1181,9 +1471,47 @@ export class Battle {
     this.emit({ kind: 'fields' });
   }
 
+  /**
+   * SRD Entangle, each round (D-296): the plants try again to hold every creature in the area that is not held
+   * (here at the start of the round, not on the caster's turn). Then the duration runs down; when the plants are gone,
+   * creatures they held are free.
+   */
+  private entangleRound(): void {
+    const squares = [...this.fields.entries()].filter(([, f]) => f.entangle).map(([k]) => fromKey(k));
+    if (!squares.length) return;
+    for (const p of squares) {
+      const t = this.unitAt(p);
+      if (t && !t.stuck) this.grabbed(t, this.field(p).entangle!.dc);
+    }
+    for (const p of squares) {
+      const f = { ...this.field(p) };
+      const rounds = f.entangle!.rounds - 1;
+      if (rounds > 0) f.entangle = { ...f.entangle!, rounds };
+      else {
+        delete f.entangle;
+        const t = this.unitAt(p);
+        if (t && !f.web) {
+          t.stuck = false;
+          t.entangled = false;
+        }
+      }
+      this.setField(p, f);
+    }
+  }
+
   private endTurn(): void {
     const u = this.current();
     if (u.paralyzedRounds > 0) u.paralyzedRounds -= 1;
+    if (u.turnedRounds > 0) {
+      // SRD: a turned undead that cannot flee cowers. Here: one that ends its turn without moving (D-298).
+      u.cowering = !this.budget.moved;
+      u.turnedRounds -= 1;
+      if (u.turnedRounds === 0) {
+        u.turnedBy = undefined;
+        u.cowering = false;
+        this.say(`${u.short} is no longer turned`);
+      }
+    }
     if (this.outcome()) return;
     do {
       this.turnIndex += 1;

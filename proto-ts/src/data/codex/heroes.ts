@@ -23,10 +23,10 @@ export const CLASS_ENTRIES: CodexEntry[] = [
     summary: 'A fierce fighter who rages for extra Strength and Constitution, and moves fast.',
     body: [
       'Barbarians have the biggest hit dice (d12) and +10 feet of speed in light or medium armor.',
-      'Rage, a few times a day, gives +4 Strength, +4 Constitution and +2 on Will saves, but -2 AC. Rage is not in this prototype\'s battles yet.',
+      'Rage, a few times a day, gives +4 Strength, +4 Constitution and +2 on Will saves, but -2 AC. Use it from the action bar when the fight starts; the barbarian is fatigued after it ends.',
     ],
     keywords: ['barbarians', 'rage', 'raging'],
-    see: ['class.fighter'],
+    see: ['class.fighter', 'action.rage', 'condition.fatigued'],
     srd: 'Classes: barbarian',
   }),
   cls({
@@ -48,9 +48,10 @@ export const CLASS_ENTRIES: CodexEntry[] = [
     body: [
       'Rangers track well and pick a favored enemy, a kind of creature they hunt for a bonus on damage and some skills.',
       'Archery rangers gain Rapid Shot at 2nd level. Keep them back and mind the -4 for firing into melee.',
+      'From 4th level a ranger with Wisdom 12 or more casts Entangle once a day, and from 8th level Cure Light Wounds too.',
     ],
     keywords: ['rangers', 'archer', 'favored enemy', 'tracker'],
-    see: ['rule.range-increment', 'rule.firing-into-melee'],
+    see: ['rule.range-increment', 'rule.firing-into-melee', 'spell.entangle'],
     srd: 'Classes: ranger',
   }),
   cls({
@@ -58,11 +59,11 @@ export const CLASS_ENTRIES: CodexEntry[] = [
     title: 'Cleric',
     summary: 'A priest who heals, wears armor, and turns or rebukes undead.',
     body: [
-      'Clerics cast divine spells, can trade a prepared spell for a healing spell, and fight well in medium armor.',
-      'Turn undead lets a cleric drive back or destroy undead like ghouls a few times a day.',
+      'Clerics cast divine spells and fight well in medium armor. In battle a cleric casts Bless and Cure Light Wounds, and from 3rd level Cure Moderate Wounds. A Healing domain slot gives one more cure spell at each spell level.',
+      'Turn undead lets a cleric drive back or destroy undead like ghouls 3 + Charisma modifier times a day.',
     ],
     keywords: ['clerics', 'priest', 'healer', 'turn undead'],
-    see: ['rule.undead', 'monster.ghoul'],
+    see: ['rule.undead', 'monster.ghoul', 'spell.cure-light-wounds', 'spell.bless', 'action.turn-undead'],
     srd: 'Classes: cleric',
   }),
   cls({
@@ -107,10 +108,10 @@ export const CLASS_ENTRIES: CodexEntry[] = [
     summary: 'A holy warrior: smites evil, heals with a touch, and resists fear and disease.',
     body: [
       'Paladins fight like fighters and add their Charisma to all saving throws from 2nd level.',
-      'Once a day they can smite evil for extra damage, and they can heal with lay on hands. A paladin must stay lawful good.',
+      'Once a day (more from 5th level) they can smite evil for extra damage. From 4th level they turn undead and cast Bless and Cure Light Wounds. Lay on hands is not in this prototype\'s battles yet. A paladin must stay lawful good.',
     ],
     keywords: ['paladins', 'smite evil', 'lay on hands', 'holy warrior'],
-    see: ['class.fighter', 'class.cleric'],
+    see: ['class.fighter', 'class.cleric', 'action.smite-evil', 'action.turn-undead'],
     srd: 'Classes: paladin',
   }),
 ];

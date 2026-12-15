@@ -1,21 +1,21 @@
 # Spells
 
-Heroes and foes cast spells in battle as a standard action: Grease, Web and Magic Missile. These are the only battle spells in the code. A caster picks a spell on the action bar, with L and R on the pad, or from the spellbook, then aims it at a square or a foe. In the code, `src/rules/battle.ts` defines the spells (`SPELLS`), finds the squares they cover (`spellArea`) and resolves them (`Battle.cast`). `src/game/spellBook.ts` holds the spell picker data (`SPELL_INFO`, the starred ring, the book's rows). `src/rpg/character.ts` and `src/rpg/srd.ts` decide which hero gets which spell and how many uses.
+Heroes and foes cast spells in battle as a standard action. Arcane casters have Grease, Web and Magic Missile. Clerics, paladins and rangers have Cure Light Wounds, Cure Moderate Wounds, Bless and Entangle (D-295, D-296). These seven are the only battle spells in the code. A caster picks a spell on the action bar, with L and R on the pad, or from the spellbook, then aims it at a square or a foe. In the code, `src/rules/battle.ts` defines the spells (`SPELLS`), finds the squares they cover (`spellArea`) and resolves them (`Battle.cast`). `src/game/spellBook.ts` holds the spell picker data (`SPELL_INFO`, the starred ring, the book's rows). `src/rpg/character.ts` and `src/rpg/srd.ts` decide which hero gets which spell and how many uses.
 
 ## Files
 
 | Path | What it holds |
 | --- | --- |
-| [../proto-ts/src/rules/units.ts](../proto-ts/src/rules/units.ts) | `SpellId` (`'grease' \| 'web' \| 'magicMissile'`), `SpellKnown`, `UnitDef.spells`, `UnitDef.concentration`. |
-| [../proto-ts/src/rules/battle.ts](../proto-ts/src/rules/battle.ts) | `SPELLS` (name, range, area), `Field` (grease, web, fire), `spell`, `spellArea`, `defensiveCast`, `cast`, `enter`, `startTurn`, `startRound`, `enterCost`. |
-| [../proto-ts/src/rules/ai.ts](../proto-ts/src/rules/ai.ts) | `castSpell` (which spell the computer casts and where), `castsDefensively`. |
+| [../proto-ts/src/rules/units.ts](../proto-ts/src/rules/units.ts) | `SpellId` (seven ids), `SpellKnown` (with `cl`, the caster level), `UnitDef.spells`, `UnitDef.concentration`, `Unit.blessed`. |
+| [../proto-ts/src/rules/battle.ts](../proto-ts/src/rules/battle.ts) | `SPELLS` (name, range, area), `CURES` (dice and cap), `Field` (grease, web, entangle, fire), `spell`, `spellArea`, `defensiveCast`, `cast`, `cure`, `grabbed`, `entangleRound`, `enter`, `startTurn`, `startRound`, `enterCost`. |
+| [../proto-ts/src/rules/ai.ts](../proto-ts/src/rules/ai.ts) | `castSpell` (area spells and Magic Missile), `heal` (cures), `bless`, `castsDefensively`. |
 | [../proto-ts/src/game/spellBook.ts](../proto-ts/src/game/spellBook.ts) | `SPELL_INFO`, `RING_CAP`, `knownSpells`, `spellDamage`, `autoStars`, `ringOf`, `toggleStar`, `swapStar`, `noteCast`, `bookTabs`, `bookRows`, `rowValue`, `rowMeta`, `filterSummary`, `cleanPrefs` (D-286). |
-| [../proto-ts/src/game/actionBar.ts](../proto-ts/src/game/actionBar.ts) | `heroActs` (spells on the bar, in ring order), `actParts` (the bar text for each spell), `ringPlace`. |
-| [../proto-ts/src/game/tapPlan.ts](../proto-ts/src/game/tapPlan.ts) | `castPlan`, `castFrom` (walk into range, then cast), `readyMissile`, the `cast` case of `planCommands` (sets `defensive`). |
-| [../proto-ts/src/game/squareMenu.ts](../proto-ts/src/game/squareMenu.ts) | Spellbook and "All spells (N)" items, area spells on an open square. |
+| [../proto-ts/src/game/actionBar.ts](../proto-ts/src/game/actionBar.ts) | `heroActs` (spells on the bar, in ring order), `actParts` and `spellEffect` (the bar text for each spell), `ringPlace`. |
+| [../proto-ts/src/game/tapPlan.ts](../proto-ts/src/game/tapPlan.ts) | `castPlan`, `castFrom` (walk into range, then cast; also to an ally for a cure), `isCure`, `readyMissile`, the `cast` case of `planCommands` (sets `defensive`). |
+| [../proto-ts/src/game/squareMenu.ts](../proto-ts/src/game/squareMenu.ts) | Spellbook and "All spells (N)" items, area spells on an open square, Bless and cures on the hero's own square, cures on an ally (`castItems`). |
 | [../proto-ts/src/game/BattleScene.ts](../proto-ts/src/game/BattleScene.ts) | Ring row (`drawRing`), spellbook (`openBook`, `bookMenu`, `bookTab`, `bookKey`), panel text (`writePanel`), field drawing (`drawFields`), spell event playback (`play`), prefs (`prefsOf`, `setPrefs`). |
-| [../proto-ts/src/rpg/srd.ts](../proto-ts/src/rpg/srd.ts) | `SPELL_SLOTS` (per class and level), `BATTLE_SPELLS` (which class casts which spell), `bonusSpells`, `CLASSES[].castingAbility`. |
-| [../proto-ts/src/rpg/character.ts](../proto-ts/src/rpg/character.ts) | `castSpells` (uses and DCs for a hero), `ownSpells`, `spellsLeft`, `spentKey`, `restoreSpells`, `SpellUse`, `toUnitDef` (takes spent uses off, adds scrolls), `partyUnitDefs` (shares bag scrolls), `applyBattleResult` (counts spent uses, takes used scrolls from the bag). |
+| [../proto-ts/src/rpg/srd.ts](../proto-ts/src/rpg/srd.ts) | `SPELL_SLOTS` (per class and level), `BATTLE_SPELLS` (which class casts which spell), `DOMAIN_SLOT`, `casterLevel`, `bonusSpells`, `CLASSES[].castingAbility`. |
+| [../proto-ts/src/rpg/character.ts](../proto-ts/src/rpg/character.ts) | `castSpells` (uses and DCs for a hero), `ownSpells` (with `premadeDivine`), `abilityKey`, `spellsLeft`, `spentKey`, `restoreSpells`, `SpellUse`, `toUnitDef` (takes spent uses off, adds scrolls), `partyUnitDefs` (shares bag scrolls), `applyBattleResult` (counts spent uses, takes used scrolls from the bag). |
 | [../proto-ts/src/rpg/rest.ts](../proto-ts/src/rpg/rest.ts) | Rests bring spells back (`restoreSpells`). `partySpent`, `partyNeedsRest`, `partySpells`, `spellCountText`. |
 | [../proto-ts/src/ui/restView.ts](../proto-ts/src/ui/restView.ts) | The rest window's spell list (`rest-spells`). |
 | [../proto-ts/src/rpg/items.ts](../proto-ts/src/rpg/items.ts) | Scroll items `scrollGrease` and `scrollWeb`. |
@@ -23,20 +23,24 @@ Heroes and foes cast spells in battle as a standard action: Grease, Web and Magi
 | [../proto-ts/src/rpg/save.ts](../proto-ts/src/rpg/save.ts) | Cleans `spellPicker` on load with `cleanPrefs`, and `spentSpells` in `repair`. |
 | [../proto-ts/src/main.ts](../proto-ts/src/main.ts) | `hooks.spellPrefs`: reads and writes each hero's `spellPicker`. |
 | [../proto-ts/src/data/roster.ts](../proto-ts/src/data/roster.ts) | Premade casters: Tamsin (Grease), Ilsabet (Magic Missile, Web scroll). |
-| [../proto-ts/src/data/codex/magic.ts](../proto-ts/src/data/codex/magic.ts) | Encyclopedia entries `SPELL_ENTRIES` (`spell.grease`, `spell.web`, `spell.magic-missile`). |
+| [../proto-ts/src/data/codex/magic.ts](../proto-ts/src/data/codex/magic.ts) | Encyclopedia entries `SPELL_ENTRIES` (`spell.grease`, `spell.web`, `spell.magic-missile`, `spell.cure-light-wounds`, `spell.cure-moderate-wounds`, `spell.bless`, `spell.entangle`). |
 | [../proto-ts/src/rpg/codex.ts](../proto-ts/src/rpg/codex.ts) | `spellEntryId` (spell id to entry id). |
 | [../proto-ts/src/rpg/codexClips.ts](../proto-ts/src/rpg/codexClips.ts) | Fight clips: a spell name map in the `'spell'` event case. |
-| [../proto-ts/src/rules/houseRules.ts](../proto-ts/src/rules/houseRules.ts) | HR-GREASE, HR-WEB, HR-FIRE (web burns), HR-REST (spells come back with a rest). |
+| [../proto-ts/src/rules/houseRules.ts](../proto-ts/src/rules/houseRules.ts) | HR-GREASE, HR-WEB, HR-FIRE (web burns), HR-REST (spells come back with a rest), HR-ENTANGLE, HR-BLESS. |
 
 ## How it works
 
-### The three spells
+### The seven spells
 
 | Id | Name | Level, school | Range | Area | Effect |
 | --- | --- | --- | --- | --- | --- |
 | `grease` | Grease | 1, Conjuration | 30 ft. | 10-ft. square: the aimed square and the squares right, below and below-right (passable only) | Field `grease` for 3 rounds. Reflex save or prone. Difficult terrain (HR-GREASE). |
 | `web` | Web | 2, Conjuration | 130 ft. | 20-ft.-radius spread from the top-left corner of the aimed square (`spreadSquares`), passable squares in line of sight of that corner | Field `web` until it burns. Reflex save: entangled on a success, stuck on a failure (HR-WEB). Soft cover against ranged attacks. Burns (HR-FIRE). |
 | `magicMissile` | Magic Missile | 1, Evocation | 130 ft. | One foe | Two missiles of 1d4+1 force. No attack roll. Damage reduction does not apply. |
+| `cureLightWounds` | Cure Light Wounds | 1, Conjuration | Touch | The caster, or one ally or undead foe next to it (no cover) | Heals 1d8 + caster level (max +5), never above full hit points. On an undead: melee touch attack (base attack + Str) against touch AC, then that much positive energy damage, Will save for half. |
+| `cureModerateWounds` | Cure Moderate Wounds | 2, Conjuration | Touch | As Cure Light Wounds | Heals 2d8 + caster level (max +10). Undead as above. |
+| `bless` | Bless | 1, Enchantment | 50 ft. | Cast on the caster's own square: the caster and every living ally within 50 ft. in line of sight | `blessed`: +1 morale on attack rolls and on saves against fear (the mummy's despair). Lasts the battle (HR-BLESS). |
+| `entangle` | Entangle | 1, Transmutation | 400 ft. | 20-ft.-radius spread, as Web, on passable squares | Field `entangle` for 10 rounds per caster level. Reflex save or held: `entangled` and `stuck` until a DC 20 Strength check (Break free). The plants try again at the start of each round. 2 squares to enter (HR-ENTANGLE). |
 
 Range and area text live in `SPELLS` (battle.ts). Level, school and role live in `SPELL_INFO` (spellBook.ts). The spell's level for Concentration DCs lives in each `SpellKnown.level`.
 
@@ -44,8 +48,10 @@ Range and area text live in `SPELLS` (battle.ts). Level, school and role live in
 
 1. `at` must be on the map, within `SPELLS[id].rangeFt` (`distanceFeet`), and in line of sight from the caster (walls and closed doors block).
 2. Magic Missile: `at` must hold a foe. The area is `[at]`.
-3. Grease and Web: `at` must be passable. The area is as in the table above.
-4. It returns `null` when the spell cannot go there.
+3. Grease, Web and Entangle: `at` must be passable. The area is as in the table above.
+4. Cures: `at` is the caster's square, or a square next to it with no cover, holding a living ally or an undead foe. The area is `[at]`.
+5. Bless: `at` must be the caster's square. The area is the caster and each living ally within 50 ft. in line of sight.
+6. It returns `null` when the spell cannot go there.
 
 ### Casting: `Battle.cast(u, id, at, defensive)`
 
@@ -57,16 +63,18 @@ Called from `exec` for `{ t: 'cast', spell, at, defensive? }`.
 4. **Casting defensively** (D-229): if `defensive` is true and a foe threatens the caster, there are no attacks of opportunity. The caster makes a Concentration check: d20 + `concentration` (+4 with Combat Casting) vs DC 15 + spell level (`defensiveCast`). A failure loses the spell. The use stays spent.
 5. **Casting normally**: every foe that threatens the caster gets an attack of opportunity (`provoke(u, 'casting')`). If the caster goes down, the spell is lost. If it took damage, it makes a Concentration check: d20 + `concentration` vs DC 10 + damage + spell level (D-178). A failure loses the spell.
 6. Magic Missile: two calls to `hurt(t, 1d4+1, 'force (Magic Missile)')`. `hurt` applies fire vulnerability only; it never applies DR.
-7. Grease and Web: each square in the area gets the field (`grease: { rounds: 3, dc }` or `web: { dc }`). Each creature already in the area saves at once: Grease, Reflex or prone; Web, entangled and Reflex or stuck.
-8. Events: `{ kind: 'spell', unit, spell, squares, lost }`, then `{ kind: 'fields' }` and `status` events.
+7. A raging caster cannot cast (rage). Cures go to `cure` (a `heal` event, or the touch attack on an undead). Bless sets `blessed` on each unit in the area.
+8. Grease, Web and Entangle: each square in the area gets the field (`grease: { rounds: 3, dc }` or `web: { dc }`). Each creature already in the area saves at once: Grease, Reflex or prone; Web, entangled and Reflex or stuck; Entangle, Reflex or held (`grabbed`).
+9. Events: `{ kind: 'spell', unit, spell, squares, lost }`, then `{ kind: 'fields' }` and `status` events. A cure sends `{ kind: 'heal', unit, amount }`.
 
 ### Fields after the cast
 
-- `enterCost`: grease doubles the cost of a square; web makes it at least 2 squares.
+- `enterCost`: grease doubles the cost of a square; web and entangle make it at least 2 squares.
 - `hampered`: a square with grease or web stops a 5-foot step.
 - `enter` (each square a walker enters): grease, Reflex save or prone and stop; web, entangled, then Reflex save or stuck and stop.
 - `startTurn`: a unit that starts its turn in grease and is not prone saves again or falls prone.
-- `startRound`: grease `rounds` go down by 1; at 0 the grease is gone. Fire burns web away; a burnt web frees the unit in it.
+- `startRound`: grease `rounds` go down by 1; at 0 the grease is gone. Fire burns web away; a burnt web frees the unit in it. `entangleRound`: the plants try to hold each unit in the area that is not held, then `rounds` go down by 1; at 0 the plants are gone and free the units they held.
+- `breakFree` in entangle: a success frees the unit (it is no longer entangled unless it stands in web).
 - `softBlock`: web on the line gives soft cover against ranged attacks.
 - The save DC is `SpellKnown.dc`. `save` rolls d20 + the unit's save. A natural 1 fails; a natural 20 saves.
 
@@ -86,9 +94,12 @@ Called from `exec` for `{ t: 'cast', spell, at, defensive? }`.
 - Practice fights use full spells and leave `spentSpells` as it was: the Tutorial Arena (`arenaSetup`, `arenaAftermath`) and the new-game training fight (`battleSetup('training')`, `battleAftermath`), through `SpellUse.practice`. Bag scrolls read there are still used up.
 - `spellsLeft(c)` gives each own spell's uses left and full count. The rest window lists them per caster (`partySpells`, `spellCountText`), and the party sheet shows "Magic Missile 1 of 2 left".
 - A save keeps `spentSpells`. An old save has none, so its casters load with full spells. `repair` keeps whole positive counts for known spell keys and drops the rest.
-- `castSpells`: slots per day from `SPELL_SLOTS[cls][spellLevel][level - 1]`, plus `bonusSpells(mod, spellLevel)` from the casting ability. A score below 10 + spell level gives none. Wizards and sorcerers with 2 or more 1st-level slots get 1 Grease and the rest Magic Missile; with 1 slot, Magic Missile only. Bards put every 1st-level slot into Grease. Every 2nd-level slot goes to Web (D-047). Sorcerers get Web at level 4 (D-046).
+- Class abilities (rage, smite evil, turn undead) use the same record, under `ability:<id>` (`abilityKey`). A practice fight does not count them, and a rest brings them back with the spells (D-297).
+- `castSpells`: slots per day from `SPELL_SLOTS[cls][spellLevel][level - 1]`, plus `bonusSpells(mod, spellLevel)` from the casting ability, plus one domain slot for a cleric (`DOMAIN_SLOT`). A score below 10 + spell level gives none. When a class has two spells at a level, the second gets one slot and the first the rest; with 1 slot, only the first. So wizards and sorcerers get 1 Grease and the rest Magic Missile (D-047), and clerics and paladins 1 Bless and the rest Cure Light Wounds (D-295). A class with one spell at a level puts every slot into it: bard Grease, Web, Cure Moderate Wounds, ranger Entangle, the ranger's 2nd-level Cure Light Wounds. Sorcerers get Web at level 4 (D-046).
+- Paladins and rangers: SRD slots from 4th level (0 slots there, so only a bonus spell from Wis 12 or more), caster level half the class level (`casterLevel`). Clerics: caster level = class level. Divine `SpellKnown` entries carry `cl`.
 - DC: `10 + spell level + casting ability modifier`. Magic Missile has `dc: 0`.
-- `BATTLE_SPELLS`: wizard and sorcerer cast Magic Missile, Grease and Web; bard casts Grease only. Clerics, paladins and rangers have no battle spells yet.
+- `BATTLE_SPELLS`: wizard and sorcerer cast Magic Missile, Grease and Web; bard casts Grease only; cleric casts Cure Light Wounds and Bless (1st) and Cure Moderate Wounds (2nd); paladin casts Cure Light Wounds and Bless; ranger casts Entangle (1st) and Cure Light Wounds (2nd).
+- Premade Haterades: `premadeDivine` gives Brother Durgan (cleric 3) his cleric spells when the party is built (`toUnitDef`, `premadeOverride`). The roster defs in `src/data/roster.ts` stay as they were, so the golden battle does not change.
 - Scrolls: `scrollGrease` (DC 11, level 1) and `scrollWeb` (DC 13, level 2) in the party bag. `partyUnitDefs` gives Grease scrolls to the first wizard, sorcerer or bard, and Web scrolls to the first wizard or sorcerer. They become `SpellKnown` entries with `scroll: true`. `applyBattleResult` takes the used ones out of the bag, and a rest does not bring them back. A premade hero's own scroll (Ilsabet's Web) is one of the hero's own spells: once read, it comes back only with a rest. The hero's own spells are cast first, then the bag's scrolls. Scrolls come from shops, and a hero with Scribe Scroll (wizards) can write them at a campfire or the inn: `scribeScroll` in `src/rpg/feats.ts` takes half the shop price in gold (13 gp for Grease, 75 gp for Web) and 1/25 of it in XP (D-309, [feats.md](feats.md)).
 - Premade casters have fixed counts in `src/data/roster.ts`: Tamsin Grease 2 (DC 13), Ilsabet Magic Missile 6 and one Web scroll (DC 13).
 - Rest (HR-REST): spells are prepared again after any rest, at a campfire, with a rest coin or at the Lantern Inn. A rest window is open to a party that is not hurt when a spell is spent (`partyNeedsRest`).
@@ -99,6 +110,8 @@ Called from `exec` for `{ t: 'cast', spell, at, defensive? }`.
 - L turns the action. R moves the cursor to the next target the action reaches (D-270). With an attack preview open, L and R step only the actions that reach the target (D-284).
 - A hero who cast last turn starts the next turn with the spell on the bar while a use is left (D-257).
 - A tap on a foe that no weapon reaches casts Magic Missile when it is ready (`readyMissile`).
+- With a cure picked, a tap on the hero casts it on the hero, and a tap on an ally casts it on that ally, after a walk next to it when needed (`castFrom`, D-303). The map marks those allies in green. Bless is cast with a tap on the hero's own square.
+- The square menu offers "Cast Bless" and "Cast Cure Light Wounds on yourself" on the hero's square, and "Cast Cure Light Wounds on Brannoc" on an ally's square.
 - With a spell picked, a tap on an open square walks there first and keeps the spell (D-257). A foe out of the spell's range: the hero walks to the nearest square in range, then casts (`castFrom`, D-272).
 - `planCommands` sets `defensive: true` when Avoid AoO is on and a foe threatens the square the hero casts from.
 
@@ -131,9 +144,14 @@ Called from `exec` for `{ t: 'cast', spell, at, defensive? }`.
 
 ### The AI
 
-`castSpell` in `src/rules/ai.ts`, called before weapons:
+Called before weapons, in this order (D-302): turn undead, `heal`, `bless`, `castSpell`.
 
-1. For Web, then Grease: scan every map square. Keep the area that catches the most foes and no ally. Web needs 3 or more foes, Grease 2 or more.
+- `heal`: an ally at half hit points or less, the most hurt first. Cure Moderate Wounds when the ally lost more than its average, else Cure Light Wounds. It casts where it stands, or after one move that provokes nothing.
+- `bless`: when Bless reaches 3 or more allies that are not blessed.
+
+`castSpell` in `src/rules/ai.ts`:
+
+1. For Web, then Entangle, then Grease: scan every map square. Keep the area that catches the most foes and no ally. Web needs 3 or more foes, Entangle and Grease 2 or more.
 2. Else Magic Missile on the foe with the least hp in range.
 3. Before casting it takes a 5-foot step out of reach when it can (`stepOutOfReach`).
 4. It casts defensively when threatened and `defensiveCast(...).pct >= 50` (`castsDefensively`, D-229).
@@ -142,7 +160,7 @@ Called from `exec` for `{ t: 'cast', spell, at, defensive? }`.
 
 ```ts
 // src/rules/units.ts
-export type SpellId = 'grease' | 'web' | 'magicMissile';
+export type SpellId = 'grease' | 'web' | 'magicMissile' | 'cureLightWounds' | 'cureModerateWounds' | 'bless' | 'entangle';
 
 export interface SpellKnown {
   id: SpellId;
@@ -154,6 +172,8 @@ export interface SpellKnown {
   level: number;
   /** A scroll: same rules as casting (it provokes) but its own count. */
   scroll?: boolean;
+  /** Caster level, for spells whose effect grows with it (cure bonus, Entangle's duration). Unset: 1. */
+  cl?: number;
 }
 
 // src/rules/battle.ts
@@ -194,6 +214,10 @@ export const SPELL_INFO: Record<SpellId, SpellInfo> = {
   grease: { level: 1, school: 'con', role: 'ctrl' },
   web: { level: 2, school: 'con', role: 'ctrl' },
   magicMissile: { level: 1, school: 'evo', role: 'dmg', dmg: { count: 1, sides: 4, mod: 1, hits: 2, kind: 'force' } },
+  cureLightWounds: { level: 1, school: 'con', role: 'heal' },
+  cureModerateWounds: { level: 2, school: 'con', role: 'heal' },
+  bless: { level: 1, school: 'enc', role: 'buff' },
+  entangle: { level: 1, school: 'tra', role: 'ctrl' },
 };
 ```
 
@@ -212,46 +236,46 @@ The example is a new spell id `newSpell`. Work from `proto-ts/`.
 
 **Who gets it**
 
-7. A class spell: add it to `BATTLE_SPELLS` in `src/rpg/srd.ts` for each class, and extend `castSpells` in `src/rpg/character.ts`. `castSpells` splits slots by hand (Grease and Magic Missile for 1st level, Web for 2nd), so a new spell at an existing level needs a new split rule and a decision row.
+7. A class spell: add it to `BATTLE_SPELLS` in `src/rpg/srd.ts` for each class. `castSpells` in `src/rpg/character.ts` gives one slot to the second spell of a level and the rest to the first, so a third spell at a level needs a new split rule and a decision row.
 8. A premade or monster: add a `SpellKnown` to its `spells` in `src/data/roster.ts` or `src/data/bestiary.ts`. Give it `concentration` if it casts next to foes.
 9. A scroll: add a consumable to `ITEMS` in `src/rpg/items.ts`, a field to `UnitGear.scrolls`, the hand-out in `partyUnitDefs`, the bag count in `applyBattleResult`, and the item to a shop stock (`src/rpg/shop.ts`, `src/rpg/tutorialArena.ts`).
 
 **Spell info and UI**
 
 10. `src/game/spellBook.ts`: add `SPELL_INFO.newSpell` with `level`, `school`, `role`, and `dmg` for a damage spell (so Max dmg sorts it).
-11. `src/game/actionBar.ts` `actParts`: add the bar's effect text. Any spell that is not `magicMissile` or `grease` falls through to "foes stick".
+11. `src/game/actionBar.ts` `spellEffect`: add the bar's effect text (tsc fails without it: the switch covers every `SpellId`).
 12. `src/game/BattleScene.ts`: add the panel lines in `writePanel` (the `pl?.kind === 'cast'` block), field drawing in `drawFields`, and the square text in `hoverTile` if it leaves a field.
-13. `src/rpg/codexClips.ts`: add the name to the map in the `'spell'` event case (tsc fails without it).
-14. If it hits one foe and no weapon reaches, decide whether `readyMissile` in `src/game/tapPlan.ts` should also pick it.
+13. If it hits one foe and no weapon reaches, decide whether `readyMissile` in `src/game/tapPlan.ts` should also pick it.
 
 **Encyclopedia**
 
-15. `src/data/codex/magic.ts`: add a `spell({ id: 'spell.new-spell', title, summary, body, keywords, see, srd })` to `SPELL_ENTRIES`. The id must equal `spellEntryId('newSpell')` (camelCase becomes kebab-case). `tests/codex.test.ts` checks that every `SPELLS` key has an entry in category `spells`.
+14. `src/data/codex/magic.ts`: add a `spell({ id: 'spell.new-spell', title, summary, body, keywords, see, srd })` to `SPELL_ENTRIES`. The id must equal `spellEntryId('newSpell')` (camelCase becomes kebab-case). `tests/codex.test.ts` checks that every `SPELLS` key has an entry in category `spells`.
 
 **AI**
 
-16. `src/rules/ai.ts` `castSpell`: add when the computer casts it. The loop `for (const id of ['web', 'grease'] as const)` covers area spells; Magic Missile has its own branch.
+15. `src/rules/ai.ts` `castSpell`: add when the computer casts it. The loop `for (const id of ['web', 'entangle', 'grease'] as const)` covers area spells; Magic Missile has its own branch; cures and Bless have `heal` and `bless`.
 
 **Tests and checks**
 
-17. `tests/rules.test.ts`, `describe('spells and alchemist\'s fire')`: add a rigged test (`rigged` in `tests/helpers.ts`) for the effect, the save at DC, and the duration.
-18. `tests/spell-book.test.ts`: the row, the damage, the sort.
-19. `tests/tap-plan.test.ts`: aiming and walking into range.
-20. Run `npx tsc --noEmit` and `npx vitest run`. If a unit in `SCENARIO_UNITS` gets the spell, `tests/golden.test.ts` will move: read `npx vite-node scripts/simulate.ts`, then update `GOLDEN` and say why. If `tests/codex-clips.test.ts` fails, run `npx vite-node scripts/clip-seeds.ts write`.
-21. Run `npm run test:balance` (fights change).
-22. Build and run `node scripts/browser-spellbook.mjs http://localhost:4173/ shots/spellbook` against `npx vite preview`.
-23. Add a row to `docs/decisions.md`.
+16. `tests/rules.test.ts`, `describe('spells and alchemist\'s fire')`: add a rigged test (`rigged` in `tests/helpers.ts`) for the effect, the save at DC, and the duration.
+17. `tests/spell-book.test.ts`: the row, the damage, the sort.
+18. `tests/tap-plan.test.ts`: aiming and walking into range.
+19. Run `npx tsc --noEmit` and `npx vitest run`. If a unit in `SCENARIO_UNITS` gets the spell, `tests/golden.test.ts` will move: read `npx vite-node scripts/simulate.ts`, then update `GOLDEN` and say why. If `tests/codex-clips.test.ts` fails, run `npx vite-node scripts/clip-seeds.ts write`.
+20. Run `npm run test:balance` (fights change).
+21. Build and run `node scripts/browser-spellbook.mjs http://localhost:4173/ shots/spellbook` against `npx vite preview`.
+22. Add a row to `docs/decisions.md`.
 
 ## Tests
 
 | File | What it checks |
 | --- | --- |
 | `tests/rules.test.ts` | Grease (prone, double cost, save at DC, 3 rounds), Web (stuck, DC 20 Strength), Magic Missile (2 missiles, no roll), Concentration when hit (DC 10 + damage + level), casting defensively and Combat Casting (D-229). |
-| `tests/house-rules.test.ts` | HR-GREASE, HR-WEB, HR-FIRE (web burns), HR-REST (spent uses stay until a rest). |
+| `tests/house-rules.test.ts` | HR-GREASE, HR-WEB, HR-FIRE (web burns), HR-REST (spent uses stay until a rest), HR-ENTANGLE, HR-BLESS. |
 | `tests/spell-rest.test.ts` | Spent uses carry to the next battle; a camp, a rest coin and the inn bring them back; Ilsabet's own Web scroll; bag scrolls stay used; the arena and the training fight are practice; save, old save and repair. |
 | `tests/spell-book.test.ts` | `knownSpells`, `spellDamage`, `autoStars`, stars and swaps, `heroActs` with a ring, `ringPlace`, tabs, sorts, school filter, summary chip, "All spells" in the foe menu, `cleanPrefs`. |
 | `tests/tap-plan.test.ts` | Magic Missile on a foe next to the caster, walk then keep the spell, Magic Missile when no weapon reaches. |
-| `tests/character.test.ts` | Bards cast Grease from level 2; clerics have no battle spell. |
+| `tests/character.test.ts` | Bards cast Grease from level 2; a Wis 11 cleric casts Bless and Cure Light Wounds; a Wis 10 cleric casts none. |
+| `tests/class-magic.test.ts` | Cures (heal, cap at full, self, undead touch attack and Will half), Bless, Entangle (save, held, cost, duration, the try each round), `castSpells` splits for cleric, paladin and ranger, the AI heals, ally cures in `planTap` and the square menu, the bar text. |
 | `tests/codex.test.ts` | Every spell has an Encyclopedia entry. |
 | `tests/mummy.test.ts` | Magic Missile ignores the mummy's DR. |
 
@@ -263,12 +287,13 @@ npx vitest run tests/spell-book.test.ts tests/rules.test.ts
 
 ## Known gaps
 
-- Only three battle spells. No cleric, paladin, ranger or healing spells in battle. `src/rpg/srd.ts` features text says so.
-- Caster level is not modeled. Grease lasts 3 rounds and Magic Missile fires 2 missiles for every caster (caster level 3 values).
+- Seven battle spells. Divine casters know only the cure spells, Bless and Entangle. There is no spontaneous cure; clerics already put most slots into cures.
+- Caster level is modeled only for divine spells (cure bonus, Entangle's duration). Grease lasts 3 rounds and Magic Missile fires 2 missiles for every arcane caster (caster level 3 values).
+- A cure cannot bring back a hero who is down: a downed unit leaves the battle (HR-DOWN).
+- Entangle grows on every passable square. The battle maps do not mark which squares have plants.
 - Spell resistance and spell immunity are not modeled. Breaking out of a web is a DC 20 Strength check (HR-WEB), not the SRD check against the spell's DC. Web stays until fire burns it.
 - `spellDamage` never sets `immune: true`, so the "0 immune" row value never shows. The "vs target" damage is the printed damage.
 - Spell Encyclopedia entries are `locked: 'on-unlock'`, but no code calls `unlock` with `spellEntryId`. They do not open when a hero casts.
-- `castSpells` hard-codes the Grease and Magic Missile split. A new 1st-level spell needs new code there.
 - Ilsabet's comment in `src/data/roster.ts` says "Combat Casting not used". D-229 made Combat Casting work.
 - The file comment at the top of `src/game/spellBook.ts` says "a short ring of starred spells on L and R, and a spellbook behind it". The hold to open it is gone (D-289).
 - `BattleScene.writePanel` falls back to Grease text when no spell is current.
@@ -276,4 +301,4 @@ npx vitest run tests/spell-book.test.ts tests/rules.test.ts
 ## Related
 
 - [combat.md](combat.md), [feats.md](feats.md) (Combat Casting), [classes-and-party.md](classes-and-party.md), [ui-and-controls.md](ui-and-controls.md), [encyclopedia.md](encyclopedia.md), [saves.md](saves.md), [testing.md](testing.md), [README.md](README.md).
-- Decisions: D-046, D-047, D-060, D-178, D-229, D-257, D-270, D-272, D-284, D-286, D-289, D-292.
+- Decisions: D-046, D-047, D-060, D-178, D-229, D-257, D-270, D-272, D-284, D-286, D-289, D-292, D-295, D-296, D-297, D-302, D-303.

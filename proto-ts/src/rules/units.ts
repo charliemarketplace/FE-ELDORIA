@@ -24,11 +24,13 @@ export interface Attack {
   twoHanded?: boolean;
   /** Power Attack points taken off the attack roll for this one action (set by the battle, never in a def). */
   power?: number;
+  /** Smite evil on this one attack: added to the roll and to damage (set by the battle, never in a def). */
+  smite?: { hit: number; dmg: number };
   /** SRD damage type, as the weapon table writes it ('slashing', 'bludgeoning and piercing'). For DR x/type. */
   dmgType?: string;
 }
 
-export type SpellId = 'grease' | 'web' | 'magicMissile';
+export type SpellId = 'grease' | 'web' | 'magicMissile' | 'cureLightWounds' | 'cureModerateWounds' | 'bless' | 'entangle';
 
 export interface SpellKnown {
   id: SpellId;
@@ -40,7 +42,36 @@ export interface SpellKnown {
   level: number;
   /** A scroll: same rules as casting (it provokes) but its own count. */
   scroll?: boolean;
+  /** Caster level, for spells whose effect grows with it (cure bonus, Entangle's duration). Unset: 1. */
+  cl?: number;
 }
+
+/**
+ * Class abilities with uses per day (D-296 to D-298). `uses` counts the uses left now: the uses a day less those spent
+ * since the last rest (Character.spentSpells, key `ability:<id>`).
+ */
+export interface RageAbility {
+  uses: number;
+  /** Barbarian level: rage gives 2 hit points per level (+4 Con). */
+  level: number;
+  /** Con modifier before the rage: the rage lasts 3 + the new Con modifier rounds. */
+  conMod: number;
+}
+export interface SmiteAbility {
+  uses: number;
+  /** Paladin level: added to damage. */
+  level: number;
+  /** Cha bonus (0 when the modifier is not positive): added to the attack roll. */
+  cha: number;
+}
+export interface TurnAbility {
+  uses: number;
+  /** Effective cleric level (a paladin turns as a cleric of its level - 3). */
+  level: number;
+  /** Cha modifier: on the turning check and the turning damage. */
+  cha: number;
+}
+export type AbilityId = 'rage' | 'smite' | 'turnUndead';
 
 export interface UnitDef {
   /** Camp supports (src/rpg/camp.ts supportTable): ally unit id -> attack bonus while that ally stands adjacent. The best one counts. */
@@ -91,6 +122,16 @@ export interface UnitDef {
   guardsWithin?: number;
   /** Full hit points when the creature starts hurt (a hero carrying wounds from an earlier fight). Defaults to hp. */
   maxHp?: number;
+  /** SRD alignment as two letters ('CE', 'LE', 'N'). Smite evil works only on a foe whose alignment has E (D-299). */
+  alignment?: string;
+  /** Hit Dice, for turn undead. An undead foe without it counts as 1 HD. */
+  hd?: number;
+  /** Barbarian rage (D-297). */
+  rage?: RageAbility;
+  /** Paladin smite evil (D-298). */
+  smite?: SmiteAbility;
+  /** Cleric or paladin turn undead (D-298). */
+  turnUndead?: TurnAbility;
 }
 
 export interface Unit extends UnitDef {
@@ -111,12 +152,33 @@ export interface Unit extends UnitDef {
   aooUsed: number;
   /** Ids of creatures whose despair it has already faced (SRD: immune for 24 hours after one save). */
   despairFaced: string[];
+  /** Rounds of rage left (0: not raging). Ends at the start of the barbarian's turn when it reaches 0. */
+  rageRounds: number;
+  /** Hit points the rage added (+2 per level); taken away when the rage ends. */
+  rageHp: number;
+  /** Raged once in this battle (SRD: once per encounter). */
+  raged: boolean;
+  /** SRD fatigued after a rage: -2 Str, -2 Dex. Lasts the rest of the battle. */
+  fatigued: boolean;
+  /** Bless: +1 morale on attack rolls and on saves against fear. Lasts the rest of the battle. */
+  blessed: boolean;
+  /** Turned undead: rounds left, and who turned it. It flees and makes no attacks. */
+  turnedRounds: number;
+  turnedBy?: string;
+  /** A turned creature that could not flee on its last turn cowers: attacks against it get +2. */
+  cowering: boolean;
 }
+
+/** SRD: an alignment with E is evil. */
+export const isEvil = (u: Pick<UnitDef, 'alignment'>): boolean => !!u.alignment && /E$/.test(u.alignment.toUpperCase());
 
 export function makeUnit(def: UnitDef, pos: Pos): Unit {
   return {
     ...def,
     spells: def.spells?.map((s) => ({ ...s })),
+    rage: def.rage && { ...def.rage },
+    smite: def.smite && { ...def.smite },
+    turnUndead: def.turnUndead && { ...def.turnUndead },
     pos: { ...pos },
     maxHp: def.maxHp ?? def.hp,
     paralyzedRounds: 0,
@@ -128,6 +190,13 @@ export function makeUnit(def: UnitDef, pos: Pos): Unit {
     burning: false,
     aooUsed: 0,
     despairFaced: [],
+    rageRounds: 0,
+    rageHp: 0,
+    raged: false,
+    fatigued: false,
+    blessed: false,
+    turnedRounds: 0,
+    cowering: false,
   };
 }
 

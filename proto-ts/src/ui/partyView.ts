@@ -3,7 +3,7 @@
  * Simple mode (settings.uiMode 'simple') shows the main numbers; informative mode shows every part of each number.
  * Buttons: Equip, Drink potion, Level up, Respec (only at the shrine). Styles in src/ui/characters.css.
  */
-import { allFeats, canLevelUp, derive, featChoices, featSlotsAtLevel, featText, focusWeapons, labelOf, levelUp, sgn, spellsLeft, type Sheet, type Stat } from '../rpg/character';
+import { abilityKey, allFeats, canLevelUp, derive, featChoices, featSlotsAtLevel, featText, focusWeapons, labelOf, levelUp, sgn, spellsLeft, type Sheet, type Stat } from '../rpg/character';
 import { ITEMS } from '../rpg/items';
 import { atShrine, priceText, PRICE_RULE, SHRINE } from '../rpg/respec';
 import type { Session } from '../rpg/session';
@@ -61,6 +61,14 @@ export function sheetView(c: Character, sheet: Sheet, informative: boolean): HTM
       return `${SPELLS[s.id].name} ${n} of ${s.uses} left${s.dc ? ` (DC ${s.dc})` : ''}`;
     }).join(', ')
     : 'None in battle';
+  // Daily class abilities (D-297, D-298): uses left until the next rest, as for spells.
+  const daily = ([['rage', 'Rage'], ['smite', 'Smite evil'], ['turnUndead', 'Turn undead']] as const)
+    .filter(([id]) => sheet.daily[id])
+    .map(([id, name]) => {
+      const uses = sheet.daily[id]!.uses;
+      const left = Math.max(0, uses - (c.spentSpells?.[abilityKey(id)] ?? 0));
+      return `${name} ${left === uses ? `${uses}/day` : `${left} of ${uses} left`}`;
+    }).join(', ');
   const melee = sheet.attacks.filter((a) => a.mode === 'melee');
   const ranged = sheet.attacks.filter((a) => a.mode !== 'melee');
   const atk = (a: Sheet['attacks'][number]): string =>
@@ -78,6 +86,7 @@ export function sheetView(c: Character, sheet: Sheet, informative: boolean): HTM
       row('Melee', melee.map(atk).join('; ') || 'None'),
       row('Ranged', ranged.map(atk).join('; ') || 'None'),
       row('Spells', spells),
+      daily ? row('Abilities', daily) : null,
       sheet.sneakAttack ? row('Sneak attack', sheet.sneakAttack) : null,
     ));
   } else {
@@ -96,6 +105,7 @@ export function sheetView(c: Character, sheet: Sheet, informative: boolean): HTM
       row('Will', sgn(sheet.saves.will.total), partsText(sheet.saves.will)),
       ...sheet.attacks.map((a) => row(a.name, a.iterative.map(sgn).join('/'), `${a.parts.map((p) => `${sgn(p.value)} ${p.label}`).join(' ')}; damage ${a.dice}${a.dmgMod ? sgn(a.dmgMod) : ''}, crit ${a.crit}${a.rangeIncrement ? `, range ${a.rangeIncrement} ft.` : ''}`)),
       row('Spells', spells),
+      daily ? row('Abilities', daily, 'Used uses come back when the party rests.') : null,
       sheet.sneakAttack ? row('Sneak attack', sheet.sneakAttack, 'When flanking or against a foe that cannot defend. Undead are immune.') : null,
       sheet.armorCheck ? row('Armor check', sheet.armorCheck, 'Applies to Str and Dex skills like Climb and Hide.') : null,
     ));
