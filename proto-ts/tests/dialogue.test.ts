@@ -81,7 +81,7 @@ describe('story choices in conversation', () => {
   it('market_dispute through Saldana: second witness matches story/tests', () => {
     const s = session();
     const run = talk(s, 'saldana', 'eldoria_market');
-    expect(run.node?.choiceTitle).toBe('Whose to judge?');
+    expect(run.node?.choiceTitle).toBe("Who's to judge?");
     expect(run.node?.options.map((o) => o.choice?.option ?? o.text)).toEqual(['second_witness', 'investigate', 'stay_out', 'Let us think about it.']);
     expect(run.node?.options[0].choice?.longTerm).toMatch(/Saldana sees the party/);
     run.choose(0);
@@ -91,7 +91,7 @@ describe('story choices in conversation', () => {
 
   it('market_dispute: investigate, find evidence, then present it', () => {
     const s = session();
-    play(s, 'saldana', 'eldoria_market', ['Ask for time']);
+    play(s, 'saldana', 'eldoria_market', ['Ask Saldana for until sundown']);
     expect(s.state.story.flags).toMatchObject({ theodogre_case: 'investigating', mother_clock: 1 });
     expect(s.state.story.quests.theodogre_forge).toBe('active');
     let run = talk(s, 'saldana', 'eldoria_market');
@@ -128,7 +128,7 @@ describe('story choices in conversation', () => {
     expect(talk(help, 'lost_boy', 'eldoria_market').node?.id).toBe('helped');
 
     const rush = session();
-    play(rush, 'lost_boy', 'eldoria_market', ['Promise to go now']);
+    play(rush, 'lost_boy', 'eldoria_market', ['Promise to find her today']);
     expect(rush.state.story.flags).toMatchObject({ lost_boy: 'rushed', guild_standing: -2, saldana_favor: -1 });
     expect(rush.state.story.quests.stolen_fortress).toBe('active');
     expect(talk(rush, 'saldana', 'eldoria_market').node?.id).toBe('dispute');
@@ -238,7 +238,7 @@ describe('recurring NPCs remember the party', () => {
     const s = session('custom');
     play(s, 'gorza', 'eldoria_market', ['Enjoy your lunch']);
     const run = talk(s, 'gorza', 'eldoria_market');
-    expect(run.node?.lines).toEqual(['You again. Gorza still eating.', 'You are okay. For small party.']);
+    expect(run.node?.lines).toEqual(["You again. I'm still eating.", "You're okay. For a small party."]);
   });
 });
 

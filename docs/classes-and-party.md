@@ -203,7 +203,7 @@ each weapon from `focusWeapons`, the party bag included. Class choice in the ope
 
 - `custom`: the player made the party. The Haterades are rivals in the story (D-004, D-241). This is the default.
 - `haterades`: the party is premade Haterades. A new game takes `HATERADES_PLAYED` = 4 of the seven, picked
-  by `hateradesForSeed(seed)` from the run seed (D-264, D-315), so the same seed gives the same four.
+  by `hateradesForSeed(seed)` from the run seed (D-264, D-318), so the same seed gives the same four.
 
 `partyTags` in `src/rpg/session.ts` turns the party into story tags: `mode:<mode>`, `class:<id>`, `race:<id>`,
 `role:<role>`. Story conditions read them with `party_has`. `betRivals` in `src/rpg/arenas.ts` reads the mode too.
@@ -492,7 +492,7 @@ Run from `proto-ts/`: `npx vitest run` (all unit tests) or one file, for example
 | `tests/character-fixes.test.ts` | `fillSuggested`, `freshName`, hero ids (`hero-` prefix, old saves), skill points by level Int, automatic skills. |
 | `tests/prologue.test.ts` | The 12 figures, the opening, the default squad (D-282), a reload during the opening. |
 | `tests/haterades-four.test.ts` | `randomHaterades` gives four different premade heroes and can pick each of the seven (D-264). |
-| `tests/seed-confirm.test.ts` | `hateradesForSeed` gives the same four for the same seed (D-315); `skipsPreview` for Confirm moves (D-316). |
+| `tests/seed-confirm.test.ts` | `hateradesForSeed` gives the same four for the same seed (D-318); `skipsPreview` for Confirm moves (D-319). |
 | `tests/shop.test.ts`, `tests/shop-equip.test.ts` | Items, starting kits, prices, discount, buy, sell, equip rules, `equipChanges`, `undoBuy`, potions. |
 | `tests/rest.test.ts` | Inn, rest coin, camp Heal check, one camp between fights, the rest hint, repair of rest marks. |
 | `tests/class-magic.test.ts` | `castSpells` for cleric, paladin and ranger, `classAbilities`, a used turn undead stays spent until a rest and the save keeps it. |

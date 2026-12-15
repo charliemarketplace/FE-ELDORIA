@@ -432,7 +432,7 @@ export interface NewPartyOpts {
    */
   onDone(start: { party: Party; prologue?: Prologue; squad?: true }): void;
   onClose?: () => void;
-  /** The new run's seed. The Haterades pick comes from it (D-315); with none, the pick is random. */
+  /** The new run's seed. The Haterades pick comes from it (D-318); with none, the pick is random. */
   seed?: number;
 }
 
@@ -460,10 +460,10 @@ export function openNewParty(host: Host, _session: Session | null | undefined, o
       h('button.ch-card.np-default', { 'data-testid': 'newparty-default', onclick: () => finish({ ...startPrologue(DEFAULT_SQUAD.recruits), squad: true }) },
         h('b', {}, `${DEFAULT_SQUAD.name} (quick start, level ${START_LEVEL})`),
         h('div.np-watchers', { 'aria-hidden': 'true' }, ...DEFAULT_SQUAD.recruits.map((r) => token({ look: lookFor(r.sprite), name: r.name }, 40))),
-        h('p', {}, `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}: a ${classes[0]}, two ${classes[1]}s and a ${classes[3]}, with their classes and feats already picked. The game starts in the market. In the story the Haterades are your rivals.`)),
+        h('p', {}, `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}: a ${classes[0]}, two ${classes[1]}s and a ${classes[3]}, with their classes and feats already picked. The game starts in the market, where the Haterades are your rivals.`)),
       h('button.ch-card', { 'data-testid': 'newparty-custom', onclick: custom },
         h('b', {}, 'Make my party (4 heroes)'),
-        h('p', {}, 'Pick a figure and a name for each hero. First you play a short training fight with the Haterades. Then your heroes pick their classes. In the story the Haterades are your rivals.')),
+        h('p', {}, 'Pick a figure and a name for each hero. First you play a short training fight with the Haterades. Then your heroes pick their classes. After that, the Haterades are your rivals.')),
       h('button.ch-card', { 'data-testid': 'newparty-haterades', onclick: () => finish({ party: { mode: 'haterades', members: opts.seed === undefined ? randomHaterades() : hateradesForSeed(opts.seed), bag: {} } }) },
         h('b', {}, 'Play as the Haterades (premade, level 3)'),
         h('p', {}, 'Four ready-made heroes from the Eldoria campaign, picked at random from the seven Haterades: two fighters, a rogue, a ranger, a cleric, a bard and a sorcerer.')),

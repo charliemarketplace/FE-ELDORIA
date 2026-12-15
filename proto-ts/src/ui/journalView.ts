@@ -17,7 +17,7 @@ export interface JournalOpts {
 
 type Tab = 'quests' | 'choices' | 'people';
 
-const STATUS_HEAD: Record<ShownStatus, string> = { active: 'Active', available: 'Available', done: 'Done', failed: 'Failed', later: 'Not in this build yet' };
+const STATUS_HEAD: Record<ShownStatus, string> = { active: 'Active', available: 'Available', done: 'Done', failed: 'Failed', later: 'Promises' };
 const STATUS_ICON: Record<ShownStatus, string> = { active: '✦', available: '❖', done: '✔', failed: '✖', later: '…' };
 const WORD_POS: Record<StandingWord, number> = { hostile: 0, cold: 1, neutral: 2, warm: 3, friendly: 4, devoted: 5 };
 
@@ -88,7 +88,7 @@ export function openJournal(host: Host, session: Session, opts: JournalOpts = {}
                 // The quest's current goal (its next step, or how it ended), as the main story shows it.
                 line.goal && st !== 'later' ? h('p.q-goal', { 'data-testid': `quest-goal-${q.id}` }, h('strong', {}, st === 'done' || st === 'failed' ? 'Outcome: ' : 'Goal: '), line.goal) : null,
                 h('p', {}, line.summary),
-                st === 'later' ? h('p.dim', { 'data-testid': `quest-later-${q.id}` }, 'This story is not in this build yet. The journal keeps your promise for later.') : null,
+                st === 'later' ? h('p.dim', { 'data-testid': `quest-later-${q.id}` }, 'You gave your word. The guild has not let you go yet. The journal keeps the promise.') : null,
                 line.notes.length && st !== 'done' && st !== 'failed' ? h('ul.q-notes', {}, ...line.notes.map((n) => h('li', {}, n))) : null,
               );
             }),

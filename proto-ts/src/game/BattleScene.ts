@@ -101,7 +101,7 @@ export interface BattleInit {
   fight?: FightId;
   hooks?: BattleHooks;
   avoidAoO?: boolean;
-  /** Settings > Confirm moves (D-316). Off: a tap on a square the hero can walk to without provoking moves there at once. Default on. */
+  /** Settings > Confirm moves (D-319). Off: a tap on a square the hero can walk to without provoking moves there at once. Default on. */
   confirmMoves?: boolean;
   /** Left-hand phone layout (Settings): buttons and zoom mirrored. Default off. */
   leftHand?: boolean;
@@ -175,7 +175,7 @@ export class BattleScene extends Phaser.Scene {
   private fullAttack = true;
   /** Off by default: moves take the shortest route and only warn about attacks of opportunity. */
   private avoid = false;
-  /** Settings > Confirm moves (D-316). */
+  /** Settings > Confirm moves (D-319). */
   private confirmMoves = true;
   private ui: Record<string, Phaser.GameObjects.Text> = {};
   private hpBar!: Phaser.GameObjects.Graphics;
@@ -2874,7 +2874,7 @@ export class BattleScene extends Phaser.Scene {
     if (t) this.tapTile(t, p);
   }
 
-  /** Settings > Confirm moves changed during the fight (D-316): the next tap uses the new value. */
+  /** Settings > Confirm moves changed during the fight (D-319): the next tap uses the new value. */
   setConfirmMoves(on: boolean): void {
     this.confirmMoves = on;
   }
@@ -2894,7 +2894,7 @@ export class BattleScene extends Phaser.Scene {
       return;
     }
     this.plan = next;
-    // Confirm moves off (D-316): a tap moves at once when the move provokes nothing.
+    // Confirm moves off (D-319): a tap moves at once when the move provokes nothing.
     if (next && p && skipsPreview(next, this.confirmMoves)) {
       this.trail = null;
       this.confirm();

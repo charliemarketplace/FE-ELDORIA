@@ -33,8 +33,8 @@ export function openTraining(host: Host, session: Session, opts: TrainingOpts): 
   };
   body.append(
     h('div.np-watchers', { 'aria-hidden': 'true' }, ...recruits.map((r) => token({ look: lookFor(r.sprite), name: r.name }, 40))),
-    h('p', {}, `Your heroes are new to the road. The Haterades, a veteran crew, run a practice fight at the ford, and your heroes watch from the bank.`),
-    h('p', {}, `You command four of them: ${names.join(', ')}. After the fight your heroes pick their classes. In the story the Haterades are your rivals.`),
+    h('p', {}, `Eldoria holds its call for adventurers once a year. Miss it, and you wait a year. The city has never once waited for anybody. Your heroes are new to the road. The Haterades, another rank F party, run a practice fight at the ford, and your heroes watch from the bank.`),
+    h('p', {}, `You command four of them: ${names.join(', ')}. After the fight your heroes pick their classes. After today the Haterades are your rivals.`),
     h('p.dim', {}, 'The fight uses the d20 rules of D&D 3.5e: move and attack on a grid, roll a d20 to hit, and watch out for attacks of opportunity.'),
     h('div.col.tut-ask-buttons', {},
       h('button.primary', { 'data-testid': 'prologue-hints', onclick: pick(() => opts.onTrain(true)) }, 'Train with hints'),

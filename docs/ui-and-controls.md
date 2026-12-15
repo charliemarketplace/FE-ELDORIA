@@ -236,7 +236,7 @@ filtering. With the Canvas renderer R stays 1.
 | `uiMode` | `simple`, `informative` | Character sheets in partyView and creatorView. |
 | `controls` | `auto`, `split`, `over` | `controlsLayout()`. |
 | `battleSpeed` | `normal`, `fast`, `instant` | `animMs()`: fast is 35 %, instant is 5 % of each animation (D-225). Damage numbers keep normal time. |
-| `confirmMoves` | boolean | On (default): a tap previews, a second tap acts. Off: a tap moves at once when the move provokes nothing (`skipsPreview`, D-316). |
+| `confirmMoves` | boolean | On (default): a tap previews, a second tap acts. Off: a tap moves at once when the move provokes nothing (`skipsPreview`, D-319). |
 | `avoidAoO` | boolean | Route choice in battle. |
 | `tips` | boolean | Tutorial tips. |
 | `textScale` | `1`, `1.25`, `1.5` | `--scale`. |
@@ -357,7 +357,7 @@ setPadField({
 | `tests/battle-screens.test.ts` | Units, Status, Equip rows, the roll line and the speed cycle (D-277). |
 | `tests/back-step.test.ts` | What B and Esc do in a fight (D-262). |
 | `tests/next-target.test.ts` | R picks the nearest foe in reach first (D-270). |
-| `tests/seed-confirm.test.ts` | `skipsPreview`: which taps skip the preview with Confirm moves off (D-316). |
+| `tests/seed-confirm.test.ts` | `skipsPreview`: which taps skip the preview with Confirm moves off (D-319). |
 | `tests/settings.test.ts` | `settingsStyle()`, stored settings, battle speed (D-225), left-hand layout (D-227). |
 | `tests/world-camera.test.ts` | `fieldGameSize()`, `fieldView()`, `controlsLayout()`. |
 | `tests/juice.test.ts`, `tests/wipe.test.ts`, `tests/type-scale.test.ts` | Battle feel helpers, the wipe, the feat picker (D-258). |

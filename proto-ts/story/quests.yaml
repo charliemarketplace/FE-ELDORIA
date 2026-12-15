@@ -1,5 +1,5 @@
 # Side stories. Every quest starts hidden. A quest with later: true has no content in this build yet:
-# the journal leaves it out while it is only available, and files it under "Not in this build yet" if a choice makes it active.
+# the journal leaves it out while it is only available, and files it under "Promises" if a choice makes it active.
 # Every other quest a player can open needs a way to finish it (tests/story-build.test.ts checks this).
 # A hidden quest becomes available when
 # unlock_when holds. A choice or a map can also set a quest status directly.
@@ -14,10 +14,10 @@ quests:
     main: true
     title: "The Guild's Newest Party"
     source: "Diary 2026-11-01; story/key-decision-points.md, Decisions 1 and 2; the guild notice board on the Gravewatch Ford job"
-    summary: "Your party is the newest rank F party in Eldoria's guild. Prove yourselves to Saldana, the guild master, and to the city."
+    summary: "The annual call is today. Dozens of rank F parties want in. Pass the trials, reach rank D, and decide whether to sign with Eldoria."
     goals:
       - id: meet_saldana
-        text: "Talk to Saldana, the guild master, in the market. Veras says the smith Theodogre cheats, and the law needs a second witness."
+        text: "Talk to Saldana in the market. Veras says the smith Theodogre cheats, and the law needs a second witness."
       - id: search_forge
         when: { flag: theodogre_case, is: investigating }
         text: "Look for proof at Theodogre's forge before sundown. Then go back to Saldana and decide what to do."
@@ -59,7 +59,7 @@ quests:
             - any: [ { flag: duel_result, not: none }, { flag: theodogre_case, is: walked_free } ]
             - { flag: ford_cleared, is: true }
             - { flag: saldana_job, in: [agreed, refused] }
-        text: "Gravewatch Ford is clear, and Saldana has your answer. Hesper Quill, by the notice board in the market, has paid work for you. A crypt door stands open across the ford, if you dare. This is the end of the story so far."
+        text: "Gravewatch Ford is clear, and Saldana has your answer. Hesper Quill, by the notice board in the market, has paid work for you. A crypt door stands open across the ford. This is the end of the story so far."
       - id: chapter_done_after_owl
         when:
           all:
@@ -67,7 +67,7 @@ quests:
             - { flag: ford_cleared, is: true }
             - { flag: saldana_job, in: [agreed, refused] }
             - { quest: giant_owl_egg, is: done }
-        text: "Gravewatch Ford is clear, and Saldana has your answer. A crypt door stands open across the ford, if you dare. This is the end of the story so far."
+        text: "Gravewatch Ford is clear, and Saldana has your answer. A crypt door stands open across the ford. This is the end of the story so far."
       - id: crypt_done
         when:
           all:
@@ -92,8 +92,8 @@ quests:
     source: "Diary 2026-11-01 (struck-out note: visit Theodogre's forge)"
     summary: "Search Theodogre's forge, by his workshop door in the market, before sundown. A locked cellar holds the devil-pact contract."
     branches:
-      - "Find the contract: theodogre_evidence becomes true. Option present_evidence opens in Whose to judge?"
-      - "Run out of time: the case goes back to Saldana with no evidence. The party can still be the second witness."
+      - "If you find the contract, Saldana will want to see it."
+      - "If sundown comes first, you can still stand as the second witness."
     # The forge search (world/dialogue/forge_cellar.yaml, a Search check at the forge door) sets this quest
     # to done (contract found) or failed (sundown).
     on_done:
@@ -116,7 +116,7 @@ quests:
     unlock_when: { flag: theodogre_axe, is: kept }
     summary: "A contract devil comes to collect what Theodogre owed. The axe's wielder carries the debt now."
     branches:
-      - "Pay in gold, break the contract in court with Saldana's zone of truth, or fight the devil in the Temple District."
+      - "The devil takes gold. Saldana's court can break a contract under a zone of truth. The Temple District has room for a fight."
       - "saldana_favor is 2 or more: Saldana appears as a witness and the court route needs no skill check."
 
   - id: stolen_fortress
@@ -139,12 +139,12 @@ quests:
     title: "The Admirer"
     source: "Diary 2026-11-22 (an admirer sends the party wizard a rest coin); lore/planning.md beat 7 (anonymous sponsor)"
     unlock_when: { all: [ { flag: arcane_eye, is: true }, { flag: fame, gte: 2 } ] }
-    summary: "An anonymous fan sends the party a rest coin through the Arcane Eye. Later a cloaked figure in purple asks for a favor in return."
+    summary: "Someone in the city liked the party's caster and sent a rest coin through the Arcane Eye. The coin made the caster ready to fight again. On the broadcast, that is what love looked like. Later a cloaked figure in purple asks for a favor in return."
     on_done:
       - add: { rest_coins: 1 }
     branches:
-      - "Accept the favor: a new sponsor offers better gear but asks the party to spy on another guild party."
-      - "Refuse the favor: the admirer stops sending gifts and the party keeps its name clean."
+      - "Say yes to the favor, and a new sponsor sends better gear and asks you to spy on another guild party."
+      - "Say no, and the gifts stop. Your name stays clean."
 
   - id: rivals_no_more
     later: true   # not in this build yet: the journal never offers it (src/story/types.ts Quest.later)

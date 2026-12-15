@@ -225,13 +225,14 @@ export const PEOPLE_ENTRIES: CodexEntry[] = [
   person({
     id: 'person.saldana',
     title: 'Saldana',
-    summary: 'The highest judge in Eldoria. The Guild and the Sanctioned Depths answer to her.',
+    summary: 'God-Empress of Eldoria and leader of the Ironfist Vanguard. The Guild and the Sanctioned Depths answer to her.',
     body: [
-      'Saldana keeps the law of Eldoria. She can cast a zone of truth over a dispute, and her word ends it.',
+      'Saldana has ruled Eldoria for three hundred years. She still judges market quarrels herself. She can lay a zone of truth over a dispute, and her word ends it.',
       'Under her law an accusation needs a second witness. A wronged party can claim its right to justice in an honor duel.',
       'She hands out the guild\'s trial floors and watches how parties use the law. Her favor opens doors in the city.',
+      'Blessings come from the gods, for deeds that amuse them. Saldana has one. Nobody in the city can name the deed.',
     ],
-    keywords: ['judge', 'Lady Saldana'],
+    keywords: ['judge', 'Lady Saldana', 'God-Empress'],
     see: ['spell.zone-of-truth', 'place.guild-hall', 'place.sanctioned-depths'],
   }),
   person({
@@ -248,9 +249,9 @@ export const PEOPLE_ENTRIES: CodexEntry[] = [
   person({
     id: 'person.veras',
     title: 'Veras',
-    summary: 'A market merchant who accused the smith Theodogre of cheating.',
+    summary: 'A smith in Section A8 of the market, and Theodogre\'s main rival.',
     body: [
-      'Veras runs a stall in the market. He says Theodogre cheats on his prices, but under Eldorian law he needs a second witness.',
+      'Veras runs a forge and a stall in the market. He sells rope, oil and potions on the side. He says Theodogre sells too cheap to be clean, but under Eldorian law he needs a second witness.',
       'He remembers who stood with him. A good friend of Veras gets a discount; an enemy finds his stall closed.',
     ],
     keywords: ['merchant', 'Veras the merchant'],
@@ -259,10 +260,10 @@ export const PEOPLE_ENTRIES: CodexEntry[] = [
   person({
     id: 'person.theodogre',
     title: 'Theodogre',
-    summary: 'A smith with fine prices and a secret: a devil-pact forge.',
+    summary: 'A half-orc smith with the lowest prices in the market, and a secret: a devil-pact forge.',
     body: [
       'Theodogre runs a forge in the Steamworks Quarter. His blades are good and cheap, and the market wants to know why.',
-      'Under a zone of truth he admitted it: every blade from his forge is quenched in a devil\'s bargain.',
+      'Under a zone of truth he admitted it: his fire is cheap because a devil keeps it hot.',
     ],
     keywords: ['smith', 'the smith', 'devil-pact forge', 'forge'],
     see: ['person.veras', 'item.theodogre-axe', 'spell.zone-of-truth'],
@@ -293,8 +294,8 @@ export const PEOPLE_ENTRIES: CodexEntry[] = [
   person({
     id: 'person.gorza',
     title: 'Gorza Redtusk',
-    summary: 'The Haterades\' half-orc fighter, who hopes you do not back down.',
-    body: ['Gorza is a half-orc fighter with a big weapon and a bigger wish for a good fight.'],
+    summary: 'The Haterades\' half-orc fighter. Food first, then the score.',
+    body: ['Gorza is a half-orc fighter with a big weapon. Gorza keeps score of every fight, and of every meal.'],
     keywords: ['Gorza'],
     see: ['person.haterades', 'race.half-orc', 'class.fighter'],
   }),
@@ -305,20 +306,32 @@ export const PEOPLE_ENTRIES: CodexEntry[] = [
     body: [
       'Alco Holic runs the Arcane Eye, a magic eye that floats over a party and shows its fights to the whole city.',
       'A sponsorship from Alco Holic brings gear, rest coins and fans who call in with hints and gifts. It also means your foes can watch your plans.',
+      'The guild licenses the Arcane Eye. The Eye shows the guild\'s parties to the city. The city pays to watch. Everyone agrees this is not a tax.',
     ],
     keywords: ['Alco', 'Arcane Eye', 'sponsor', 'broadcast'],
     see: ['place.sanctioned-depths', 'place.guild-hall'],
   }),
   person({
     id: 'person.lost-boy',
-    title: 'The lost boy',
-    summary: 'A small boy who walks the market looking for his mother.',
+    title: 'Whereza Mamama',
+    summary: 'A small boy of the Mamama clan who walks the market looking for his mother.',
     body: [
       'The boy says his mother has long yellow hair and kind eyes, and that she went to the old fortress. Goblins live there now.',
-      'He remembers who helped him. That story goes on in a later build.',
+      'He has no coins. He has his mother\'s gold pocketwatch, and every merchant in the market honors it.',
     ],
-    keywords: ['lost boy'],
+    keywords: ['lost boy', 'Whereza', 'Mamama'],
     see: ['place.market'],
+  }),
+  person({
+    id: 'person.lyra',
+    title: 'Lyra Keswick',
+    summary: 'The guild registrar, by the guild door in the market.',
+    body: [
+      'Lyra stamps every party\'s rank card and keeps the guild\'s books. Some people call Lyra the guild master. Lyra does not correct them.',
+      'A rank F card does not open a rank C quest. Lyra checks.',
+    ],
+    keywords: ['Lyra', 'registrar', 'guild master'],
+    see: ['place.guild-hall', 'person.saldana'],
   }),
   person({
     id: 'person.oswin',
@@ -355,13 +368,13 @@ export const PEOPLE_ENTRIES: CodexEntry[] = [
   }),
   person({
     id: 'person.wren',
-    title: 'Wren Fallow',
+    title: 'Ash Fallow',
     summary: 'A hunter who camps under the owl cliff.',
     body: [
-      'Wren hunts rabbits under the cliff and watches the giant owl hen through the trees. She does not hunt the owl.',
+      'Ash hunts rabbits under the cliff and watches the giant owl hen through the trees. She does not hunt the owl.',
       'She knows the cut steps wake the hen, and that sharp eyes can find a quieter way up.',
     ],
-    keywords: ['Wren', 'hunter'],
+    keywords: ['Ash Fallow', 'hunter'],
     see: ['place.owl-roost', 'monster.giant-owl', 'person.hesper'],
   }),
 ];
@@ -408,6 +421,7 @@ export const PLACE_ENTRIES: CodexEntry[] = [
     body: [
       'The Depths are dungeon floors the Guild stocks with monsters for its trials. Each floor has its own terrain and its own trick.',
       'Clear the floors to raise your guild rank. The Arcane Eye may be watching.',
+      'Licensed trappers stock the floors. The guild pays them for each monster that goes in, and again for each one that comes out dead.',
     ],
     keywords: ['Depths', 'trial', 'trials', 'trial floor'],
     see: ['place.guild-hall', 'person.alco-holic'],

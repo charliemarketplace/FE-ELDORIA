@@ -5,7 +5,7 @@ import { DEFAULT_SETTINGS } from '../src/rpg/types';
 
 const ids = (seed: number): string[] => hateradesForSeed(seed).map((c) => c.id);
 
-describe('the Haterades pick follows the run seed (D-315)', () => {
+describe('the Haterades pick follows the run seed (D-318)', () => {
   it('gives four heroes', () => {
     expect(hateradesForSeed(1)).toHaveLength(HATERADES_PLAYED);
   });
@@ -27,7 +27,7 @@ describe('the Haterades pick follows the run seed (D-315)', () => {
   });
 });
 
-describe('Confirm moves (D-316)', () => {
+describe('Confirm moves (D-319)', () => {
   const move = (provokers: string[] = []): Plan => ({ kind: 'move', to: { x: 3, y: 2 }, path: [{ x: 2, y: 2 }, { x: 3, y: 2 }], provokers, feet: 10 });
   const step = (provokers: string[] = []): Plan => ({ kind: 'step', to: { x: 3, y: 2 }, path: [{ x: 3, y: 2 }], provokers, feet: 5 });
 

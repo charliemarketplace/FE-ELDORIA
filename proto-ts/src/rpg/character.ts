@@ -613,7 +613,7 @@ export function randomHaterades(random: () => number = Math.random): Character[]
 const HATERADES_SALT = 0x48415445;
 
 /**
- * The Haterades pick for a run seed (decision D-315): the same seed always gives the same four heroes, so a game
+ * The Haterades pick for a run seed (decision D-318): the same seed always gives the same four heroes, so a game
  * started with ?seed=N, a test and a bug report all see the same party.
  */
 export function hateradesForSeed(seed: number): Character[] {

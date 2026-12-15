@@ -611,7 +611,7 @@ function boot(): void {
                 st.settings = next;
               });
               applySettings(next);
-              // Confirm moves (D-316) takes effect in a fight that is already on.
+              // Confirm moves (D-319) takes effect in a fight that is already on.
               if (game.scene.isActive('battle')) (game.scene.getScene('battle') as BattleScene).setConfirmMoves(next.confirmMoves);
               try {
                 storeSettings(store, next);

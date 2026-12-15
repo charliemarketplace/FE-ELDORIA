@@ -205,12 +205,12 @@ tests:
       flags: { saldana_job: waiting, gate_open: false, mother_clock: 1 }
       options: { saldana_job: [agree_vanguard, agree_alone, refuse] }
 
-  - name: "Refusing the job opens the gate and the way back"
+  - name: "Refusing the job opens the gate and the way back, and costs no favor"
     given: { flags: { duel_result: won } }
     when:
       - choose: saldana_job.refuse
     then:
-      flags: { gate_open: true, saldana_favor: -1 }
+      flags: { gate_open: true, saldana_favor: 0 }
       quests: { return_to_saldana: available }
 
   - name: "A choice that is not on offer is refused"

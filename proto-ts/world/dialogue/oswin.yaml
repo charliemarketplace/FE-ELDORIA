@@ -28,6 +28,7 @@ nodes:
     when: { here: north_road }
     lines:
       - "Still on the road? So am I. Slow feet, steady prayers."
+      - "Somebody in my family fought Herkeles for Saldana. Nobody remembers who. Then the peace came. It has been boring for three hundred years. We like boring."
     options:
       - { text: "Tell us about the ford again.", goto: ghouls }
       - { text: "Goodbye.", end: true }
@@ -38,7 +39,7 @@ nodes:
     when: { all: [ { here: gravewatch_approach }, { flag: ford_cleared, is: false }, { memory: lastPlace, is: north_road } ] }
     lines:
       - "You came after all. Listen well."
-      - "Ghoul claws freeze the body. Stay together, so someone can help a frozen friend."
+      - "Edda says to stay together. Edda is usually right. I am usually praying."
     options:
       - { text: "Thank you.", standing: 1, end: true }
 
@@ -77,8 +78,8 @@ nodes:
 
   - id: ghouls
     lines:
-      - "Hungry dead. Ghouls. Their claws stop your muscles cold."
-      - "A cleric's prayer can help. So can a friend who drags you clear."
+      - "Ghouls. I pray for them every night. It hasn't helped them yet."
+      - "Edda digs the graves at the ford. Ask her how they fight. I only pray."
     options:
       - { text: "We'll be careful.", standing: 1, end: true }
 
