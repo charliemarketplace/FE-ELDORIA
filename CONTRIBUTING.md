@@ -52,9 +52,9 @@ run. The `proto-ts result` job always runs and fails if any job that ran failed.
 | --- | --- |
 | Only files outside `proto-ts/`, or only `*.md` files in it | None (only the result job). |
 | Anything else in `proto-ts/` | Type check and unit tests. |
-| `src/`, `story/`, `world/`, `public/`, `index.html`, `vite.config.ts`, `tsconfig.json`, `package.json`, `package-lock.json` or `scripts/browser-*` | Also the build and the browser scripts (smoke, opening, reload, story to the end, owl quest and camp talk, phone walk). |
+| `src/`, `story/`, `world/`, `public/`, `index.html`, `vite.config.ts`, `tsconfig.json`, `package.json`, `package-lock.json` or `scripts/browser-*` | Also the build and the browser scripts: smoke, opening, default squad, spellbook, reload, bet loss, cutscene and pad-only (one job), story to the end, owl quest and camp talk, Tutorial Arena, and the phone walk. |
 | `src/game/`, `src/ui/`, `src/world/`, `src/rules/`, `src/main.ts`, `public/` and a few build files | Also the desktop walk. |
-| `src/rules/`, `src/data/`, the battle, arena, character, SRD or item code in `src/rpg/`, or `tests/*.balance.test.ts` | Also the win-rate runs (`npm run test:balance`). |
+| `src/rules/`, `src/data/`, the battle, arena, character, SRD or item code in `src/rpg/`, `vite.config.ts`, or `tests/*.balance.test.ts` | Also the win-rate runs (`npm run test:balance`). |
 | `.github/workflows/proto-ts.yml` | Everything. |
 
 A change to `tests/` alone runs the type check and unit tests, but not the build or browser scripts.
@@ -63,7 +63,8 @@ On a pull request, the browser scripts play fights at Instant battle speed. A pu
 job at Normal speed, so a timing fault can still show after a merge.
 
 When a browser job fails, open the run on GitHub. Each browser job uploads its screenshots as an artifact
-(`proto-ts-screenshots-<name>`).
+(`proto-ts-screenshots-<slug>`, where the slug is `smoke`, `story-end`, `owl-camp`, `arena`, `walk-phone` or
+`walk-desktop`). See [docs/ci-and-deploy.md](docs/ci-and-deploy.md) for how to read runs with `gh api`.
 
 ## Code conventions
 
@@ -73,7 +74,8 @@ When a browser job fails, open the run on GitHub. Each browser job uploads its s
   imports, so Vitest can test them. Phaser code goes in `src/game/`. HTML menus go in `src/ui/`.
 - **Story content is data.** Choices, quests, cutscenes, maps and dialogue live in YAML under `story/`
   and `world/`. Add a story flag to `story/flags.yaml` (or a field flag to `world/flags.yaml`) before you
-  use it. `npm run story:check` checks every reference.
+  use it. `npm run story:check` checks every story reference. `tests/world.test.ts` (in `npm test`) checks
+  the field data: dialogue, NPCs, maps and sprite ids.
 - **Rolls are seeded.** Use the seeded random number generator in `src/rules/rng.ts`, never
   `Math.random()`, in game logic. A save or a seed must replay the same fight.
 - **Follow D&D 3.5e.** Rules follow the 3.5e SRD. A change away from the SRD goes in
@@ -107,11 +109,12 @@ The pixel art comes from Muse, an image model that the repo owner runs through s
 | --- | --- | --- | --- |
 | Figure sprite sheets and portraits | `proto-ts/public/sprites/<id>.png`, `<id>.json`, `<id>-portrait.png` | `proto-ts/sprites-src/` and `scripts/make_sprites.py` | [`public/sprites/README.md`](proto-ts/public/sprites/README.md) |
 | Map tiles | `proto-ts/public/tiles/tiles.png`, `tiles.json`, `terrain.json` | `proto-ts/art-src/tiles/` and `scripts/slice_tiles.py` | [`art-src/tiles/README.md`](proto-ts/art-src/tiles/README.md) |
+| Painted maps | `proto-ts/public/maps/` | `proto-ts/maps-src/` and `scripts/paint_maps.py` | [`docs/art-pipeline.md`](docs/art-pipeline.md) |
 | Character portraits from the campaign | `proto-ts/public/art/` (not committed) | The private campaign repo | The build lists what is there and skips the rest. |
 
 How the game finds art:
 
-- `vite.config.ts` lists the files in `public/sprites/`, `public/tiles/` and `public/art/` when it builds.
+- `vite.config.ts` lists the files in `public/sprites/`, `public/tiles/`, `public/maps/` and `public/art/` when it builds.
   The game loads only files on that list, so adding a file needs no code change. Rebuild or restart
   `npm run dev` to pick it up.
 - A figure with no sprite files keeps the look that the code draws (`src/rpg/sprites.ts`,
@@ -125,7 +128,8 @@ To add a new figure:
 2. Put `<id>-sheet.png` and `<id>-face.png` in `proto-ts/sprites-src/`, then run
    `python3 scripts/make_sprites.py --only <id>` from `proto-ts/`. Or write the three files in
    `public/sprites/` by hand in the format the sprite guide gives.
-3. Use the id in `world/npcs.yaml` or the story data, and run `npm run story:check`.
+3. Use the id in `world/npcs.yaml` or the story data, and run `npm test` (`tests/world.test.ts` checks
+   sprite ids).
 
 Only commit art that you made or have the right to share. This repo is public.
 

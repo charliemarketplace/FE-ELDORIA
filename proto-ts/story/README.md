@@ -45,7 +45,7 @@ Each effect has one key.
 - add: { gold: 125, veras_relation: 1 }   # add to int flags (use a minus number to take away)
 - quest: { theodogre_forge: active }      # hidden, available, active, done or failed
 - cutscene: zone_of_truth                 # queue a cutscene
-- offer: second_croc                      # show a choice now
+- offer: second_croc                      # queue a choice (no view shows state.story.offers yet; see docs/story.md)
 - battle: market_duel                     # start a map
 - map: reveal_exit                        # an action for the battle layer (list in src/story/types.ts, MAP_ACTIONS)
 - check:                                  # d20 + party skill bonus against a DC
@@ -100,8 +100,9 @@ When the scene ends, the leader stays where the scene left them, and every NPC g
 When the party is on another map, the scene plays as the dialogue panel and the staging lines are skipped, so every
 staged cutscene must still read well as text.
 
-The checker reports a staging line in a cutscene without `staged: true`, a `who` that is not in the cast, a map that
-does not exist, and a square that a character cannot stand on.
+The story checker (`npm run story:check`) reports a staging line in a cutscene without `staged: true` and a `who`
+that is not in the cast. The world checker (`validateWorld`, run by `tests/world.test.ts` in `npm test`) reports a
+map that does not exist and a square that a character cannot stand on.
 
 ## Map triggers
 
@@ -109,6 +110,10 @@ A trigger runs its `do` effects on a battle event: `battle_start`, `round_start`
 (with `round` for one round only), `unit_enters_zone` and `foe_defeated` (with `target`),
 `battle_won` and `battle_lost`. Add `once: true` to run it once per battle.
 Triggers run in file order.
+
+The game fires only `battle_start`, `battle_won` and `battle_lost` today, and only for `market_duel` and
+`gravewatch_crypt`. The other events are valid data but nothing sends them yet. See
+[docs/story.md](../../docs/story.md).
 
 A test in `tests/` can check a quest's current goal with `then: { goals: { main_story: to_the_ford } }`.
 
