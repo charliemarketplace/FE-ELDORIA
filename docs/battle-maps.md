@@ -17,7 +17,8 @@ All paths below are relative to `proto-ts/` unless they start with `../`.
 | [../proto-ts/src/data/arenas.ts](../proto-ts/src/data/arenas.ts) | Market Square: `marketSquare()`, `MARKET_SQUARE`, `ARENAS`, `FORGE_CART`, `BET_HERO_SQUARES`, `BET_FOE_SQUARES`. |
 | [../proto-ts/src/rpg/arenas.ts](../proto-ts/src/rpg/arenas.ts) | Owl Roost: `OWL_ROOST`, `OWL_NEST_SQUARE`, `OWL_HERO_SQUARES`. Also `startDuel`, `startOwlRoost`, `withSupports`. |
 | [../proto-ts/src/rpg/tutorialArena.ts](../proto-ts/src/rpg/tutorialArena.ts) | Tutorial Arena: `TUTORIAL_ARENA`, `ARENA_HERO_SQUARES`, `ARENA_FOE_SQUARES`. |
-| [../proto-ts/src/rpg/battles.ts](../proto-ts/src/rpg/battles.ts) | `FIELD_BATTLES`, `battleSetup`, `foesFor`, `foeCount`, `startFieldBattle`, `openFieldBattle`. Which map and which squares each field battle uses. |
+| [../proto-ts/src/rpg/battles.ts](../proto-ts/src/rpg/battles.ts) | `FIELD_BATTLES`, `battleSetup`, `foesFor`, `foeCount`, `startFieldBattle`, `openFieldBattle`. Which map and which squares each field battle uses, and its story map, zones and foe groups. |
+| [../proto-ts/src/rpg/battleStory.ts](../proto-ts/src/rpg/battleStory.ts) | `watchBattle`, `battleStoryEvents`, `battleStoryStep`, `mapActionNotes`: story events during a fight (D-312). |
 | [../proto-ts/src/scenario.ts](../proto-ts/src/scenario.ts) | `FIGHTS` and `newBattle` for the plain prototype (`?mode=battle`). |
 | [../proto-ts/src/data/roster.ts](../proto-ts/src/data/roster.ts) | `SCENARIO_UNITS` and `MUMMY_UNITS`: the prototype's units and their start squares. |
 | [../proto-ts/src/rules/battle.ts](../proto-ts/src/rules/battle.ts) | `Battle`: copies the map, applies terrain in movement, attacks, doors, smashing and fire. |
@@ -150,13 +151,36 @@ is hurt (`holdsGround` in `src/rules/ai.ts`). The mummy has 4. The owl hen has 3
    `startFieldBattle` with the map actions that those triggers queued.
 3. `startFieldBattle` sends `market_duel` to `startDuel` and `owl_roost` to `startOwlRoost`. Every other id is
    built on `GRAVEWATCH_FORD` with `battleSetup`.
-4. `FIELD_BATTLES[battleId].storyMap` names the story map in `story/maps/` whose triggers run at the start, the
-   win and the loss.
+4. `FIELD_BATTLES[battleId].storyMap` names the story map in `story/maps/` whose triggers run at the start, during
+   the fight, at the win and at the loss. Cutscenes and choices that `battle_start` queued play before the fight
+   starts (D-311).
+
+### Story events during a fight
+
+`main.ts` makes a watch for the battle (`watchBattle(FIELD_BATTLES[id])`, null with no story map). The battle scene
+calls `BattleHooks.story` with each HUD refresh, and `endBattle` makes one last call. Each call fires the events
+since the last one through `battleStoryStep` (D-312):
+
+| Event | When | `target` |
+| --- | --- | --- |
+| `round_start` | Once for each new round, round 1 too, in order. | (none; `round` is the round number) |
+| `foe_defeated` | A foe goes down. A foe group goes down: its last member is down. | The foe's unit id (for example `mummy`, `theodogre`, `rival_tamsin`), or the group id in `foeGroups`. |
+| `unit_enters_zone` | A hero steps onto a square of the zone from outside it. Foes do not count. | The zone id in `zones`. |
+
+`zones` (zone id to squares) and `foeGroups` (group id to unit ids) are optional fields of the `FieldBattle` entry.
+No battle in this build has either; the trial floors that use them have no grid yet.
+
+| Battle | Story map | Events its triggers use |
+| --- | --- | --- |
+| `market_duel` | `market_duel` | `battle_start` (`remove_forge_cart`), `round_start` round 8 (`saldana_ends_duel`: a toast that this is the last round), `battle_won`, `battle_lost` (the bet). |
+| `gravewatch_crypt` | `gravewatch_crypt` | `battle_won` (`crypt_cleared`). |
+| `gravewatch_ford`, `owl_roost`, `training` | none | None. The ford and the owl roost set their flags in the field trigger's `on_win` (`world/maps`). |
 
 Story maps in `story/maps/` describe the fight in words: `size`, `features`, `foes`, `objectives`. Only
 `market_duel` and `gravewatch_crypt` are tied to a field battle. The other four (`frozen-hall`, `fungal-mire`,
 `sandstorm-crypt`, `storm-cavern`) have no grid in the code. Of the map actions, only `remove_forge_cart` changes
 a map: `duelTerms` reads it and `marketSquare({ forgeCart: false })` puts cobbles on the cart square (D-118).
+`saldana_ends_duel` shows a line (`mapActionNotes`); the duel's own rule ends the fight after round 8.
 
 ### Drawing a battle map
 
@@ -319,15 +343,17 @@ starts a new game with the suggested party and starts `training` and `gravewatch
 4. Add the start squares next to the map: an exported `Pos[]` for the heroes, best first, with at least 7
    squares, and the foe squares. Every square must be passable and different.
 5. Add the battle to `FIELD_BATTLES` in `src/rpg/battles.ts`: `id`, `title`, `xpEach`, `gold`, and `storyMap`,
-   `winFlag`, `foundWhere`, `lostLines` or `winHeadline` as needed.
+   `zones`, `foeGroups`, `foundWhere`, `lostLines` or `winHeadline` as needed. A flag to set on a win goes in a
+   `battle_won` trigger or the field trigger's `on_win`.
 6. Make `battleSetup`, `foesFor` and `startFieldBattle` in `src/rpg/battles.ts` use the new map and squares for
    that id. On main every id that is not `market_duel` or `owl_roost` is built on `GRAVEWATCH_FORD`. Open PR 91
    adds `mapFor` and `heroSquaresFor` for this.
 7. To start the fight from the field, add a trigger in a `world/maps/*.yaml` file, or a `battle:` effect in a
    dialogue or story choice. Add the id to `KNOWN.battles` in `src/world/types.ts` when no story map has the
    same id, so the world checker accepts it.
-8. Optional: add a story map in `story/maps/<id>.yaml` for `battle_start`, `battle_won` and `battle_lost`
-   triggers, and set `storyMap` in `FIELD_BATTLES`.
+8. Optional: add a story map in `story/maps/<id>.yaml` with triggers, and set `storyMap` in `FIELD_BATTLES`. For
+   `unit_enters_zone` and `foe_defeated` triggers with a group target, add `zones` and `foeGroups` to the entry.
+   `tests/story-queue-data.test.ts` checks that every target names a real zone, group or foe.
 9. Add tests in `tests/map.test.ts` for what makes the map work (a choke point, the only crossing, a door).
 10. Run `npx vitest run tests/map.test.ts tests/battles.test.ts` and `npx tsc --noEmit`. Run
     `npm run test:balance` when the fight is new or its foes change.
@@ -392,7 +418,8 @@ Arena. `scripts/tile-shots.mjs` takes screenshots of the ford and the market (no
 - Story maps describe features the rules do not have. `market-duel.yaml` lists stalls with +4 AC cover, awnings to
   climb, hot coals and a crowd ring. The game map uses `woodwall`, `rubble`, `hill` and `water` (D-118). Four
   story maps have no grid at all.
-- Of `MAP_ACTIONS` in `src/story/types.ts`, only `remove_forge_cart` is read by battle code.
+- Of `MAP_ACTIONS` in `src/story/types.ts`, only `remove_forge_cart` changes a fight, and `saldana_ends_duel` shows a
+  line. The others are for the trial floors, which have no battle.
 - No flying, no Large creatures: every unit fills one square (see the giant owl comment in `src/rpg/arenas.ts`).
 - Deep water does not block sight and has no swim rule. It is only impassable.
 - `src/ui/codexClip.ts` draws any terrain it does not know as grass.

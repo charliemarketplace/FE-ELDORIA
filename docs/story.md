@@ -25,16 +25,18 @@ into play. All paths below are relative to `proto-ts/` unless a link says otherw
 | [../proto-ts/src/story/types.ts](../proto-ts/src/story/types.ts) | `Condition`, `FlagTest`, `Effect`, `SkillCheck`, `FlagDef`, `Choice`, `ChoiceOption`, `Quest`, `QuestGoal`, `QuestStatus`, `StoryState`, `Story`, `MapTrigger`, `TriggerEvent`, `MAP_ACTIONS`. |
 | [../proto-ts/src/story/load.ts](../proto-ts/src/story/load.ts) | `buildStory(files)` and `storyTests(files)`. |
 | [../proto-ts/src/story/engine.ts](../proto-ts/src/story/engine.ts) | `newState`, `test`, `apply`, `refreshQuests`, `fillDefaults`, `currentGoal`, `offered`, `promptFor`, `optionsFor`, `sceneLines`, `sceneSpeakers`, `choose`, `fire`. |
+| [../proto-ts/src/story/queue.ts](../proto-ts/src/story/queue.ts) | `nextQueued`, `offerScene`, `waitingQueued`, `shownMarks`, `marksForOldSave`: the queued cutscene or choice to show next (D-310). |
 | [../proto-ts/src/story/validate.ts](../proto-ts/src/story/validate.ts) | `validate(story, { fieldFlags })`: one line per problem. |
 | [../proto-ts/src/story/cases.ts](../proto-ts/src/story/cases.ts) | `StoryCase` and `runCase`: the given/when/then runner. |
 | [../proto-ts/src/world/load.ts](../proto-ts/src/world/load.ts) | `withWorldFlags` (adds the field flags to the story) and `ensureWorldFlags`. |
 | [../proto-ts/src/world/validate.ts](../proto-ts/src/world/validate.ts) | `validateWorld`: story references inside `world/` data (dialogue choices, effects, conditions). |
 | [../proto-ts/src/world/reach.ts](../proto-ts/src/world/reach.ts) | `reachableContent`, `battlesReachable`, `questDeadEnds`: what a player can reach from the market. |
 | [../proto-ts/src/rpg/session.ts](../proto-ts/src/rpg/session.ts) | `Session.effects`, `Session.choose`, `Session.d20`, `partyTags`, `newGameState`. |
-| [../proto-ts/src/rpg/journal.ts](../proto-ts/src/rpg/journal.ts) | `mainQuests`, `questsByStatus`, `questLine`, `choicesMade`, `standingWord`, `standingRows`, `logEntries`. |
+| [../proto-ts/src/rpg/journal.ts](../proto-ts/src/rpg/journal.ts) | `mainQuests`, `questsByStatus`, `questLine`, `choicesForJournal`, `choiceRows`, `madeFromLog`, `choicesMade`, `standingWord`, `standingRows`, `logEntries`. |
 | [../proto-ts/src/ui/journalView.ts](../proto-ts/src/ui/journalView.ts) | `openJournal`: tabs Quests, Choices made, People. |
 | [../proto-ts/src/rpg/aftermath.ts](../proto-ts/src/rpg/aftermath.ts) | `battleAftermath`: XP, gold, bonds and the `battle_won` / `battle_lost` story events after a field battle. `replaceState`, `betLines`. |
-| [../proto-ts/src/rpg/battles.ts](../proto-ts/src/rpg/battles.ts) | `FIELD_BATTLES`, `storyEventsFor`, `openFieldBattle` (fires `battle_start`). |
+| [../proto-ts/src/rpg/battles.ts](../proto-ts/src/rpg/battles.ts) | `FIELD_BATTLES` (with `storyMap`, `zones`, `foeGroups`), `storyEventsFor`, `openFieldBattle` (fires `battle_start`). |
+| [../proto-ts/src/rpg/battleStory.ts](../proto-ts/src/rpg/battleStory.ts) | `watchBattle`, `battleStoryEvents`, `battleStoryStep`, `mapActionNotes`: the `round_start`, `foe_defeated` and `unit_enters_zone` events during a fight (D-312). |
 | [../proto-ts/src/rpg/ending.ts](../proto-ts/src/rpg/ending.ts) | `fieldBeat`, `endScreenDue`, `endReached`, `endSummary`, `owlLine`, `closestPair`, `CODE_CUTSCENES`. |
 | [../proto-ts/src/ui/endView.ts](../proto-ts/src/ui/endView.ts) | `openEnd`: the end-of-build screen. |
 | [../proto-ts/tests/story.test.ts](../proto-ts/tests/story.test.ts) | `npm run story:check`: the checker plus every `story/tests` case. |
@@ -51,7 +53,8 @@ into play. All paths below are relative to `proto-ts/` unless a link says otherw
    at its default, every quest `hidden`, then `refreshQuests`.
 4. A loaded game calls `ensureWorldFlags` and `fillDefaults(story, state.story)` in `begin`. New flags get their
    defaults and new quests start `hidden`, so old saves keep working (D-133). `repair` in `src/rpg/save.ts` adds
-   missing queue lists.
+   missing queue lists. It sets missing `shown` marks to the end of each queue, and rebuilds a missing `made` list
+   from the log's `Choice:` lines.
 
 ### Story state
 
@@ -63,7 +66,9 @@ into play. All paths below are relative to `proto-ts/` unless a link says otherw
 | `quests` | Quest id to `hidden`, `available`, `active`, `done` or `failed`. |
 | `party` | Party tags for `party_has`: `mode:<mode>`, `class:<id>`, `race:<id>`, `role:<role>`. `Session.update` rebuilds them with `partyTags`. |
 | `skills` | Best party bonus per skill, for `check` effects. `Session.update` rebuilds it with `partySkills`. |
-| `cutscenes`, `offers`, `battles`, `mapActions` | Queues that effects push to. They only grow. Views read the part added since they opened. |
+| `cutscenes`, `offers`, `battles`, `mapActions` | Queues that effects push to. They only grow. |
+| `shown` | `{ cutscenes, offers }`: how many entries of each queue the player has seen. The entries after the marks wait to show (D-310). |
+| `made` | `[{ choice, option }]`: every choice the player made, oldest first. The Journal reads it (D-313). |
 
 ### Conditions
 
@@ -87,7 +92,7 @@ Dialogue adds `{ memory }`, `{ seen }` and `{ here }` (D-062). See [cutscenes-an
 | `add: { flag: n }` | Adds `n` to int flags. A minus number takes away. |
 | `quest: { id: status }` | Sets the status. When the status changes to `done` it runs the quest's `on_done`; to `failed`, its `on_fail`. |
 | `cutscene: id` | Pushes the id to `state.cutscenes`. |
-| `offer: id` | Pushes the id to `state.offers`. |
+| `offer: id` | Pushes the id to `state.offers`. The choice shows to the player at the next moment in "Queued cutscenes and choices". |
 | `battle: id` | Pushes the id to `state.battles`. |
 | `map: action` | Pushes the action to `state.mapActions`. It must be in `MAP_ACTIONS`. |
 | `check: { skill, dc, on_success, on_fail }` | Rolls `d20() + state.skills[skill]`. A total of `dc` or more runs `on_success`, else `on_fail`. |
@@ -97,16 +102,30 @@ quest whose `unlock_when` now holds becomes `available`.
 
 In the game, the d20 is `Session.d20()`. It comes from the run seed and a saved roll counter, so a save replays the
 same rolls (D-009). `Session.effects` and `Session.choose` both run inside `Session.update`, so every view redraws.
-`Session.choose` also writes the log line `Choice: <choice> → <option>`, which the Journal reads.
+`choose` adds `{ choice, option }` to `state.made`, which the Journal reads. `Session.choose` also writes the log line
+`Choice: <choice> → <option>`.
 
 ### Choices
 
 1. A choice is offered while its `when` holds (`offered`). Its options are the ones whose `when` holds
    (`optionsFor`). The prompt is the first of `prompts` whose `when` holds, else `prompt` (`promptFor`).
-2. A choice reaches the player in two ways: a dialogue node with `choice: <id>` (D-063), or a cutscene line
-   `choice: <id>`. See [cutscenes-and-dialogue.md](cutscenes-and-dialogue.md).
+2. A choice reaches the player in three ways: a dialogue node with `choice: <id>` (D-063), a cutscene line
+   `choice: <id>`, or an `offer: <id>` effect. See [cutscenes-and-dialogue.md](cutscenes-and-dialogue.md).
 3. `choose(story, state, choiceId, optionId, d20)` throws when the choice or the option is not on offer now. Else it
-   applies the option's `effects`.
+   adds the pick to `state.made` and applies the option's `effects`.
+
+### Queued cutscenes and choices
+
+`cutscene` and `offer` effects only queue. `nextQueued(story, state)` in `src/story/queue.ts` gives the next entry
+after the `shown` marks and moves the mark on: cutscenes first, then choices, each in queue order. It skips (and
+counts as seen) a cutscene whose `when` fails now, and a choice that is not offered now or has no options now. A choice
+plays as a scene with one `choice` line (`offerScene`), so the player picks it in the cutscene panel and the pick goes
+through `Session.choose`.
+
+`playQueued` in `src/main.ts` plays the next entry when a dialogue box closes, when a scene ends, when the field takes
+input again (after a battle's result window, for example), and when a battle is built, before the fight starts, for
+what its `battle_start` triggers queued (D-311). An entry that a trigger queues during a fight waits for the field.
+[cutscenes-and-dialogue.md](cutscenes-and-dialogue.md) gives the details.
 
 ### Quests and the main quest
 
@@ -128,12 +147,29 @@ A story map in `story/maps/` has `triggers`. `fire(story, state, mapId, event, d
 map for the event, in file order. It skips a trigger whose `round` or `target` does not match, whose `once` id is in
 `opts.fired`, or whose `when` fails.
 
-The game fires only three events, and only for field battles whose `FIELD_BATTLES` entry has a `storyMap`
-(`market_duel` and `gravewatch_crypt`):
+A field battle uses the triggers of the story map that its `FIELD_BATTLES` entry names in `storyMap`. In this build
+that is `market_duel` and `gravewatch_crypt`. The game fires every event kind (D-312):
 
-- `battle_start`: `openFieldBattle` in `src/rpg/battles.ts`, before the battle is built. Map actions queued here go
-  to `startFieldBattle` (D-118).
-- `battle_won` and `battle_lost`: `battleAftermath` in `src/rpg/aftermath.ts`.
+| Event | Where it fires | Options |
+| --- | --- | --- |
+| `battle_start` | `openFieldBattle` in `src/rpg/battles.ts`, before the battle is built. Map actions queued here go to `startFieldBattle` (D-118). Cutscenes and choices queued here play before the fight. | |
+| `round_start` | `battleStoryStep` in `src/rpg/battleStory.ts`, once for each new round, round 1 too. A fight that runs several rounds between two checks fires each round in order. | `round` |
+| `foe_defeated` | `battleStoryStep`, once for each foe that goes down (its unit id), and once for each group in `FieldBattle.foeGroups` when its last member is down (the group id). | `target` |
+| `unit_enters_zone` | `battleStoryStep`, when a hero steps onto a square of a zone in `FieldBattle.zones` from outside it. | `target` |
+| `battle_won`, `battle_lost` | `battleAftermath` in `src/rpg/aftermath.ts`. | |
+
+During a fight the battle scene calls `BattleHooks.story` with each HUD refresh. `main.ts` passes the battle to
+`battleStoryStep` with a watch (`watchBattle`) that remembers the last round, the foes and groups already down, the
+zone each hero stands in and the `once` triggers that ran. A call with no change fires nothing. `endBattle` makes one
+last call before the aftermath, so the last foe down fires before `battle_won`.
+
+Map actions that reach a fight in progress show as a toast when `mapActionNotes` has a line for them. Only
+`saldana_ends_duel` has one: at the start of round 8 of the market fight (`saldana_stops_it`) the player reads that
+this is the last round. The fight's own rule still ends it (`DuelBattle` in `src/rpg/arenas.ts`), so auto-battles and
+balance runs, which run no story, end the same way.
+
+A flag to set on a win goes in a `battle_won` trigger or in the field trigger's `on_win` (`world/maps`). The old
+`FieldBattle.winFlag` field is gone: no code read it, and `gravewatch_approach.yaml`'s `on_win` sets `ford_cleared`.
 
 `battleAftermath` works on a copy of the state, through a `Session` with no listeners, and returns a new state that
 `main.ts` copies in with `replaceState` (D-153). The order is fixed, because story dice use the run's roll counter:
@@ -166,7 +202,7 @@ The game fires only three events, and only for field battles whose `FIELD_BATTLE
 | Tab | Source |
 | --- | --- |
 | Quests | `mainQuests` on top with a "Goal:" line (D-136). Then `questsByStatus` groups side quests: Active, Available, Done, Failed, Promises. Done and failed quests show "Outcome:" with the last goal (D-216) and hide branch notes (D-081). |
-| Choices made | `choicesMade(log, story)` reads the `Choice:` log lines. |
+| Choices made | `choicesForJournal(state, story)` reads `state.story.made` (D-313). A state with no list falls back to the `Choice:` log lines (`madeFromLog`). |
 | People | `standingRows` from `GameState.npcs`, with `standingWord` (-3 hostile, -2 and -1 cold, 0 neutral, 1 warm, 2 friendly, 3 devoted, D-076). |
 
 `questLine` shows a branch note only when it starts with `<flag> is <value>:` (or `is N or more:`, `is N or less:`)
@@ -197,13 +233,13 @@ The checkers and the story tests cover this content, but no path in the game rea
 | Content | Why it is not reachable |
 | --- | --- |
 | Story maps `storm_cavern`, `fungal_mire`, `frozen_hall`, `sandstorm_crypt` (the trial floors) | No `FIELD_BATTLES` entry, so `startBattle` cannot start them and their triggers never fire. |
-| Choices `second_croc`, `crypt_strategy` | Offered only by `offer` effects in those maps' triggers. |
+| Choices `second_croc`, `crypt_strategy` | Offered only by `offer` effects in those maps' triggers. The queue would show them, but the maps have no battle. |
 | Choice `warn_haterades` | Only in the cutscene `the_true_exit`, which only a `sandstorm_crypt` trigger queues. |
 | Choices `sponsorship`, `evening_before_trials` | No dialogue node, cutscene or effect offers them. |
 | Cutscenes `arcane_eye_callin`, `the_true_exit` | Queued only by triggers of unreachable maps. |
 | Quests `hellforge`, `pact_in_the_steel`, `stolen_fortress`, `the_admirer`, `rivals_no_more`, `bad_blood` | `later: true`. |
-| Map actions other than `remove_forge_cart` | The battle layer reads only `remove_forge_cart` (`duelTerms` in `src/rpg/arenas.ts`). |
-| Trigger events `round_start`, `unit_enters_zone`, `foe_defeated` | The game never calls `fire` for them. `market_duel`'s `saldana_stops_it` (round 8) never runs in play. |
+| Map actions other than `remove_forge_cart` and `saldana_ends_duel` | The battle layer reads `remove_forge_cart` (`duelTerms` in `src/rpg/arenas.ts`) and shows a line for `saldana_ends_duel` (`mapActionNotes`). The others belong to the trial floors. |
+| `unit_enters_zone` and `foe_defeated` triggers | The game fires them, but only the trial floors use them, and those have no battle, zones or foe groups yet. |
 
 The quests in play are `main_story`, `theodogre_forge`, `giant_owl_egg` and `return_to_saldana`. The choices in play are
 `market_dispute`, `duel_terms`, `axe_sale`, `lost_boy`, `saldana_job` and `crypt_door`.
@@ -325,7 +361,8 @@ the story with the field flags (`withWorldFlags`), as the game does.
 2. Give each option an `id`, `text`, at least one effect, `short_term` and `long_term`. The player reads the two texts
    behind "What could this lead to?" in a dialogue, so write what the player sees, in plain words.
 3. Offer the choice: add `choice: <id>` to a dialogue node in `world/dialogue/`, with `after` entries per option id,
-   or add a `choice: <id>` line to a cutscene. An `offer` effect alone does not show it in this build.
+   or add a `choice: <id>` line to a cutscene, or queue it with an `offer: <id>` effect (it shows as its own panel at
+   the next moment in "Queued cutscenes and choices").
 4. Add cases to `story/tests/choice-effects.yaml` (or a new file in `story/tests/`) for each option.
 5. Run `npm run story:check`, `npx vitest run tests/world.test.ts tests/dialogue.test.ts`.
 
@@ -356,6 +393,8 @@ the story with the field flags (`withWorldFlags`), as the game does.
 | `tests/story.test.ts` | `npm run story:check`. `validate` on the real story returns no problems. Every case in `story/tests/` passes. |
 | `tests/main-quest.test.ts` | The main quest is active in a new game and in an old save; goals move on with the story; one case per goal. |
 | `tests/journal.test.ts` | `questsByStatus`, branch notes, `choicesMade`, standing words and rows, `logEntries`. |
+| `tests/story-queue.test.ts` | On a small story with no YAML (runs without the yaml package): `nextQueued`, a queued choice and its pick, in-battle events (`battleStoryEvents`, `battleStoryStep`, `mapActionNotes`), `state.made` and `choicesForJournal`, save repair of `shown` and `made`. |
+| `tests/story-queue-data.test.ts` | On the real story: every trigger of a story map tied to a field battle can fire and names a real foe, zone or group; no `winFlag`; the market fight's round 8 warning; a played crypt fight fires every round and the mummy down; trial-floor triggers queue `second_croc` and `the_true_exit`; an old save gets `made` from its log. |
 | `tests/story-build.test.ts` | Story fixes: Tamsin's lines after the duel, the Zone of Truth per party mode, Oriel's price, the forge search, quests with no content filed as `later`, and more. |
 | `tests/owl-egg.test.ts` | The owl egg quest through dialogue and the field, and `questDeadEnds(story, world)` is empty. |
 | `tests/react.test.ts` | The main quest names Hesper after the ford; the end screen owl line and closest pair, in order; people remember the owl job. |
@@ -375,19 +414,19 @@ goes on. `scripts/browser-owl-camp.mjs` plays the owl egg quest.
 
 ## Known gaps
 
-- No view reads `state.story.offers`, so an `offer` effect never shows its choice.
-- Only a dialogue box plays the cutscenes that a step queued. A cutscene queued by a battle trigger or by a choice made
-  inside a cutscene never plays. See [cutscenes-and-dialogue.md](cutscenes-and-dialogue.md).
+- A cutscene or a choice that a trigger queues during a fight shows only after the fight. The fight does not stop
+  for it, so `second_croc` ("fight the second crocodile now?") would come too late if its floor had a battle.
+- The trial floors (`storm_cavern`, `fungal_mire`, `frozen_hall`, `sandstorm_crypt`) have no battle, so no zones or
+  foe groups exist yet for their `unit_enters_zone` and `foe_defeated` triggers (`sarcophagus`, `wrong_gate`,
+  `true_exit`, `all_mephits`).
 - The story checker counts a flag as used only by story files. A story flag that only `world/` data uses fails the
   check; it must be a field flag.
 - `npm run story:check` does not run `validateWorld`. A broken reference in `world/` data passes it and fails
   `tests/world.test.ts`.
 - `blessing_coordination` is set when the bet is won, but no code reads it. The flag's `about` text describes a
   feature that is not built.
-- `FieldBattle.winFlag` (`gravewatch_ford: 'ford_cleared'`) is declared in `src/rpg/battles.ts` but no code reads it.
-  The field trigger's `on_win` in `world/maps/gravewatch_approach.yaml` sets `ford_cleared`.
-- The Journal's Choices made tab reads the session log, which keeps only the last 200 lines (`Session.logLine`). Early
-  choices drop off the tab in a long game.
+- An old save (before 2026-12-15) gets its choices made back from the log, which keeps only the last 200 lines. A
+  choice whose log line had already dropped off stays missing from the Journal of that save.
 - `source` and `location` fields are writer notes. No code reads them, and some point to campaign files that are not in
   this repo (for example `story/key-decision-points.md`).
 - Several story flags exist only for data-only content (for example `trials_done`, `sponsor`, `arcane_eye`,
@@ -401,4 +440,4 @@ goes on. `scripts/browser-owl-camp.mjs` plays the owl egg quest.
 - [saves.md](saves.md): `GameState`, `repair`, old saves.
 - [encyclopedia.md](encyclopedia.md), [testing.md](testing.md), [ci-and-deploy.md](ci-and-deploy.md).
 - Decisions: D-005, D-009, D-014, D-061, D-062, D-063, D-075, D-076, D-081, D-118, D-131 to D-137, D-153, D-157,
-  D-163, D-180, D-187, D-190, D-192, D-210, D-212, D-216, D-283.
+  D-163, D-180, D-187, D-190, D-192, D-210, D-212, D-216, D-283, D-310 to D-314.
