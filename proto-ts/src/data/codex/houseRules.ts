@@ -51,6 +51,30 @@ const EXTRA: Record<string, Pick<CodexEntry, 'summary' | 'keywords' | 'see' | 's
     see: ['rule.hit-points', 'place.market'],
     srd: 'Special abilities: natural healing; Skills: Heal (long-term care)',
   },
+  'HR-ENTANGLE': {
+    summary: 'Entangle fills a 20-foot radius on any open square; plants hold creatures that fail a Reflex save, and try again each round.',
+    keywords: ['entangle squares', 'held by plants', 'plants'],
+    see: ['spell.entangle', 'condition.entangled', 'house.web'],
+    srd: 'Spells: Entangle',
+  },
+  'HR-BLESS': {
+    summary: 'Bless lasts for the rest of the battle.',
+    keywords: ['bless duration', 'blessed'],
+    see: ['spell.bless'],
+    srd: 'Spells: Bless',
+  },
+  'HR-RAGE': {
+    summary: 'Rage once a battle; the lost Con hit points never take the barbarian below 1; fatigued for the rest of the battle.',
+    keywords: ['rage ends', 'rage hit points', 'fatigue after rage'],
+    see: ['action.rage', 'condition.fatigued', 'class.barbarian'],
+    srd: 'Classes: barbarian (rage)',
+  },
+  'HR-TURN': {
+    summary: 'Turned undead always flee and never attack; one that does not move cowers (+2 to hit it).',
+    keywords: ['turned', 'flee', 'cower', 'turning damage'],
+    see: ['action.turn-undead', 'condition.turned', 'rule.undead'],
+    srd: 'Combat: turn or rebuke undead',
+  },
 };
 
 const slug = (id: string): string => id.replace(/^HR-/, '').toLowerCase();

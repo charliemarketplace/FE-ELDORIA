@@ -74,6 +74,37 @@ export const HOUSE_RULES: HouseRule[] = [
       'The Tutorial Arena is practice: every wave starts with full spells and spends none.',
     srd: 'SRD natural healing: 8 hours of rest restore 1 hit point per character level; long-term care (Heal DC 15) doubles it. SRD spells per day come back after 8 hours of rest.',
   },
+  {
+    id: 'HR-ENTANGLE',
+    title: 'Entangle at battle scale',
+    rule:
+      'Entangle covers a 20-foot radius, like Web, and grows on any square that can be walked on: every battle map is taken to have grass or brush. ' +
+      'A creature in the area that fails its Reflex save is held: it is entangled and cannot move until it breaks free with a DC 20 Strength check, a full-round action. ' +
+      'At the start of each round the plants try again to hold each creature in the area that is not held. Entering a square of plants costs 2 squares.',
+    srd: 'SRD: a 40-ft. radius, only where there are plants; a held creature can also escape with an Escape Artist check, and a creature that is not held moves at half speed.',
+  },
+  {
+    id: 'HR-BLESS',
+    title: 'Bless lasts the battle',
+    rule: 'Bless lasts until the battle ends. Allies that come within 50 feet later are not blessed.',
+    srd: 'SRD: 1 minute per caster level (10 rounds a level).',
+  },
+  {
+    id: 'HR-RAGE',
+    title: 'Rage in battle',
+    rule:
+      'A barbarian rages at most once a battle. When the rage ends, the hit points from the higher Constitution go away, but that loss alone never takes the barbarian below 1 hit point. ' +
+      'The barbarian is then fatigued until the battle ends: -1 to hit, -1 on melee and thrown damage, -1 AC and -1 on Reflex saves. Rage and fatigue change no bow or crossbow damage.',
+    srd: 'SRD: the lost hit points can drop the barbarian below 0; fatigue lasts the rest of the encounter; a composite bow can add a Strength bonus.',
+  },
+  {
+    id: 'HR-TURN',
+    title: 'Turned undead flee',
+    rule:
+      'A turned undead uses its turn to move away from the one who turned it, as far as it can, and makes no attacks, even when it is cornered. It threatens no squares. ' +
+      'An undead that ends its turn without moving cowers, and foes get +2 to hit it. The turning stops at the first undead, nearest first, that the turning damage cannot cover.',
+    srd: 'SRD: a cornered turned undead can fight back; a cowering one loses its Dex bonus and attackers get +2; the SRD does not say if the turning goes on past an undead it cannot cover.',
+  },
 ];
 
 export const houseRule = (id: string): HouseRule => {

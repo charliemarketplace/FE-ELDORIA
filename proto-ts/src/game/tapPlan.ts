@@ -9,8 +9,9 @@
  * - Else another of the hero's weapons: one that reaches from here (a bow), then one that reaches after a walk.
  * - A square one step away: a 5-foot step (SRD: moving only 5 ft. in a round is the 5-foot step). It never provokes.
  * - Any other square in reach: a move, or a double move.
+ * - With a cure spell picked, a tap on an ally (or the hero) out of touch range walks next to it, then casts (D-303).
  */
-import { SPELLS, type Battle, type Command } from '../rules/battle';
+import { CURES, SPELLS, type Battle, type Command } from '../rules/battle';
 import { adjacent, key, Pos, Reach, samePos } from '../rules/grid';
 import type { SpellId, Unit } from '../rules/units';
 import { trailTo } from './route';
@@ -35,7 +36,10 @@ export type Plan =
   | { kind: 'cast'; spell: SpellId; at: Pos; area: Pos[]; approach?: Approach }
   | { kind: 'throw'; at: Pos }
   | { kind: 'door' | 'smash'; at: Pos }
-  | { kind: 'standUp' | 'breakFree' };
+  | { kind: 'standUp' | 'breakFree' }
+  /** Class abilities from the square menu (D-303): rage (a free action) and turn undead (the undead it can reach). */
+  | { kind: 'rage' }
+  | { kind: 'turn'; targets: string[] };
 
 export interface TapOptions {
   mode: TapMode;
@@ -67,8 +71,9 @@ export function planTap(b: Battle, u: Unit, t: Pos, o: TapOptions): Plan | null 
     const aimed = o.mode === 'spell' ? castPlan(b, u, t, o.spell) : b.canThrow(u, t) && b.canStandard(u) ? { kind: 'throw' as const, at: t } : null;
     if (aimed) return aimed;
     const there = b.unitAt(t);
-    // A foe out of range of the spell: walk to the nearest square in range, then cast (D-272).
-    if (there && o.mode === 'spell' && there.side !== u.side && !there.down) return castFrom(b, u, t, o.spell, o);
+    // A foe out of range of the spell: walk to the nearest square in range, then cast (D-272). The same for an ally
+    // out of reach of a cure (D-303).
+    if (there && o.mode === 'spell' && !there.down && there !== u && (there.side !== u.side || isCure(o.spell))) return castFrom(b, u, t, o.spell, o);
     return there ? null : walkPlan(b, u, t, o);
   }
   const there = b.unitAt(t);
@@ -105,6 +110,9 @@ function standing<T>(u: Unit, p: Pos, f: () => T): T {
     u.pos = home;
   }
 }
+
+/** A cure spell: cast on an ally or the caster by touch (D-295). */
+export const isCure = (id: SpellId | undefined): boolean => !!id && !!CURES[id];
 
 const readyMissile = (u: Unit): SpellId | undefined => (u.spells?.some((s) => s.id === 'magicMissile' && s.uses > 0) ? 'magicMissile' : undefined);
 
@@ -219,7 +227,7 @@ export function goRoundPlan(b: Battle, u: Unit, pl: Plan): Plan | null {
 }
 
 /** The commands a confirmed plan runs, in order. */
-export function planCommands(b: Battle, u: Unit, pl: Plan, o: { avoid: boolean; full: boolean; power?: number }): Command[] {
+export function planCommands(b: Battle, u: Unit, pl: Plan, o: { avoid: boolean; full: boolean; power?: number; smite?: boolean }): Command[] {
   switch (pl.kind) {
     case 'move':
     {
@@ -233,7 +241,9 @@ export function planCommands(b: Battle, u: Unit, pl: Plan, o: { avoid: boolean; 
     case 'attack': {
       const walk = walkCommands(pl.approach, o.avoid);
       const power = o.power ?? 0;
-      return [...walk, { t: 'attack', target: pl.target, weapon: pl.weapon, full: plansFullAttack(b, u, pl, o.full), ...(power > 0 ? { power } : {}) }];
+      // Smite evil only with a weapon that can smite (the planner may have picked a bow, D-303).
+      const smite = !!o.smite && b.canSmite(u, u.attacks[pl.weapon]);
+      return [...walk, { t: 'attack', target: pl.target, weapon: pl.weapon, full: plansFullAttack(b, u, pl, o.full), ...(power > 0 ? { power } : {}), ...(smite ? { smite } : {}) }];
     }
     case 'cast': {
       const from = pl.approach?.to ?? u.pos;
@@ -250,6 +260,10 @@ export function planCommands(b: Battle, u: Unit, pl: Plan, o: { avoid: boolean; 
       return [{ t: 'standUp' }];
     case 'breakFree':
       return [{ t: 'breakFree' }];
+    case 'rage':
+      return [{ t: 'rage' }];
+    case 'turn':
+      return [{ t: 'turn' }];
   }
 }
 

@@ -7,12 +7,13 @@ import casters from '../data/haterades-l3-casters.json';
 import { HATERADES } from '../data/roster';
 import { parseCrit, parseDice } from '../rules/dice';
 import { Rng } from '../rules/rng';
-import type { Attack, AttackMode, ExportedNpc, SpellId, SpellKnown, UnitDef } from '../rules/units';
+import type { AbilityId, Attack, AttackMode, ExportedNpc, RageAbility, SmiteAbility, SpellId, SpellKnown, TurnAbility, UnitDef } from '../rules/units';
 import { armor as armorDef, ITEMS, shield as shieldDef, smallDamage, STARTING_KITS, weapon as weaponDef, type ItemDef, type WeaponDef } from './items';
 import type { Session } from './session';
 import {
-  AUTO_FEATS, babFor, BATTLE_SPELLS, bonusSpells, CLASSES, FEATS, MAX_LEVEL, POINT_BUY_BUDGET, POINT_BUY_COST, RACES, saveFor, SKILLS,
-  SPELL_SLOTS, START_LEVEL, WIZARD_WEAPONS, XP_TABLE, type ClassDef, type FeatDef, type RaceDef, type SaveId, type Size,
+  AUTO_FEATS, babFor, BATTLE_SPELLS, bonusSpells, casterLevel, CLASSES, DOMAIN_SLOT, FEATS, MAX_LEVEL, POINT_BUY_BUDGET, POINT_BUY_COST, RACES,
+  rageUses, saveFor, SKILLS, smiteUses, SPELL_SLOTS, START_LEVEL, turnLevel, WIZARD_WEAPONS, XP_TABLE, type ClassDef, type FeatDef, type RaceDef,
+  type SaveId, type Size,
 } from './srd';
 import { ABILITIES, type Abilities, type Ability, type Character, type ClassId, type Equipment, type Look, type Party, type PartyRole, type RaceId } from './types';
 
@@ -240,6 +241,8 @@ export interface Sheet {
   attacks: SheetAttack[];
   /** Battle spells for one day (cast, not scrolls). */
   spells: SpellKnown[];
+  /** Class abilities with uses per day: rage, smite evil, turn undead (D-297, D-298). */
+  daily: ClassAbilities;
   sneakAttack?: string;
   feats: string[];
   /** Class features up to this level, in plain words. */
@@ -272,7 +275,14 @@ function slowArmor(c: Character): boolean {
   return !!a && a.armor !== 'light';
 }
 
-/** Battle spells per day from the class table, bonus spells and the split between Grease and Magic Missile. */
+/**
+ * Battle spells per day from the class table, bonus spells, and the split of each level's slots between the spells.
+ * - Wizards and sorcerers, 1st level: one Grease and the rest Magic Missile; with one slot, Magic Missile (D-047).
+ * - Clerics and paladins, 1st level: one Bless and the rest Cure Light Wounds; with one slot, Cure Light Wounds (D-295).
+ * - A class with one spell at a level puts every slot of that level into it (bard Grease, Web, Cure Moderate Wounds,
+ *   ranger Entangle, ranger 2nd-level Cure Light Wounds).
+ * A cleric's domain slot is one more slot of each level it can cast (DOMAIN_SLOT). Divine spells carry the caster level.
+ */
 export function castSpells(cls: ClassId, level: number, scores: Abilities): SpellKnown[] {
   const def = CLASSES[cls];
   const slots = SPELL_SLOTS[cls];
@@ -283,19 +293,57 @@ export function castSpells(cls: ClassId, level: number, scores: Abilities): Spel
   const per = (sl: 1 | 2): number => {
     const base = slots[sl][Math.min(level, 10) - 1];
     if (base === null || score < 10 + sl) return 0;
-    return base + bonusSpells(mod, sl);
+    return base + bonusSpells(mod, sl) + (DOMAIN_SLOT.includes(cls) ? 1 : 0);
   };
+  const divine = cls === 'cleric' || cls === 'paladin' || cls === 'ranger';
+  const make = (id: SpellKnown['id'], uses: number, sl: 1 | 2): SpellKnown => ({
+    id, uses, dc: id === 'magicMissile' ? 0 : 10 + sl + mod, level: sl, ...(divine ? { cl: casterLevel(cls, level) } : {}),
+  });
   const out: SpellKnown[] = [];
   const first = per(1);
   if (first > 0) {
-    if (known[1].length === 1) out.push({ id: known[1][0], uses: first, dc: 10 + 1 + mod, level: 1 });
+    const [main, extra] = known[1];
+    if (!extra) out.push(make(main, first, 1));
     else if (first >= 2) {
-      // Wizards and sorcerers: one slot for Grease, the rest for Magic Missile (decision log).
-      out.push({ id: 'magicMissile', uses: first - 1, dc: 0, level: 1 }, { id: 'grease', uses: 1, dc: 10 + 1 + mod, level: 1 });
-    } else out.push({ id: 'magicMissile', uses: first, dc: 0, level: 1 });
+      // Two spells at this level: one slot for the second (Grease, Bless), the rest for the first (decision log).
+      out.push(make(main, first - 1, 1), make(extra, 1, 1));
+    } else out.push(make(main, first, 1));
   }
   const second = per(2);
-  if (second > 0 && known[2].length) out.push({ id: 'web', uses: second, dc: 10 + 2 + mod, level: 2 });
+  if (second > 0 && known[2].length) out.push(make(known[2][0], second, 2));
+  return out;
+}
+
+/** The key of a daily class ability in Character.spentSpells (D-297, D-298). */
+export const abilityKey = (id: AbilityId): string => `ability:${id}`;
+
+/** Class abilities with uses per day for the battle: rage, smite evil, turn undead (D-297, D-298). */
+export interface ClassAbilities {
+  rage?: RageAbility;
+  smite?: SmiteAbility;
+  turnUndead?: TurnAbility;
+}
+
+/** A hero's daily class abilities from the class, level and scores (before the uses spent since the last rest). */
+export function classAbilities(cls: ClassId, level: number, scores: Abilities): ClassAbilities {
+  const out: ClassAbilities = {};
+  const cha = abilityMod(scores.cha);
+  if (cls === 'barbarian') out.rage = { uses: rageUses(level), level, conMod: abilityMod(scores.con) };
+  if (cls === 'paladin') out.smite = { uses: smiteUses(level), level, cha: Math.max(0, cha) };
+  const tl = turnLevel(cls, level);
+  // SRD: 3 + Cha modifier times a day; a low Cha can leave none.
+  if (tl > 0 && 3 + cha > 0) out.turnUndead = { uses: 3 + cha, level: tl, cha };
+  return out;
+}
+
+/** The abilities with the uses spent since the last rest taken off (never below 0). The given record is not changed. */
+export function abilitiesLeft(a: ClassAbilities, spent: Record<string, number> | undefined): ClassAbilities {
+  const out: ClassAbilities = {};
+  for (const id of ['rage', 'smite', 'turnUndead'] as const) {
+    const x = a[id];
+    if (!x) continue;
+    (out as Record<AbilityId, RageAbility | SmiteAbility | TurnAbility>)[id] = { ...x, uses: Math.max(0, x.uses - (spent?.[abilityKey(id)] ?? 0)) };
+  }
   return out;
 }
 
@@ -415,14 +463,14 @@ export function derive(c: Character): Sheet {
   const features: string[] = [];
   for (let l = 1; l <= c.level; l++) features.push(...(cls.features[l] ?? []));
   const spells = castSpells(c.cls, c.level, abilities);
-  if (c.cls === 'cleric') notes.push('Cleric spells are not in battles yet. Turn undead is not in battles yet either.');
-  if (c.cls === 'paladin' && c.level >= 4) notes.push('Paladin spells are not in battles yet.');
-  if (c.cls === 'ranger' && c.level >= 4) notes.push('Ranger spells are not in battles yet.');
   if (c.cls === 'bard' && !spells.length) notes.push(c.level < 2 ? 'Bards get their first battle spell (Grease) at 2nd level.' : 'Needs Cha 11 to cast Grease.');
+  if ((c.cls === 'paladin' || c.cls === 'ranger') && !spells.length) {
+    notes.push(c.level < 4 ? `${className(c.cls)}s get their first spell at 4th level.` : `Needs Wis 12 for a spell at this level (Wis 11 from 6th level).`);
+  }
 
   const sheet: Sheet = {
     race, cls, size, abilities, mods, hpMax: hp.max, hpParts: hp.parts, ac, touch, flatFooted, bab, saves, init, speed, speedNote, skills,
-    attacks: weaponAttacks(c, { bab, mods, size, feats }), spells, sneakAttack: sneakDice(c) ? `${sneakDice(c)}d6` : undefined, feats, features,
+    attacks: weaponAttacks(c, { bab, mods, size, feats }), spells, daily: classAbilities(c.cls, c.level, abilities), sneakAttack: sneakDice(c) ? `${sneakDice(c)}d6` : undefined, feats, features,
     traits: race.traits, notes, armorCheck, premade: false,
   };
   return premadeOverride(c, sheet);
@@ -459,11 +507,21 @@ function premadeOverride(c: Character, sheet: Sheet): Sheet {
       dice: `${a.dice.count}d${a.dice.sides}`, dmgMod: a.dmgMod, crit: a.crit.threat < 20 ? `${a.crit.threat}-20/x${a.crit.mult}` : `x${a.crit.mult}`,
       mode: a.mode, rangeIncrement: a.rangeIncrement, iterative: [a.bonus], crossbow: a.crossbow,
     })),
-    spells: (def.spells ?? []).filter((s) => !s.scroll).map((s) => ({ ...s })),
+    spells: [...(def.spells ?? []).filter((s) => !s.scroll).map((s) => ({ ...s })), ...premadeDivine(c)],
     sneakAttack: def.sneakAttack ? `${def.sneakAttack.count}d${def.sneakAttack.sides}` : undefined,
     feats: [...def.feats],
     notes: [...sheet.notes, 'A premade hero: the numbers come from the campaign stat block. Rebuild at the Stillwater Font to use these rules.'],
   };
+}
+
+/**
+ * Divine spells for a premade hero (D-301): the stat blocks in src/data/roster.ts carry no cleric, paladin or ranger
+ * spells (the golden replay keeps them that way), so a premade cleric gets its class spells here, from its exported
+ * scores, when it joins a party.
+ */
+function premadeDivine(c: Character): SpellKnown[] {
+  if (c.cls !== 'cleric' && c.cls !== 'paladin' && c.cls !== 'ranger') return [];
+  return castSpells(c.cls, c.level, racialScores(c));
 }
 
 const RACE_BY_NAME: Record<string, RaceId> = Object.fromEntries(Object.values(RACES).map((r) => [r.name, r.id]));
@@ -847,7 +905,8 @@ export const spentKey = (s: Pick<SpellKnown, 'id' | 'scroll'>): string => (s.scr
 /** The spells a hero has of its own after a rest: cast spells, and a premade hero's own scroll. Not bag scrolls. */
 export function ownSpells(c: Character): SpellKnown[] {
   const def = c.premadeId ? premadeDef(c.premadeId) : undefined;
-  return (def ? def.spells ?? [] : derive(c).spells).map((s) => ({ ...s }));
+  // A premade cleric, paladin or ranger also gets its class spells (D-301), after the stat block's own.
+  return (def ? [...(def.spells ?? []), ...premadeDivine(c)] : derive(c).spells).map((s) => ({ ...s }));
 }
 
 /** The spells with the uses spent since the last rest taken off (the first entry of a key loses its uses first). */
@@ -878,7 +937,8 @@ export function spellsLeft(c: Character): SpellCount[] {
 }
 
 /** True when a hero has spent a spell use since the last rest. */
-export const spellsSpent = (c: Character): boolean => spellsLeft(c).some((s) => s.left < s.max);
+export const spellsSpent = (c: Character): boolean =>
+  spellsLeft(c).some((s) => s.left < s.max) || Object.keys(c.spentSpells ?? {}).some((k) => k.startsWith('ability:'));
 
 const toAttack = (a: SheetAttack, bonus = a.bonus): Attack => ({
   name: a.name, bonus, dice: parseDice(a.dice), dmgMod: a.dmgMod, crit: parseCrit(a.crit), mode: a.mode,
@@ -902,7 +962,10 @@ export function toUnitDef(c: Character, gear: UnitGear = {}, use: SpellUse = {})
       const own = ownSpells(c);
       const spells = [...(use.practice ? own : takeSpent(own, c.spentSpells)), ...scrolls];
       const fire = (def.alchemistsFire ?? 0) + (gear.alchemistsFire ?? 0);
-      return { ...def, hp: Math.min(hp, def.hp), maxHp: def.hp, spells: spells.length ? spells : undefined, alchemistsFire: fire || undefined };
+      return {
+        ...def, hp: Math.min(hp, def.hp), maxHp: def.hp, spells: spells.length ? spells : undefined, alchemistsFire: fire || undefined,
+        ...abilitiesLeft(classAbilities(c.cls, c.level, racialScores(c)), use.practice ? undefined : c.spentSpells),
+      };
     }
   }
   const s = derive(c);
@@ -942,6 +1005,7 @@ export function toUnitDef(c: Character, gear: UnitGear = {}, use: SpellUse = {})
     spells: spells.length ? spells : undefined,
     alchemistsFire: gear.alchemistsFire || undefined,
     art: c.look.art,
+    ...abilitiesLeft(s.daily, use.practice ? undefined : c.spentSpells),
     prefersRanged: c.cls === 'wizard' || c.cls === 'sorcerer' || (c.cls === 'ranger' && ranged) || undefined,
   };
 }
@@ -1058,6 +1122,12 @@ export interface BattleSurvivor {
   down: boolean;
   alchemistsFire?: number;
   spells?: SpellKnown[];
+  /** Class abilities as the battle left them (uses left). */
+  rage?: RageAbility;
+  smite?: SmiteAbility;
+  turnUndead?: TurnAbility;
+  /** Hit points a rage still in effect added: they go when the rage ends, so they do not carry over (D-297). */
+  rageHp?: number;
 }
 
 /**
@@ -1077,7 +1147,20 @@ export function applyBattleResult(party: Party, units: BattleSurvivor[], use: Sp
     const u = units.find((x) => x.id === start[i].id);
     if (!u) return;
     const max = derive(c).hpMax;
-    c.hp = u.down ? 0 : Math.max(0, Math.min(max, u.hp));
+    // A rage still on at the end of the fight ends now: its hit points go, but not below 1 (HR-RAGE).
+    const raw = u.rageHp ? Math.max(Math.min(u.hp, 1), u.hp - u.rageHp) : u.hp;
+    c.hp = u.down ? 0 : Math.max(0, Math.min(max, raw));
+    // Daily class abilities used in this fight stay used until the party rests, like spells (D-297, D-298).
+    // A practice fight started with full uses and counts none.
+    if (!use.practice) {
+      for (const id of ['rage', 'smite', 'turnUndead'] as const) {
+        const before = start[i][id]?.uses ?? 0;
+        const used = Math.max(0, before - (u[id]?.uses ?? before));
+        if (!used) continue;
+        const spent = (c.spentSpells ??= {});
+        spent[abilityKey(id)] = (spent[abilityKey(id)] ?? 0) + used;
+      }
+    }
     const own = premadeStart[i];
     const fireFromBag = (start[i].alchemistsFire ?? 0) - (own?.alchemistsFire ?? 0);
     const fireLeft = u.alchemistsFire ?? 0;

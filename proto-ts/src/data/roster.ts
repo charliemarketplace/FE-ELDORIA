@@ -37,6 +37,8 @@ export const GHOUL: Omit<UnitDef, 'id' | 'name' | 'short'> = {
   side: 'monsters',
   type: 'undead',
   race: 'Ghoul',
+  alignment: 'CE', // SRD alignment, for smite evil (D-299)
+  hd: 2, // SRD Hit Dice, for turn undead
   label: 'Ghoul, CR 1',
   art: 'ghoul',
   hp: 13,
@@ -64,6 +66,7 @@ export const FIRE_BEETLE: Omit<UnitDef, 'id' | 'name' | 'short'> = {
   side: 'monsters',
   type: 'vermin',
   race: 'Giant Fire Beetle',
+  alignment: 'N', // SRD alignment, for smite evil (D-299)
   label: 'Giant Fire Beetle, CR 1/3',
   hp: 4,
   ac: 16,
@@ -88,6 +91,8 @@ export const MUMMY: Omit<UnitDef, 'id' | 'name' | 'short'> = {
   side: 'monsters',
   type: 'undead',
   race: 'Mummy',
+  alignment: 'LE', // SRD alignment, for smite evil (D-299)
+  hd: 8, // SRD Hit Dice, for turn undead
   label: 'Mummy, CR 5',
   art: 'mummy',
   hp: 55,

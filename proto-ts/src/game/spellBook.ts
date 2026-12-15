@@ -42,6 +42,10 @@ export const SPELL_INFO: Record<SpellId, SpellInfo> = {
   grease: { level: 1, school: 'con', role: 'ctrl' },
   web: { level: 2, school: 'con', role: 'ctrl' },
   magicMissile: { level: 1, school: 'evo', role: 'dmg', dmg: { count: 1, sides: 4, mod: 1, hits: 2, kind: 'force' } },
+  cureLightWounds: { level: 1, school: 'con', role: 'heal' },
+  cureModerateWounds: { level: 2, school: 'con', role: 'heal' },
+  bless: { level: 1, school: 'enc', role: 'buff' },
+  entangle: { level: 1, school: 'tra', role: 'ctrl' },
 };
 
 export const SORTS: SpellSort[] = ['damage', 'level', 'recent', 'name'];
