@@ -155,6 +155,10 @@ jobs:
             slug: arena
             desktop: false
             run: node scripts/browser-arena.mjs http://localhost:4173/ shots/arena
+          - name: hero panel on five screens
+            slug: hero-panel
+            desktop: false
+            run: PRINT_SHOTS=1 node scripts/browser-hero-panel.mjs http://localhost:4173/ shots/hero-panel
           - name: battle maps on phone and desktop screens
             slug: maps
             desktop: false

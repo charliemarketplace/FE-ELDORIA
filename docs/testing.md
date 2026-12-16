@@ -129,6 +129,7 @@ output folder, and exits with code 1 on any failed step or page error (D-167).
 | `browser-story-end.mjs` | `<url> <out>` | Forge search, gate, ford, crypt scene, end screen. |
 | `browser-owl-camp.mjs` | `<url> <out>` | Owl egg quest (lure on phone, fight on desktop) and the camp talk (D-209). |
 | `browser-arena.mjs` | `<url> <out>` | Tutorial Arena on a phone: shops, two waves, leave, the gate. |
+| `browser-hero-panel.mjs` | `<url> <out>` | The battle info panel is in full view in an Arena fight on five screens and a story fight at 390 x 844; the old 100vh canvas box is shown to fail (D-320). |
 | `browser-walk.mjs` | `<url> <out>` | The main route by real touch and keyboard input only (D-169 to D-177). |
 
 `browser-duel-reload.mjs` and `browser-bet-loss.mjs` take the output folder first. All the others take the URL
@@ -141,6 +142,7 @@ Environment variables:
 | `CHROMIUM_PATH` | every browser script, `screenshots.mjs`, `tile-shots.mjs` | Launch this Chromium binary instead of Playwright's own. |
 | `CHROMIUM_ARGS` | every `browser-*.mjs` | Launch flags with `CHROMIUM_PATH`. The default is `--no-sandbox --no-zygote --disable-setuid-sandbox --in-process-gpu --use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader --headless=shell`. |
 | `BATTLE_SPEED` | `browser-ci.mjs` `prepareContext()` | Writes `battleSpeed` into the `fe-eldoria:settings` local storage key before each page load. `instant` skips fight animations (D-249). |
+| `PRINT_SHOTS` | `browser-hero-panel.mjs` | Also print each screenshot to the job log as JPEG base64 lines (`SHOT <name> <i>/<n> <data>`). A job log downloads where the artifact zip does not (D-320). |
 | `WALK_ONLY` | `browser-walk.mjs` | `phone` or `desktop`: run one size only. |
 | `WALK_SEED` | `browser-walk.mjs` | Run seed. Default 11, which wins both fights on both sizes (D-172). |
 | `WALK_LIMIT_S` | `browser-walk.mjs` | Watchdog in seconds. Default 480. |

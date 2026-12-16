@@ -151,6 +151,11 @@ bar; actions left and conditions; one hint or warning line (D-279). The deck's c
 R and Start do now (`writePadHint()` calls `setPadHint()`). On a 390 x 844 phone the deck is 302 px tall and the
 map is 452 px tall (D-278, D-279, D-280).
 
+The canvas box `#game` (index.html) is `position: fixed; inset: 0`, the same box as `#ui`, where the deck sits at
+`bottom: 0`. `layoutFor()` gets the window's `innerHeight`, so the canvas and the deck share one frame. Do not size
+`#game` with `100vh`: on a phone with a browser address bar, 100vh is taller than the screen, Phaser centres the
+canvas in the taller box, and the deck then covers the bottom of the info panel by half the bar's height (D-320).
+
 On the other layouts the canvas HUD draws `COMMANDS` (`view`, `undo`, `confirm`, `end`), the action bar
 `ACTION` (`act`), and in Expanded view the sheet `MORE` (`full`, `withdraw`, `rise`, `avoid`, `auto`).
 `BattleScene.buildHud()` binds each name in `this.commands`. Every phone tap target is at least 44 px and every
@@ -373,6 +378,7 @@ no unit tests. The browser scripts cover them in CI:
 | `scripts/browser-cutscene.mjs` | A goes on in a cutscene, Skip is off the pad, scenes stay out of the pad's room (D-287). |
 | `scripts/browser-walk.mjs` | Walking by real touch and keyboard input on phone and desktop. |
 | `scripts/browser-spellbook.mjs` | The spellbook by hero menu, tabs, sort, filter and stars (D-286). |
+| `scripts/browser-hero-panel.mjs` | The battle info panel is above the deck and inside the window on five screens (D-320). |
 
 See [testing.md](testing.md) for how to run them.
 
