@@ -38,7 +38,9 @@ export function takeAiTurn(b: Battle): void {
   } else {
     // Class magic first (D-302). Each step checks for its own ability, so a creature without one is not changed.
     if (b.canRage(u) && foesOf(b, u).some((f) => distanceSquares(f.pos, u.pos) <= b.speedSquares(u) + 1)) b.exec({ t: 'rage' });
-    if (!turnUndead(b, u) && !heal(b, u) && !bless(b, u) && !castSpell(b, u) && !throwFire(b, u)) fight(b, u);
+    // A singing bard casts no spell that is not a cure: casting ends the song (D-323).
+    const cast = (): boolean => !u.singing && castSpell(b, u);
+    if (!turnUndead(b, u) && !heal(b, u) && !layOnHands(b, u) && !sing(b, u) && !bless(b, u) && !cast() && !throwFire(b, u)) fight(b, u);
   }
   b.exec({ t: 'end' });
 }
@@ -104,6 +106,30 @@ function heal(b: Battle, u: Unit): boolean {
     return true;
   }
   return false;
+}
+
+/**
+ * Lay on hands (D-322): on itself or an adjacent ally at half hit points or less, the most hurt first; or on an
+ * adjacent undead foe the pool can destroy.
+ */
+function layOnHands(b: Battle, u: Unit): boolean {
+  if (!b.canLayOnHands(u)) return false;
+  const ts = b.layTargets(u);
+  const hurt = ts.filter((t) => t.side === u.side && t.hp * 2 <= t.maxHp).sort((x, y) => x.hp / x.maxHp - y.hp / y.maxHp || x.id.localeCompare(y.id))[0];
+  const undead = ts.find((t) => t.side !== u.side && t.hp <= u.layOnHands!.uses);
+  const t = hurt ?? undead;
+  if (!t) return false;
+  b.exec({ t: 'layOnHands', at: t.pos });
+  return true;
+}
+
+/** Inspire courage (D-323) while foes stand, when the song reaches two allies or more (the bard counts) not yet inspired. */
+function sing(b: Battle, u: Unit): boolean {
+  if (!b.canSing(u) || !foesOf(b, u).length) return false;
+  const n = u.music!.bonus;
+  if (b.songTargets(u).filter((t) => t.courage < n).length < 2) return false;
+  b.exec({ t: 'sing' });
+  return true;
 }
 
 /** Bless when it reaches three allies or more who are not blessed yet. */

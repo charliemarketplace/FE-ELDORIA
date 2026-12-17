@@ -113,6 +113,10 @@ Every read goes through `upgrade(raw)`, in this order:
    - a hero's `spellPicker` is cleaned with `cleanPrefs` or dropped (D-286);
    - a hero's `spentSpells` keeps only whole positive counts for known spell keys, or is dropped (D-292). No record
      means full spells, so an old save loads with every spell ready.
+     Class ability keys (`ability:rage`, `ability:smite`, `ability:turnUndead`, `ability:music`) count up to 99;
+     `ability:layOnHands` counts hit points, up to 999 (D-322, D-323);
+   - a ranger's `favoredEnemies` keeps only known kinds (`FAVORED_KINDS`), each once, five at most, or is dropped
+     (D-324). No record means the game's pick.
 6. `shapeProblems(s)` checks what repair cannot fix and names each broken part: numbers (`version`, `seed`, `rolls`,
    `playSeconds`), the party (each hero's id, name, race, class, level, HP, scores, gear, skills, feats), story
    state, world position, `npcs`, `codex`, `tutorial`, `log`, `victories` and the opening (`validPrologue`).

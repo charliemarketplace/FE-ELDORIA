@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { takeAiTurn } from '../rules/ai';
 import { AttackResult, Battle, BattleEvent, Command, CURES, Outcome, SPELLS } from '../rules/battle';
 import { distanceFeet, key, lineOfSight, Pos, Reach, samePos } from '../rules/grid';
-import { Attack, drText, isEvil, SpellId, Unit } from '../rules/units';
+import { Attack, drText, FAVORED_SHORT, favoredBonus, isEvil, SpellId, Unit } from '../rules/units';
 import { preloadTiles, TilePainter, type TileSlot } from './tiles';
 import { LEGEND } from '../rules/terrain';
 import { addPaintedMap, CHANGED_TILE_DEPTH, preloadPaintedMap } from './paintedMap';
@@ -563,7 +563,7 @@ export class BattleScene extends Phaser.Scene {
     t.hp.fillStyle(0x000000, 0.75).fillRect(-w / 2 - 1, y, w + 2, 6);
     t.hp.fillStyle(frac > 0.5 ? 0x63d471 : frac > 0.25 ? 0xf4d35e : 0xe5533d).fillRect(-w / 2, y + 1, w * frac, 4);
     const tag = u.paralyzedRounds > 0 ? `PARA ${u.paralyzedRounds}` : u.stuck ? 'STUCK' : u.prone ? 'PRONE' : u.burning ? 'BURNING'
-      : u.turnedRounds > 0 ? `TURNED ${u.turnedRounds}` : u.rageRounds > 0 ? `RAGE ${u.rageRounds}` : u.fatigued ? 'TIRED' : '';
+      : u.turnedRounds > 0 ? `TURNED ${u.turnedRounds}` : u.rageRounds > 0 ? `RAGE ${u.rageRounds}` : u.singing ? 'SONG' : u.fatigued ? 'TIRED' : '';
     t.tag.setText(tag ? ` ${tag} ` : '').setVisible(!!tag && !u.down)
       .setBackgroundColor(u.paralyzedRounds > 0 ? '#6a4cff' : u.burning || u.rageRounds > 0 ? '#c2410c' : u.turnedRounds > 0 ? '#b45309' : '#8a6d1f');
   }
@@ -955,7 +955,7 @@ export class BattleScene extends Phaser.Scene {
   /** The square a preview acts on: A with the cursor there confirms it. */
   private planSquare(u: Unit, pl: Plan): Pos {
     if (pl.kind === 'attack') return this.battle.unit(pl.target).pos;
-    if (pl.kind === 'cast' || pl.kind === 'throw' || pl.kind === 'door' || pl.kind === 'smash') return pl.at;
+    if (pl.kind === 'cast' || pl.kind === 'throw' || pl.kind === 'door' || pl.kind === 'smash' || pl.kind === 'layOnHands') return pl.at;
     if ('to' in pl) return pl.to;
     return u.pos;
   }
@@ -2106,11 +2106,19 @@ export class BattleScene extends Phaser.Scene {
     if (shown.fatigued) st.push('Fatigued');
     if (shown.blessed) st.push('Blessed');
     if (shown.turnedRounds > 0) st.push(`Turned ${shown.turnedRounds} rd${shown.cowering ? ', cowering' : ''}`);
+    // Bardic music, lay on hands and favored enemy (D-322 to D-324).
+    if (shown.singing) st.push('Singing');
+    if (shown.courage) st.push(`Inspired +${shown.courage}${shown.courageBy ? '' : ` (${shown.courageRounds} rd)`}`);
     if (shown.side === 'haterades') {
       if (shown.rage && shown.rage.uses > 0 && !shown.raged) st.push(`Rage ×${shown.rage.uses}`);
       if (shown.smite && shown.smite.uses > 0) st.push(`Smite ×${shown.smite.uses}`);
       if (shown.turnUndead && shown.turnUndead.uses > 0) st.push(`Turn undead ×${shown.turnUndead.uses}`);
+      if (shown.layOnHands && shown.layOnHands.uses > 0) st.push(`Lay on hands ${shown.layOnHands.uses} hp`);
+      if (shown.music && shown.music.uses > 0 && !shown.singing) st.push(`Song ×${shown.music.uses}`);
+      if (shown.favoredEnemies?.length) st.push(`Favored: ${shown.favoredEnemies.map((f) => `${FAVORED_SHORT[f.kind]} +${f.bonus}`).join(', ')}`);
     }
+    const mine = this.hero();
+    if (mine && shown.side !== mine.side && favoredBonus(mine, shown)) st.push(`${mine.short}'s favored enemy: +${favoredBonus(mine, shown)} damage`);
     if (shown.alignment && shown.side !== 'haterades' && isEvil(shown)) st.push('Evil');
     if (shown.burning) st.push('Burning');
     if (shown.damageReduction) st.push(drText(shown));
@@ -2343,6 +2351,8 @@ export class BattleScene extends Phaser.Scene {
         if (isEvil(t)) lines.push(`Smite evil: ${t.short} is evil. ${sgn(u.smite!.cha)} to hit, +${u.smite!.level} damage on the first attack.`);
         else warn.push(`Smite evil: ${t.short} is not evil. The smite is used up and does nothing.`);
       }
+      const extra = b.damageExtras(u, t);
+      if (extra.length) lines.push(`Damage includes ${extra.map((e) => `${e.label} +${e.value}`).join(', ')}.`);
       lines.push(`d20 ${f.mods.map((m, i) => (i === 0 ? sgn(m.value) : `${sgn(m.value)} ${m.label.toLowerCase()}`)).join(' ')} vs AC ${f.ac}`);
       const acx = f.acMods.slice(1).map((m) => `${sgn(m.value)} ${m.label.toLowerCase()}`);
       if (acx.length) lines.push(`AC ${acx.join(', ')}`);
@@ -2425,6 +2435,21 @@ export class BattleScene extends Phaser.Scene {
       title = `Turn undead (${t.uses} left today)`;
       lines.push(`Standard action. Undead in range, nearest first: ${names(pl.targets)}.`);
       lines.push(`Turning check d20 ${sgn(t.cha)}: up to ${t.level - 4}-${t.level + 4} Hit Dice. Total Hit Dice 2d6+${t.level + t.cha}. Turned undead flee for 10 rounds; weak ones (${Math.floor(t.level / 2)} HD or less) are destroyed.`);
+    } else if (pl?.kind === 'sing') {
+      const m = u.music!;
+      title = `Inspire courage (${m.uses} left today)`;
+      const heard = b.songTargets(u);
+      lines.push(`Standard action. +${m.bonus} morale on attack rolls, weapon damage and saves against fear for: ${heard.map((x) => (x === u ? 'you' : x.short)).join(', ')}.`);
+      lines.push('The song goes on each turn at no cost. Allies within 60 ft. at the start of your turn hear it; the bonus lasts 5 rounds after it stops.');
+      warn.push('Casting a spell or using a scroll stops the song.');
+    } else if (pl?.kind === 'layOnHands') {
+      const t = b.unitAt(pl.at)!;
+      const pool = u.layOnHands!.uses;
+      title = t === u ? 'Lay on hands on yourself' : `Lay on hands on ${t.short}`;
+      if (t.type === 'undead' && t.side !== u.side) {
+        lines.push(`Standard action. Melee touch attack. Hit: positive energy damage up to ${Math.min(pool, Math.max(1, t.hp))} (the points you spend). A miss spends nothing.`);
+      } else lines.push(`Standard action. Heals ${Math.min(pool, t.maxHp - t.hp)}: ${Math.max(0, t.hp)}/${t.maxHp} hp now.`);
+      lines.push(`${pool} hp left in your pool today. Provokes no attacks of opportunity.`);
     } else if (pl?.kind === 'breakFree') {
       title = u.entangled && b.field(u.pos).entangle && !b.field(u.pos).web ? 'Break free of the plants' : 'Break free of the web';
       lines.push(`Full round. Strength check d20 ${sgn(u.strMod)} vs DC 20.`);

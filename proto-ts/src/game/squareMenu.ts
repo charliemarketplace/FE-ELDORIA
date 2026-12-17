@@ -2,13 +2,16 @@
  * The square menu (D-271): A on a square in a fight opens a short list of what the hero can do there. No Phaser
  * here, so the tests can check it. BattleScene draws the list and runs the pick.
  *
- * - A live foe: Attack (with the action used last when it reaches, else the first one that does), Details, Danger.
+ * - A live foe: Attack (with the action used last when it reaches, else the first one that does), Lay on hands on an
+ *   adjacent undead (D-322), Details, Danger.
  * - An open square: Move here (or 5-foot step), each area spell that can land there, the flask.
  * - A door or palisade next to the hero: Open door or Smash.
- * - The hero's own square: Stand up or Break free, Rage and Turn undead (D-303), the spells cast on the hero's own
+ * - The hero's own square: Stand up or Break free, Rage, Turn undead (D-303), Inspire courage and Lay on hands
+ *   (D-322, D-323), the spells cast on the hero's own
  *   square (Bless, a cure), Withdraw (retreat, with a line on what it does, D-284), Equip, Spellbook for a caster
  *   (D-286), Undo, End turn (End turn first once the hero has moved).
- * - An ally: each cure spell that can reach it, after a walk when it is not next to the hero (D-303).
+ * - An ally: Lay on hands when it is next to the hero (D-322), each cure spell that can reach it, after a walk when it
+ *   is not next to the hero (D-303).
  * - A foe, for a caster with spells off the starred ring: All spells, which opens the book (D-286).
  * - Any other square (an ally, a wall, out of reach): the map menu, as in Fire Emblem (D-275): Back to hero, Danger
  *   area (every foe), Undo, End turn; with Units, Status and Options as in Lex Talionis (D-277).
@@ -26,7 +29,7 @@ function offRing(u: Unit, o: TapOptions): number {
   return knownSpells(u).filter((s) => s.uses > 0 && !o.ring!.includes(s.id)).length;
 }
 
-export type MenuId = 'attack' | 'move' | 'cast' | 'throw' | 'door' | 'smash' | 'rise' | 'withdraw' | 'undo' | 'end' | 'details' | 'danger' | 'hero' | 'units' | 'status' | 'options' | 'equip' | 'book' | 'rage' | 'turn';
+export type MenuId = 'attack' | 'move' | 'cast' | 'throw' | 'door' | 'smash' | 'rise' | 'withdraw' | 'undo' | 'end' | 'details' | 'danger' | 'hero' | 'units' | 'status' | 'options' | 'equip' | 'book' | 'rage' | 'turn' | 'sing' | 'lay';
 
 export interface MenuItem {
   id: MenuId;
@@ -86,6 +89,8 @@ function squareItems(b: Battle, u: Unit, t: Pos, o: TapOptions, cur: Act): MenuI
   if (there && !there.down && there.side !== u.side) {
     const hit = attackOn(b, u, there, o, cur);
     if (hit) items.push({ id: 'attack', label: 'Attack', ...hit });
+    const lay = layItem(b, u, there);
+    if (lay) items.push(lay);
     const more = offRing(u, o);
     if (more) items.push({ id: 'book', label: `All spells (${knownSpells(u).length})`, sub: `${more} not on L and R` });
     items.push({ id: 'details', label: 'Details', ...(hit ?? {}) });
@@ -95,6 +100,8 @@ function squareItems(b: Battle, u: Unit, t: Pos, o: TapOptions, cur: Act): MenuI
   if (samePos(t, u.pos)) {
     if ((u.prone && !u.stuck) || (u.stuck && b.canFullAttack(u))) items.push({ id: 'rise', label: u.stuck ? 'Break free' : 'Stand up', plan: u.stuck ? { kind: 'breakFree' } : { kind: 'standUp' } });
     items.push(...abilityItems(b, u));
+    const lay = layItem(b, u, u);
+    if (lay) items.push(lay);
     items.push(...castItems(b, u, t, o, (name) => (name === 'Bless' ? 'Cast Bless' : `Cast ${name} on yourself`)));
     if (b.canWithdraw(u)) items.push({ id: 'withdraw', label: 'Withdraw (retreat)', sub: 'Whole turn: run up to twice your speed. Leaving this square draws no free attacks.' });
     items.push({ id: 'equip', label: 'Equip' });
@@ -106,6 +113,8 @@ function squareItems(b: Battle, u: Unit, t: Pos, o: TapOptions, cur: Act): MenuI
     return items;
   }
   if (there) {
+    const lay = there.side === u.side ? layItem(b, u, there) : null;
+    if (lay) items.push(lay);
     if (there.side === u.side && !there.down) items.push(...castItems(b, u, t, o, (name) => `Cast ${name} on ${there.short}`));
     return items;
   }
@@ -139,7 +148,32 @@ function abilityItems(b: Battle, u: Unit): MenuItem[] {
       sub: `Standard action. ${targets.length} undead within 60 ft. may flee for 10 rounds or be destroyed.`,
     });
   }
+  if (b.canSing(u)) {
+    const m = u.music!;
+    const n = b.songTargets(u).length;
+    items.push({
+      id: 'sing', label: `Inspire courage (${m.uses} left today)`, plan: { kind: 'sing' },
+      sub: `Standard action. You and ${n - 1} all${n - 1 === 1 ? 'y' : 'ies'} within 60 ft. get +${m.bonus} on attack and weapon damage while you sing, and 5 rounds after. Casting stops the song.`,
+    });
+  }
   return items;
+}
+
+/** Lay on hands on a creature (D-322): heal u or a hurt ally next to it, or touch an undead foe next to it. */
+function layItem(b: Battle, u: Unit, t: Unit): MenuItem | null {
+  if (!b.canLayOnHands(u, t.pos)) return null;
+  const pool = u.layOnHands!.uses;
+  if (t.type === 'undead' && t.side !== u.side) {
+    return {
+      id: 'lay', label: `Lay on hands (${pool} hp left today)`, plan: { kind: 'layOnHands', at: { ...t.pos } },
+      sub: `Standard action. Touch attack: on a hit, up to ${Math.min(pool, Math.max(1, t.hp))} positive energy damage. A miss spends nothing.`,
+    };
+  }
+  const gain = Math.min(pool, t.maxHp - t.hp);
+  return {
+    id: 'lay', label: t.id === u.id ? 'Lay on hands on yourself' : `Lay on hands on ${t.short}`, plan: { kind: 'layOnHands', at: { ...t.pos } },
+    sub: `Standard action. Heals ${gain} hp (${pool} hp left today).`,
+  };
 }
 
 /** Each spell on the bar that can be cast on square t (a cure on an ally, after a walk when needed; Bless). */

@@ -140,7 +140,7 @@ export const CLASSES: Record<ClassId, ClassDef> = {
       'senseMotive', 'sleightOfHand', 'spellcraft', 'swim', 'tumble', 'useMagicDevice'],
     armor: ['light'], shields: true, weaponGroup: 'simple', extraWeapons: ['longsword', 'rapier', 'shortSword', 'shortbow'], castingAbility: 'cha',
     features: {
-      1: ['Bardic music: inspire courage and other songs (not in battles yet)', 'Bardic knowledge', 'Spells: only 0-level at 1st level'],
+      1: ['Bardic music: level times a day; in battle, inspire courage gives allies +1 on attack and damage (other songs not in battles yet)', 'Bardic knowledge', 'Spells: only 0-level at 1st level'],
       2: ['First 1st-level spells: Grease'], 3: ['Inspire competence'], 6: ['Suggestion'], 8: ['Inspire courage +2'], 9: ['Inspire greatness'],
     },
     keyAbilities: ['cha', 'dex', 'con'],
@@ -173,7 +173,7 @@ export const CLASSES: Record<ClassId, ClassDef> = {
     armor: ['light', 'medium', 'heavy'], shields: true, weaponGroup: 'martial', extraWeapons: [], castingAbility: 'wis',
     features: {
       1: ['Aura of good', 'Detect evil', 'Smite evil 1/day: add Cha to hit and level to damage against an evil foe'],
-      2: ['Divine grace: adds Cha bonus to all saves', 'Lay on hands: heals level x Cha bonus a day'], 3: ['Aura of courage: immune to fear', 'Divine health'],
+      2: ['Divine grace: adds Cha bonus to all saves', 'Lay on hands: heals level x Cha bonus hit points a day, by touch (hurts undead)'], 3: ['Aura of courage: immune to fear', 'Divine health'],
       4: ['Turn undead as a cleric of 3 levels lower', 'Paladin spells: Cure Light Wounds and Bless (Wis 12 for the first one)'], 5: ['Smite evil 2/day', 'Special mount'], 6: ['Remove disease 1/week'],
       9: ['Remove disease 2/week'], 10: ['Smite evil 3/day'],
     },
@@ -187,10 +187,10 @@ export const CLASSES: Record<ClassId, ClassDef> = {
       'knowledgeNature', 'listen', 'moveSilently', 'ride', 'search', 'spot', 'survival', 'swim', 'useRope'],
     armor: ['light'], shields: true, weaponGroup: 'martial', extraWeapons: [], castingAbility: 'wis',
     features: {
-      1: ['Favored enemy +2 against one kind of foe (not in battles yet)', 'Track', 'Wild empathy'],
+      1: ['Favored enemy: +2 damage against one kind of foe', 'Track', 'Wild empathy'],
       2: ['Archery style: Rapid Shot (two arrows in a full attack, each at -2)'], 3: ['Endurance'],
       4: ['Animal companion', 'Ranger spells: Entangle (Wis 12 for the first one)'],
-      5: ['Second favored enemy'], 6: ['Archery style: Manyshot'], 7: ['Woodland stride'], 8: ['Swift tracker', '2nd-level ranger spells: Cure Light Wounds'], 9: ['Evasion'], 10: ['Third favored enemy'],
+      5: ['Second favored enemy; +2 more against one of them'], 6: ['Archery style: Manyshot'], 7: ['Woodland stride'], 8: ['Swift tracker', '2nd-level ranger spells: Cure Light Wounds'], 9: ['Evasion'], 10: ['Third favored enemy; +2 more against one of them'],
     },
     keyAbilities: ['dex', 'str', 'wis'],
     summary: 'A hunter and tracker of the wild. Rangers shoot well and know their foes.',
@@ -399,6 +399,13 @@ export const rageUses = (level: number): number => 1 + Math.floor(level / 4);
 export const smiteUses = (level: number): number => 1 + Math.floor(level / 5);
 /** SRD turn undead: a cleric at its level; a paladin from 4th level as a cleric of its level - 3. 0: cannot turn. */
 export const turnLevel = (cls: ClassId, level: number): number => (cls === 'cleric' ? level : cls === 'paladin' && level >= 4 ? level - 3 : 0);
+
+/** SRD inspire courage bonus: +1, +2 at 8th level, +3 at 14th, +4 at 20th. */
+export const courageBonus = (level: number): number => Math.max(1, 1 + Math.floor((level - 2) / 6));
+/** SRD lay on hands a day: paladin level x Cha bonus hit points, from 2nd level, only with a Cha bonus of +1 or more. */
+export const layOnHandsPool = (level: number, chaMod: number): number => (level >= 2 && chaMod >= 1 ? level * chaMod : 0);
+/** SRD favored enemies: one at 1st level, a second at 5th, a third at 10th, a fourth at 15th, a fifth at 20th. */
+export const favoredCount = (level: number): number => (level < 1 ? 0 : 1 + Math.floor(level / 5));
 
 /** SRD bonus spells a day for a spell level from the casting ability modifier. */
 export function bonusSpells(mod: number, spellLevel: number): number {

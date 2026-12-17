@@ -6,6 +6,7 @@ import { cryptMummy } from '../src/rpg/battles';
 import { partyUnitDefs, startingBag, suggestedParty } from '../src/rpg/character';
 import { campRest, CAMP_HEAL_DC } from '../src/rpg/rest';
 import type { GameState } from '../src/rpg/types';
+import type { FavoredKind } from '../src/rules/units';
 import { MUMMY } from '../src/data/roster';
 import { at, beetle, brannoc, ghoul, gorza, hero, ilsabet, OPEN, pell, rigged, tamsin, wren } from './helpers';
 import { takeAiTurn } from '../src/rules/ai';
@@ -181,6 +182,50 @@ describe('house rules', () => {
     while (b.current().id !== 'g') b.exec({ t: 'end' });
     b.exec({ t: 'end' }); // stays put
     expect(g.cowering).toBe(true);
+  });
+
+  it('HR-LAY: lay on hands heals only what was lost, spends up to an undead\'s hit points, and a miss spends nothing', () => {
+    const paladin = { ...brannoc, layOnHands: { uses: 10, level: 5, cha: 2 } };
+    const b = rigged(OPEN, [{ def: paladin, pos: at(0, 0) }, { def: pell, pos: at(1, 0) }, { def: ghoul, pos: at(0, 1) }], [1, 15]);
+    const u = b.unit('brannoc');
+    b.unit('pell').hp = b.unit('pell').maxHp - 3;
+    b.exec({ t: 'layOnHands', at: at(1, 0) });
+    expect(u.layOnHands!.uses).toBe(7);
+    b.exec({ t: 'end' });
+    while (b.current().id !== 'brannoc') b.exec({ t: 'end' });
+    b.exec({ t: 'layOnHands', at: at(0, 1) }); // d20 1: miss
+    expect(u.layOnHands!.uses).toBe(7);
+    b.exec({ t: 'end' });
+    while (b.current().id !== 'brannoc') b.exec({ t: 'end' });
+    b.unit('g').hp = 4;
+    b.exec({ t: 'layOnHands', at: at(0, 1) }); // d20 15: hit
+    expect(b.unit('g').down).toBe(true);
+    expect(u.layOnHands!.uses).toBe(3);
+  });
+
+  it('HR-MUSIC: every bard can sing; allies within 60 ft. hear it; the song goes on each turn until the bard casts', () => {
+    const map = ['..............', '..............'];
+    const bard = { ...tamsin, music: { uses: 1, level: 1, bonus: 1 } };
+    const b = rigged(map, [{ def: bard, pos: at(0, 0) }, { def: brannoc, pos: at(12, 0) }, { def: pell, pos: at(13, 1) }, { def: beetle, pos: at(6, 1) }]);
+    b.exec({ t: 'sing' });
+    expect(b.unit('brannoc').courage).toBe(1); // 60 ft.
+    expect(b.unit('pell').courage).toBe(0); // 65 ft.
+    b.unit('pell').pos = at(11, 1);
+    b.exec({ t: 'end' });
+    while (b.current().id !== 'tamsin') b.exec({ t: 'end' });
+    expect(b.unit('pell').courage).toBe(1); // heard at the start of Tamsin's next turn
+    expect(b.unit('tamsin').singing).toBe(true);
+    b.exec({ t: 'cast', spell: 'grease', at: at(3, 1) });
+    expect(b.unit('tamsin').singing).toBe(false);
+  });
+
+  it('HR-FAVORED: each +2 from 5th and 10th level goes to the first favored enemy; the game picks until the player chooses', () => {
+    const ranger = (level: number, chosen?: FavoredKind[]) => partyUnitDefs({
+      mode: 'custom', bag: {},
+      members: [{ ...suggestedParty()[0], cls: 'ranger', level, favoredEnemies: chosen }],
+    }).find(() => true)!.favoredEnemies;
+    expect(ranger(10)).toEqual([{ kind: 'goblinoid', bonus: 6 }, { kind: 'undead', bonus: 2 }, { kind: 'orc', bonus: 2 }]);
+    expect(ranger(5, ['gnoll'])).toEqual([{ kind: 'gnoll', bonus: 4 }, { kind: 'goblinoid', bonus: 2 }]);
   });
 
   it('every house rule has a test named after it', () => {
