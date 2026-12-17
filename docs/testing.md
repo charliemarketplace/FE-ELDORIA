@@ -17,7 +17,10 @@ and which checks run on a pull request. This doc builds on both.
 | [../proto-ts/tests/helpers.ts](../proto-ts/tests/helpers.ts) | Shared helpers: `hero()`, the Haterades (`brannoc`, `gorza`, `pell`, `wren`, `tamsin`, `ilsabet`), `ghoul`, `beetle`, `beetle2`, `OPEN`, `rigged()`, `turnOf()`, `at()`, `aooLines()`. |
 | [../proto-ts/tests/raw.d.ts](../proto-ts/tests/raw.d.ts), [../proto-ts/tests/node-fs.d.ts](../proto-ts/tests/node-fs.d.ts) | Types for `?raw` imports and for the two `node:fs` calls tests use. The project has no Node type package. |
 | `proto-ts/tests/*.balance.test.ts` | Win-rate runs: `battles`, `duel`, `golden`, `mummy`, `owl-egg`. |
-| [../proto-ts/tests/golden.test.ts](../proto-ts/tests/golden.test.ts) | The golden replay: seed 20261211 to a recorded outcome, round count and state hash. |
+| [../proto-ts/tests/golden.test.ts](../proto-ts/tests/golden.test.ts) | The golden replays: seed 20261211 of each fight in `FIGHTS` to a recorded outcome, round count and state hash. |
+| `proto-ts/tests/acceptance-rules.test.ts`, `acceptance-data.test.ts`, `ai.balance.test.ts` | Acceptance checks, one `describe` per question in [acceptance.md](acceptance.md). |
+| `proto-ts/tests/fixtures/save-files/` | One stored save for each save version (acceptance question 27). |
+| [../proto-ts/scripts/size-budget.mjs](../proto-ts/scripts/size-budget.mjs) | Fails when `dist/` is over 15 MB. |
 | [../proto-ts/tests/story.test.ts](../proto-ts/tests/story.test.ts) | Story data checker and the given/when/then cases in `story/tests/*.yaml`. |
 | [../proto-ts/tests/story-queue.test.ts](../proto-ts/tests/story-queue.test.ts), [story-queue-data.test.ts](../proto-ts/tests/story-queue-data.test.ts) | Queued cutscenes and choices, in-battle story events, the choices-made list. The first file builds a small story in code and needs no YAML; the second runs the same paths on the real story. |
 | [../proto-ts/story/tests/](../proto-ts/story/tests/) | Story cases: `build-fixes.yaml`, `choice-effects.yaml`, `main-quest.yaml`, `owl-egg.yaml`. |
@@ -65,9 +68,10 @@ The switch between the default run and the balance run is the `test` block in `v
 
 ### Golden test
 
-`tests/golden.test.ts` plays `newBattle()` (seed `DEFAULT_SEED` = 20261211 in `src/scenario.ts`, the ghoul fight)
-with `autoBattle()` and compares `{ outcome, rounds, hash(b.snapshot()) }` with the constant `GOLDEN`. Today it is
-`{ outcome: 'haterades', rounds: 13, hash: 'ca1bcbcb' }`. A rule change that moves a roll changes the hash. If the
+`tests/golden.test.ts` plays each fight in `FIGHTS` (seed `DEFAULT_SEED` = 20261211 in `src/scenario.ts`) with
+`autoBattle()` and compares `{ outcome, rounds, hash(b.snapshot()) }` with its row in `GOLDEN`. Today the ghouls are
+`{ outcome: 'haterades', rounds: 13, hash: 'ca1bcbcb' }` and the mummy `{ outcome: 'haterades', rounds: 8, hash: 'a7e11e7e' }`.
+A new fight needs a row: the test fails when one is missing. A rule change that moves a roll changes the hash. If the
 change is on purpose, run `npx vite-node scripts/simulate.ts`, read the log, update `GOLDEN` in the same pull
 request and say why.
 

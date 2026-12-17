@@ -1,0 +1,225 @@
+{
+  "game": "fe-eldoria",
+  "version": 0,
+  "savedAt": "2026-12-17T12:00:00.000Z",
+  "state": {
+    "version": 0,
+    "seed": 7,
+    "rolls": 0,
+    "party": {
+      "mode": "custom",
+      "members": [
+        {
+          "id": "a",
+          "name": "Ada",
+          "race": "human",
+          "cls": "fighter",
+          "level": 3,
+          "xp": 0,
+          "base": {
+            "str": 15,
+            "dex": 13,
+            "con": 14,
+            "int": 10,
+            "wis": 12,
+            "cha": 8
+          },
+          "method": "pointBuy",
+          "ranks": {
+            "climb": 4
+          },
+          "feats": [
+            "powerAttack"
+          ],
+          "equipment": {
+            "weapon": "longsword",
+            "armor": "chainmail"
+          },
+          "role": "lead",
+          "look": {
+            "color": "#c44",
+            "shape": "circle"
+          },
+          "hp": 12,
+          "respecs": 0
+        },
+        {
+          "id": "b",
+          "name": "Bram",
+          "race": "human",
+          "cls": "fighter",
+          "level": 5,
+          "xp": 0,
+          "base": {
+            "str": 15,
+            "dex": 13,
+            "con": 14,
+            "int": 10,
+            "wis": 12,
+            "cha": 8
+          },
+          "method": "pointBuy",
+          "ranks": {
+            "climb": 4
+          },
+          "feats": [
+            "powerAttack"
+          ],
+          "equipment": {
+            "weapon": "longsword",
+            "armor": "chainmail"
+          },
+          "role": "lead",
+          "look": {
+            "color": "#c44",
+            "shape": "circle"
+          },
+          "hp": 12,
+          "respecs": 0
+        }
+      ],
+      "bag": {
+        "potionCureLight": 2
+      }
+    },
+    "story": {
+      "flags": {
+        "gold": 150,
+        "xp": 0,
+        "fame": 0,
+        "rest_coins": 0,
+        "anchor_coins": 0,
+        "guild_rank": "F",
+        "guild_standing": 0,
+        "saldana_favor": 0,
+        "trials_done": 0,
+        "pamphlet_found": false,
+        "evening_spent": false,
+        "saldana_job": "open",
+        "alliance": "none",
+        "gate_open": false,
+        "theodogre_case": "open",
+        "theodogre_evidence": false,
+        "devil_forge_active": false,
+        "duel_wager": 0,
+        "duel_result": "none",
+        "blessing_coordination": false,
+        "theodogre_axe": "none",
+        "veras_relation": 0,
+        "haterades_attitude": "rival",
+        "haterades_trial": "pending",
+        "lost_boy": "not_met",
+        "mother_clock": 0,
+        "sponsor": "none",
+        "arcane_eye": false,
+        "enemy_sees_broadcast": false,
+        "croc_two": "alive",
+        "crypt_strategy": "none",
+        "warned_haterades": false,
+        "crypt_door": "none",
+        "crypt_cleared": false
+      },
+      "quests": {
+        "main_story": "active",
+        "theodogre_forge": "hidden",
+        "hellforge": "hidden",
+        "pact_in_the_steel": "hidden",
+        "stolen_fortress": "hidden",
+        "the_admirer": "hidden",
+        "rivals_no_more": "hidden",
+        "bad_blood": "hidden",
+        "giant_owl_egg": "hidden",
+        "return_to_saldana": "hidden"
+      },
+      "party": [
+        "mode:custom",
+        "class:fighter",
+        "race:human",
+        "role:lead"
+      ],
+      "skills": {
+        "appraise": 0,
+        "balance": -4,
+        "bluff": -1,
+        "climb": 1,
+        "concentration": 2,
+        "decipherScript": 0,
+        "diplomacy": -1,
+        "disableDevice": 0,
+        "disguise": -1,
+        "escapeArtist": -4,
+        "forgery": 0,
+        "gatherInformation": -1,
+        "handleAnimal": -1,
+        "heal": 1,
+        "hide": -4,
+        "intimidate": -1,
+        "jump": -3,
+        "knowledgeArcana": 0,
+        "knowledgeDungeoneering": 0,
+        "knowledgeGeography": 0,
+        "knowledgeHistory": 0,
+        "knowledgeLocal": 0,
+        "knowledgeNature": 0,
+        "knowledgeNobility": 0,
+        "knowledgePlanes": 0,
+        "knowledgeReligion": 0,
+        "listen": 1,
+        "moveSilently": -4,
+        "openLock": 1,
+        "perform": -1,
+        "ride": 1,
+        "search": 0,
+        "senseMotive": 1,
+        "sleightOfHand": -4,
+        "spellcraft": 0,
+        "spot": 1,
+        "survival": 1,
+        "swim": -8,
+        "tumble": -4,
+        "useMagicDevice": -1,
+        "useRope": 1,
+        "endurance": 2
+      },
+      "cutscenes": [],
+      "offers": [],
+      "battles": [],
+      "mapActions": [],
+      "shown": {
+        "cutscenes": 0,
+        "offers": 0
+      },
+      "made": []
+    },
+    "world": {
+      "map": "eldoria_market",
+      "x": 10,
+      "y": 12,
+      "facing": "up"
+    },
+    "npcs": {},
+    "codex": [],
+    "tutorial": {
+      "status": "unasked",
+      "step": 0,
+      "tipsShown": []
+    },
+    "settings": {
+      "uiMode": "informative",
+      "fightView": "simple",
+      "screen": "dual",
+      "controls": "auto",
+      "confirmMoves": true,
+      "avoidAoO": false,
+      "textScale": 1,
+      "reducedMotion": false,
+      "highContrast": false,
+      "difficulty": "normal",
+      "tips": true,
+      "battleSpeed": "normal",
+      "leftHand": false
+    },
+    "log": [],
+    "playSeconds": 0
+  }
+}
