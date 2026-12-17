@@ -1,6 +1,6 @@
 /// <reference types="vite/client" />
 /**
- * The guild trials: the five floors of the Sanctioned Depths (src/data/depths.ts, src/rpg/trials.ts, D-321).
+ * The guild trials: the five floors of the Sanctioned Depths (src/data/depths.ts, src/rpg/trials.ts, D-322).
  * Win rates are in tests/trials.balance.test.ts.
  */
 import { describe, expect, it } from 'vitest';

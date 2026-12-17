@@ -48,7 +48,7 @@ describe('Q10: game logic takes its randomness and time from a seed or a caller'
 describe('Q20: every choice and cutscene can be reached from the market', () => {
   /**
    * Story content written for parts of the game that are not built yet. Empty since the trial floors were built
-   * (D-321). The list must match exactly, so content added for a later part must be listed here.
+   * (D-322). The list must match exactly, so content added for a later part must be listed here.
    */
   const NOT_BUILT: { choices: string[]; cutscenes: string[] } = { choices: [], cutscenes: [] };
   const reach = reachableContent(story, world);

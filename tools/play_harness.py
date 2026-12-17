@@ -526,6 +526,17 @@ def win_current_level_by_combat(max_attacks=6000, max_stale_passes=200, max_fram
                         "win_current_level_by_combat: exceeded %d attack attempts with enemies still alive: %s"
                         % (max_attacks, [u.nid for u in game.get_enemy_units()]))
 
+                # `deployed` is built once per pass, so a unit can leave the
+                # board during the pass (killed on a counter, or taken off by
+                # a scripted event): its position is then None, and the
+                # counter forecast below would index None
+                # (utils.calculate_distance -> TypeError). Skip such an
+                # attacker; if the target itself left the board, stop
+                # working on it.
+                if attacker.dead or attacker.position is None:
+                    continue
+                if enemy.position is None or enemy not in game.get_enemy_units():
+                    break
                 weapon = attacker.get_weapon()
                 if weapon is None:
                     continue

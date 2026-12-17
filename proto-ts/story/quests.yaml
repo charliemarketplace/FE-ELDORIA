@@ -81,7 +81,7 @@ quests:
             - { flag: saldana_job, in: [agreed, refused] }
             - { quest: giant_owl_egg, is: done }
         text: "Gravewatch Ford is clear, the crypt is quiet, and Saldana has your answer. The guild trials are open: talk to Lyra Keswick by the guild door in the market, then clear the five floors of the Sanctioned Depths to reach rank D."
-      # The guild trials (D-321). chapter_done and crypt_done (and their *_after_owl pairs) keep their ids and now
+      # The guild trials (D-322). chapter_done and crypt_done (and their *_after_owl pairs) keep their ids and now
       # point to Lyra and floor 1. trials_going and rank_d come after them, so they win once a floor is cleared.
       - id: trials_going
         when: { all: [ { flag: ford_cleared, is: true }, { flag: saldana_job, in: [agreed, refused] }, { flag: trials_done, gte: 1 }, { flag: trials_done, lte: 4 } ] }
@@ -131,7 +131,7 @@ quests:
   - id: stolen_fortress
     later: true   # not in this build yet: the journal never offers it (src/story/types.ts Quest.later)
     title: "Act 2: The Stolen Fortress"
-    source: "Diary 2026-11-08 (rank C quest: take the fortress back from a goblin horde); story review, Act 2 (D-321)"
+    source: "Diary 2026-11-08 (rank C quest: take the fortress back from a goblin horde); story review, Act 2 (D-323)"
     unlock_when:
       all:
         - { flag: lost_boy, not: not_met }
@@ -149,7 +149,7 @@ quests:
     source: "Diary 2026-11-22 (an admirer sends the party wizard a rest coin); lore/planning.md beat 7 (anonymous sponsor)"
     unlock_when: { all: [ { flag: arcane_eye, is: true }, { flag: fame, gte: 2 } ] }
     summary: "Someone in the city liked the party's caster and sent a rest coin through the Arcane Eye. The coin made the caster ready to fight again. On the broadcast, that is what love looked like. Later a cloaked figure in purple asks for a favor in return."
-    # Writers' note (D-321): the figure in purple works for Saldana in secret. The game only hints at it: the trial
+    # Writers' note (D-323): the figure in purple works for Saldana in secret. The game only hints at it: the trial
     # fee paid in purple ink (world/dialogue/lyra.yaml) and the figure in the gallery (story/cutscenes/the-true-exit.yaml).
     # No line ever says it.
     on_done:

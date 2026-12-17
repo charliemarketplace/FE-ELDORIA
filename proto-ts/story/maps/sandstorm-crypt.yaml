@@ -52,7 +52,7 @@ triggers:
     target: sarcophagus
     do:
       - map: wake_mummy
-  # The plan comes before the fight: a choice queued during a battle would wait for the field (D-311, D-321).
+  # The plan comes before the fight: a choice queued during a battle would wait for the field (D-311, D-322).
   - id: plan_the_crypt
     on: battle_start
     when: { flag: crypt_strategy, is: none }

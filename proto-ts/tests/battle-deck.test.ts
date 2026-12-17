@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { MORE, phoneHud, PHONE_MIN_TEXT } from '../src/game/battleUx';
 import { layoutFor, PORTRAIT_INFO_H } from '../src/game/layout';
@@ -73,5 +74,18 @@ describe('pad deck layout', () => {
   it('with no deck the portrait layout is as before', () => {
     expect(layoutFor(390, 844, 0)).toEqual(layoutFor(390, 844));
     expect(layoutFor(390, 844).deck).toBeUndefined();
+  });
+});
+
+// D-321: the canvas box must be the box the pad deck is placed in (#ui: position fixed, inset 0). With 100vh, a phone
+// with a browser address bar made the box taller than the screen, the canvas sat lower, and the deck covered the
+// bottom of the info panel ("Left this turn" cut in half, the hint line gone).
+describe('canvas box', () => {
+  it('#game fills the same fixed box as #ui, not 100vh', () => {
+    const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+    const rule = html.match(/#game\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(rule).toMatch(/position:\s*fixed/);
+    expect(rule).toMatch(/inset:\s*0/);
+    expect(rule).not.toMatch(/vh/);
   });
 });

@@ -1,5 +1,5 @@
 /**
- * The guild trials in the Sanctioned Depths: five floors under the Guild Hall (decision D-321). Lyra Keswick, by the
+ * The guild trials in the Sanctioned Depths: five floors under the Guild Hall (decision D-322). Lyra Keswick, by the
  * guild door, sends the party down one floor at a time (world/dialogue/lyra.yaml). The maps and monsters are in
  * src/data/depths.ts, the foes for a party in src/rpg/battles.ts, the story of each floor in story/maps.
  *

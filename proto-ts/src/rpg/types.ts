@@ -221,7 +221,7 @@ export interface GameState {
   campedSinceFight?: true;
   /** The one-time line on how to heal (src/rpg/rest.ts REST_HINT) has been shown. */
   restHintShown?: true;
-  /** Story XP (story flag xp) already given to the heroes. src/rpg/aftermath.ts pays the rest after each battle (D-321). */
+  /** Story XP (story flag xp) already given to the heroes. src/rpg/aftermath.ts pays the rest after each battle (D-322). */
   storyXpPaid?: number;
 }
 

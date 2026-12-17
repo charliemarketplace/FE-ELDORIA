@@ -12,7 +12,7 @@
  *     Heroes who fought together grow closer (camp supports, src/rpg/camp.ts).
  *  3. downed heroes wake with 1 hit point (decision D-014)
  *  4. the battle's story events (battle_won or battle_lost), then the story XP not paid yet (story flag xp less
- *     GameState.storyXpPaid: the trial floors' diary XP, D-321) goes to every hero, fallen ones too, won or lost
+ *     GameState.storyXpPaid: the trial floors' diary XP, D-322) goes to every hero, fallen ones too, won or lost
  *  5. on a win: the battle's gold, the field trigger's on_win effects, the level-up line
  *  6. one log line
  */

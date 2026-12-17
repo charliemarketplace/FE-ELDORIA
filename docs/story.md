@@ -136,7 +136,7 @@ what its `battle_start` triggers queued (D-311). An entry that a trigger queues 
   no `when`, so a quest with goals always has one. A goal may test a field flag such as `ford_cleared` (D-134).
 - The main quest goals in this build: `meet_saldana`, `search_forge`, `forge_empty`, `show_contract`, `honor_duel`,
   `to_the_ford`, `answer_saldana`, `answer_saldana_after_owl`, `chapter_done`, `chapter_done_after_owl`,
-  `crypt_done`, `crypt_done_after_owl`, `trials_going`, `rank_d` (D-135, D-210, D-321). Each `*_after_owl` goal is the
+  `crypt_done`, `crypt_done_after_owl`, `trials_going`, `rank_d` (D-135, D-210, D-322). Each `*_after_owl` goal is the
   same step once the owl egg quest is done. It comes right after its pair, so it wins when both hold. The
   `chapter_done` and `crypt_done` goals send the party to Lyra for floor 1 of the trials. `trials_going` holds for
   floors 2 to 5, and `rank_d` is the end of this build.
@@ -195,7 +195,7 @@ A flag to set on a win goes in a `battle_won` trigger or in the field trigger's 
    of the trials sets it), and it comes before the crypt scene check. `end_shown` remembers which screen showed.
 3. `openEnd` calls `endReached`, which sets `end_shown`. Only the `trials` screen sets every main quest to `done`
    through a quest effect, so `on_done` runs (D-187). The `ford` and `crypt` screens are "story so far" stops: they
-   point to Lyra, and the main quest stays active (D-321).
+   point to Lyra, and the main quest stays active (D-322).
 4. `endSummary` builds the lines from the flags: the Theodogre case, the bet, the axe, Saldana's job, the lost boy,
    the ford, the crypt, `owlLine` and `closestPair` (D-212).
 
@@ -239,12 +239,12 @@ The checkers and the story tests cover this content, but no path in the game rea
 | Quests `hellforge`, `pact_in_the_steel`, `stolen_fortress`, `the_admirer`, `rivals_no_more`, `bad_blood` | `later: true`. `stolen_fortress` is Act 2. |
 | Map actions `show_next_arc`, `cure_paralysis_party`, `show_enemy_intent`, `mephits_hold_position`, `end_trial_early` | The trial floors queue them, but no code reads them. The mephits hold their ground through `guardsWithin`, and a hero on the exit ends a floor through `TrialBattle`, so the fight plays as the action says. |
 
-The trial floors are in play since D-321: see "The guild trials" below. The quests in play are `main_story`,
+The trial floors are in play since D-322 (lore fixes: D-323): see "The guild trials" below. The quests in play are `main_story`,
 `theodogre_forge`, `giant_owl_egg` and `return_to_saldana`. The choices in play are `market_dispute`, `duel_terms`,
 `axe_sale`, `lost_boy`, `saldana_job`, `crypt_door`, `sponsorship`, `evening_before_trials`, `second_croc`,
 `crypt_strategy` and `warn_haterades`.
 
-### The guild trials (D-321)
+### The guild trials (D-322)
 
 Lyra Keswick (`world/dialogue/lyra.yaml`) opens the trials once the ford is clear. She offers `sponsorship` first (the
 Arcane Eye; the entry fee comes in purple ink, see The Admirer below), then `evening_before_trials`, then one floor at a
@@ -437,7 +437,7 @@ goes on. `scripts/browser-owl-camp.mjs` plays the owl egg quest.
 ## Known gaps
 
 - A cutscene or a choice that a trigger queues during a fight shows only after the fight. The fight does not stop
-  for it, so the trial choices (`second_croc`, `crypt_strategy`) are offered at `battle_start` (D-321).
+  for it, so the trial choices (`second_croc`, `crypt_strategy`) are offered at `battle_start` (D-322).
 - The battle AI never walks to a floor exit. Auto-battles and win-rate tests win a trial floor only by force.
 - The story checker counts a flag as used only by story files. A story flag that only `world/` data uses fails the
   check; it must be a field flag.
