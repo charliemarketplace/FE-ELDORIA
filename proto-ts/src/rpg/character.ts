@@ -7,11 +7,11 @@ import casters from '../data/haterades-l3-casters.json';
 import { HATERADES } from '../data/roster';
 import { parseCrit, parseDice } from '../rules/dice';
 import { Rng } from '../rules/rng';
-import type { AbilityId, Attack, AttackMode, ExportedNpc, RageAbility, SmiteAbility, SpellId, SpellKnown, TurnAbility, UnitDef } from '../rules/units';
+import { FAVORED_KINDS, type AbilityId, type Attack, type AttackMode, type ExportedNpc, type FavoredKind, type LayOnHandsAbility, type MusicAbility, type RageAbility, type SmiteAbility, type SpellId, type SpellKnown, type TurnAbility, type UnitDef } from '../rules/units';
 import { armor as armorDef, ITEMS, shield as shieldDef, smallDamage, STARTING_KITS, weapon as weaponDef, type ItemDef, type WeaponDef } from './items';
 import type { Session } from './session';
 import {
-  AUTO_FEATS, babFor, BATTLE_SPELLS, bonusSpells, casterLevel, CLASS_FEATS, CLASSES, DOMAIN_SLOT, FEATS, MAX_LEVEL, POINT_BUY_BUDGET,
+  AUTO_FEATS, babFor, BATTLE_SPELLS, bonusSpells, casterLevel, CLASS_FEATS, CLASSES, courageBonus, favoredCount, layOnHandsPool, DOMAIN_SLOT, FEATS, MAX_LEVEL, POINT_BUY_BUDGET,
   POINT_BUY_COST, RACES, rageUses, saveFor, SKILLS, smiteUses, SPELL_SLOTS, START_LEVEL, turnLevel, WIZARD_WEAPONS, XP_TABLE, type ClassDef,
   type FeatDef, type RaceDef, type SaveId, type Size,
 } from './srd';
@@ -352,14 +352,61 @@ export function castSpells(cls: ClassId, level: number, scores: Abilities): Spel
   return out;
 }
 
-/** The key of a daily class ability in Character.spentSpells (D-297, D-298). */
+/** The key of a daily class ability in Character.spentSpells (D-297, D-298, D-322, D-323). */
 export const abilityKey = (id: AbilityId): string => `ability:${id}`;
 
-/** Class abilities with uses per day for the battle: rage, smite evil, turn undead (D-297, D-298). */
+/** Every daily class ability, in the order the sheet lists them. */
+export const ABILITY_IDS: AbilityId[] = ['rage', 'smite', 'turnUndead', 'layOnHands', 'music'];
+
+/** Class abilities with uses per day for the battle: rage, smite evil, turn undead, lay on hands, bardic music. */
 export interface ClassAbilities {
   rage?: RageAbility;
   smite?: SmiteAbility;
   turnUndead?: TurnAbility;
+  /** uses: hit points a day. */
+  layOnHands?: LayOnHandsAbility;
+  music?: MusicAbility;
+}
+
+/**
+ * The game's pick for a ranger's favored enemy slots the player has not chosen (HR-FAVORED): goblinoids first (goblins,
+ * hobgoblins and bugbears are the commonest foe family in the bestiary), then undead, then orcs (D-324).
+ */
+export const DEFAULT_FAVORED: FavoredKind[] = ['goblinoid', 'undead', 'orc', 'animal', 'giant'];
+
+/** A ranger's favored enemy kinds, oldest first: the player's choices, then the game's pick for the open slots. */
+export function favoredKinds(c: Pick<Character, 'cls' | 'level' | 'favoredEnemies'>): FavoredKind[] {
+  if (c.cls !== 'ranger') return [];
+  const n = favoredCount(c.level);
+  const out = (c.favoredEnemies ?? []).filter((k, i, a) => FAVORED_KINDS.includes(k) && a.indexOf(k) === i).slice(0, n);
+  for (const k of [...DEFAULT_FAVORED, ...FAVORED_KINDS]) {
+    if (out.length >= n) break;
+    if (!out.includes(k)) out.push(k);
+  }
+  return out;
+}
+
+/** Favored enemy slots a ranger has not chosen yet (the game's pick fills them meanwhile). */
+export function openFavoredSlots(c: Pick<Character, 'cls' | 'level' | 'favoredEnemies'>): number {
+  return c.cls === 'ranger' ? Math.max(0, favoredCount(c.level) - (c.favoredEnemies?.length ?? 0)) : 0;
+}
+
+/** The ranger with one more favored enemy chosen, in the next open slot (SRD: for good). Throws when it cannot. */
+export function chooseFavored(c: Character, kind: FavoredKind): Character {
+  if (c.cls !== 'ranger') throw new Error(`${c.name} is not a ranger`);
+  if (!FAVORED_KINDS.includes(kind)) throw new Error(`Unknown favored enemy: ${kind}`);
+  if (!openFavoredSlots(c)) throw new Error(`${c.name} has no favored enemy left to choose`);
+  if (c.favoredEnemies?.includes(kind)) throw new Error(`${c.name} already has that favored enemy`);
+  return { ...c, favoredEnemies: [...(c.favoredEnemies ?? []), kind] };
+}
+
+/**
+ * A ranger's favored enemies with their damage bonus (D-324). SRD: +2 against each; at 5th, 10th, 15th and 20th level
+ * one of them gets +2 more. HR-FAVORED: that +2 always goes to the first (oldest) one.
+ */
+export function favoredEnemies(c: Pick<Character, 'cls' | 'level' | 'favoredEnemies'>): { kind: FavoredKind; bonus: number }[] {
+  const kinds = favoredKinds(c);
+  return kinds.map((kind, i) => ({ kind, bonus: 2 + (i === 0 ? 2 * (kinds.length - 1) : 0) }));
 }
 
 /** A hero's daily class abilities from the class, level and scores (before the uses spent since the last rest). */
@@ -371,16 +418,20 @@ export function classAbilities(cls: ClassId, level: number, scores: Abilities): 
   const tl = turnLevel(cls, level);
   // SRD: 3 + Cha modifier times a day; a low Cha can leave none.
   if (tl > 0 && 3 + cha > 0) out.turnUndead = { uses: 3 + cha, level: tl, cha };
+  const pool = cls === 'paladin' ? layOnHandsPool(level, cha) : 0;
+  if (pool > 0) out.layOnHands = { uses: pool, level, cha };
+  // HR-MUSIC: every bard counts as having the 3 Perform ranks inspire courage needs.
+  if (cls === 'bard' && level >= 1) out.music = { uses: level, level, bonus: courageBonus(level) };
   return out;
 }
 
 /** The abilities with the uses spent since the last rest taken off (never below 0). The given record is not changed. */
 export function abilitiesLeft(a: ClassAbilities, spent: Record<string, number> | undefined): ClassAbilities {
   const out: ClassAbilities = {};
-  for (const id of ['rage', 'smite', 'turnUndead'] as const) {
+  for (const id of ABILITY_IDS) {
     const x = a[id];
     if (!x) continue;
-    (out as Record<AbilityId, RageAbility | SmiteAbility | TurnAbility>)[id] = { ...x, uses: Math.max(0, x.uses - (spent?.[abilityKey(id)] ?? 0)) };
+    (out as Record<AbilityId, { uses: number }>)[id] = { ...x, uses: Math.max(0, x.uses - (spent?.[abilityKey(id)] ?? 0)) };
   }
   return out;
 }
@@ -1019,6 +1070,7 @@ export function toUnitDef(c: Character, gear: UnitGear = {}, use: SpellUse = {})
       return {
         ...def, hp: Math.min(hp, def.hp), maxHp: def.hp, spells: spells.length ? spells : undefined, alchemistsFire: fire || undefined,
         ...abilitiesLeft(classAbilities(c.cls, c.level, racialScores(c)), use.practice ? undefined : c.spentSpells),
+        favoredEnemies: c.cls === 'ranger' ? favoredEnemies(c) : def.favoredEnemies,
       };
     }
   }
@@ -1060,6 +1112,7 @@ export function toUnitDef(c: Character, gear: UnitGear = {}, use: SpellUse = {})
     alchemistsFire: gear.alchemistsFire || undefined,
     art: c.look.art,
     ...abilitiesLeft(s.daily, use.practice ? undefined : c.spentSpells),
+    favoredEnemies: c.cls === 'ranger' ? favoredEnemies(c) : undefined,
     prefersRanged: c.cls === 'wizard' || c.cls === 'sorcerer' || (c.cls === 'ranger' && ranged) || undefined,
   };
 }
@@ -1187,6 +1240,8 @@ export interface BattleSurvivor {
   rage?: RageAbility;
   smite?: SmiteAbility;
   turnUndead?: TurnAbility;
+  layOnHands?: LayOnHandsAbility;
+  music?: MusicAbility;
   /** Hit points a rage still in effect added: they go when the rage ends, so they do not carry over (D-297). */
   rageHp?: number;
 }
@@ -1214,7 +1269,7 @@ export function applyBattleResult(party: Party, units: BattleSurvivor[], use: Sp
     // Daily class abilities used in this fight stay used until the party rests, like spells (D-297, D-298).
     // A practice fight started with full uses and counts none.
     if (!use.practice) {
-      for (const id of ['rage', 'smite', 'turnUndead'] as const) {
+      for (const id of ABILITY_IDS) {
         const before = start[i][id]?.uses ?? 0;
         const used = Math.max(0, before - (u[id]?.uses ?? before));
         if (!used) continue;

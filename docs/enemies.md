@@ -271,6 +271,9 @@ export interface UnitDef {
   rage?: RageAbility;         // barbarian (D-297)
   smite?: SmiteAbility;       // paladin (D-298)
   turnUndead?: TurnAbility;   // cleric or paladin (D-298)
+  layOnHands?: LayOnHandsAbility; // paladin 2+ (D-322)
+  music?: MusicAbility;       // bard (D-323)
+  favoredEnemies?: { kind: FavoredKind; bonus: number }[]; // ranger (D-324)
 }
 ```
 

@@ -43,7 +43,7 @@ triggers:
     when: { flag: arcane_eye, is: true }
     do:
       - cutscene: arcane_eye_callin
-  # The choice comes before the fight: a choice queued during a battle would wait for the field (D-311, D-322).
+  # The choice comes before the fight: a choice queued during a battle would wait for the field (D-311, D-325).
   - id: second_croc_offer
     on: battle_start
     when: { flag: croc_two, is: alive }

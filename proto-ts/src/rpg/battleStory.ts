@@ -112,7 +112,7 @@ export function battleStoryStep(story: Story, state: StoryState, watch: BattleSt
  */
 export const MAP_ACTION_NOTES: Readonly<Record<string, string>> = {
   saldana_ends_duel: 'Saldana raises her hand. This is the last round: then she ends the fight.',
-  // The trial floors (D-322). Each line only tells: the battle's own units and rules do the rest.
+  // The trial floors (D-325). Each line only tells: the battle's own units and rules do the rest.
   bounty_closed: 'Round 5: the bounty on the second crocodile is closed. It still pays the floor XP.',
   wake_mummy: 'Stone grinds on stone. Something in a sarcophagus stirs.',
   spawn_ghoul_battalion: 'Behind Gate B, the ghoul battalion turns toward the noise.',

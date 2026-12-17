@@ -98,7 +98,7 @@ export const FIELD_BATTLES: Record<string, FieldBattle> = {
     gold: 0,
     lostLines: ['The beetles win this round. The Haterades laugh it off and pack up.'],
   },
-  // The guild trials in the Sanctioned Depths (src/rpg/trials.ts, D-322): Lyra sends the party down one floor at a
+  // The guild trials in the Sanctioned Depths (src/rpg/trials.ts, D-325): Lyra sends the party down one floor at a
   // time (world/dialogue/lyra.yaml). XP comes from each story map's xp flags, the diary's numbers, paid to the heroes
   // after the fight (src/rpg/aftermath.ts), so xpEach is 0. The guild pays no gold for a trial.
   storm_cavern: { id: 'storm_cavern', title: 'Trial floor 1: Storm Cavern', winHeadline: 'Floor 1 is clear.', xpEach: 0, gold: 0, storyMap: 'storm_cavern' },
@@ -195,7 +195,7 @@ export function trialCount(base: number, partySize: number, difficulty: Settings
 /**
  * The giant crocodiles of trial floor 2. Trappers carry them down in carts and keep them hungry (the Ledger, floor 1),
  * so on Normal and Story they are weaker than the SRD crocodile: fewer hit points and a lighter bite. Hard keeps the
- * SRD numbers (59 hit points, bite +11, 2d8+12). Decision D-322.
+ * SRD numbers (59 hit points, bite +11, 2d8+12). Decision D-325.
  */
 export const TRIAL_CROCODILE: Record<Settings['difficulty'], { hp: number; bite: number; dmg: number }> = {
   story: { hp: 28, bite: 6, dmg: 3 },

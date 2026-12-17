@@ -13,6 +13,7 @@ import { ITEMS } from './items';
 import { CLASSES, RACES } from './srd';
 import { cleanPrefs } from '../game/spellBook';
 import { SPELLS } from '../rules/battle';
+import { FAVORED_KINDS, type FavoredKind } from '../rules/units';
 import { madeFromLog } from './journal';
 import { marksForOldSave } from '../story/queue';
 
@@ -23,7 +24,7 @@ export type SlotId = (typeof SLOTS)[number];
 export const BIG_SAVE_BYTES = 1024 * 1024;
 /** A key of Character.spentSpells: a battle spell id, scroll:<id> for a premade hero's own scroll, or ability:<id> (D-297). */
 const spentKeyOk = (k: string): boolean =>
-  /^ability:(rage|smite|turnUndead)$/.test(k) || Object.prototype.hasOwnProperty.call(SPELLS, k.replace(/^scroll:/, ''));
+  /^ability:(rage|smite|turnUndead|layOnHands|music)$/.test(k) || Object.prototype.hasOwnProperty.call(SPELLS, k.replace(/^scroll:/, ''));
 const SETTINGS_KEY = 'settings';
 const PREFIX = 'fe-eldoria:';
 
@@ -350,12 +351,21 @@ export function repair(s: Record<string, unknown>): void {
           if (sp) m.spellPicker = sp;
           else delete m.spellPicker;
         }
+        // Ranger favored enemies (D-324): keep known kinds, each once. An older save has none: the game picks.
+        if ('favoredEnemies' in m) {
+          const fe = Array.isArray(m.favoredEnemies)
+            ? m.favoredEnemies.filter((k, i, a): k is FavoredKind => FAVORED_KINDS.includes(k as FavoredKind) && a.indexOf(k) === i)
+            : [];
+          if (fe.length) m.favoredEnemies = fe.slice(0, 5);
+          else delete m.favoredEnemies;
+        }
         // Spell uses spent since the last rest (HR-REST): keep whole counts for known spells and class abilities (D-297, D-298). No record means full spells.
+        // Lay on hands counts hit points, so its cap is higher (D-322).
         if ('spentSpells' in m) {
           const spent: Record<string, number> = {};
           if (isObj(m.spentSpells)) {
             for (const [k, n] of Object.entries(m.spentSpells)) {
-              if (spentKeyOk(k) && typeof n === 'number' && Number.isInteger(n) && n > 0) spent[k] = Math.min(n, 99);
+              if (spentKeyOk(k) && typeof n === 'number' && Number.isInteger(n) && n > 0) spent[k] = Math.min(n, k === 'ability:layOnHands' ? 999 : 99);
             }
           }
           if (Object.keys(spent).length) m.spentSpells = spent;

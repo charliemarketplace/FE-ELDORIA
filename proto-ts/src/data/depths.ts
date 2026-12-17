@@ -1,6 +1,6 @@
 /**
  * The Sanctioned Depths: the five guild trial floors under the Guild Hall (story maps storm_cavern, fungal_mire,
- * frozen_hall, ember_rift and sandstorm_crypt; field battles of the same ids in src/rpg/trials.ts). Decision D-322.
+ * frozen_hall, ember_rift and sandstorm_crypt; field battles of the same ids in src/rpg/trials.ts). Decision D-325.
  *
  * Each floor is a GridMap built from the terrain the game already draws (src/rules/terrain.ts LEGEND), so it needs no
  * new tile art. The story maps describe more terrain than these maps have (lightning spires, ice, quicksand). Those

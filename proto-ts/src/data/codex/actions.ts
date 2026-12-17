@@ -172,6 +172,32 @@ export const ACTIONS: CodexEntry[] = [
     srd: 'Combat: turn or rebuke undead',
   }),
   action({
+    id: 'action.lay-on-hands',
+    title: 'Lay on hands',
+    summary: 'A paladin\'s standard action: heal yourself or an ally next to you from a pool of hit points a day.',
+    body: [
+      'From 2nd level a paladin with a Charisma bonus has a pool of hit points a day: paladin level times the Charisma bonus. Lay on hands heals yourself or an ally next to you from it.',
+      'It is a standard action and provokes no attacks of opportunity. It heals only what the creature has lost.',
+      'On an undead foe next to you it is a melee touch attack: on a hit the undead takes positive energy damage from the pool. The pool comes back when the party rests.',
+    ],
+    keywords: ['laying on hands', 'healing touch', 'paladin healing'],
+    see: ['class.paladin', 'rule.undead', 'house.lay'],
+    srd: 'Classes: paladin (lay on hands)',
+  }),
+  action({
+    id: 'action.inspire-courage',
+    title: 'Inspire courage',
+    summary: 'A bard\'s song: allies who hear it get +1 morale on attack rolls, weapon damage and saves against fear.',
+    body: [
+      'Starting the song is a standard action and uses one bardic music use (a bard has one a day per level). It then goes on each turn at no cost.',
+      'The bard and allies within 60 feet get +1 morale on attack rolls, weapon damage and saves against fear (+2 at 8th level, +3 at 14th). Morale bonuses do not add up: with Bless the best one counts.',
+      'Casting a spell or using a scroll stops the song, and so does going down. Allies keep the bonus for 5 rounds after it stops.',
+    ],
+    keywords: ['bardic music', 'song', 'sing', 'bard song'],
+    see: ['class.bard', 'spell.bless', 'house.music'],
+    srd: 'Classes: bard (bardic music, inspire courage)',
+  }),
+  action({
     id: 'action.stand-up',
     title: 'Stand up',
     summary: 'A move action that gets you up from prone. It provokes attacks of opportunity.',

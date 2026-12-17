@@ -46,12 +46,12 @@ export const CLASS_ENTRIES: CodexEntry[] = [
     title: 'Ranger',
     summary: 'A hunter and tracker, strong with a bow or two weapons, with a favored enemy.',
     body: [
-      'Rangers track well and pick a favored enemy, a kind of creature they hunt for a bonus on damage and some skills.',
+      'Rangers track well and pick a favored enemy, a kind of creature they hunt: +2 on weapon damage against it. They pick a second at 5th level and a third at 10th.',
       'Archery rangers gain Rapid Shot at 2nd level. Keep them back and mind the -4 for firing into melee.',
       'From 4th level a ranger with Wisdom 12 or more casts Entangle once a day, and from 8th level Cure Light Wounds too.',
     ],
     keywords: ['rangers', 'archer', 'favored enemy', 'tracker'],
-    see: ['rule.range-increment', 'rule.firing-into-melee', 'spell.entangle'],
+    see: ['rule.range-increment', 'rule.firing-into-melee', 'spell.entangle', 'rule.favored-enemy'],
     srd: 'Classes: ranger',
   }),
   cls({
@@ -95,11 +95,11 @@ export const CLASS_ENTRIES: CodexEntry[] = [
     title: 'Bard',
     summary: 'A performer whose songs aid allies, with arcane spells and many skills.',
     body: [
-      'Bards inspire courage (+1 to hit and damage for allies who hear them), know a little of everything, and cast arcane spells in light armor.',
+      'Bards inspire courage (+1 to hit and damage for allies who hear them), know a little of everything, and cast arcane spells in light armor. A bard sings once a day per level.',
       'Tamsin Reyl of the Haterades is a bard who opens fights with Grease.',
     ],
     keywords: ['bards', 'inspire courage', 'performer'],
-    see: ['spell.grease', 'person.tamsin'],
+    see: ['spell.grease', 'person.tamsin', 'action.inspire-courage'],
     srd: 'Classes: bard',
   }),
   cls({
@@ -108,10 +108,10 @@ export const CLASS_ENTRIES: CodexEntry[] = [
     summary: 'A holy warrior: smites evil, heals with a touch, and resists fear and disease.',
     body: [
       'Paladins fight like fighters and add their Charisma to all saving throws from 2nd level.',
-      'Once a day (more from 5th level) they can smite evil for extra damage. From 4th level they turn undead and cast Bless and Cure Light Wounds. Lay on hands is not in this prototype\'s battles yet. A paladin must stay lawful good.',
+      'Once a day (more from 5th level) they can smite evil for extra damage. From 2nd level they heal with lay on hands, and from 4th level they turn undead and cast Bless and Cure Light Wounds. A paladin must stay lawful good.',
     ],
     keywords: ['paladins', 'smite evil', 'lay on hands', 'holy warrior'],
-    see: ['class.fighter', 'class.cleric', 'action.smite-evil', 'action.turn-undead'],
+    see: ['class.fighter', 'class.cleric', 'action.smite-evil', 'action.turn-undead', 'action.lay-on-hands'],
     srd: 'Classes: paladin',
   }),
 ];

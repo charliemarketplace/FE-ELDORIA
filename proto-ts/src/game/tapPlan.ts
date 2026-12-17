@@ -39,7 +39,9 @@ export type Plan =
   | { kind: 'standUp' | 'breakFree' }
   /** Class abilities from the square menu (D-303): rage (a free action) and turn undead (the undead it can reach). */
   | { kind: 'rage' }
-  | { kind: 'turn'; targets: string[] };
+  | { kind: 'turn'; targets: string[] }
+  | { kind: 'sing' }
+  | { kind: 'layOnHands'; at: Pos };
 
 export interface TapOptions {
   mode: TapMode;
@@ -264,6 +266,10 @@ export function planCommands(b: Battle, u: Unit, pl: Plan, o: { avoid: boolean; 
       return [{ t: 'rage' }];
     case 'turn':
       return [{ t: 'turn' }];
+    case 'sing':
+      return [{ t: 'sing' }];
+    case 'layOnHands':
+      return [{ t: 'layOnHands', at: pl.at }];
   }
 }
 

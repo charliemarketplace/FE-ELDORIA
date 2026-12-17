@@ -289,6 +289,19 @@ export const RULES: CodexEntry[] = [
     srd: 'Types: undead',
   }),
   rule({
+    id: 'rule.favored-enemy',
+    title: 'Favored enemy',
+    summary: 'A ranger\'s chosen kind of foe: +2 on weapon damage against it, more for the first one as the ranger grows.',
+    body: [
+      'A ranger picks a favored enemy at 1st level, a second at 5th and a third at 10th. Each hit with a weapon on that kind of creature deals +2 damage. At 5th and 10th level the first one gets +2 more.',
+      'A humanoid favored enemy names its kind: goblinoids (goblins, hobgoblins, bugbears), orcs, gnolls, reptilians (kobolds), humans, elves and so on. Other kinds are undead, animals, magical beasts, giants and vermin.',
+      'Choose them on the party sheet with the Favored enemy button. A choice is for good. Until you choose, the game picks for you. The battle panel shows the bonus on the attack.',
+    ],
+    keywords: ['favored enemies', 'favoured enemy', 'ranger bonus'],
+    see: ['class.ranger', 'house.favored', 'rule.undead'],
+    srd: 'Classes: ranger (favored enemy)',
+  }),
+  rule({
     id: 'rule.doors',
     title: 'Doors',
     summary: 'Open a closed door next to you as a move action. A closed door blocks sight and can be smashed.',

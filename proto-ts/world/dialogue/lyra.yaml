@@ -2,7 +2,7 @@
 # Lyra Keswick, the guild registrar, by the guild door in the market. Lyra turns away a party that promised the lost
 # boy a rank C rescue (story/choices.yaml lost_boy, option rush). Once Gravewatch Ford is clear, she runs the guild
 # trials: Alco Holic's sponsorship, the free evening, then the five floors of the Sanctioned Depths, one at a time
-# (field battles storm_cavern to sandstorm_crypt, src/rpg/battles.ts; D-322). Root nodes are tried in order.
+# (field battles storm_cavern to sandstorm_crypt, src/rpg/battles.ts; D-325). Root nodes are tried in order.
 id: lyra
 npc: lyra
 nodes:

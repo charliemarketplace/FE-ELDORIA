@@ -105,6 +105,30 @@ export const HOUSE_RULES: HouseRule[] = [
       'An undead that ends its turn without moving cowers, and foes get +2 to hit it. The turning stops at the first undead, nearest first, that the turning damage cannot cover.',
     srd: 'SRD: a cornered turned undead can fight back; a cowering one loses its Dex bonus and attackers get +2; the SRD does not say if the turning goes on past an undead it cannot cover.',
   },
+  {
+    id: 'HR-LAY',
+    title: 'Lay on hands spends what it needs',
+    rule:
+      'Lay on hands on a living creature heals only the hit points it has lost, and only those come out of the paladin\'s pool. ' +
+      'On an undead foe it spends as many points as the undead has hit points, or the whole pool if that is less. A missed touch spends no points.',
+    srd: 'SRD: the paladin chooses how many points to use, and on undead chooses after the touch hits; the SRD does not stop a paladin from spending more than is needed.',
+  },
+  {
+    id: 'HR-MUSIC',
+    title: 'Inspire courage in battle',
+    rule:
+      'Every bard can inspire courage, as if it had the 3 ranks in Perform the song needs. Allies within 60 feet hear the song: those in range when the bard starts, and again at the start of each of the bard\'s turns while it sings. ' +
+      'The song goes on each turn at no cost of actions until the bard casts a spell or uses a scroll, goes down, or is paralyzed at the start of its turn. Allies keep the bonus for 5 rounds after they stop hearing it.',
+    srd: 'SRD: inspire courage needs 3 or more ranks in Perform; an ally must be able to hear the bard, with no set range; the bard can stop singing at any time.',
+  },
+  {
+    id: 'HR-FAVORED',
+    title: 'Favored enemy picks',
+    rule:
+      'Each +2 a ranger gains at 5th and 10th level goes to its first favored enemy. Until the player chooses a favored enemy on the party sheet, the game picks one: goblinoids first, then undead, then orcs. ' +
+      'The bonus is on weapon damage only.',
+    srd: 'SRD: the ranger chooses each favored enemy and which one gets each +2; the bonus also counts on Bluff, Listen, Sense Motive, Spot and Survival checks.',
+  },
 ];
 
 export const houseRule = (id: string): HouseRule => {

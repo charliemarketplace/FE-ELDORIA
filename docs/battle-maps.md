@@ -139,7 +139,7 @@ take the squares in party order. Heroes past the end of the list are left out of
 | `market_duel` | `marketSquare({ forgeCart })` | `BET_HERO_SQUARES`, the duel lead first (`duelSetup`) | `BET_FOE_SQUARES`: Theodogre, then the rival Haterades |
 | `owl_roost` | `OWL_ROOST` | `OWL_HERO_SQUARES` | The hen at `OWL_NEST_SQUARE` |
 | Tutorial Arena waves | `TUTORIAL_ARENA` | `ARENA_HERO_SQUARES` | `ARENA_FOE_SQUARES` |
-| Trial floors 1 to 5 (D-322) | `STORM_CAVERN`, `FUNGAL_MIRE`, `FROZEN_HALL`, `EMBER_RIFT`, `SANDSTORM_CRYPT` in `src/data/depths.ts` | 7 squares each (`*_HERO_SQUARES`) | `trialFoes` in `battles.ts`; counts scale with `trialCount` |
+| Trial floors 1 to 5 (D-325) | `STORM_CAVERN`, `FUNGAL_MIRE`, `FROZEN_HALL`, `EMBER_RIFT`, `SANDSTORM_CRYPT` in `src/data/depths.ts` | 7 squares each (`*_HERO_SQUARES`) | `trialFoes` in `battles.ts`; counts scale with `trialCount` |
 | `?mode=battle` ghouls, mummy | `GRAVEWATCH_FORD` | `SCENARIO_UNITS`, `MUMMY_UNITS` | same lists |
 
 A foe with `guardsWithin` on its `UnitDef` holds its square until a hero is within that many squares or the foe

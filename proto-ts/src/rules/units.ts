@@ -73,7 +73,130 @@ export interface TurnAbility {
   /** Cha modifier: on the turning check and the turning damage. */
   cha: number;
 }
-export type AbilityId = 'rage' | 'smite' | 'turnUndead';
+/** Paladin lay on hands (D-322): a pool of hit points a day, healed by touch. `uses` counts the hit points left. */
+export interface LayOnHandsAbility {
+  uses: number;
+  /** Paladin level. */
+  level: number;
+  /** Cha bonus (at least 1, or the paladin has no lay on hands). */
+  cha: number;
+}
+/** Bard bardic music (D-323): uses a day equal to the bard level. In battle the bard sings inspire courage. */
+export interface MusicAbility {
+  uses: number;
+  /** Bard level. */
+  level: number;
+  /** Inspire courage bonus: +1, +2 at 8th level, +3 at 14th, +4 at 20th. */
+  bonus: number;
+}
+export type AbilityId = 'rage' | 'smite' | 'turnUndead' | 'layOnHands' | 'music';
+
+/**
+ * SRD ranger favored enemy kinds (D-324). The SRD list has more kinds (aberration, dragon ...); these are the
+ * kinds the game's creatures can be. A humanoid favored enemy names a subtype.
+ */
+export type FavoredKind =
+  | 'undead'
+  | 'animal'
+  | 'magicalBeast'
+  | 'giant'
+  | 'vermin'
+  | 'elemental'
+  | 'outsider'
+  | 'goblinoid'
+  | 'orc'
+  | 'reptilian'
+  | 'gnoll'
+  | 'human'
+  | 'elf'
+  | 'dwarf'
+  | 'gnome'
+  | 'halfling';
+export const FAVORED_KINDS: FavoredKind[] = [
+  'undead',
+  'goblinoid',
+  'orc',
+  'reptilian',
+  'gnoll',
+  'animal',
+  'magicalBeast',
+  'giant',
+  'vermin',
+  'elemental',
+  'outsider',
+  'human',
+  'elf',
+  'dwarf',
+  'gnome',
+  'halfling',
+];
+export const FAVORED_LABEL: Record<FavoredKind, string> = {
+  undead: 'Undead',
+  animal: 'Animals',
+  magicalBeast: 'Magical beasts',
+  giant: 'Giants',
+  vermin: 'Vermin',
+  elemental: 'Elementals',
+  outsider: 'Outsiders',
+  goblinoid: 'Goblinoids (goblins, hobgoblins, bugbears)',
+  orc: 'Orcs',
+  reptilian: 'Reptilians (kobolds)',
+  gnoll: 'Gnolls',
+  human: 'Humans',
+  elf: 'Elves',
+  dwarf: 'Dwarves',
+  gnome: 'Gnomes',
+  halfling: 'Halflings',
+};
+/** Short names for the battle panel and the sheet. */
+export const FAVORED_SHORT: Record<FavoredKind, string> = {
+  undead: 'Undead',
+  animal: 'Animals',
+  magicalBeast: 'Magical beasts',
+  giant: 'Giants',
+  vermin: 'Vermin',
+  elemental: 'Elementals',
+  outsider: 'Outsiders',
+  goblinoid: 'Goblinoids',
+  orc: 'Orcs',
+  reptilian: 'Reptilians',
+  gnoll: 'Gnolls',
+  human: 'Humans',
+  elf: 'Elves',
+  dwarf: 'Dwarves',
+  gnome: 'Gnomes',
+  halfling: 'Halflings',
+};
+/** SRD humanoid subtypes of the game's races. Half-elves count as elves and half-orcs as orcs (SRD subtypes). */
+const SUBTYPE: Record<string, FavoredKind> = {
+  kobold: 'reptilian',
+  goblin: 'goblinoid',
+  hobgoblin: 'goblinoid',
+  bugbear: 'goblinoid',
+  orc: 'orc',
+  'half-orc': 'orc',
+  halforc: 'orc',
+  gnoll: 'gnoll',
+  human: 'human',
+  elf: 'elf',
+  'half-elf': 'elf',
+  halfelf: 'elf',
+  dwarf: 'dwarf',
+  gnome: 'gnome',
+  halfling: 'halfling',
+};
+/** The favored enemy kinds a creature belongs to: its type, or for a humanoid its subtype (from the race). */
+export function favoredKindsOf(u: Pick<UnitDef, 'type' | 'race'>): FavoredKind[] {
+  if (u.type !== 'humanoid') return [u.type];
+  const sub = SUBTYPE[u.race.toLowerCase()];
+  return sub ? [sub] : [];
+}
+/** The best favored enemy bonus a unit has against a target (0 when none fits). */
+export function favoredBonus(u: Pick<UnitDef, 'favoredEnemies'>, target: Pick<UnitDef, 'type' | 'race'>): number {
+  if (!u.favoredEnemies?.length) return 0;
+  const kinds = favoredKindsOf(target);
+  return Math.max(0, ...u.favoredEnemies.filter((f) => kinds.includes(f.kind)).map((f) => f.bonus));
+}
 
 export interface UnitDef {
   /** Camp supports (src/rpg/camp.ts supportTable): ally unit id -> attack bonus while that ally stands adjacent. The best one counts. */
@@ -134,6 +257,12 @@ export interface UnitDef {
   smite?: SmiteAbility;
   /** Cleric or paladin turn undead (D-298). */
   turnUndead?: TurnAbility;
+  /** Paladin lay on hands (D-322). */
+  layOnHands?: LayOnHandsAbility;
+  /** Bard bardic music: inspire courage (D-323). */
+  music?: MusicAbility;
+  /** Ranger favored enemies, each with its bonus on weapon damage (D-324). */
+  favoredEnemies?: { kind: FavoredKind; bonus: number }[];
 }
 
 export interface Unit extends UnitDef {
@@ -169,6 +298,14 @@ export interface Unit extends UnitDef {
   turnedBy?: string;
   /** A turned creature that could not flee on its last turn cowers: attacks against it get +2. */
   cowering: boolean;
+  /** A bard singing inspire courage. The song goes on while the bard keeps singing (each turn costs no action). */
+  singing: boolean;
+  /** Inspire courage bonus this creature has now (0: none). Morale: on attack, weapon damage and saves against fear. */
+  courage: number;
+  /** Rounds the courage lasts after the song stops (SRD: 5). Counts down only once no song holds it. */
+  courageRounds: number;
+  /** Id of the bard whose song gives the courage now (unset once the song stops). */
+  courageBy?: string;
 }
 
 /** SRD: an alignment with E is evil. */
@@ -181,6 +318,9 @@ export function makeUnit(def: UnitDef, pos: Pos): Unit {
     rage: def.rage && { ...def.rage },
     smite: def.smite && { ...def.smite },
     turnUndead: def.turnUndead && { ...def.turnUndead },
+    layOnHands: def.layOnHands && { ...def.layOnHands },
+    music: def.music && { ...def.music },
+    favoredEnemies: def.favoredEnemies?.map((f) => ({ ...f })),
     pos: { ...pos },
     maxHp: def.maxHp ?? def.hp,
     paralyzedRounds: 0,
@@ -199,6 +339,9 @@ export function makeUnit(def: UnitDef, pos: Pos): Unit {
     blessed: false,
     turnedRounds: 0,
     cowering: false,
+    singing: false,
+    courage: 0,
+    courageRounds: 0,
   };
 }
 

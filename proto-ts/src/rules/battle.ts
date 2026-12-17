@@ -4,7 +4,7 @@ import {
   adjacent, distanceFeet, fromKey, GridMap, hasCover, key, lineOfSight, neighbors, orthogonal, Pos, Reach, reachable, samePos, spreadSquares, walkPath,
 } from './grid';
 import { Rng } from './rng';
-import { aooLimit, Attack, drAgainst, drText, hasMelee, immuneToCrits, isEvil, makeUnit, Side, SpellId, SpellKnown, Unit, UnitDef } from './units';
+import { aooLimit, Attack, drAgainst, drText, favoredBonus, hasMelee, immuneToCrits, isEvil, makeUnit, Side, SpellId, SpellKnown, Unit, UnitDef } from './units';
 
 // ---------------------------------------------------------------- commands
 
@@ -26,6 +26,10 @@ export type Command =
   | { t: 'rage' }
   /** Turn undead: a standard action (D-298). */
   | { t: 'turn' }
+  /** Paladin lay on hands on the creature in a square: u itself or an adjacent one (D-322). A standard action. */
+  | { t: 'layOnHands'; at: Pos }
+  /** Bard starts inspire courage (D-323). A standard action. */
+  | { t: 'sing' }
   | { t: 'end' };
 
 /** SRD action budget for one turn. */
@@ -69,6 +73,8 @@ export interface AttackResult {
   damage: number;
   sneak?: number[];
   paralysis?: { save: number; dc: number; paralyzed: boolean; rounds: number; immune?: boolean };
+  /** Flat damage from class abilities on each damage roll (favored enemy, inspire courage), for the log. */
+  extras?: { label: string; value: number }[];
   downed: boolean;
   text: string;
 }
@@ -137,6 +143,9 @@ export const CURES: Partial<Record<SpellId, { count: number; sides: number; cap:
 
 /** SRD turn undead: rounds a turned undead flees. */
 export const TURN_ROUNDS = 10;
+/** SRD inspire courage: allies who hear the song (HR-MUSIC: within 60 ft.) keep the bonus 5 rounds after it stops. */
+export const SONG_FEET = 60;
+export const COURAGE_AFTER = 5;
 
 /** SRD turning check: the highest Hit Dice affected is the cleric level plus this step for the check result. */
 export const turningStep = (check: number): number => Math.max(-4, Math.min(4, Math.floor((check - 10) / 3)));
@@ -477,6 +486,35 @@ export class Battle {
     return this.canStandard(u) && (u.turnUndead?.uses ?? 0) > 0 && u.rageRounds === 0 && this.turnTargets(u).length > 0;
   }
 
+  /**
+   * Creatures u can lay on hands on (SRD, D-322): u itself or an adjacent ally that is hurt and not undead, or an
+   * adjacent undead foe (positive energy hurts it). Self first, then by distance and id.
+   */
+  layTargets(u: Unit): Unit[] {
+    if (!u.layOnHands || u.layOnHands.uses <= 0) return [];
+    const near = (t: Unit): boolean => t.id === u.id || adjacent(u.pos, t.pos);
+    const allies = this.living(u.side).filter((t) => near(t) && t.type !== 'undead' && t.hp < t.maxHp);
+    const undead = this.foesOf(u).filter((t) => near(t) && t.type === 'undead');
+    return [...allies, ...undead].sort((x, y) => (x.id === u.id ? -1 : y.id === u.id ? 1 : 0) || x.id.localeCompare(y.id));
+  }
+
+  /** Lay on hands: hit points left in the pool, the standard action, and a creature to touch in that square. */
+  canLayOnHands(u: Unit, at?: Pos): boolean {
+    if (!this.canStandard(u)) return false;
+    const ts = this.layTargets(u);
+    return at ? ts.some((t) => samePos(t.pos, at)) : ts.length > 0;
+  }
+
+  /** Bardic music: a use left, the standard action, not singing already, not raging (SRD inspire courage, D-323). */
+  canSing(u: Unit): boolean {
+    return this.canStandard(u) && (u.music?.uses ?? 0) > 0 && !u.singing && u.rageRounds === 0;
+  }
+
+  /** Allies who hear u's song (HR-MUSIC: living allies within 60 ft., u itself included). */
+  songTargets(u: Unit): Unit[] {
+    return this.living(u.side).filter((t) => t.id === u.id || distanceFeet(u.pos, t.pos) <= SONG_FEET);
+  }
+
   /** Can this attack reach the target from a square? */
   canAttack(u: Unit, target: Unit, a: Attack, from: Pos = u.pos): boolean {
     if (target.down || target.side === u.side) return false;
@@ -523,7 +561,19 @@ export class Battle {
   private flatDamage(u: Unit, target: Unit, a: Attack): number {
     const pbs = a.mode !== 'melee' && u.feats.includes('Point Blank Shot') && distanceFeet(u.pos, target.pos) <= 30 ? 1 : 0;
     const power = a.mode === 'melee' ? (a.power ?? 0) * (a.twoHanded ? 2 : 1) : 0;
-    return a.dmgMod + pbs + power + this.strChange(u, a) + (a.smite?.dmg ?? 0);
+    return a.dmgMod + pbs + power + this.strChange(u, a) + (a.smite?.dmg ?? 0) + this.damageExtras(u, target).reduce((n, e) => n + e.value, 0);
+  }
+
+  /**
+   * Flat damage from class abilities (D-323, D-324): favored enemy against a creature of that kind, and inspire courage
+   * (morale) while u hears a song or for its 5 rounds after.
+   */
+  damageExtras(u: Unit, target: Unit): { label: string; value: number }[] {
+    const out: { label: string; value: number }[] = [];
+    const fav = favoredBonus(u, target);
+    if (fav) out.push({ label: 'favored enemy', value: fav });
+    if (u.courage) out.push({ label: 'inspire courage', value: u.courage });
+    return out;
   }
 
   /**
@@ -683,6 +733,16 @@ export class Battle {
         if (!this.canTurn(u)) throw new Error(`${u.short} cannot turn undead now`);
         this.budget.standard = false;
         this.turnUndead(u);
+        break;
+      case 'layOnHands':
+        if (!this.canLayOnHands(u, c.at)) throw new Error(`${u.short} cannot lay on hands there`);
+        this.budget.standard = false;
+        this.layOnHands(u, this.unitAt(c.at)!);
+        break;
+      case 'sing':
+        if (!this.canSing(u)) throw new Error(`${u.short} cannot start a song now`);
+        this.budget.standard = false;
+        this.startSong(u);
         break;
       case 'cast':
         this.cast(u, c.spell, c.at, c.defensive ?? false);
@@ -844,12 +904,13 @@ export class Battle {
 
   /**
    * Save changes from class magic (D-296, D-297): rage +2 Fort (+4 Con) and +2 morale on Will, fatigue -1 Reflex
-   * (-2 Dex), Bless +1 morale against fear. Morale bonuses do not stack: the best one counts. 0 for other units.
+   * (-2 Dex), Bless +1 and inspire courage (D-323) morale against fear. Morale bonuses do not stack: the best one
+   * counts. 0 for other units.
    */
   private saveExtra(u: Unit, kind: 'ref' | 'fort' | 'will', fear: boolean): number {
     if (kind === 'fort') return u.rageRounds ? 2 : 0;
     if (kind === 'ref') return u.fatigued ? -1 : 0;
-    return Math.max(u.rageRounds ? 2 : 0, fear && u.blessed ? 1 : 0);
+    return Math.max(u.rageRounds ? 2 : 0, fear && u.blessed ? 1 : 0, fear ? u.courage : 0);
   }
 
   private save(u: Unit, kind: 'ref' | 'fort' | 'will', dc: number, what: string, fear = false): boolean {
@@ -880,6 +941,7 @@ export class Battle {
     u.down = true;
     u.stuck = false;
     this.say(`${u.short} is down`);
+    if (u.singing) this.stopSong(u, `${u.short} is down`);
   }
 
   // ------------------------------------------------------------ attacks
@@ -933,6 +995,7 @@ export class Battle {
     // Class magic (D-296 to D-298). None of these is set on a unit that does not use them.
     if (a.smite) mods.push(bonus('Smite evil', a.smite.hit));
     if (u.blessed) mods.push(bonus('Bless', 1, 'morale'));
+    if (u.courage) mods.push(bonus('Inspire courage', u.courage, 'morale'));
     if (melee && u.rageRounds) mods.push(bonus('Rage (+4 Str)', 2));
     if (u.fatigued) mods.push(bonus('Fatigued', -1));
     if (target.cowering && target.turnedRounds > 0) mods.push(bonus('Cowering target', 2));
@@ -1045,6 +1108,8 @@ export class Battle {
         res.sneak = s.rolls;
         dmg += s.total;
       }
+      const extras = this.damageExtras(u, target);
+      if (extras.length) res.extras = extras;
       res.damage = Math.max(1, dmg); // SRD: a hit always deals at least 1 damage
       const dr = drAgainst(target, a);
       if (dr) {
@@ -1059,6 +1124,7 @@ export class Battle {
         target.down = true;
         target.stuck = false;
         res.downed = true;
+        if (target.singing) this.stopSong(target, `${target.short} is down`);
       } else if (a.paralysis) {
         if (target.race === a.paralysis.immuneRace) {
           res.paralysis = { save: 0, dc: a.paralysis.dc, paralyzed: false, rounds: 0, immune: true };
@@ -1104,6 +1170,8 @@ export class Battle {
     if (!area) throw new Error(`${SPELLS[id].name} cannot reach ${key(at)}`);
     if (!this.canStandard(u)) throw new Error(`${u.short} has no standard action left`);
     this.budget.standard = false;
+    // SRD bardic music: a bard cannot cast spells or use scrolls while singing. Here casting ends the song (D-323).
+    if (u.singing) this.stopSong(u, `${u.short} stops singing to cast`);
     s.uses -= 1;
     const name = SPELLS[id].name + (s.scroll ? ' (scroll)' : '');
     this.say(`${u.short} casts ${name}`);
@@ -1297,6 +1365,75 @@ export class Battle {
     if (!any) this.say('No undead is turned');
   }
 
+  /**
+   * SRD lay on hands (D-322): heal a living creature with points from the paladin's pool, or hurt an undead one with a
+   * melee touch attack. HR-LAY: it heals only what is missing, and against undead spends up to the creature's hit
+   * points; a miss spends none.
+   */
+  private layOnHands(u: Unit, t: Unit): void {
+    const pool = u.layOnHands!;
+    this.emit({ kind: 'status', unit: u.id, text: 'Lay on hands' });
+    if (t.type !== 'undead') {
+      const gain = Math.min(pool.uses, t.maxHp - t.hp);
+      pool.uses -= gain;
+      t.hp += gain;
+      const who = t.id === u.id ? 'on itself' : `on ${t.short}`;
+      this.say(`${u.short} lays on hands ${who}: ${t.short} heals ${gain} to ${t.hp}/${t.maxHp} (${pool.uses} hp left today)`);
+      this.emit({ kind: 'heal', unit: t.id, amount: gain });
+      return;
+    }
+    const touch: Attack = { name: 'Lay on hands (touch)', bonus: (u.bab ?? 0) + u.strMod, dice: { count: 0, sides: 1, mod: 0 }, dmgMod: 0, crit: { threat: 21, mult: 1 }, mode: 'melee' };
+    const mods = stack(this.attackBonuses(u, t, touch));
+    const acMods = stack(this.acBonuses(t, touch, u.pos, true));
+    const nat = this.rng.d20();
+    const hit = nat === 20 || (nat !== 1 && nat + total(mods) >= total(acMods));
+    this.say(`${u.short} lays on hands on ${t.short}: d20 ${nat} ${sgn(total(mods))} = ${nat + total(mods)} vs touch AC ${total(acMods)}, ${hit ? 'hit' : 'miss (no points spent)'}`);
+    if (!hit) {
+      this.emit({ kind: 'status', unit: t.id, text: 'Missed' });
+      return;
+    }
+    const dmg = Math.max(1, Math.min(pool.uses, t.hp));
+    pool.uses -= Math.min(pool.uses, dmg);
+    t.hp -= dmg;
+    this.say(`${t.short} takes ${dmg} positive energy damage (lay on hands, ${pool.uses} hp left today)`);
+    this.emit({ kind: 'damage', unit: t.id, amount: dmg, cause: 'positive energy (lay on hands)' });
+    if (t.hp <= 0) this.down(t);
+  }
+
+  /** SRD inspire courage (D-323): the bard starts to sing; every ally who hears it is inspired at once. */
+  private startSong(u: Unit): void {
+    const m = u.music!;
+    m.uses -= 1;
+    u.singing = true;
+    this.say(`${u.short} sings to inspire courage: +${m.bonus} morale on attack rolls, weapon damage and saves against fear (${m.uses} song${m.uses === 1 ? '' : 's'} left today)`);
+    this.emit({ kind: 'status', unit: u.id, text: 'Inspire courage' });
+    this.inspire(u);
+  }
+
+  /** Give the song's bonus to each ally who hears it now. The courage then lasts while they hear it and 5 rounds more. */
+  private inspire(u: Unit): void {
+    const n = u.music!.bonus;
+    const heard: string[] = [];
+    for (const t of this.songTargets(u)) {
+      const fresh = t.courage < n || !t.courageBy;
+      t.courage = Math.max(t.courage, n);
+      t.courageBy = u.id;
+      t.courageRounds = COURAGE_AFTER;
+      if (fresh) heard.push(t.short);
+      if (fresh && t.id !== u.id) this.emit({ kind: 'status', unit: t.id, text: `Inspired +${t.courage}` });
+    }
+    // An ally who has moved out of earshot stops hearing the song: its 5 rounds start now.
+    for (const t of this.living(u.side)) if (t.courageBy === u.id && !this.songTargets(u).includes(t)) t.courageBy = undefined;
+    if (heard.length) this.say(`Inspired: ${heard.join(', ')}`);
+  }
+
+  /** The song stops: allies keep the courage 5 more rounds (SRD). */
+  private stopSong(u: Unit, why: string): void {
+    u.singing = false;
+    for (const t of this.order.map((id) => this.unit(id))) if (t.courageBy === u.id) t.courageBy = undefined;
+    this.say(`${why}: the song stops (its courage lasts ${COURAGE_AFTER} more rounds)`);
+  }
+
   private throwFlask(u: Unit, at: Pos): void {
     if (!this.canThrow(u, at)) throw new Error(`${u.short} cannot throw there`);
     if (!this.canStandard(u)) throw new Error(`${u.short} has no standard action left`);
@@ -1387,6 +1524,12 @@ export class Battle {
       u.rageRounds -= 1;
       if (u.rageRounds === 0) this.endRage(u);
     }
+    // Bardic music (D-323): a singing bard keeps singing at no cost of actions; a bard paralyzed (or otherwise unable
+    // to act) at the start of its turn stops.
+    if (u.singing) {
+      if (u.paralyzedRounds > 0) this.stopSong(u, `${u.short} cannot sing`);
+      else this.inspire(u);
+    }
     if (u.burning) {
       u.burning = false;
       this.hurt(u, ALCH_FIRE.dice, 'fire (burning)');
@@ -1422,6 +1565,17 @@ export class Battle {
   /** Start of a round: spell durations run down and fire spreads (HR-FIRE). */
   private startRound(): void {
     this.emit({ kind: 'round', round: this.round });
+    // Inspire courage that no song holds runs down (SRD: 5 rounds after the ally stops hearing the song).
+    for (const t of this.order.map((id) => this.unit(id))) {
+      if (!t.courage || t.courageBy || t.down) continue;
+      t.courageRounds -= 1;
+      if (t.courageRounds <= 0) {
+        t.courage = 0;
+        t.courageRounds = 0;
+        this.say(`${t.short}'s courage fades`);
+        this.emit({ kind: 'status', unit: t.id, text: 'Courage fades' });
+      }
+    }
     const burning = [...this.fields.entries()].filter(([, f]) => f.fire).map(([k]) => fromKey(k));
     const lit: Pos[] = [];
     for (const p of burning) {
@@ -1547,6 +1701,7 @@ function describe(u: Unit, t: Unit, r: AttackResult): string {
   s += `, ${r.damage} damage`;
   if (r.reduced) s += ` (${r.reduced} stopped by ${drText(t)})`;
   if (r.sneak) s += ` (incl. sneak attack ${r.sneak.join('+')})`;
+  if (r.extras) s += ` (incl. ${r.extras.map((e) => `${e.label} +${e.value}`).join(', ')}${r.critConfirmed ? ' each roll' : ''})`;
   if (r.downed) s += `. ${t.short} is down`;
   if (r.paralysis?.immune) s += `. ${t.short} is immune to paralysis`;
   else if (r.paralysis) s += r.paralysis.paralyzed ? `. Fort ${r.paralysis.save} vs DC ${r.paralysis.dc}: paralyzed ${r.paralysis.rounds} rounds` : `. Fort ${r.paralysis.save} vs DC ${r.paralysis.dc}: resists paralysis`;

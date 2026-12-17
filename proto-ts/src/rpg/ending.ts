@@ -5,7 +5,7 @@
  * The story after Gravewatch Ford: the crypt door opens (cutscene crypt_door). The party faces the mummy now, or leaves
  * it for later. A "story so far" screen comes once when the crypt is left for later, and once more if the party wins
  * the crypt after all. Then the guild trials (floors 1 to 5 of the Sanctioned Depths, src/rpg/trials.ts) go on.
- * The end of this build is rank D, from floor 5: that end screen marks the main story done (D-322).
+ * The end of this build is rank D, from floor 5: that end screen marks the main story done (D-325).
  */
 import { apply } from '../story/engine';
 import type { Story, Value } from '../story/types';
@@ -37,7 +37,7 @@ export function endScreenDue(flags: Record<string, Value>): EndKey | null {
 /**
  * The end screen for `key` is showing: remember it in end_shown, so it shows once. The rank D screen (key trials)
  * also marks the main story done, so the Journal reads Done. The ford and crypt screens leave it active, because
- * the trials go on after them (D-322).
+ * the trials go on after them (D-325).
  * Changes the state it is given: call it inside Session.update().
  */
 export function endReached(story: Story, state: GameState, key: EndKey, d20: () => number = noDice): void {

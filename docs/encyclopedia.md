@@ -49,7 +49,9 @@ Class magic (D-304) has entries for each new spell (`spell.cure-light-wounds`, `
 `spell.bless`, `spell.entangle`), each class ability (`action.rage`, `action.smite-evil`, `action.turn-undead`), two
 conditions (`condition.fatigued`, `condition.turned`) and four house rules (`house.entangle`, `house.bless`,
 `house.rage`, `house.turn`). The barbarian, cleric, paladin and ranger class entries say what each class does in
-battle now.
+battle now. Lay on hands, bardic music and favored enemy (D-322 to D-324) add `action.lay-on-hands`,
+`action.inspire-courage`, `rule.favored-enemy` and three house rules (`house.lay`, `house.music`, `house.favored`); the
+bard, paladin and ranger entries link to them.
 
 House rule entries come from `HOUSE_RULES`, so the rule text in the Encyclopedia and in the rules code is the same
 text (D-032). The entry adds "What the SRD does:" from the rule's `srd` field. A house rule without an `EXTRA` record
@@ -276,4 +278,4 @@ saves screenshots in portrait and landscape.
 - [ui-and-controls.md](ui-and-controls.md): windows, the menu and tutorial hints.
 - [saves.md](saves.md): `GameState.codex`.
 - [testing.md](testing.md), [ci-and-deploy.md](ci-and-deploy.md).
-- Decisions: D-030, D-031, D-032, D-033, D-034, D-035, D-041, D-184, D-188, D-226, D-304.
+- Decisions: D-030, D-031, D-032, D-033, D-034, D-035, D-041, D-184, D-188, D-226, D-304, D-322, D-323, D-324.

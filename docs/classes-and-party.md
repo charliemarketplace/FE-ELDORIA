@@ -70,24 +70,35 @@ text) and `keyAbilities` (used for suggested scores).
 | Class | Hit die | BAB | Good saves | Skill points | Battle features the code runs |
 | --- | --- | --- | --- | --- | --- |
 | Barbarian | d12 | good | Fort | 4 | +10 ft speed unless in heavy armor. Uncanny dodge from 2. Rage 1, 2, 3 a day at 1, 4, 8 (D-297). |
-| Bard | d6 | average | Ref, Will | 6 | Grease from level 2 (Cha). |
+| Bard | d6 | average | Ref, Will | 6 | Grease from level 2 (Cha). Bardic music level times a day: inspire courage +1, +2 at 8, +3 at 14 (D-323, HR-MUSIC). |
 | Cleric | d8 | average | Fort, Will | 2 | Cure Light Wounds and Bless, Cure Moderate Wounds from 3, a Healing domain slot (Wis, D-295). Turn undead 3 + Cha a day (D-298). |
 | Fighter | d10 | good | Fort | 2 | Bonus combat feats at 1, 2, 4, 6, 8, 10. |
-| Paladin | d10 | good | Fort | 2 | Cha bonus on all saves from 2 (divine grace). Smite evil 1, 2, 3 a day at 1, 5, 10. Turn undead from 4 as a cleric of level - 3. Cure Light Wounds and Bless from 4 with Wis 12 (D-295, D-298). |
-| Ranger | d8 | good | Fort, Ref | 6 | Track at 1 (reads the foes' trail before a field battle), Rapid Shot at 2, Endurance at 3 (`AUTO_FEATS`; see [feats.md](feats.md)). Entangle from 4 with Wis 12, Cure Light Wounds (2nd level) from 8 with Wis 14 (D-296). |
+| Paladin | d10 | good | Fort | 2 | Cha bonus on all saves from 2 (divine grace). Smite evil 1, 2, 3 a day at 1, 5, 10. Lay on hands from 2: level x Cha bonus hit points a day (D-322). Turn undead from 4 as a cleric of level - 3. Cure Light Wounds and Bless from 4 with Wis 12 (D-295, D-298). |
+| Ranger | d8 | good | Fort, Ref | 6 | Track at 1 (reads the foes' trail before a field battle), Rapid Shot at 2, Endurance at 3 (`AUTO_FEATS`; see [feats.md](feats.md)). Entangle from 4 with Wis 12, Cure Light Wounds (2nd level) from 8 with Wis 14 (D-296). Favored enemy: +2 weapon damage against one kind of foe, a second at 5 and a third at 10; the first gets +2 more at 5 and 10 (D-324, HR-FAVORED). |
 | Rogue | d6 | average | Ref | 8 | Sneak attack ceil(level / 2) d6. Uncanny dodge from 4. |
 | Sorcerer | d4 | poor | Will | 2 | Magic Missile and Grease, Web from 4 (Cha). |
 | Wizard | d4 | poor | Will | 2 | Magic Missile and Grease, Web from 3 (Int). Scribe Scroll at 1 (writes Grease and Web scrolls at a rest point). Bonus feats at 5 and 10. |
 
-Bardic music and favored enemy are text only. The feature text says "(not in battles yet)" for them. A paladin or
+Bardic music runs only inspire courage in battle; the bard's other songs are text. A paladin or
 ranger below 4th level, or with Wis below 12, gets a note that says when its first spell comes (`Sheet.notes`). Spells
-are in [spells.md](spells.md); rage, smite evil and turn undead in [combat.md](combat.md).
+are in [spells.md](spells.md); rage, smite evil, turn undead, lay on hands, inspire courage and favored enemy in
+[combat.md](combat.md).
 
 `classAbilities(cls, level, scores)` gives the daily class abilities for the battle (`Sheet.daily`): `rage` (uses,
 level, Con modifier), `smite` (uses, level, Cha bonus, 0 when the modifier is negative), `turnUndead` (3 + Cha
-modifier uses, the effective cleric level, the Cha modifier; none when the uses are 0 or less). `abilitiesLeft` takes
-off the uses spent since the last rest (`Character.spentSpells`, key `abilityKey(id)` = `ability:<id>`). The party sheet shows
-them in an Abilities row ("Rage 1/day", "Turn undead 0 of 1 left").
+modifier uses, the effective cleric level, the Cha modifier; none when the uses are 0 or less), `layOnHands` (paladin
+2+ with a Cha bonus: `uses` is the pool of hit points, level x Cha bonus, `layOnHandsPool`), `music` (bard: uses =
+level, `bonus` from `courageBonus`). `ABILITY_IDS` lists them in order. `abilitiesLeft` takes off the uses spent since
+the last rest (`Character.spentSpells`, key `abilityKey(id)` = `ability:<id>`; lay on hands counts hit points). The
+party sheet shows them in an Abilities row ("Rage 1/day", "Turn undead 0 of 1 left", "Lay on hands 3 of 8 hp left").
+
+Favored enemies (D-324) are not daily. `favoredKinds(c)` gives a ranger's kinds, oldest first: the player's choices
+(`Character.favoredEnemies`, optional; older saves lack it) and then the game's pick (`DEFAULT_FAVORED`: goblinoids,
+undead, orcs, animals, giants) for the open slots (`favoredCount`: 1, 2 at 5, 3 at 10). `favoredEnemies(c)` adds the
+bonus: +2 each, and the first gets +2 more for each slot after it (HR-FAVORED). `toUnitDef` puts it on the unit
+(`UnitDef.favoredEnemies`). On the party sheet a ranger has a Favored enemy button (primary while a slot is open). Its
+panel lists each slot with its bonus and, for the next open slot, a button per kind (`chooseFavored`; the game's pick
+is the primary button). A choice is for good (SRD). The sheet shows a Favored enemy row ("Goblinoids +2").
 
 `babFor` gives BAB: good = level, average = floor(3 x level / 4), poor = floor(level / 2). `saveFor` gives a base
 save: good = 2 + floor(level / 2), poor = floor(level / 3).
@@ -292,7 +303,7 @@ After a fight, `applyBattleResult(party, units, use)` copies HP back (a downed h
 scrolls out of the bag, and adds the hero's own spell uses cast to `Character.spentSpells` (D-292). Premade heroes'
 own built-in flasks refill each fight and never drain the bag. A premade hero's own scroll (Ilsabet's Web) is one of
 the hero's own spells: it comes back only with a rest. A practice fight (`use.practice`: the Tutorial Arena and the
-training fight) starts with full spells and counts no own spell use. Class abilities used (rage, smite evil, turn undead) count under `ability:<id>` keys in the same record (D-297), and a barbarian still raging at the end loses the rage hit points, but not below 1 (HR-RAGE).
+training fight) starts with full spells and counts no own spell use. Class abilities used (rage, smite evil, turn undead, bardic music, and the hit points of lay on hands) count under `ability:<id>` keys in the same record (D-297, D-322, D-323), and a barbarian still raging at the end loses the rage hit points, but not below 1 (HR-RAGE).
 
 ### Items and gear
 
@@ -507,8 +518,9 @@ See [testing.md](testing.md) and [ci-and-deploy.md](ci-and-deploy.md).
 
 ## Known gaps
 
-- Bardic music and favored enemy are not in battles. The feature text says so.
-- Lay on hands, divine health, the paladin's mount and aura of courage, and the cleric's domain powers are not
+- Bardic music runs only inspire courage. Countersong, fascinate and the other songs are not modeled. Favored enemy
+  adds only weapon damage, not the skill bonuses.
+- Divine health, the paladin's mount and aura of courage, and the cleric's domain powers are not
   modeled. The domain slot is always a cure (a Healing domain).
 - Divine casters get only the battle spells in `BATTLE_SPELLS`; they do not pick or prepare spells.
 - Wizard bonus feats at 5 and 10 count as general picks. No metamagic feats exist, and Scribe Scroll (free at wizard
@@ -531,4 +543,4 @@ See [testing.md](testing.md) and [ci-and-deploy.md](ci-and-deploy.md).
   [ui-and-controls.md](ui-and-controls.md), [art-pipeline.md](art-pipeline.md), [encyclopedia.md](encyclopedia.md),
   [testing.md](testing.md).
 - Decisions: D-004, D-005, D-007, D-011, D-012, D-042, D-043, D-044, D-047, D-048, D-049, D-052, D-104, D-106,
-  D-107, D-108, D-109, D-111, D-112, D-180, D-241, D-242, D-263, D-264, D-281, D-282, D-295, D-297, D-298, D-301.
+  D-107, D-108, D-109, D-111, D-112, D-180, D-241, D-242, D-263, D-264, D-281, D-282, D-295, D-297, D-298, D-301, D-322, D-323, D-324.

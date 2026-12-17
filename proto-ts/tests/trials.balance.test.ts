@@ -1,5 +1,5 @@
 /**
- * Win-rate bands for the five trial floors (D-322), with both sides on the AI. The AI party only wins by felling
+ * Win-rate bands for the five trial floors (D-325), with both sides on the AI. The AI party only wins by felling
  * foes (or, on floor 5, the commander): it never walks to a floor exit, which is the player's easier way through.
  * So these bands are a floor for the fight, not the whole trial.
  */
@@ -26,7 +26,7 @@ function results(id: string, level: 3 | 4, difficulty: 'story' | 'normal' | 'har
   return { won, lost };
 }
 
-describe('balance: trial floors 1 to 4 (D-322)', () => {
+describe('balance: trial floors 1 to 4 (D-325)', () => {
   it.each(['storm_cavern', 'fungal_mire', 'frozen_hall', 'ember_rift'])(
     'given the suggested level-3 party on Normal at %s, then it wins most fights',
     (id) => {
@@ -44,7 +44,7 @@ describe('balance: trial floors 1 to 4 (D-322)', () => {
   }, 60_000);
 });
 
-describe('balance: trial floor 5, the Sandstorm Crypt (D-322)', () => {
+describe('balance: trial floor 5, the Sandstorm Crypt (D-325)', () => {
   it('given the level-4 party on Normal, then it wins some fights by force and loses fewer than half', () => {
     const r = results('sandstorm_crypt', 4, 'normal');
     expect(r.won).toBeGreaterThanOrEqual(5);
