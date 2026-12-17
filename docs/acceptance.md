@@ -54,7 +54,7 @@ Test files are in `proto-ts/tests/`. Commands are in [testing.md](testing.md).
 | # | Default | Status | Check |
 | --- | --- | --- | --- |
 | 19 | C: a standard story format such as Ink or Yarn | Adapted | The story is YAML in `proto-ts/story/` with its own checker and case runner ([story.md](story.md)). It already gives what Ink would: every reference checked, every branch testable. |
-| 20 | C: every scene reachable, no dead ends | Added | `acceptance-data.test.ts` "Q20": every choice and cutscene can be reached from the market (`reachableContent`), except an exact list for the trial floors, which are not built. Quest dead ends: `questDeadEnds` in `owl-egg.test.ts` and `story-build.test.ts`. |
+| 20 | C: every scene reachable, no dead ends | Added | `acceptance-data.test.ts` "Q20": every choice and cutscene can be reached from the market (`reachableContent`), with an exact list of exceptions for parts not built yet. The list is empty since the trial floors were built (D-321). Quest dead ends: `questDeadEnds` in `owl-egg.test.ts` and `story-build.test.ts`. |
 | 21 | C: every flag read is set, every flag set is read, one list of names | Covered | `validate()` in `story.test.ts`: unknown flags, wrong values, flags nothing uses, flags tested but never changed. Flags are declared once in `story/flags.yaml` and `world/flags.yaml`. |
 | 22 | C: side quests change later chapters, with a test per effect | Covered | Cases in `story/tests/*.yaml` (`choice-effects.yaml`, `owl-egg.yaml`); `owl-egg.test.ts`. |
 | 23 | C: AI critic notes and a lore check | Does not apply | Writing review is a review step, not a test. The lore is in the private story repo, which CI cannot read. Story text changes wait for the owner's yes ([WORKFLOW.md](WORKFLOW.md)). |

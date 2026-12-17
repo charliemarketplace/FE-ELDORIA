@@ -47,14 +47,10 @@ describe('Q10: game logic takes its randomness and time from a seed or a caller'
 
 describe('Q20: every choice and cutscene can be reached from the market', () => {
   /**
-   * Story content written for parts of the game that are not built yet: the trial floors (storm_cavern, fungal_mire,
-   * frozen_hall, sandstorm_crypt) and the sponsorship that leads to them. See docs/story.md, Known gaps.
-   * The list must match exactly, so it shrinks when the content gets a way in.
+   * Story content written for parts of the game that are not built yet. Empty since the trial floors were built
+   * (D-321). The list must match exactly, so content added for a later part must be listed here.
    */
-  const NOT_BUILT = {
-    choices: ['crypt_strategy', 'evening_before_trials', 'second_croc', 'sponsorship', 'warn_haterades'],
-    cutscenes: ['arcane_eye_callin', 'the_true_exit'],
-  };
+  const NOT_BUILT: { choices: string[]; cutscenes: string[] } = { choices: [], cutscenes: [] };
   const reach = reachableContent(story, world);
   it('reaches every choice except the ones for parts not built yet', () => {
     expect(story.choices.map((c) => c.id).filter((id) => !reach.choices.has(id)).sort()).toEqual(NOT_BUILT.choices);
