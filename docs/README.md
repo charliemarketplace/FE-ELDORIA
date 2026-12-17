@@ -38,6 +38,7 @@ All docs were checked against `main` at commit 02b854f on 2026-12-15.
 | Doc | Covers |
 | --- | --- |
 | [testing.md](testing.md) | Unit, balance, golden, story and clip tests, browser scripts, simulation tools, where each check can run. |
+| [acceptance.md](acceptance.md) | The 35 acceptance questions, the answer each takes, and the check that holds the game to it. |
 | [ci-and-deploy.md](ci-and-deploy.md) | GitHub workflows, path filters, browser jobs, Cloudflare deploy, reading CI with `gh api`. |
 
 ## Other docs in the repo

@@ -53,8 +53,8 @@ pull request") give the short version. This doc builds on both.
    | `speed` | Always `instant` on a pull request. |
 
 3. **`checks` job** (if `unit`). Node 22 with the npm cache, then in `proto-ts/`:
-   `npm ci --no-audit --no-fund` with `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1`, `npx tsc --noEmit`, `npx vitest run`,
-   `npm run test:balance` (if `balance`), `npx vite build` (if `browser`), and upload of `proto-ts/dist` as the
+   `npm ci --no-audit --no-fund` with `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1`, `npx tsc --noEmit`, `npx vitest run` (fails over 30 s, D-320),
+   `npm run test:balance` (if `balance`), `npx vite build` and the 15 MB size limit (if `browser`), and upload of `proto-ts/dist` as the
    artifact `proto-ts-dist` (7 days).
 4. **`browser` job** (if `browser`, after `checks`). A matrix with `fail-fast: false`, so one failure does not
    stop the others (D-245). Job limit 15 minutes, step limit 10 minutes. Each entry: `npm ci`,
@@ -115,11 +115,14 @@ The build and deploy commands are set in the Cloudflare dashboard. Only the owne
 3. Wrangler reads `wrangler.jsonc` and first runs its `build.command`, `node tools/build-site.mjs`:
    1. In `proto-ts/`, runs `npm ci --no-audit --no-fund` if `node_modules` is missing, with
       `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1`.
-   2. Runs `npm run build` (type check, then `vite build`). A type error stops the build here, so wrangler
+   2. Runs `npx vitest run` (the unit tests), unless `SKIP_SITE_TESTS=1`. A failing test stops the build here, so
+      wrangler uploads nothing (D-320).
+   3. Runs `npm run build` (type check, then `vite build`). A type error stops the build here, so wrangler
       uploads nothing.
-   3. Deletes `./site` and copies `proto-ts/dist` into it.
-   4. Copies `build/web` into `site/classic/` when `build/web` exists. Without it, `/classic/` is left out.
-   5. Writes `site/build-info.txt` with the build time.
+   4. Runs `node scripts/size-budget.mjs dist 15`: a build over 15 MB stops here (D-320).
+   5. Deletes `./site` and copies `proto-ts/dist` into it.
+   6. Copies `build/web` into `site/classic/` when `build/web` exists. Without it, `/classic/` is left out.
+   7. Writes `site/build-info.txt` with the build time.
 4. Wrangler uploads `./site` (`assets.directory`). The Worker has no `main` script, so Cloudflare serves the
    files as static assets.
 
