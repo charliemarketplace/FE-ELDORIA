@@ -70,13 +70,22 @@ const checkPanel = (m) => {
 
 for (const sz of SCREENS) {
   if (failed) { steps.push(`skip ${sz.name}`); continue; }
-  const ctx = await browser.newContext({ viewport: { width: sz.width, height: sz.height }, isMobile: sz.phone, hasTouch: sz.phone, deviceScaleFactor: 2 });
+  const ctx = await browser.newContext({ viewport: { width: sz.width, height: sz.height }, isMobile: sz.phone, hasTouch: sz.phone, deviceScaleFactor: sz.phone ? 2 : 1 });
   await prepareContext(ctx);
   const page = await ctx.newPage();
   const errs = [];
   page.on('pageerror', (e) => errs.push(`pageerror: ${e.message}`));
   page.on('console', (m) => { if (m.type() === 'error') errs.push(`console: ${m.text()}`); });
-  const tap = (id) => page.locator(`[data-testid="${id}"]`).first().click({ timeout: 4000 });
+  // As browser-walk.mjs presses: wait for the control, then a touch tap on a phone or a click on a desktop.
+  const tap = async (id) => {
+    const loc = page.locator(`[data-testid="${id}"]`).first();
+    await loc.waitFor({ timeout: 6000 });
+    try {
+      if (sz.phone) await loc.tap({ timeout: 4000 }); else await loc.click({ timeout: 4000 });
+    } catch (e) {
+      throw new Error(`${id}: ${String(e.message).split('\n').slice(0, 6).join(' / ')}`);
+    }
+  };
   const see = (id, timeout = 5000) => page.locator(`[data-testid="${id}"]`).first().waitFor({ timeout });
   const ev = (js) => page.evaluate(js);
   const mode = () => ev('window.__eldoria.mode');
