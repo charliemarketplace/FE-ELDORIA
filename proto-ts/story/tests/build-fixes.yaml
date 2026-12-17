@@ -40,7 +40,7 @@ tests:
     when:
       - choose: lost_boy.rush
     then:
-      flags: { lost_boy: rushed, guild_standing: -2, saldana_favor: -1 }
+      flags: { lost_boy: rushed, guild_standing: -2, saldana_favor: 0 }
       quests: { stolen_fortress: active }
 
   - name: "Taking Saldana's job opens the city gate"

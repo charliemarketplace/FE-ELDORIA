@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { takeAiTurn } from '../rules/ai';
 import { AttackResult, Battle, BattleEvent, Command, CURES, Outcome, SPELLS } from '../rules/battle';
 import { distanceFeet, key, lineOfSight, Pos, Reach, samePos } from '../rules/grid';
-import { Attack, drText, FAVORED_SHORT, favoredBonus, isEvil, SpellId, Unit } from '../rules/units';
+import { Attack, drText, FAVORED_SHORT, favoredBonus, immuneToCrits, isEvil, SpellId, Unit } from '../rules/units';
 import { preloadTiles, TilePainter, type TileSlot } from './tiles';
 import { LEGEND } from '../rules/terrain';
 import { addPaintedMap, CHANGED_TILE_DEPTH, preloadPaintedMap } from './paintedMap';
@@ -2357,7 +2357,7 @@ export class BattleScene extends Phaser.Scene {
       const acx = f.acMods.slice(1).map((m) => `${sgn(m.value)} ${m.label.toLowerCase()}`);
       if (acx.length) lines.push(`AC ${acx.join(', ')}`);
       if (f.concealment) lines.push(`${f.concealment}% miss chance (undergrowth)`);
-      lines.push(t.type === 'undead' ? 'Undead: no crits, no sneak attack' : `Crit ${f.critText}${f.sneak ? ' · sneak attack' : ''}`);
+      lines.push(immuneToCrits(t) ? `${t.type === 'undead' ? 'Undead' : 'Elemental'}: no crits, no sneak attack` : `Crit ${f.critText}${f.sneak ? ' · sneak attack' : ''}`);
       if (f.provokes.length) warn.push(`Provokes attacks of opportunity: ${names(f.provokes)}`);
     } else if (pl && 'path' in pl) {
       title = pl.kind === 'step' ? '5-foot step' : pl.kind === 'withdraw' ? `Withdraw ${pl.feet} ft.` : pl.kind === 'move' && pl.mid ? `Double move ${pl.feet} ft.` : `Move ${pl.feet} ft.`;

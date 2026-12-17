@@ -218,6 +218,70 @@ export const MONSTER_ENTRIES: CodexEntry[] = [
     see: ['action.full-attack', 'monster.black-bear'],
     srd: 'Monsters: owlbear',
   }),
+  monster({
+    id: 'monster.storm-elemental',
+    title: 'Storm Elemental',
+    summary: 'A whirl of wind and spray, CR 3. Very fast, hard to pin down, and immune to critical hits.',
+    body: [
+      'The guild calls the air elementals on floor 1 of the Sanctioned Depths storm elementals. It is an elemental: immune to critical hits and sneak attacks.',
+      'It flies fast (100 feet) and slams for 1d6+1. AC 17, 26 hit points.',
+      'Floor 1 is a test of nerve, not of strength: reach the far exit of the cavern, and you pass. You need not beat the elementals.',
+    ],
+    keywords: ['storm elementals', 'air elemental', 'air elementals', 'elemental'],
+    see: ['rule.critical-hit', 'rule.sneak-attack'],
+    srd: 'Monsters: elemental (air, Medium)',
+  }),
+  monster({
+    id: 'monster.dire-rat',
+    title: 'Dire Rat',
+    summary: 'A rat the size of a small dog, CR 1/3. Weak alone, a nuisance in a pack.',
+    body: [
+      'Dire rats run in packs through caves and sewers. The bite deals 1d4.',
+      'AC 15, 5 hit points, speed 40 feet. One good hit drops a dire rat.',
+    ],
+    keywords: ['dire rats', 'rat', 'rats'],
+    see: ['rule.flanking'],
+    srd: 'Monsters: dire rat',
+  }),
+  monster({
+    id: 'monster.giant-crocodile',
+    title: 'Giant Crocodile',
+    summary: 'A huge swamp hunter, CR 4. One bite can drop a hero.',
+    body: [
+      'A giant crocodile is over 20 feet long. Its bite deals 2d8+12 at full strength, and it has 59 hit points and AC 16.',
+      'It is slow on land (20 feet). Keep your distance and use ranged attacks where you can.',
+      'The crocodiles on floor 2 of the trials are softer on Story and Normal. On Hard they use the full SRD values.',
+    ],
+    keywords: ['giant crocodiles', 'crocodile', 'crocodiles', 'croc', 'crocs'],
+    see: ['rule.range-increment'],
+    srd: 'Monsters: crocodile, giant',
+  }),
+  monster({
+    id: 'monster.ice-mephit',
+    title: 'Ice Mephit',
+    summary: 'A small winged imp of ice, CR 3. Cold claws, and fire hurts it more.',
+    body: [
+      'Ice mephits fly on frost wings and claw twice for 1d3 plus cold. AC 18, 13 hit points.',
+      'Damage reduction 5 takes 5 off every weapon hit that is not magic. Fire deals more damage to it.',
+      'On floor 3 of the trials the mephits hold their ground until a hero comes close.',
+    ],
+    keywords: ['ice mephits', 'mephit', 'mephits'],
+    see: ['item.alchemists-fire'],
+    srd: 'Monsters: mephit (ice)',
+  }),
+  monster({
+    id: 'monster.thoqqua',
+    title: 'Thoqqua',
+    summary: 'A burning rock worm, CR 2. Its slam burns, and it is immune to critical hits.',
+    body: [
+      'A thoqqua is a worm of hot stone that bores through rock. It is an elemental: immune to critical hits and sneak attacks.',
+      'Its slam deals 1d6+3 and adds 2d6 fire. AC 18, 16 hit points.',
+      'Thoqquas fill floor 4 of the trials, the Ember Rift.',
+    ],
+    keywords: ['thoqquas', 'rock worm', 'fire worm', 'elemental'],
+    see: ['rule.critical-hit', 'rule.sneak-attack'],
+    srd: 'Monsters: thoqqua',
+  }),
 ];
 
 /** People from the story (story/cutscenes, story/choices.yaml). They open when the party meets them. */

@@ -327,6 +327,7 @@ export function repair(s: Record<string, unknown>): void {
   }
   if ('pendingBattle' in s && typeof s.pendingBattle !== 'string') delete s.pendingBattle;
   for (const k of ['campedSinceFight', 'restHintShown']) if (k in s && s[k] !== true) delete s[k];
+  if ('storyXpPaid' in s && !(Number.isInteger(s.storyXpPaid) && (s.storyXpPaid as number) >= 0)) delete s.storyXpPaid;
   const t = s.tutorial;
   if (isObj(t)) {
     if (!Array.isArray(t.tipsShown)) t.tipsShown = [];

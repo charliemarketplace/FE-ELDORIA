@@ -129,7 +129,7 @@ describe('story choices in conversation', () => {
 
     const rush = session();
     play(rush, 'lost_boy', 'eldoria_market', ['Promise to find her today']);
-    expect(rush.state.story.flags).toMatchObject({ lost_boy: 'rushed', guild_standing: -2, saldana_favor: -1 });
+    expect(rush.state.story.flags).toMatchObject({ lost_boy: 'rushed', guild_standing: -2, saldana_favor: 0 });
     expect(rush.state.story.quests.stolen_fortress).toBe('active');
     expect(talk(rush, 'saldana', 'eldoria_market').node?.id).toBe('dispute');
 

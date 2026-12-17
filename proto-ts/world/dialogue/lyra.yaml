@@ -1,6 +1,8 @@
 # Dialogue tree. See the note at the top of veras.yaml.
 # Lyra Keswick, the guild registrar, by the guild door in the market. Lyra turns away a party that promised the lost
-# boy a rank C rescue (story/choices.yaml lost_boy, option rush).
+# boy a rank C rescue (story/choices.yaml lost_boy, option rush). Once Gravewatch Ford is clear, she runs the guild
+# trials: Alco Holic's sponsorship, the free evening, then the five floors of the Sanctioned Depths, one at a time
+# (field battles storm_cavern to sandstorm_crypt, src/rpg/battles.ts; D-325). Root nodes are tried in order.
 id: lyra
 npc: lyra
 nodes:
@@ -13,6 +15,55 @@ nodes:
       - "Rank F card. Rank C quest. No. Pass the trials first."
     options:
       - { text: "We promised.", end: true }
+
+  - id: rank_d
+    root: true
+    when: { flag: guild_rank, in: [D, C, B, A, S] }
+    lines:
+      - "Rank D. Stamped, signed, filed. Five floors in one sprint, the whole hall heard."
+      - "The rank C board is open to you now. Somebody has to take the old fortress back from the goblins."
+      - "That job is not ready for you yet. Come back when the guild posts it."
+    options:
+      - { text: "We'll be ready.", end: true }
+
+  - id: sponsor
+    root: true
+    when: { all: [ { flag: ford_cleared, is: true }, { flag: sponsor, is: none } ] }
+    lines:
+      - "Gravewatch Ford, cleared. Finally, something I can write down."
+      - "That opens the guild trials to you: five floors of the Sanctioned Depths, under the Guild Hall. Clear all five and I stamp rank D."
+      - "Your entry fee came in this morning. Paid in full, no name on the slip. Purple ink. Somebody likes you."
+      - "Alco Holic is at the trial gate. He makes every new party the same offer, so hear him out."
+    choice: sponsorship
+    after:
+      _: { goto: evening }
+
+  - id: evening
+    root: true
+    when: { all: [ { flag: ford_cleared, is: true }, { flag: sponsor, not: none }, { flag: trials_done, is: 0 }, { flag: evening_spent, is: false } ] }
+    lines:
+      - "The first floor opens tomorrow afternoon. You have one free evening. Spend it well."
+    choice: evening_before_trials
+    after:
+      _: { goto: trials }
+
+  - id: trials
+    root: true
+    when: { all: [ { flag: ford_cleared, is: true }, { flag: trials_done, lte: 4 } ] }
+    lines:
+      - { text: "Floor 1 of 5. The Storm Cavern. Mind the water.", when: { flag: trials_done, is: 0 } }
+      - { text: "Floor 2 of 5. The Fungal Mire. Two crocodiles live down there. Nobody counts the second one.", when: { flag: trials_done, is: 1 } }
+      - { text: "Floor 3 of 5. The Frozen Hall. The mephits wait for you to move first.", when: { flag: trials_done, is: 2 } }
+      - { text: "Floor 4 of 5. The Ember Rift. Bring water. It will not help.", when: { flag: trials_done, is: 3 } }
+      - { text: "Floor 5 of 5. The Sandstorm Crypt. Most parties come back up on a stretcher.", when: { flag: trials_done, is: 4 } }
+      - "A floor ends when one of you reaches its exit, or when nothing on it is left standing."
+    options:
+      - { text: "Go down to floor 1, the Storm Cavern.", when: { flag: trials_done, is: 0 }, effects: [ { battle: storm_cavern } ], end: true }
+      - { text: "Go down to floor 2, the Fungal Mire.", when: { flag: trials_done, is: 1 }, effects: [ { battle: fungal_mire } ], end: true }
+      - { text: "Go down to floor 3, the Frozen Hall.", when: { flag: trials_done, is: 2 }, effects: [ { battle: frozen_hall } ], end: true }
+      - { text: "Go down to floor 4, the Ember Rift.", when: { flag: trials_done, is: 3 }, effects: [ { battle: ember_rift } ], end: true }
+      - { text: "Go down to floor 5, the Sandstorm Crypt.", when: { flag: trials_done, is: 4 }, effects: [ { battle: sandstorm_crypt } ], end: true }
+      - { text: "Not yet. We need to rest first.", end: true }
 
   - id: hello
     root: true

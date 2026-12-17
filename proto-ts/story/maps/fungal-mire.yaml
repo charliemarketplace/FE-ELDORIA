@@ -28,10 +28,10 @@ features:
     homebrew: true
 foes:
   - { id: croc_1, count: "1", notes: "Giant crocodile with stinking cloud 1/day (campaign homebrew)." }
-  - { id: croc_2, count: "1", notes: "Stays hidden until croc_1 dies or a unit comes within 3 squares. The battle layer reports croc_2_in_bounty in place of croc_2 when the kill lands inside the bounty window." }
+  - { id: croc_2, count: "1", notes: "Lies still in the west pit until a unit comes within 3 squares or hurts it (src/rpg/battles.ts trialFoes)." }
 objectives:
   win: ["Defeat croc_1, then either defeat croc_2 or reach the exit."]
-  bonus: ["Defeat croc_2 for 250 XP (diary total for the floor: 1000 XP).", "Fan bounty: defeat croc_2 within 2 rounds."]
+  bonus: ["Defeat croc_2 for 250 XP (diary total for the floor: 1000 XP).", "Fan bounty: defeat croc_2 before round 5 starts."]
 triggers:
   - id: pamphlet_marks_exit
     on: battle_start
@@ -43,33 +43,35 @@ triggers:
     when: { flag: arcane_eye, is: true }
     do:
       - cutscene: arcane_eye_callin
+  # The choice comes before the fight: a choice queued during a battle would wait for the field (D-311, D-325).
   - id: second_croc_offer
-    on: foe_defeated
-    target: croc_1
+    on: battle_start
     when: { flag: croc_two, is: alive }
     do:
       - offer: second_croc
-  - id: croc_two_first
+  - id: bounty_closes
+    on: round_start
+    round: 5
+    once: true
+    when: { flag: croc_bounty_open, is: true }
+    do:
+      - set: { croc_bounty_open: false }
+      - map: bounty_closed
+  # The bounty kill comes first: it moves croc_two on, so the plain kill below does not run as well.
+  - id: croc_two_bounty
     on: foe_defeated
     target: croc_2
-    when: { flag: croc_two, is: alive }
+    when: { all: [ { flag: croc_two, is: fighting }, { flag: croc_bounty_open, is: true } ] }
     do:
-      - set: { croc_two: killed }
-      - add: { xp: 250 }
+      - set: { croc_two: killed_fast, croc_bounty_open: false }
+      - add: { xp: 250, gold: 100, fame: 1 }
   - id: croc_two_down
     on: foe_defeated
     target: croc_2
-    when: { flag: croc_two, is: fighting }
+    when: { flag: croc_two, in: [alive, fighting, left] }
     do:
       - set: { croc_two: killed }
       - add: { xp: 250 }
-  - id: croc_two_bounty
-    on: foe_defeated
-    target: croc_2_in_bounty
-    when: { flag: croc_two, is: fighting }
-    do:
-      - set: { croc_two: killed_fast }
-      - add: { xp: 250, gold: 100, fame: 1 }
   - id: floor_cleared
     on: battle_won
     do:

@@ -213,7 +213,7 @@ export interface StoryMap {
 export const MAP_ACTIONS = [
   'reveal_exit',
   'show_next_arc',
-  'start_bounty_two_rounds',
+  'bounty_closed',
   'cure_paralysis_party',
   'enemy_full_info',
   'show_enemy_intent',

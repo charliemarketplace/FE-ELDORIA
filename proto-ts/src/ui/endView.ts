@@ -1,6 +1,6 @@
 /**
- * "The story so far" window: shown after the last fight the player chooses to take past Gravewatch Ford
- * (src/rpg/ending.ts decides when). A short summary from the story flags, each hero's level, and two buttons.
+ * "The story so far" window: shown after Gravewatch Ford (crypt left for later), after the crypt, and at rank D,
+ * the end of this build (src/rpg/ending.ts decides when). A short summary from the story flags, each hero's level, and two buttons.
  */
 import { endReached, endSummary, type EndKey } from '../rpg/ending';
 import type { Session } from '../rpg/session';
@@ -30,9 +30,11 @@ export function openEnd(host: Host, session: Session, opts: EndOpts): () => void
   });
   win.classList.add('end-win');
   body.append(
-    h('p.end-kicker', {}, 'Thank you for playing'),
+    h('p.end-kicker', {}, opts.key === 'trials' ? 'Thank you for playing' : 'The story so far'),
     h('h3.end-title', { 'data-testid': 'end-title' }, sum.title),
-    h('p', {}, 'This is the end of the story so far. Here is what your party did:'),
+    h('p', {}, opts.key === 'trials'
+      ? 'This is the end of the story so far. Here is what your party did:'
+      : 'Here is what your party did so far. The guild trials are next: talk to Lyra Keswick by the guild door in the market.'),
     h('ul.end-lines', { 'data-testid': 'end-summary' }, ...sum.lines.map((l) => h('li', {}, l))),
     h(
       'table.end-heroes',

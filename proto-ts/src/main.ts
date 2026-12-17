@@ -38,6 +38,7 @@ import { battleAftermath, replaceState } from './rpg/aftermath';
 import { battleStoryStep, mapActionNotes, watchBattle, type BattleStoryWatch } from './rpg/battleStory';
 import { VERAS_STALL } from './rpg/shop';
 import { monsterEntryId, npcEntryId, placeEntryId } from './rpg/codex';
+import { trialGoalNotes } from './rpg/trials';
 import type { TutorialEvent } from './rpg/tutorial';
 import { h, openWindow, toast, type Host } from './ui/dom';
 import { wipe } from './ui/wipe';
@@ -668,6 +669,9 @@ function boot(): void {
     currentBattle = battle;
     currentBattleId = battleId;
     ui.querySelectorAll(':scope > .scrim, :scope > .dlg').forEach((n) => n.remove());
+    // A trial floor: say how to win it (src/rpg/trials.ts).
+    const goal = trialGoalNotes(battleId, s.state.story.flags);
+    if (goal.length) toast(host, goal.join(' '), 7000);
     if (def.storyMap === 'market_duel') s.unlock(npcEntryId('theodogre'));
     else s.unlock(...battle.units.filter((u) => u.side !== 'haterades').map((u) => monsterEntryId(u.race)));
     // The field may still be loading (a save that continues straight into a battle). Both scenes load the

@@ -11,7 +11,8 @@
  *     it replaces D-018). On a loss nobody gets XP.
  *     Heroes who fought together grow closer (camp supports, src/rpg/camp.ts).
  *  3. downed heroes wake with 1 hit point (decision D-014)
- *  4. the battle's story events (battle_won or battle_lost)
+ *  4. the battle's story events (battle_won or battle_lost), then the story XP not paid yet (story flag xp less
+ *     GameState.storyXpPaid: the trial floors' diary XP, D-325) goes to every hero, fallen ones too, won or lost
  *  5. on a win: the battle's gold, the field trigger's on_win effects, the level-up line
  *  6. one log line
  */
@@ -46,6 +47,7 @@ export function battleAftermath(state: GameState, story: Story, world: World | n
   const won = outcome === 'haterades';
   // Work on a copy, through a Session with no listeners, so story effects and dice behave as in play.
   let bonds: string[] = [];
+  let storyXp = 0;
   const s = new Session(JSON.parse(JSON.stringify(state)) as GameState, story);
   s.update((st) => {
     releaseBattle(st);
@@ -64,8 +66,16 @@ export function battleAftermath(state: GameState, story: Story, world: World | n
     // A fight, won or lost, lets the party camp again (src/rpg/rest.ts).
     delete st.campedSinceFight;
     for (const e of storyEventsFor(battleId, won)) fire(story, st.story, e.map, e.on, () => s.d20());
+    // Story XP (flag xp) that no hero has had yet: from this battle's story map, during the fight or at its end.
+    const xp = Number(st.story.flags.xp ?? 0);
+    storyXp = Math.max(0, xp - (st.storyXpPaid ?? 0));
+    if (storyXp > 0) {
+      for (const m of st.party.members) m.xp += storyXp;
+      st.storyXpPaid = xp;
+    }
   });
   const lines = battleResultLines(battleId, battle, won);
+  if (storyXp > 0) lines.splice(1, 0, `Each hero gains ${storyXp} XP, fallen heroes too.`);
   if (def.storyMap === 'market_duel') lines.push(...betLines(Number(state.story.flags.duel_wager ?? 0), won), BET_HEAL_LINE);
   if (won) lines.push(...bonds);
   // Once, after the first fight that leaves a hero hurt or a spell spent: how to rest. Not after the training fight (not the party).

@@ -108,4 +108,6 @@ export const LEGEND: Record<string, TerrainId> = {
   _: 'dais',
   s: 'shallows',
   a: 'sand',
+  // Ash: what burnt ground turns into, and the cinder floor of trial floor 4 (src/data/depths.ts EMBER_RIFT).
+  h: 'ash',
 };

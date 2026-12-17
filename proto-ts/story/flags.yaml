@@ -44,6 +44,7 @@ flags:
   arcane_eye:      { type: bool, default: false, about: "The Arcane Eye broadcasts the party's fights. Fans call in with hints, gifts and bounties." }
   enemy_sees_broadcast: { type: bool, default: false, about: "Clever foes watch the broadcast and know where the party stands." }
   croc_two:        { type: enum, values: [alive, fighting, killed_fast, killed, left], default: alive, about: "What happened to the second giant crocodile on floor 2." }
+  croc_bounty_open: { type: bool, default: false, about: "The fans' bounty on the second crocodile is open: kill it before round 5 of floor 2." }
   crypt_strategy:  { type: enum, values: [none, commander, true_exit], default: none, about: "How the party ended trial floor 5." }
   warned_haterades: { type: bool, default: false, about: "The party told the Haterades about the ghoul battalion before their run." }
 

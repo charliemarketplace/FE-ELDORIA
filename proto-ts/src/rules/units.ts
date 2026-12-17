@@ -2,7 +2,9 @@ import { CritSpec, DiceExpr, parseCrit, parseDice } from './dice';
 import { Pos } from './grid';
 
 export type Side = 'haterades' | 'monsters';
-export type CreatureType = 'humanoid' | 'undead' | 'vermin' | 'animal' | 'magicalBeast' | 'giant';
+export type CreatureType = 'humanoid' | 'undead' | 'vermin' | 'animal' | 'magicalBeast' | 'giant' | 'elemental' | 'outsider';
+/** SRD: undead and elementals have no vital spots, so no critical hits and no sneak attack. */
+export const immuneToCrits = (t: { type: CreatureType }): boolean => t.type === 'undead' || t.type === 'elemental';
 /** SRD weapon damage types. A weapon may have two ('bludgeoning and piercing', 'piercing or slashing'). */
 export type DamageType = 'bludgeoning' | 'piercing' | 'slashing';
 export type AttackMode = 'melee' | 'thrown' | 'projectile';
@@ -90,7 +92,7 @@ export interface MusicAbility {
 export type AbilityId = 'rage' | 'smite' | 'turnUndead' | 'layOnHands' | 'music';
 
 /**
- * SRD ranger favored enemy kinds (D-324). The SRD list has more kinds (aberration, dragon, outsider ...); these are the
+ * SRD ranger favored enemy kinds (D-324). The SRD list has more kinds (aberration, dragon ...); these are the
  * kinds the game's creatures can be. A humanoid favored enemy names a subtype.
  */
 export type FavoredKind =
@@ -99,6 +101,8 @@ export type FavoredKind =
   | 'magicalBeast'
   | 'giant'
   | 'vermin'
+  | 'elemental'
+  | 'outsider'
   | 'goblinoid'
   | 'orc'
   | 'reptilian'
@@ -118,6 +122,8 @@ export const FAVORED_KINDS: FavoredKind[] = [
   'magicalBeast',
   'giant',
   'vermin',
+  'elemental',
+  'outsider',
   'human',
   'elf',
   'dwarf',
@@ -130,6 +136,8 @@ export const FAVORED_LABEL: Record<FavoredKind, string> = {
   magicalBeast: 'Magical beasts',
   giant: 'Giants',
   vermin: 'Vermin',
+  elemental: 'Elementals',
+  outsider: 'Outsiders',
   goblinoid: 'Goblinoids (goblins, hobgoblins, bugbears)',
   orc: 'Orcs',
   reptilian: 'Reptilians (kobolds)',
@@ -147,6 +155,8 @@ export const FAVORED_SHORT: Record<FavoredKind, string> = {
   magicalBeast: 'Magical beasts',
   giant: 'Giants',
   vermin: 'Vermin',
+  elemental: 'Elementals',
+  outsider: 'Outsiders',
   goblinoid: 'Goblinoids',
   orc: 'Orcs',
   reptilian: 'Reptilians',

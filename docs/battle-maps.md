@@ -139,6 +139,7 @@ take the squares in party order. Heroes past the end of the list are left out of
 | `market_duel` | `marketSquare({ forgeCart })` | `BET_HERO_SQUARES`, the duel lead first (`duelSetup`) | `BET_FOE_SQUARES`: Theodogre, then the rival Haterades |
 | `owl_roost` | `OWL_ROOST` | `OWL_HERO_SQUARES` | The hen at `OWL_NEST_SQUARE` |
 | Tutorial Arena waves | `TUTORIAL_ARENA` | `ARENA_HERO_SQUARES` | `ARENA_FOE_SQUARES` |
+| Trial floors 1 to 5 (D-325) | `STORM_CAVERN`, `FUNGAL_MIRE`, `FROZEN_HALL`, `EMBER_RIFT`, `SANDSTORM_CRYPT` in `src/data/depths.ts` | 7 squares each (`*_HERO_SQUARES`) | `trialFoes` in `battles.ts`; counts scale with `trialCount` |
 | `?mode=battle` ghouls, mummy | `GRAVEWATCH_FORD` | `SCENARIO_UNITS`, `MUMMY_UNITS` | same lists |
 
 A foe with `guardsWithin` on its `UnitDef` holds its square until a hero is within that many squares or the foe
@@ -168,19 +169,21 @@ since the last one through `battleStoryStep` (D-312):
 | `unit_enters_zone` | A hero steps onto a square of the zone from outside it. Foes do not count. | The zone id in `zones`. |
 
 `zones` (zone id to squares) and `foeGroups` (group id to unit ids) are optional fields of the `FieldBattle` entry.
-No battle in this build has either; the trial floors that use them have no grid yet.
+`frozen_hall` has the foe group `all_mephits`. `sandstorm_crypt` has the zones `true_exit`, `wrong_gate` and
+`sarcophagus`.
 
 | Battle | Story map | Events its triggers use |
 | --- | --- | --- |
 | `market_duel` | `market_duel` | `battle_start` (`remove_forge_cart`), `round_start` round 8 (`saldana_ends_duel`: a toast that this is the last round), `battle_won`, `battle_lost` (the bet). |
 | `gravewatch_crypt` | `gravewatch_crypt` | `battle_won` (`crypt_cleared`). |
+| `storm_cavern`, `fungal_mire`, `frozen_hall`, `ember_rift`, `sandstorm_crypt` | same id | `battle_start` (choices, pamphlet, broadcast), `round_start`, `foe_defeated`, `unit_enters_zone`, `battle_won` (`trials_done`, `xp`). |
 | `gravewatch_ford`, `owl_roost`, `training` | none | None. The ford and the owl roost set their flags in the field trigger's `on_win` (`world/maps`). |
 
-Story maps in `story/maps/` describe the fight in words: `size`, `features`, `foes`, `objectives`. Only
-`market_duel` and `gravewatch_crypt` are tied to a field battle. The other four (`frozen-hall`, `fungal-mire`,
-`sandstorm-crypt`, `storm-cavern`) have no grid in the code. Of the map actions, only `remove_forge_cart` changes
-a map: `duelTerms` reads it and `marketSquare({ forgeCart: false })` puts cobbles on the cart square (D-118).
-`saldana_ends_duel` shows a line (`mapActionNotes`); the duel's own rule ends the fight after round 8.
+Story maps in `story/maps/` describe the fight in words: `size`, `features`, `foes`, `objectives`. Each is tied to a
+field battle. Of the map actions, only `remove_forge_cart` changes a map: `duelTerms` reads it and
+`marketSquare({ forgeCart: false })` puts cobbles on the cart square (D-118). `enemy_full_info` changes the floor 5
+foes (they do not hold back), and `reveal_exit` adds a log line. `saldana_ends_duel`, `bounty_closed`, `wake_mummy`
+and `spawn_ghoul_battalion` show a line (`mapActionNotes`); the battle's own units and rules do the rest.
 
 ### Drawing a battle map
 
@@ -416,10 +419,10 @@ Arena. `scripts/tile-shots.mjs` takes screenshots of the ford and the market (no
 - No test checks that `public/tiles/terrain.json` or `makeTerrainTextures` has an entry for every `TerrainId`.
 - There is no deploy step. Heroes past the length of a map's hero square list do not fight, with no message.
 - Story maps describe features the rules do not have. `market-duel.yaml` lists stalls with +4 AC cover, awnings to
-  climb, hot coals and a crowd ring. The game map uses `woodwall`, `rubble`, `hill` and `water` (D-118). Four
-  story maps have no grid at all.
-- Of `MAP_ACTIONS` in `src/story/types.ts`, only `remove_forge_cart` changes a fight, and `saldana_ends_duel` shows a
-  line. The others are for the trial floors, which have no battle.
+  climb, hot coals and a crowd ring. The game map uses `woodwall`, `rubble`, `hill` and `water` (D-118).
+- Some `MAP_ACTIONS` change nothing in a fight: `show_next_arc`, `cure_paralysis_party`, `show_enemy_intent`,
+  `mephits_hold_position`, `end_trial_early` (docs/story.md, Content that is data only).
+- The five trial floors have no painted layer yet.
 - No flying, no Large creatures: every unit fills one square (see the giant owl comment in `src/rpg/arenas.ts`).
 - Deep water does not block sight and has no swim rule. It is only impassable.
 - `src/ui/codexClip.ts` draws any terrain it does not know as grass.
