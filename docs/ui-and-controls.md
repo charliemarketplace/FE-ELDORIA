@@ -154,7 +154,7 @@ map is 452 px tall (D-278, D-279, D-280).
 The canvas box `#game` (index.html) is `position: fixed; inset: 0`, the same box as `#ui`, where the deck sits at
 `bottom: 0`. `layoutFor()` gets the window's `innerHeight`, so the canvas and the deck share one frame. Do not size
 `#game` with `100vh`: on a phone with a browser address bar, 100vh is taller than the screen, Phaser centres the
-canvas in the taller box, and the deck then covers the bottom of the info panel by half the bar's height (D-320).
+canvas in the taller box, and the deck then covers the bottom of the info panel by half the bar's height (D-321).
 
 On the other layouts the canvas HUD draws `COMMANDS` (`view`, `undo`, `confirm`, `end`), the action bar
 `ACTION` (`act`), and in Expanded view the sheet `MORE` (`full`, `withdraw`, `rise`, `avoid`, `auto`).
@@ -378,7 +378,7 @@ no unit tests. The browser scripts cover them in CI:
 | `scripts/browser-cutscene.mjs` | A goes on in a cutscene, Skip is off the pad, scenes stay out of the pad's room (D-287). |
 | `scripts/browser-walk.mjs` | Walking by real touch and keyboard input on phone and desktop. |
 | `scripts/browser-spellbook.mjs` | The spellbook by hero menu, tabs, sort, filter and stars (D-286). |
-| `scripts/browser-hero-panel.mjs` | The battle info panel is above the deck and inside the window on five screens (D-320). |
+| `scripts/browser-hero-panel.mjs` | The battle info panel is above the deck and inside the window on five screens (D-321). |
 
 See [testing.md](testing.md) for how to run them.
 

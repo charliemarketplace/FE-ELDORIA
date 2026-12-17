@@ -77,7 +77,7 @@ describe('pad deck layout', () => {
   });
 });
 
-// D-320: the canvas box must be the box the pad deck is placed in (#ui: position fixed, inset 0). With 100vh, a phone
+// D-321: the canvas box must be the box the pad deck is placed in (#ui: position fixed, inset 0). With 100vh, a phone
 // with a browser address bar made the box taller than the screen, the canvas sat lower, and the deck covered the
 // bottom of the info panel ("Left this turn" cut in half, the hint line gone).
 describe('canvas box', () => {

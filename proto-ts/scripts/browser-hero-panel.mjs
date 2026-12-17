@@ -1,4 +1,4 @@
-// The battle info panel (the hero panel) stays in full view on five screens (D-320).
+// The battle info panel (the hero panel) stays in full view on five screens (D-321).
 // For each screen: new game with the suggested party, open the Tutorial Arena and start wave 1. On the 390 x 844 phone
 // also start the Gravewatch Ford story fight. Checks, in css px:
 //   - the canvas is inside the window (top >= 0, bottom <= window height);

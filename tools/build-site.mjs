@@ -16,7 +16,12 @@ const env = { ...process.env, PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1' };
 const run = (cmd) => execSync(cmd, { cwd: proto, stdio: 'inherit', env });
 
 if (!existsSync(join(proto, 'node_modules'))) run('npm ci --no-audit --no-fund');
+// Deploy gate (docs/acceptance.md, question 32): Cloudflare does not read GitHub's checks, so the unit tests run here
+// and a failure stops the build, so nothing is uploaded. SKIP_SITE_TESTS=1 skips them for an emergency deploy.
+if (process.env.SKIP_SITE_TESTS !== '1') run('npx vitest run');
 run('npm run build');
+// Load-size gate (question 29): the built game must stay under 15 MB.
+run('node scripts/size-budget.mjs dist 15');
 
 rmSync(site, { recursive: true, force: true });
 cpSync(join(proto, 'dist'), site, { recursive: true });

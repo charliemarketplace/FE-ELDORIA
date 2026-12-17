@@ -93,8 +93,16 @@ jobs:
       - name: Type check
         run: npx tsc --noEmit
 
-      - name: Unit tests
-        run: npx vitest run
+      - name: Unit tests (limit 30 s, docs/acceptance.md question 12)
+        run: |
+          start=$(date +%s)
+          npx vitest run
+          took=$(( $(date +%s) - start ))
+          echo "Unit tests took ${took} s (limit 30 s)"
+          if [ "$took" -gt 30 ]; then
+            echo "::error::Unit tests took ${took} s, over the 30 s limit. Move slow multi-seed runs to tests/*.balance.test.ts."
+            exit 1
+          fi
 
       - name: Win-rate runs (rules, roster or battle data changed)
         if: needs.changes.outputs.balance == 'true'
@@ -103,6 +111,10 @@ jobs:
       - name: Build
         if: needs.changes.outputs.browser == 'true'
         run: npx vite build
+
+      - name: Size limit (15 MB, docs/acceptance.md question 29)
+        if: needs.changes.outputs.browser == 'true'
+        run: node scripts/size-budget.mjs dist 15
 
       - name: Upload build
         if: needs.changes.outputs.browser == 'true'
