@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { entry, monsterEntryId, npcEntryId, placeEntryId } from '../src/rpg/codex';
 import { suggestedParty, xpForLevel } from '../src/rpg/character';
-import { endReached, endSummary } from '../src/rpg/ending';
+import { endReached, endScreenDue, endSummary } from '../src/rpg/ending';
 import { mainQuests, questLine } from '../src/rpg/journal';
 import { newGameState, Session } from '../src/rpg/session';
 import { hintGoneIn, TIPS, type TutorialEvent } from '../src/rpg/tutorial';
@@ -78,31 +78,46 @@ describe('main quest after the end screen', () => {
     });
   };
 
-  it('is active before the end and done after it, with the end goal still shown', () => {
+  it('stays active after the ford screen, and is done after the rank D screen, with the end goal still shown', () => {
     const s = session();
     toEnd(s);
     const q = mainQuests(story, s.state)[0];
     expect(questLine(q, s.state).status).toBe('active');
     s.update((st) => endReached(s.story, st, 'ford'));
     expect(s.state.story.flags.end_shown).toBe('ford');
+    expect(questLine(q, s.state).status).toBe('active');
+    expect(questLine(q, s.state).goal).toMatch(/guild trials are open/);
+    s.update((st) => {
+      Object.assign(st.story.flags, { trials_done: 5, guild_rank: 'D' });
+      refreshQuests(story, st.story);
+    });
+    expect(endScreenDue(s.state.story.flags)).toBe('trials');
+    s.update((st) => endReached(s.story, st, 'trials'));
     const line = questLine(q, s.state);
     expect(line.status).toBe('done');
     expect(line.goal).toMatch(/end of the story so far/);
     expect(mainQuests(story, s.state).map((x) => x.id)).toEqual([q.id]);
+    expect(endScreenDue(s.state.story.flags)).toBeNull();
+    expect(endSummary(s.state).title).toBe('Rank D');
   });
 
-  it('stays done for the second end (crypt) and through a save refill', () => {
+  it('shows the crypt screen once, then rank D, and stays done through a save refill', () => {
     const s = session();
     toEnd(s);
     s.update((st) => endReached(s.story, st, 'ford'));
     s.update((st) => {
       st.story.flags.crypt_cleared = true;
     });
+    expect(endScreenDue(s.state.story.flags)).toBe('crypt');
     s.update((st) => endReached(s.story, st, 'crypt'));
     expect(s.state.story.flags.end_shown).toBe('crypt');
+    expect(endSummary(s.state).title).toMatch(/rest/);
+    s.update((st) => {
+      Object.assign(st.story.flags, { trials_done: 5, guild_rank: 'D' });
+    });
+    s.update((st) => endReached(s.story, st, 'trials'));
     fillDefaults(story, s.state.story);
     for (const q of mainQuests(story, s.state)) expect(s.state.story.quests[q.id]).toBe('done');
-    expect(endSummary(s.state).title).toMatch(/rest/);
   });
 
   it('marks a hero who has the XP for the next level on the end screen (D-237)', () => {
@@ -120,7 +135,7 @@ describe('main quest after the end screen', () => {
     const s = session();
     toEnd(s);
     const before = Object.fromEntries(Object.entries(s.state.story.quests).filter(([id]) => !story.quests.find((q) => q.id === id)?.main));
-    s.update((st) => endReached(s.story, st, 'ford'));
+    s.update((st) => endReached(s.story, st, 'trials'));
     const after = Object.fromEntries(Object.entries(s.state.story.quests).filter(([id]) => id in before));
     expect(after).toEqual(before);
   });

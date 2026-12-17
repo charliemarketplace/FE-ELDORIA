@@ -39,7 +39,7 @@ describe('questLine', () => {
     s.story.quests.stolen_fortress = 'active';
     s.story.flags.lost_boy = 'helped';
     let line = questLine(quest('stolen_fortress'), s);
-    expect(line.title).toBe('The Stolen Fortress');
+    expect(line.title).toBe('Act 2: The Stolen Fortress');
     expect(line.status).toBe('active');
     expect(line.notes).toEqual(['The party knows her by sight and finds her at once.']);
     s.story.flags.mother_clock = 2;

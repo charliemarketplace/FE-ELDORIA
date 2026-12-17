@@ -2,7 +2,9 @@ import { CritSpec, DiceExpr, parseCrit, parseDice } from './dice';
 import { Pos } from './grid';
 
 export type Side = 'haterades' | 'monsters';
-export type CreatureType = 'humanoid' | 'undead' | 'vermin' | 'animal' | 'magicalBeast' | 'giant';
+export type CreatureType = 'humanoid' | 'undead' | 'vermin' | 'animal' | 'magicalBeast' | 'giant' | 'elemental' | 'outsider';
+/** SRD: undead and elementals have no vital spots, so no critical hits and no sneak attack. */
+export const immuneToCrits = (t: { type: CreatureType }): boolean => t.type === 'undead' || t.type === 'elemental';
 /** SRD weapon damage types. A weapon may have two ('bludgeoning and piercing', 'piercing or slashing'). */
 export type DamageType = 'bludgeoning' | 'piercing' | 'slashing';
 export type AttackMode = 'melee' | 'thrown' | 'projectile';

@@ -136,8 +136,10 @@ what its `battle_start` triggers queued (D-311). An entry that a trigger queues 
   no `when`, so a quest with goals always has one. A goal may test a field flag such as `ford_cleared` (D-134).
 - The main quest goals in this build: `meet_saldana`, `search_forge`, `forge_empty`, `show_contract`, `honor_duel`,
   `to_the_ford`, `answer_saldana`, `answer_saldana_after_owl`, `chapter_done`, `chapter_done_after_owl`,
-  `crypt_done`, `crypt_done_after_owl` (D-135, D-210). Each `*_after_owl` goal is the same step once the owl egg quest
-  is done. It comes right after its pair, so it wins when both hold.
+  `crypt_done`, `crypt_done_after_owl`, `trials_going`, `rank_d` (D-135, D-210, D-321). Each `*_after_owl` goal is the
+  same step once the owl egg quest is done. It comes right after its pair, so it wins when both hold. The
+  `chapter_done` and `crypt_done` goals send the party to Lyra for floor 1 of the trials. `trials_going` holds for
+  floors 2 to 5, and `rank_d` is the end of this build.
 - `later: true` marks a quest whose content is not in this build. Its unlock rules still run. The Journal leaves it
   out while it is `available`, and lists it under "Promises" once a choice makes it active (D-157, D-316).
 
@@ -189,9 +191,11 @@ A flag to set on a win goes in a `battle_won` trigger or in the field trigger's 
 1. After the ford is won (`ford_cleared`) and before the crypt is cleared, while `crypt_door` is `none`, the beat is
    the `crypt_door` cutscene. It plays only on `gravewatch_approach` (`CRYPT_MAP`, D-163). On other maps there is no beat.
 2. Else `endScreenDue(flags)` decides. The `ford` screen is due once when `crypt_door` is `later`. The `crypt` screen
-   is due once when `crypt_cleared` is true. `end_shown` remembers which screen showed.
-3. `openEnd` calls `endReached`, which sets `end_shown` and sets every main quest to `done` through a quest effect, so
-   `on_done` runs (D-187).
+   is due once when `crypt_cleared` is true. The `trials` screen is due once when `guild_rank` is D or higher (floor 5
+   of the trials sets it), and it comes before the crypt scene check. `end_shown` remembers which screen showed.
+3. `openEnd` calls `endReached`, which sets `end_shown`. Only the `trials` screen sets every main quest to `done`
+   through a quest effect, so `on_done` runs (D-187). The `ford` and `crypt` screens are "story so far" stops: they
+   point to Lyra, and the main quest stays active (D-321).
 4. `endSummary` builds the lines from the flags: the Theodogre case, the bet, the axe, Saldana's job, the lost boy,
    the ford, the crypt, `owlLine` and `closestPair` (D-212).
 
@@ -232,17 +236,35 @@ The checkers and the story tests cover this content, but no path in the game rea
 
 | Content | Why it is not reachable |
 | --- | --- |
-| Story maps `storm_cavern`, `fungal_mire`, `frozen_hall`, `sandstorm_crypt` (the trial floors) | No `FIELD_BATTLES` entry, so `startBattle` cannot start them and their triggers never fire. |
-| Choices `second_croc`, `crypt_strategy` | Offered only by `offer` effects in those maps' triggers. The queue would show them, but the maps have no battle. |
-| Choice `warn_haterades` | Only in the cutscene `the_true_exit`, which only a `sandstorm_crypt` trigger queues. |
-| Choices `sponsorship`, `evening_before_trials` | No dialogue node, cutscene or effect offers them. |
-| Cutscenes `arcane_eye_callin`, `the_true_exit` | Queued only by triggers of unreachable maps. |
-| Quests `hellforge`, `pact_in_the_steel`, `stolen_fortress`, `the_admirer`, `rivals_no_more`, `bad_blood` | `later: true`. |
-| Map actions other than `remove_forge_cart` and `saldana_ends_duel` | The battle layer reads `remove_forge_cart` (`duelTerms` in `src/rpg/arenas.ts`) and shows a line for `saldana_ends_duel` (`mapActionNotes`). The others belong to the trial floors. |
-| `unit_enters_zone` and `foe_defeated` triggers | The game fires them, but only the trial floors use them, and those have no battle, zones or foe groups yet. |
+| Quests `hellforge`, `pact_in_the_steel`, `stolen_fortress`, `the_admirer`, `rivals_no_more`, `bad_blood` | `later: true`. `stolen_fortress` is Act 2. |
+| Map actions `show_next_arc`, `cure_paralysis_party`, `show_enemy_intent`, `mephits_hold_position`, `end_trial_early` | The trial floors queue them, but no code reads them. The mephits hold their ground through `guardsWithin`, and a hero on the exit ends a floor through `TrialBattle`, so the fight plays as the action says. |
 
-The quests in play are `main_story`, `theodogre_forge`, `giant_owl_egg` and `return_to_saldana`. The choices in play are
-`market_dispute`, `duel_terms`, `axe_sale`, `lost_boy`, `saldana_job` and `crypt_door`.
+The trial floors are in play since D-321: see "The guild trials" below. The quests in play are `main_story`,
+`theodogre_forge`, `giant_owl_egg` and `return_to_saldana`. The choices in play are `market_dispute`, `duel_terms`,
+`axe_sale`, `lost_boy`, `saldana_job`, `crypt_door`, `sponsorship`, `evening_before_trials`, `second_croc`,
+`crypt_strategy` and `warn_haterades`.
+
+### The guild trials (D-321)
+
+Lyra Keswick (`world/dialogue/lyra.yaml`) opens the trials once the ford is clear. She offers `sponsorship` first (the
+Arcane Eye; the entry fee comes in purple ink, see The Admirer below), then `evening_before_trials`, then one floor at a
+time. Each floor is a `FIELD_BATTLES` entry with its own grid (`src/data/depths.ts`) and a `TrialBattle`
+(`src/rpg/trials.ts`): it is won when every foe is down, or when a standing hero reaches the exit square.
+
+| Floor | Battle and story map | Goal | Foes |
+| --- | --- | --- | --- |
+| 1 | `storm_cavern` | Reach the far exit. | Storm (air) elementals, dire rats. |
+| 2 | `fungal_mire` | Fell the first crocodile; then the exit opens. | Two giant crocodiles (softer on Story and Normal). `second_croc` comes before the fight; the bounty closes at round 5. |
+| 3 | `frozen_hall` | Reach the north exit, or clear the hall. | Ice mephits that hold their ground. |
+| 4 | `ember_rift` | Cross the ash to the exit. | Thoqquas. |
+| 5 | `sandstorm_crypt` | Reach the True Exit, or fell the mummy commander. | The commander, sleeping mummies, a ghoul battalion behind Gate B. `crypt_strategy` comes before the fight. |
+
+Each floor adds its XP to the story flag `xp`. `battleAftermath` pays any `xp` that no hero has had yet to every hero,
+and keeps the total paid in `GameState.storyXpPaid`. Floor 5 sets `guild_rank: D`, and the rank D end screen follows.
+
+The Admirer: the purple figure is Saldana's agent. The story hints it (the purple ink on the fee slip, a figure in a
+purple-trimmed cloak at the True Exit) and never says it. See the writers' comment on `the_admirer` in
+`story/quests.yaml`.
 
 ## Data shape
 
@@ -415,10 +437,8 @@ goes on. `scripts/browser-owl-camp.mjs` plays the owl egg quest.
 ## Known gaps
 
 - A cutscene or a choice that a trigger queues during a fight shows only after the fight. The fight does not stop
-  for it, so `second_croc` ("fight the second crocodile now?") would come too late if its floor had a battle.
-- The trial floors (`storm_cavern`, `fungal_mire`, `frozen_hall`, `sandstorm_crypt`) have no battle, so no zones or
-  foe groups exist yet for their `unit_enters_zone` and `foe_defeated` triggers (`sarcophagus`, `wrong_gate`,
-  `true_exit`, `all_mephits`).
+  for it, so the trial choices (`second_croc`, `crypt_strategy`) are offered at `battle_start` (D-321).
+- The battle AI never walks to a floor exit. Auto-battles and win-rate tests win a trial floor only by force.
 - The story checker counts a flag as used only by story files. A story flag that only `world/` data uses fails the
   check; it must be a field flag.
 - `npm run story:check` does not run `validateWorld`. A broken reference in `world/` data passes it and fails
@@ -429,8 +449,7 @@ goes on. `scripts/browser-owl-camp.mjs` plays the owl egg quest.
   choice whose log line had already dropped off stays missing from the Journal of that save.
 - `source` and `location` fields are writer notes. No code reads them, and some point to campaign files that are not in
   this repo (for example `story/key-decision-points.md`).
-- Several story flags exist only for data-only content (for example `trials_done`, `sponsor`, `arcane_eye`,
-  `croc_two`, `crypt_strategy`).
+- Painted maps for the five trial floors do not exist yet. They draw from tiles only.
 
 ## Related
 

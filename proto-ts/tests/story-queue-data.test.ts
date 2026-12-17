@@ -85,7 +85,7 @@ describe('battle story events on the real story maps', () => {
 
   it('a trial-floor trigger queues its choice, and the queue shows it with its options', () => {
     const st = newState(story);
-    fire(story, st, 'fungal_mire', 'foe_defeated', noRoll, { target: 'croc_1' });
+    fire(story, st, 'fungal_mire', 'battle_start', noRoll);
     const q = nextQueued(story, st);
     expect(q).toMatchObject({ kind: 'offer', id: 'second_croc' });
     expect(q!.scene.lines).toEqual([{ choice: 'second_croc' }]);

@@ -6,6 +6,13 @@ import { FIRE_BEETLE, GHOUL, MUMMY, monster, SCENARIO_UNITS } from '../data/rost
 import {
   CRYPT_HERO_SQUARES, CRYPT_MUMMY_SQUARE, FORD_SHALLOWS, GRAVEWATCH_CRYPT, GRAVEWATCH_FORD, SHALLOWS_FOE_SQUARES, SHALLOWS_HERO_SQUARES,
 } from '../data/maps';
+import {
+  DIRE_RAT, EMBER_EXIT, EMBER_HERO_SQUARES, EMBER_RIFT, EMBER_THOQQUA_SQUARES, FROZEN_EXIT, FROZEN_HALL,
+  FROZEN_HERO_SQUARES, FROZEN_MEPHIT_SQUARES, FUNGAL_MIRE, GIANT_CROCODILE, ICE_MEPHIT, MIRE_CROC_1, MIRE_CROC_2, MIRE_EXIT,
+  MIRE_HERO_SQUARES, SANDSTORM_COMMANDER, SANDSTORM_CRYPT, SANDSTORM_EXIT, SANDSTORM_GHOUL_SQUARES, SANDSTORM_HERO_SQUARES,
+  SANDSTORM_SARCOPHAGI, SANDSTORM_SARCOPHAGUS_ZONE, SANDSTORM_WRONG_GATE, STORM_CAVERN, STORM_ELEMENTAL, STORM_EXIT,
+  STORM_HERO_SQUARES, THOQQUA,
+} from '../data/depths';
 import type { GridMap, Pos } from '../rules/grid';
 import { Battle, Setup } from '../rules/battle';
 import { DuelBattle, duelResultLines, duelSetup, owlRoostSetup, startDuel, startOwlRoost, withSupports } from './arenas';
@@ -16,6 +23,7 @@ import type { Session } from './session';
 import type { GameState, Party, Settings } from './types';
 import type { UnitDef } from '../rules/units';
 import { fire } from '../story/engine';
+import { isTrial, TrialBattle, trialResultLines, type TrialRules, trialStartLines } from './trials';
 
 export interface FieldBattle {
   id: string;
@@ -90,6 +98,20 @@ export const FIELD_BATTLES: Record<string, FieldBattle> = {
     gold: 0,
     lostLines: ['The beetles win this round. The Haterades laugh it off and pack up.'],
   },
+  // The guild trials in the Sanctioned Depths (src/rpg/trials.ts, D-321): Lyra sends the party down one floor at a
+  // time (world/dialogue/lyra.yaml). XP comes from each story map's xp flags, the diary's numbers, paid to the heroes
+  // after the fight (src/rpg/aftermath.ts), so xpEach is 0. The guild pays no gold for a trial.
+  storm_cavern: { id: 'storm_cavern', title: 'Trial floor 1: Storm Cavern', winHeadline: 'Floor 1 is clear.', xpEach: 0, gold: 0, storyMap: 'storm_cavern' },
+  fungal_mire: { id: 'fungal_mire', title: 'Trial floor 2: Fungal Mire', winHeadline: 'Floor 2 is clear.', xpEach: 0, gold: 0, storyMap: 'fungal_mire' },
+  frozen_hall: {
+    id: 'frozen_hall', title: 'Trial floor 3: Frozen Hall', winHeadline: 'Floor 3 is clear.', xpEach: 0, gold: 0, storyMap: 'frozen_hall',
+    foeGroups: { all_mephits: ['mephit1', 'mephit2', 'mephit3', 'mephit4', 'mephit5', 'mephit6', 'mephit7', 'mephit8'] },
+  },
+  ember_rift: { id: 'ember_rift', title: 'Trial floor 4: Ember Rift', winHeadline: 'Floor 4 is clear.', xpEach: 0, gold: 0, storyMap: 'ember_rift' },
+  sandstorm_crypt: {
+    id: 'sandstorm_crypt', title: 'Trial floor 5: Sandstorm Crypt', winHeadline: 'Floor 5 is clear.', xpEach: 0, gold: 0, storyMap: 'sandstorm_crypt',
+    zones: { true_exit: SANDSTORM_EXIT, wrong_gate: SANDSTORM_WRONG_GATE, sarcophagus: SANDSTORM_SARCOPHAGUS_ZONE },
+  },
 };
 
 /** Result window lines after the training fight. */
@@ -160,8 +182,86 @@ export function cryptMummy(partySize: number, difficulty: Settings['difficulty']
   };
 }
 
+/**
+ * How many of a trial floor's foes come: `base` is the count for seven heroes, scaled by party size like the ford
+ * (D-012). Story takes off 40 percent, Hard adds `hardExtra`. Always 1 to `max`.
+ */
+export function trialCount(base: number, partySize: number, difficulty: Settings['difficulty'], max: number, hardExtra = 1): number {
+  const n0 = Math.round((base * Math.min(7, Math.max(1, partySize))) / 7);
+  const n = difficulty === 'story' ? Math.round(n0 * 0.6) : difficulty === 'hard' ? n0 + hardExtra : n0;
+  return Math.max(1, Math.min(max, n));
+}
+
+/**
+ * The giant crocodiles of trial floor 2. Trappers carry them down in carts and keep them hungry (the Ledger, floor 1),
+ * so on Normal and Story they are weaker than the SRD crocodile: fewer hit points and a lighter bite. Hard keeps the
+ * SRD numbers (59 hit points, bite +11, 2d8+12). Decision D-321.
+ */
+export const TRIAL_CROCODILE: Record<Settings['difficulty'], { hp: number; bite: number; dmg: number }> = {
+  story: { hp: 28, bite: 6, dmg: 3 },
+  normal: { hp: 36, bite: 8, dmg: 5 },
+  hard: { hp: GIANT_CROCODILE.hp, bite: GIANT_CROCODILE.attacks[0].bonus, dmg: GIANT_CROCODILE.attacks[0].dmgMod },
+};
+
+function trialCrocodile(id: string, short: string, difficulty: Settings['difficulty']): UnitDef {
+  const t = TRIAL_CROCODILE[difficulty] ?? TRIAL_CROCODILE.normal;
+  const base = monster(GIANT_CROCODILE, id, 'Giant Crocodile', short);
+  return { ...base, hp: t.hp, attacks: base.attacks.map((a) => ({ ...a, bonus: t.bite, dmgMod: t.dmg })) };
+}
+
+/**
+ * The foes of a trial floor (src/data/depths.ts). `mapActions` are the story map actions its battle_start queued:
+ * with enemy_full_info (the Arcane Eye broadcast) the floor 5 commander and its battalion know where the party
+ * stands, so they come at once instead of holding their ground.
+ */
+export function trialFoes(battleId: string, partySize: number, difficulty: Settings['difficulty'], mapActions: readonly string[] = []): typeof FORD_FOES {
+  const many = (base: typeof GHOUL, prefix: string, name: string, short: string, squares: Pos[], n: number, extra: Partial<UnitDef> = {}) =>
+    squares.slice(0, n).map((pos, i) => ({ def: { ...monster(base, `${prefix}${i + 1}`, name, `${short}${i + 1}`), ...extra }, pos }));
+  if (battleId === 'storm_cavern') {
+    // The second elemental holds back, as the diary's "then 1 more": it joins when a hero comes near or it is hurt.
+    const elementals = partySize >= 4 && difficulty !== 'story' ? 2 : 1;
+    const storms = many(STORM_ELEMENTAL, 'storm', 'Storm Elemental', 'E', [{ x: 14, y: 6 }, { x: 16, y: 3 }], elementals);
+    if (storms[1]) storms[1].def.guardsWithin = 4;
+    const rats = many(DIRE_RAT, 'rat', 'Dire Rat', 'R', [{ x: 12, y: 9 }, { x: 12, y: 4 }, { x: 11, y: 11 }, { x: 13, y: 2 }, { x: 15, y: 10 }], trialCount(4, partySize, difficulty, 5));
+    return [...storms, ...rats];
+  }
+  if (battleId === 'fungal_mire') {
+    // The second crocodile lies still in the west pit until a hero comes within 3 squares or hurts it.
+    return [
+      { def: trialCrocodile('croc_1', 'C1', difficulty), pos: MIRE_CROC_1 },
+      { def: { ...trialCrocodile('croc_2', 'C2', difficulty), guardsWithin: 3 }, pos: MIRE_CROC_2 },
+    ];
+  }
+  if (battleId === 'frozen_hall') {
+    // The standoff: the mephits hold their places until a hero comes within 3 squares (story map action mephits_hold_position).
+    return many(ICE_MEPHIT, 'mephit', 'Ice Mephit', 'M', FROZEN_MEPHIT_SQUARES, trialCount(7, partySize, difficulty, 8, 2), { guardsWithin: 3 });
+  }
+  if (battleId === 'ember_rift') return many(THOQQUA, 'thoqqua', 'Thoqqua', 'Q', EMBER_THOQQUA_SQUARES, trialCount(6, partySize, difficulty, 6, 2));
+  if (battleId === 'sandstorm_crypt') {
+    const watching = mapActions.includes('enemy_full_info');
+    const hp = mummyHp(partySize, difficulty);
+    const commander = { ...cryptMummy(partySize, difficulty), id: 'mummy_commander', name: 'Mummy Commander', short: 'MC', label: 'Mummy Commander, CR 5', hp: Math.round(hp * 1.25), guardsWithin: watching ? undefined : 6 };
+    const sleepers = SANDSTORM_SARCOPHAGI.slice(0, difficulty === 'story' || (partySize < 6 && difficulty !== 'hard') ? 1 : 2)
+      // They sleep in their sarcophagi by the True Exit: a hero who comes within 2 squares wakes them.
+      .map((pos, i) => ({ def: { ...cryptMummy(partySize, difficulty), id: `mummy${i + 1}`, short: `M${i + 1}`, hp: Math.max(12, Math.round(hp * 0.75)), guardsWithin: 2 }, pos }));
+    const ghouls = many(GHOUL, 'ghoul', 'Ghoul', 'G', SANDSTORM_GHOUL_SQUARES, trialCount(8, partySize, difficulty, 9, 2), watching ? {} : { guardsWithin: 3 });
+    return [{ def: commander, pos: SANDSTORM_COMMANDER }, ...sleepers, ...ghouls];
+  }
+  return [];
+}
+
+/** How a trial floor is won besides felling every foe (src/rpg/trials.ts). */
+export function trialRules(battleId: string): TrialRules {
+  if (battleId === 'storm_cavern') return { exits: STORM_EXIT };
+  if (battleId === 'fungal_mire') return { exits: MIRE_EXIT, exitAfter: ['croc_1'] };
+  if (battleId === 'frozen_hall') return { exits: FROZEN_EXIT };
+  if (battleId === 'ember_rift') return { exits: EMBER_EXIT };
+  return { exits: SANDSTORM_EXIT, winWhenDown: ['mummy_commander'] };
+}
+
 /** The foes of a field battle. The mummy waits on the dais of its crypt (src/data/maps.ts GRAVEWATCH_CRYPT). */
-export function foesFor(battleId: string, partySize: number, difficulty: Settings['difficulty']): typeof FORD_FOES {
+export function foesFor(battleId: string, partySize: number, difficulty: Settings['difficulty'], mapActions: readonly string[] = []): typeof FORD_FOES {
+  if (isTrial(battleId)) return trialFoes(battleId, partySize, difficulty, mapActions);
   if (battleId === 'gravewatch_crypt') return [{ def: cryptMummy(partySize, difficulty), pos: CRYPT_MUMMY_SQUARE }];
   // Training: the three beetles on the far side of the shallows.
   if (battleId === 'training') return FORD_FOES.filter((f) => f.def.race === FIRE_BEETLE.race).map((f, i) => ({ ...f, pos: SHALLOWS_FOE_SQUARES[i] }));
@@ -178,9 +278,16 @@ export function foeCount(partySize: number, difficulty: Settings['difficulty']):
   return Math.max(1, Math.min(FORD_FOES.length, n));
 }
 
+/** The map of each trial floor (src/data/depths.ts). */
+const TRIAL_MAPS: Record<string, GridMap> = {
+  storm_cavern: STORM_CAVERN, fungal_mire: FUNGAL_MIRE, frozen_hall: FROZEN_HALL, ember_rift: EMBER_RIFT, sandstorm_crypt: SANDSTORM_CRYPT,
+};
+
 /** The map a field battle is fought on (the duel and the owl roost build their own in src/rpg/arenas.ts). */
 export function mapFor(battleId: string): GridMap {
   if (battleId === 'gravewatch_crypt') return GRAVEWATCH_CRYPT;
+  const floor = TRIAL_MAPS[battleId];
+  if (floor) return floor;
   if (battleId === 'training') return FORD_SHALLOWS;
   return GRAVEWATCH_FORD;
 }
@@ -188,11 +295,16 @@ export function mapFor(battleId: string): GridMap {
 /** Where the party starts on a field battle's map, best first. */
 function heroSquaresFor(battleId: string): Pos[] {
   if (battleId === 'gravewatch_crypt') return CRYPT_HERO_SQUARES;
+  if (battleId === 'storm_cavern') return STORM_HERO_SQUARES;
+  if (battleId === 'fungal_mire') return MIRE_HERO_SQUARES;
+  if (battleId === 'frozen_hall') return FROZEN_HERO_SQUARES;
+  if (battleId === 'ember_rift') return EMBER_HERO_SQUARES;
+  if (battleId === 'sandstorm_crypt') return SANDSTORM_HERO_SQUARES;
   if (battleId === 'training') return SHALLOWS_HERO_SQUARES;
   return HERO_SQUARES;
 }
 
-export function battleSetup(battleId: string, party: Party, difficulty: Settings['difficulty']): Setup[] {
+export function battleSetup(battleId: string, party: Party, difficulty: Settings['difficulty'], mapActions: readonly string[] = []): Setup[] {
   if (!FIELD_BATTLES[battleId]) throw new Error(`no field battle "${battleId}"`);
   if (battleId === 'market_duel') return duelSetup(party, difficulty);
   if (battleId === 'owl_roost') return owlRoostSetup(party, difficulty);
@@ -201,7 +313,7 @@ export function battleSetup(battleId: string, party: Party, difficulty: Settings
   if (!heroes.length) throw new Error('every hero is down: rest at a camp first');
   const squares = heroSquaresFor(battleId);
   const setup: Setup[] = heroes.slice(0, squares.length).map((def, i) => ({ def, pos: squares[i] }));
-  for (const f of foesFor(battleId, party.members.length, difficulty)) setup.push(f);
+  for (const f of foesFor(battleId, party.members.length, difficulty, mapActions)) setup.push(f);
   return setup;
 }
 
@@ -215,6 +327,11 @@ export function startFieldBattle(
 ): Battle {
   if (battleId === 'market_duel') return startDuel(party, difficulty, seed, opts.mapActions, opts.supports);
   if (battleId === 'owl_roost') return startOwlRoost(party, difficulty, seed, opts.supports);
+  if (isTrial(battleId)) {
+    const b = new TrialBattle(mapFor(battleId), withSupports(battleSetup(battleId, party, difficulty, opts.mapActions), opts.supports), seed, trialRules(battleId));
+    for (const line of trialStartLines(battleId, opts.mapActions)) b.say(line);
+    return b;
+  }
   return new Battle(mapFor(battleId), withSupports(battleSetup(battleId, party, difficulty), opts.supports), seed);
 }
 
@@ -232,6 +349,8 @@ export function storyEventsFor(battleId: string, when: boolean | 'start'): Array
 export function battleResultLines(battleId: string, b: Battle, won: boolean): string[] {
   const def = FIELD_BATTLES[battleId];
   const xpLine = `Each hero gains ${def.xpEach} XP, fallen heroes too.`;
+  // A trial's XP comes from its story map and is paid in src/rpg/aftermath.ts, which adds that line.
+  if (isTrial(battleId)) return trialResultLines(battleId, b, won);
   if (b instanceof DuelBattle) return [...duelResultLines(b, won), ...(won ? [xpLine] : [])];
   if (battleId === 'training') return [...(won ? [] : def.lostLines ?? []), ...TRAINING_DONE];
   if (battleId === 'owl_roost') return won ? [xpLine, ...OWL_WON] : [...(def.lostLines ?? FORD_LOST)];

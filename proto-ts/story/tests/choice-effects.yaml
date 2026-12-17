@@ -102,11 +102,11 @@ tests:
     then:
       quests: { pact_in_the_steel: available }
 
-  - name: "Rushing to the fortress costs guild trust and starts the quest at once"
+  - name: "Rushing to the fortress costs guild trust, not Saldana's favor, and starts the quest at once"
     when:
       - choose: lost_boy.rush
     then:
-      flags: { guild_standing: -2, saldana_favor: -1 }
+      flags: { guild_standing: -2, saldana_favor: 0 }
       quests: { stolen_fortress: active }
 
   - name: "A helped boy's quest waits for rank D"
@@ -154,13 +154,24 @@ tests:
   - name: "The bounty kill pays gold and fame"
     given: { flags: { arcane_eye: true } }
     when:
-      - event: { map: fungal_mire, on: foe_defeated, target: croc_1 }
+      - event: { map: fungal_mire, on: battle_start }
       - choose: second_croc.fight_for_bounty
-      - event: { map: fungal_mire, on: foe_defeated, target: croc_2_in_bounty }
+      - event: { map: fungal_mire, on: foe_defeated, target: croc_2 }
     then:
       offers: [second_croc]
-      map_actions: [start_bounty_two_rounds]
-      flags: { croc_two: killed_fast, gold: 250, fame: 1, xp: 250 }
+      map_actions: []
+      flags: { croc_two: killed_fast, croc_bounty_open: false, gold: 250, fame: 1, xp: 250 }
+
+  - name: "The bounty closes at the start of round 5"
+    given: { flags: { arcane_eye: true } }
+    when:
+      - event: { map: fungal_mire, on: battle_start }
+      - choose: second_croc.fight_for_bounty
+      - event: { map: fungal_mire, on: round_start, round: 5 }
+      - event: { map: fungal_mire, on: foe_defeated, target: croc_2 }
+    then:
+      map_actions: [bounty_closed]
+      flags: { croc_two: killed, croc_bounty_open: false, gold: 150, fame: 0, xp: 250 }
 
   - name: "Leaving the second crocodile while on the broadcast cancels the floor's fame"
     given: { flags: { arcane_eye: true, fame: 2 } }
@@ -263,8 +274,9 @@ tests:
 
   - name: "The scout plan changes to a commander win if the commander falls first"
     when:
-      - event: { map: sandstorm_crypt, on: unit_enters_zone, target: wrong_gate }
+      - event: { map: sandstorm_crypt, on: battle_start }
       - choose: crypt_strategy.send_scout
+      - event: { map: sandstorm_crypt, on: unit_enters_zone, target: wrong_gate }
       - event: { map: sandstorm_crypt, on: foe_defeated, target: mummy_commander }
       - event: { map: sandstorm_crypt, on: battle_won }
     then:

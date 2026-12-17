@@ -144,10 +144,10 @@ choices:
         text: "Promise to find her today."
         effects:
           - set: { lost_boy: rushed }
-          - add: { guild_standing: -2, saldana_favor: -1 }
+          - add: { guild_standing: -2 }
           - quest: { stolen_fortress: active }
         short_term: "Lyra Keswick, the guild registrar, says rank F parties cannot take rank C quests. The party promises anyway. The journal keeps the promise until the guild lets you go."
-        long_term: "No days are lost before the fortress, so the mother is in the outer keep. The guild trusts the party less, and the fight is at rank C difficulty."
+        long_term: "No days are lost before the fortress, so the mother is in the outer keep. The guild trusts the party less, and the fight is at rank C difficulty. Saldana does not hold the promise against the party."
 
   - id: sponsorship
     title: "Alco Holic's sponsorship"
@@ -194,7 +194,7 @@ choices:
                 - set: { pamphlet_found: true }
               on_fail: []
         short_term: "On a success the party finds a 1-page pamphlet on how the trial works."
-        long_term: "With the pamphlet, trial floors 1 to 3 show their exits at the start. Floor 5 hides its True Exit."
+        long_term: "With the pamphlet, trial floors 1 to 4 show their exits at the start. Floor 5 hides its True Exit."
       - id: tavern
         text: "Spend the evening at the tavern."
         effects:
@@ -207,18 +207,17 @@ choices:
     title: "The second crocodile"
     source: "Diary 2026-11-22"
     when: { flag: croc_two, is: alive }
-    prompt: "The first giant crocodile is dead. The second is still in the mud, and the exit is open."
+    prompt: "Two giant crocodiles live on this floor. The first waits in the east pit. The second lies still in the west pit, near the way in. Once the first is dead, the exit opens."
     prompts:
       - when: { flag: arcane_eye, is: true }
-        text: "The first giant crocodile is dead. The second is still in the mud, and the exit is open. A caller offers 100 gold if the second crocodile dies inside two rounds. Nobody tells the crocodile."
+        text: "Two giant crocodiles live on this floor. The first waits in the east pit. The second lies still in the west pit, near the way in. A caller offers 100 gold if the second crocodile dies before round 5. Nobody tells the crocodile."
     options:
       - id: fight_for_bounty
-        text: "Take the fans' bet. Kill it in two rounds."
+        text: "Take the fans' bet. Kill the second one before round 5."
         when: { flag: arcane_eye, is: true }
         effects:
-          - set: { croc_two: fighting }
-          - map: start_bounty_two_rounds
-        short_term: "A kill within 2 rounds pays +100 gp and +1 fame. A slower kill pays 250 XP only."
+          - set: { croc_two: fighting, croc_bounty_open: true }
+        short_term: "A kill before round 5 pays 250 XP, +100 gp and +1 fame. A slower kill pays 250 XP only."
         long_term: "Fame from the bounty opens The Admirer sooner."
       - id: fight
         text: "Fight it."
@@ -228,17 +227,17 @@ choices:
         short_term: "The kill pays 250 XP."
         long_term: "No lasting effect beyond XP."
       - id: leave
-        text: "Leave it in the mud and take the exit."
+        text: "Leave the second one in the mud. Kill the first and take the exit."
         effects:
           - set: { croc_two: left }
-        short_term: "The party keeps its HP and spells for floor 3, but loses the 250 XP for the kill."
+        short_term: "The party keeps its HP and spells for floor 3, but loses the 250 XP for the kill. Stay 4 squares from the west pit and it stays asleep."
         long_term: "With the Arcane Eye on, the fans boo and the party loses 1 fame."
 
   - id: crypt_strategy
     title: "The ghoul battalion"
     source: "Diary 2026-12-06"
     when: { flag: crypt_strategy, is: none }
-    prompt: "A fourth mummy rises to command nine ghouls. The party's scout has seen the gates. Gate A, B and C may lead to the True Exit."
+    prompt: "The party's scout looks through the gates before the fight. A mummy commander waits in the north chamber, with its ghoul battalion close by. Somewhere past the gates is the True Exit."
     options:
       - id: storm_commander
         text: "Kill the mummy commander."
@@ -250,7 +249,7 @@ choices:
         text: "Send the scout through the gates to find the True Exit."
         effects:
           - set: { crypt_strategy: true_exit }
-        short_term: "If one unit reaches the True Exit, the trial ends at once and pays 2000 XP. The party takes less damage."
+        short_term: "If one hero reaches the True Exit, the trial ends at once and pays 2000 XP. The party takes less damage."
         long_term: "The battalion is still there for the next party. The Haterades go next, and the party chooses whether to warn them."
 
   - id: warn_haterades

@@ -3,8 +3,9 @@
  * Pure TypeScript (no DOM); the view is src/ui/endView.ts, and main.ts asks fieldBeat() each time the field takes input again.
  *
  * The story after Gravewatch Ford: the crypt door opens (cutscene crypt_door). The party faces the mummy now, or leaves
- * it for later. The end screen comes after the last fight the player chooses to take: once when the crypt is left for
- * later, and once more if the party wins the crypt after all.
+ * it for later. A "story so far" screen comes once when the crypt is left for later, and once more if the party wins
+ * the crypt after all. Then the guild trials (floors 1 to 5 of the Sanctioned Depths, src/rpg/trials.ts) go on.
+ * The end of this build is rank D, from floor 5: that end screen marks the main story done (D-321).
  */
 import { apply } from '../story/engine';
 import type { Story, Value } from '../story/types';
@@ -12,8 +13,11 @@ import { canLevelUp } from './character';
 import { campOf, pairKey, rankFor, shortName, type SupportRank } from './camp';
 import type { GameState } from './types';
 
-/** Which end the screen marks: the ford cleared (crypt left for later), or the crypt cleared too. */
-export type EndKey = 'ford' | 'crypt';
+/** Which end the screen marks: the ford cleared (crypt left for later), the crypt cleared too, or rank D from the trials. */
+export type EndKey = 'ford' | 'crypt' | 'trials';
+
+/** True once the party holds rank D or higher (floor 5 of the trials sets it). */
+export const reachedRankD = (flags: Record<string, Value>): boolean => ['D', 'C', 'B', 'A', 'S'].includes(String(flags.guild_rank ?? 'F'));
 
 /** The cutscene the field plays right after the ford is won. */
 export const CRYPT_CUTSCENE = 'crypt_door';
@@ -21,21 +25,24 @@ export const CRYPT_CUTSCENE = 'crypt_door';
 /** Cutscenes that code (not a story effect) plays. The quest dead-end check counts them as reachable. */
 export const CODE_CUTSCENES: readonly string[] = [CRYPT_CUTSCENE];
 
-/** The end screen that is due now, or null. Reads ford_cleared, crypt_door, crypt_cleared and end_shown. */
+/** The end screen that is due now, or null. Reads guild_rank, ford_cleared, crypt_door, crypt_cleared and end_shown. */
 export function endScreenDue(flags: Record<string, Value>): EndKey | null {
   const shown = flags.end_shown ?? 'none';
+  if (reachedRankD(flags)) return shown === 'trials' ? null : 'trials';
   if (flags.crypt_cleared === true) return shown === 'crypt' ? null : 'crypt';
   if (flags.ford_cleared === true && flags.crypt_door === 'later') return shown === 'none' ? 'ford' : null;
   return null;
 }
 
 /**
- * The end screen for `key` is showing: remember it in end_shown, so it shows once, and mark the main story done,
- * so the Journal reads Done. The main quest stays done when the crypt's end screen comes later.
+ * The end screen for `key` is showing: remember it in end_shown, so it shows once. The rank D screen (key trials)
+ * also marks the main story done, so the Journal reads Done. The ford and crypt screens leave it active, because
+ * the trials go on after them (D-321).
  * Changes the state it is given: call it inside Session.update().
  */
 export function endReached(story: Story, state: GameState, key: EndKey, d20: () => number = noDice): void {
   state.story.flags.end_shown = key;
+  if (key !== 'trials') return;
   const done = Object.fromEntries(story.quests.filter((q) => q.main).map((q) => [q.id, 'done' as const]));
   // A quest effect also runs the quest's on_done effects, if the story gives it any.
   apply(story, state.story, [{ quest: done }], d20);
@@ -57,6 +64,10 @@ export const CRYPT_MAP = 'gravewatch_approach';
 export function fieldBeat(state: GameState): Beat | null {
   if (state.pendingBattle) return null;
   const f = state.story.flags;
+  if (reachedRankD(f)) {
+    const key = endScreenDue(f);
+    return key ? { kind: 'end', key } : null;
+  }
   if (f.ford_cleared === true && f.crypt_cleared !== true && (f.crypt_door ?? 'none') === 'none') {
     return state.world.map === CRYPT_MAP ? { kind: 'cutscene', id: CRYPT_CUTSCENE } : null;
   }
@@ -116,10 +127,13 @@ export function endSummary(state: GameState): EndSummary {
   else if (f.crypt_door === 'later') lines.push('You left the crypt across the ford for later. It is still open.');
   const owl = owlLine(state);
   if (owl) lines.push(owl);
+  const floors = Number(f.trials_done ?? 0);
+  if (reachedRankD(f)) lines.push('You cleared all five floors of the Sanctioned Depths. The party holds rank D.');
+  else if (floors > 0) lines.push(`You cleared ${floors} of the 5 trial floors of the Sanctioned Depths.`);
   const pair = closestPair(state);
   if (pair) lines.push(`${pair.a} and ${pair.b} grew closest at camp: support ${pair.rank}.`);
   return {
-    title: f.crypt_cleared === true ? 'The dead of Gravewatch rest' : 'Gravewatch Ford is clear',
+    title: reachedRankD(f) ? 'Rank D' : f.crypt_cleared === true ? 'The dead of Gravewatch rest' : 'Gravewatch Ford is clear',
     lines,
     heroes: state.party.members.map((m) => ({ name: m.name, level: m.level, xp: m.xp, levelUp: canLevelUp(m) })),
     gold: Number(f.gold ?? 0),

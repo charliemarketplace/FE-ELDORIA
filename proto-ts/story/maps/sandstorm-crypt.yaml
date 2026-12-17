@@ -52,6 +52,12 @@ triggers:
     target: sarcophagus
     do:
       - map: wake_mummy
+  # The plan comes before the fight: a choice queued during a battle would wait for the field (D-311, D-321).
+  - id: plan_the_crypt
+    on: battle_start
+    when: { flag: crypt_strategy, is: none }
+    do:
+      - offer: crypt_strategy
   - id: wrong_gate
     on: unit_enters_zone
     target: wrong_gate
@@ -59,7 +65,6 @@ triggers:
     do:
       - map: wake_mummy
       - map: spawn_ghoul_battalion
-      - offer: crypt_strategy
   - id: commander_down
     on: foe_defeated
     target: mummy_commander

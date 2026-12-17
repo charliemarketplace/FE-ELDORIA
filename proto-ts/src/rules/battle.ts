@@ -4,7 +4,7 @@ import {
   adjacent, distanceFeet, fromKey, GridMap, hasCover, key, lineOfSight, neighbors, orthogonal, Pos, Reach, reachable, samePos, spreadSquares, walkPath,
 } from './grid';
 import { Rng } from './rng';
-import { aooLimit, Attack, drAgainst, drText, hasMelee, isEvil, makeUnit, Side, SpellId, SpellKnown, Unit, UnitDef } from './units';
+import { aooLimit, Attack, drAgainst, drText, hasMelee, immuneToCrits, isEvil, makeUnit, Side, SpellId, SpellKnown, Unit, UnitDef } from './units';
 
 // ---------------------------------------------------------------- commands
 
@@ -971,7 +971,7 @@ export class Battle {
   }
 
   private sneakApplies(u: Unit, target: Unit, a: Attack, from: Pos = u.pos): boolean {
-    if (!u.sneakAttack || target.type === 'undead') return false; // SRD: undead have no vital spots
+    if (!u.sneakAttack || immuneToCrits(target)) return false; // SRD: undead and elementals have no vital spots
     if (a.mode !== 'melee' && distanceFeet(from, target.pos) > 30) return false;
     return (a.mode === 'melee' && this.flanked(u, target, from)) || this.deniedDex(target);
   }
@@ -993,7 +993,7 @@ export class Battle {
     const dr = drAgainst(target, a);
     const min = Math.max(0, Math.max(1, a.dice.count + flat + (sneak ? sneak.count : 0)) - dr);
     const max = Math.max(0, Math.max(1, a.dice.count * a.dice.sides + flat + (sneak ? sneak.count * sneak.sides : 0)) - dr);
-    const critText = target.type === 'undead' ? 'no crits (undead)' : `${a.crit.threat < 20 ? `${a.crit.threat}-20` : '20'}/x${a.crit.mult}`;
+    const critText = immuneToCrits(target) ? `no crits (${target.type})` : `${a.crit.threat < 20 ? `${a.crit.threat}-20` : '20'}/x${a.crit.mult}`;
     return {
       bonus: bonusV, ac, need, hitPct, odds: `needs ${need}+ (${hitPct}%)`, min, max, mods, acMods, concealment,
       attacks: steps.length, critText, sneak: !!sneak, provokes: a.mode !== 'melee' ? this.provokersHere(u) : [],
@@ -1027,8 +1027,8 @@ export class Battle {
     }
     res.hit = hit;
     if (hit) {
-      // SRD: undead are not subject to critical hits.
-      res.critThreat = natural >= a.crit.threat && target.type !== 'undead';
+      // SRD: undead and elementals are not subject to critical hits.
+      res.critThreat = natural >= a.crit.threat && !immuneToCrits(target);
       if (res.critThreat) {
         const confirm = this.rng.d20();
         res.critConfirmed = confirm !== 1 && (confirm === 20 || confirm + bonusV >= ac);

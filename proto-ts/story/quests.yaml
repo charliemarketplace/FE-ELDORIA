@@ -59,7 +59,7 @@ quests:
             - any: [ { flag: duel_result, not: none }, { flag: theodogre_case, is: walked_free } ]
             - { flag: ford_cleared, is: true }
             - { flag: saldana_job, in: [agreed, refused] }
-        text: "Gravewatch Ford is clear, and Saldana has your answer. Hesper Quill, by the notice board in the market, has paid work for you. A crypt door stands open across the ford. This is the end of the story so far."
+        text: "Gravewatch Ford is clear, and Saldana has your answer. The guild trials are open: talk to Lyra Keswick by the guild door in the market, then clear the five floors of the Sanctioned Depths to reach rank D. Hesper Quill, by the notice board, has paid work, and a crypt door stands open across the ford."
       - id: chapter_done_after_owl
         when:
           all:
@@ -67,25 +67,34 @@ quests:
             - { flag: ford_cleared, is: true }
             - { flag: saldana_job, in: [agreed, refused] }
             - { quest: giant_owl_egg, is: done }
-        text: "Gravewatch Ford is clear, and Saldana has your answer. A crypt door stands open across the ford. This is the end of the story so far."
+        text: "Gravewatch Ford is clear, and Saldana has your answer. The guild trials are open: talk to Lyra Keswick by the guild door in the market, then clear the five floors of the Sanctioned Depths to reach rank D. A crypt door stands open across the ford."
       - id: crypt_done
         when:
           all:
             - { flag: crypt_cleared, is: true }
             - { flag: saldana_job, in: [agreed, refused] }
-        text: "Gravewatch Ford is clear, the crypt is quiet, and Saldana has your answer. Hesper Quill, by the notice board in the market, still has paid work for you. This is the end of the story so far."
+        text: "Gravewatch Ford is clear, the crypt is quiet, and Saldana has your answer. The guild trials are open: talk to Lyra Keswick by the guild door in the market, then clear the five floors of the Sanctioned Depths to reach rank D. Hesper Quill, by the notice board, still has paid work."
       - id: crypt_done_after_owl
         when:
           all:
             - { flag: crypt_cleared, is: true }
             - { flag: saldana_job, in: [agreed, refused] }
             - { quest: giant_owl_egg, is: done }
-        text: "Gravewatch Ford is clear, the crypt is quiet, and Saldana has your answer. This is the end of the story so far."
+        text: "Gravewatch Ford is clear, the crypt is quiet, and Saldana has your answer. The guild trials are open: talk to Lyra Keswick by the guild door in the market, then clear the five floors of the Sanctioned Depths to reach rank D."
+      # The guild trials (D-321). chapter_done and crypt_done (and their *_after_owl pairs) keep their ids and now
+      # point to Lyra and floor 1. trials_going and rank_d come after them, so they win once a floor is cleared.
+      - id: trials_going
+        when: { all: [ { flag: ford_cleared, is: true }, { flag: saldana_job, in: [agreed, refused] }, { flag: trials_done, gte: 1 }, { flag: trials_done, lte: 4 } ] }
+        text: "You are part way down the Sanctioned Depths. Talk to Lyra Keswick by the guild door to go down to the next floor."
+      - id: rank_d
+        when: { flag: guild_rank, in: [D, C, B, A, S] }
+        text: "The party passed the trials and holds rank D. Lyra Keswick has the rank C quest for the old fortress: that is Act 2, The Stolen Fortress, and it is not in this build yet. This is the end of the story so far."
     branches:
       - "duel_result is won: You won the honor duel. Theodogre's axe is yours, and so is Saldana's blessing."
       - "duel_result is lost: You lost the honor duel, but the truth about Theodogre's forge is out."
       - "theodogre_case is walked_free: Nobody spoke against Theodogre. He went free, and his forge still works."
       - "saldana_job is waiting: Saldana still waits for your answer to her job offer."
+      - "pamphlet_found is true: the trial pamphlet marks the exits of floors 1 to 4."
 
   - id: theodogre_forge
     title: "The Forge Below the Forge"
@@ -121,13 +130,13 @@ quests:
 
   - id: stolen_fortress
     later: true   # not in this build yet: the journal never offers it (src/story/types.ts Quest.later)
-    title: "The Stolen Fortress"
-    source: "Diary 2026-11-08 (rank C quest: take the fortress back from a goblin horde)"
+    title: "Act 2: The Stolen Fortress"
+    source: "Diary 2026-11-08 (rank C quest: take the fortress back from a goblin horde); story review, Act 2 (D-321)"
     unlock_when:
       all:
         - { flag: lost_boy, not: not_met }
         - any: [ { flag: guild_rank, in: [D, C, B, A, S] }, { flag: lost_boy, is: rushed } ]
-    summary: "Take the old fortress back from a goblin horde and find the boy's mother."
+    summary: "Act 2 of the story. With rank D, Lyra Keswick gives the party the guild's rank C quest: take the old fortress back from a goblin horde and find the boy's mother. Whereza comes along as a guest. Something cracked the monster gate under the fortress."
     branches:
       - "lost_boy is helped: the party knows her by sight and finds her at once."
       - "lost_boy is ignored: the party must search every cell, one per round, while goblin reinforcements arrive."
@@ -140,6 +149,9 @@ quests:
     source: "Diary 2026-11-22 (an admirer sends the party wizard a rest coin); lore/planning.md beat 7 (anonymous sponsor)"
     unlock_when: { all: [ { flag: arcane_eye, is: true }, { flag: fame, gte: 2 } ] }
     summary: "Someone in the city liked the party's caster and sent a rest coin through the Arcane Eye. The coin made the caster ready to fight again. On the broadcast, that is what love looked like. Later a cloaked figure in purple asks for a favor in return."
+    # Writers' note (D-321): the figure in purple works for Saldana in secret. The game only hints at it: the trial
+    # fee paid in purple ink (world/dialogue/lyra.yaml) and the figure in the gallery (story/cutscenes/the-true-exit.yaml).
+    # No line ever says it.
     on_done:
       - add: { rest_coins: 1 }
     branches:

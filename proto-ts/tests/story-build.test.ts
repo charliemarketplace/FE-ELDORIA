@@ -251,6 +251,9 @@ describe('3: the end screen', () => {
     expect(endScreenDue(flags({ ford_cleared: true, crypt_door: 'entered', crypt_cleared: true }))).toBe('crypt');
     expect(endScreenDue(flags({ ford_cleared: true, crypt_door: 'later', crypt_cleared: true, end_shown: 'ford' }))).toBe('crypt');
     expect(endScreenDue(flags({ ford_cleared: true, crypt_cleared: true, end_shown: 'crypt' }))).toBeNull();
+    expect(endScreenDue(flags({ ford_cleared: true, crypt_cleared: true, end_shown: 'crypt', guild_rank: 'D' }))).toBe('trials');
+    expect(endScreenDue(flags({ ford_cleared: true, crypt_door: 'later', end_shown: 'ford', guild_rank: 'D' }))).toBe('trials');
+    expect(endScreenDue(flags({ ford_cleared: true, guild_rank: 'D', end_shown: 'trials' }))).toBeNull();
   });
 
   it('sums up the duel, the choices and each hero level', () => {
