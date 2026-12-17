@@ -76,6 +76,7 @@ works. Never ask for a key in chat. Never write a key in a file, a commit, a doc
 | Headless Chromium from `@sparticuz/chromium` | Works with the owner's yes | D-008. Refused by the safety check when the owner had not said yes in that thread. |
 | Browser checks without a local browser | Use CI | Each browser job runs on GitHub and uploads screenshots. |
 | CI artifact zip download | Blocked | The download redirects to a blob host that the proxy refuses (HTTP 403). |
+| CI job log download | Works (2026-12-16) | `gh api repos/.../actions/jobs/<id>/logs`. A browser script can print screenshots into the log as base64 lines and a thread decodes them (`PRINT_SHOTS`, D-321). |
 | Live site | Not reachable from a thread | Confirm a deploy by the `Workers Builds: eldoria` check on the merge commit. |
 | Muse from a project thread | Not possible | No key and no route. Hand art to the owner's Eldoria session. |
 | Kenney and other art downloads | Blocked in some threads | Code-drawn figures were used instead (PR 42). |

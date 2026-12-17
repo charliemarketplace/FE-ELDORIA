@@ -53,6 +53,6 @@ describe('enemy AI over many seeded fights', () => {
         expect(problems, `${id} seed ${seed}`).toEqual([]);
         expect(slowest, `${id} seed ${seed}: slowest turn`).toBeLessThan(TURN_LIMIT_MS);
       }
-    });
+    }, 60_000); // 40 whole fights take more than the default 5 s; the 2000 ms turn limit above is the real check.
   }
 });
