@@ -3,7 +3,7 @@
  * Simple mode (settings.uiMode 'simple') shows the main numbers; informative mode shows every part of each number.
  * Buttons: Equip, Drink potion, Level up, Respec (only at the shrine). Styles in src/ui/characters.css.
  */
-import { abilityKey, allFeats, canLevelUp, derive, featChoices, featSlotsAtLevel, featText, focusWeapons, labelOf, levelUp, sgn, spellsLeft, type Sheet, type Stat } from '../rpg/character';
+import { abilityKey, allFeats, canLevelUp, chooseFavored, favoredEnemies, favoredKinds, openFavoredSlots, derive, featChoices, featSlotsAtLevel, featText, focusWeapons, labelOf, levelUp, sgn, spellsLeft, type Sheet, type Stat } from '../rpg/character';
 import { ITEMS } from '../rpg/items';
 import { atShrine, priceText, PRICE_RULE, SHRINE } from '../rpg/respec';
 import type { Session } from '../rpg/session';
@@ -13,6 +13,7 @@ import { lookFigure } from '../rpg/castSprites';
 import { spriteSvg } from '../rpg/sprites';
 import { ABILITIES, type Ability, type Character, type Equipment } from '../rpg/types';
 import { SPELLS } from '../rules/battle';
+import { FAVORED_KINDS, FAVORED_LABEL, FAVORED_SHORT } from '../rules/units';
 import { clear, h, openWindow, toast, type Host } from './dom';
 import { featOptions, featPicker } from './featPicker';
 import { levelUpLabel } from './uiText';
@@ -61,14 +62,18 @@ export function sheetView(c: Character, sheet: Sheet, informative: boolean): HTM
       return `${SPELLS[s.id].name} ${n} of ${s.uses} left${s.dc ? ` (DC ${s.dc})` : ''}`;
     }).join(', ')
     : 'None in battle';
-  // Daily class abilities (D-297, D-298): uses left until the next rest, as for spells.
-  const daily = ([['rage', 'Rage'], ['smite', 'Smite evil'], ['turnUndead', 'Turn undead']] as const)
+  // Daily class abilities (D-297, D-298, D-322, D-323): uses left until the next rest, as for spells. Lay on hands
+  // counts hit points.
+  const daily = ([['rage', 'Rage'], ['smite', 'Smite evil'], ['turnUndead', 'Turn undead'], ['layOnHands', 'Lay on hands'], ['music', 'Bardic music']] as const)
     .filter(([id]) => sheet.daily[id])
     .map(([id, name]) => {
       const uses = sheet.daily[id]!.uses;
       const left = Math.max(0, uses - (c.spentSpells?.[abilityKey(id)] ?? 0));
-      return `${name} ${left === uses ? `${uses}/day` : `${left} of ${uses} left`}`;
+      const unit = id === 'layOnHands' ? ' hp' : '';
+      return `${name} ${left === uses ? `${uses}${unit}/day` : `${left} of ${uses}${unit} left`}`;
     }).join(', ');
+  // Ranger favored enemies (D-324): the bonus on weapon damage against each kind.
+  const favored = favoredEnemies(c).map((f) => `${FAVORED_SHORT[f.kind]} +${f.bonus}`).join(', ');
   const melee = sheet.attacks.filter((a) => a.mode === 'melee');
   const ranged = sheet.attacks.filter((a) => a.mode !== 'melee');
   const atk = (a: Sheet['attacks'][number]): string =>
@@ -87,6 +92,7 @@ export function sheetView(c: Character, sheet: Sheet, informative: boolean): HTM
       row('Ranged', ranged.map(atk).join('; ') || 'None'),
       row('Spells', spells),
       daily ? row('Abilities', daily) : null,
+      favored ? row('Favored enemy', favored) : null,
       sheet.sneakAttack ? row('Sneak attack', sheet.sneakAttack) : null,
     ));
   } else {
@@ -106,6 +112,7 @@ export function sheetView(c: Character, sheet: Sheet, informative: boolean): HTM
       ...sheet.attacks.map((a) => row(a.name, a.iterative.map(sgn).join('/'), `${a.parts.map((p) => `${sgn(p.value)} ${p.label}`).join(' ')}; damage ${a.dice}${a.dmgMod ? sgn(a.dmgMod) : ''}, crit ${a.crit}${a.rangeIncrement ? `, range ${a.rangeIncrement} ft.` : ''}`)),
       row('Spells', spells),
       daily ? row('Abilities', daily, 'Used uses come back when the party rests.') : null,
+      favored ? row('Favored enemy', favored, 'Bonus on weapon damage against that kind of foe. Set on the Favored enemy button.') : null,
       sheet.sneakAttack ? row('Sneak attack', sheet.sneakAttack, 'When flanking or against a foe that cannot defend. Undead are immune.') : null,
       sheet.armorCheck ? row('Armor check', sheet.armorCheck, 'Applies to Str and Dex skills like Climb and Hide.') : null,
     ));
@@ -130,7 +137,7 @@ const SLOT_ICONS: Record<keyof Equipment, string> = { weapon: '⚔', ranged: '�
 /** Open the party window. Returns a close function. */
 export function openParty(host: Host, session: Session): () => void {
   let selected: string | null = null;
-  let panel: 'sheet' | 'equip' | 'level' = 'sheet';
+  let panel: 'sheet' | 'equip' | 'level' | 'favored' = 'sheet';
   /** Equip panel: the bag item shown in the compare card, and the slot the bag list is limited to. */
   let preview: string | null = null;
   let slotFilter: keyof Equipment | null = null;
@@ -181,6 +188,10 @@ export function openParty(host: Host, session: Session): () => void {
             }
           },
         }, `Drink potion (${potions})`),
+        c.cls === 'ranger'
+          ? h(`button${openFavoredSlots(c) && !canLevelUp(c) ? '.primary' : ''}`, { 'data-testid': 'party-favored', onclick: () => { panel = 'favored'; render(); } },
+            openFavoredSlots(c) ? 'Choose favored enemy' : 'Favored enemies')
+          : null,
         h(`button${canLevelUp(c) ? '.primary' : ''}`, { 'data-testid': 'party-levelup', disabled: !canLevelUp(c), onclick: () => { panel = 'level'; render(); } },
           levelUpLabel(c).text),
         h('button', {
@@ -368,6 +379,37 @@ export function openParty(host: Host, session: Session): () => void {
     return wrap;
   };
 
+  /**
+   * Ranger favored enemies (D-324): each slot with its bonus. A chosen one is for good (SRD); an open slot shows the
+   * game's pick and a button for each kind the ranger can choose instead.
+   */
+  const favoredPanel = (c: Character): HTMLElement => {
+    const chosen = c.favoredEnemies ?? [];
+    const list = favoredEnemies(c);
+    const wrap = h('div.col', { 'data-testid': 'party-favored-panel' }, h('h3', {}, `${c.name}: favored enemies`),
+      h('p', {}, 'A favored enemy takes +2 more damage from each weapon hit. At levels 5 and 10 the ranger gets one more, and the first one gets +2 more.'));
+    wrap.append(h('ul.ch-list', {}, ...list.map((f, i) => h('li', { 'data-testid': `party-favored-slot-${i + 1}` },
+      `${FAVORED_LABEL[f.kind]}: +${f.bonus} damage${i < chosen.length ? '' : ' (the game\'s pick until you choose)'}`))));
+    const open = openFavoredSlots(c);
+    if (open) {
+      const pick = favoredKinds(c)[chosen.length];
+      wrap.append(h('p', {}, `Choose favored enemy ${chosen.length + 1}. The choice is for good. The game's pick is ${FAVORED_SHORT[pick]}.`),
+        h('div.row', { 'data-testid': 'party-favored-options' }, ...FAVORED_KINDS.filter((k) => !chosen.includes(k)).map((k) => h(`button${k === pick ? '.primary' : ''}`, {
+          'data-testid': `party-favored-${k}`, onclick: () => {
+            const up = chooseFavored(c, k);
+            session.update((s) => {
+              const i = s.party.members.findIndex((m) => m.id === c.id);
+              s.party.members[i] = up;
+            });
+            toast(host, `${c.name}'s favored enemy: ${FAVORED_SHORT[k]}.`);
+            render();
+          },
+        }, FAVORED_SHORT[k]))));
+    }
+    wrap.append(h('button', { 'data-testid': 'party-favored-done', onclick: () => { panel = 'sheet'; render(); } }, 'Done'));
+    return wrap;
+  };
+
   const renderDetail = (): void => {
     clear(detail);
     const c = current();
@@ -379,6 +421,7 @@ export function openParty(host: Host, session: Session): () => void {
     detail.append(h('button.ch-back', { 'data-testid': 'party-back', onclick: () => { selected = null; render(); } }, '← Party'));
     if (panel === 'equip') detail.append(equipPanel(c));
     else if (panel === 'level') detail.append(levelPanel(c));
+    else if (panel === 'favored') detail.append(favoredPanel(c));
     else detail.append(actions(c), sheetView(c, derive(c), session.state.settings.uiMode === 'informative'));
   };
 

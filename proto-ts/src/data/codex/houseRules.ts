@@ -75,6 +75,24 @@ const EXTRA: Record<string, Pick<CodexEntry, 'summary' | 'keywords' | 'see' | 's
     see: ['action.turn-undead', 'condition.turned', 'rule.undead'],
     srd: 'Combat: turn or rebuke undead',
   },
+  'HR-LAY': {
+    summary: 'Lay on hands heals only what was lost; on undead it spends up to the undead\'s hit points; a miss spends nothing.',
+    keywords: ['lay on hands pool', 'healing touch points'],
+    see: ['action.lay-on-hands', 'class.paladin'],
+    srd: 'Classes: paladin (lay on hands)',
+  },
+  'HR-MUSIC': {
+    summary: 'Every bard can inspire courage; allies within 60 feet hear it; the song goes on until the bard casts, goes down or is paralyzed.',
+    keywords: ['song range', 'singing', 'Perform ranks'],
+    see: ['action.inspire-courage', 'class.bard'],
+    srd: 'Classes: bard (bardic music)',
+  },
+  'HR-FAVORED': {
+    summary: 'The +2 from 5th and 10th level goes to the first favored enemy; the game picks one until you choose.',
+    keywords: ['favored enemy bonus', 'favored enemy pick'],
+    see: ['rule.favored-enemy', 'class.ranger'],
+    srd: 'Classes: ranger (favored enemy)',
+  },
 };
 
 const slug = (id: string): string => id.replace(/^HR-/, '').toLowerCase();

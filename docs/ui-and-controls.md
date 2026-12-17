@@ -182,8 +182,8 @@ A on a square calls `squareMenu(b, u, t, options, currentAct)`:
 | Square | Items |
 | --- | --- |
 | A live foe | Attack (`attackOn()` picks the action used last if it reaches, else the first that does), All spells (when spells are off the ring), Details, Danger area. |
-| The hero's own square | Stand up or Break free, Rage and Turn undead with the uses left (D-303), Cast Bless and Cast a cure on yourself, Withdraw (retreat), Equip, Spellbook (casters), Undo, End turn. After a move, End turn comes first (D-276). |
-| An ally | Cast a cure on that ally, after a walk next to it when it is not next to the hero (D-303). Else the map menu. |
+| The hero's own square | Stand up or Break free, Rage and Turn undead with the uses left (D-303), Inspire courage (bard) and Lay on hands on yourself when hurt (paladin) (D-322, D-323), Cast Bless and Cast a cure on yourself, Withdraw (retreat), Equip, Spellbook (casters), Undo, End turn. After a move, End turn comes first (D-276). |
+| An ally | Lay on hands on that ally when it is hurt and next to the paladin (D-322). Cast a cure on that ally, after a walk next to it when it is not next to the hero (D-303). Else the map menu. |
 | An open square | Move here, Double move here or 5-foot step here, Open door, Smash, each area spell, Throw flask here. |
 | Anything else | `mapMenu()`: Back to hero, Units, Status, Danger area (all foes), Options, Undo, End turn (D-277). |
 
@@ -197,7 +197,7 @@ up and does nothing. After one smite the bar goes back to the plain weapon.
 
 The map and the status line show class magic: green squares on allies a picked cure can heal, green plants on
 Entangle squares, token tags `RAGE n`, `TIRED`, `TURNED n`, and status words Raging, Fatigued, Blessed, Turned,
-Held by plants, Evil, and the hero's uses left (Rage x1, Smite x1, Turn undead x1). A cure shows a green +N over the
+Held by plants, Evil, Singing, Inspired +N (rounds), the hero's uses left (Rage x1, Smite x1, Turn undead x1, Song x2, Lay on hands N hp) and a ranger's favored enemies. A foe that is a ranger's favored enemy shows that ranger's damage bonus. A cure shows a green +N over the
 healed unit.
 
 Since D-284, A on an open square the hero can walk to shows the route at once (`walkPreview()`). The menu does
@@ -402,4 +402,4 @@ See [testing.md](testing.md) for how to run them.
   [cutscenes-and-dialogue.md](cutscenes-and-dialogue.md), [saves.md](saves.md), [encyclopedia.md](encyclopedia.md),
   [testing.md](testing.md), [ci-and-deploy.md](ci-and-deploy.md), [README.md](README.md).
 - Decisions: D-003, D-013, D-015, D-017, D-020, D-225, D-227, D-254 to D-258, D-260, D-262, D-264, D-269 to D-271,
-  D-275 to D-280, D-284, D-286 to D-289, D-303.
+  D-275 to D-280, D-284, D-286 to D-289, D-303, D-322 to D-324.

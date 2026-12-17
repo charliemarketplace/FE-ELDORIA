@@ -1,3 +1,4 @@
+import type { FavoredKind } from '../rules/units';
 /**
  * Shared RPG-layer contracts. Every module in src/rpg, src/world and src/ui codes against these.
  * Pure data: no DOM, no Phaser. Change a field here only with a decision-log entry (docs/decisions.md).
@@ -59,8 +60,14 @@ export interface Character {
   /** The spell picker (D-286): starred spells, the book's tab, filters and sort, spells cast lately. Older saves lack it. */
   spellPicker?: SpellPrefs;
   /**
+   * Ranger favored enemies the player chose (D-324), oldest first. SRD: a choice is for good. A slot the player has not
+   * chosen yet uses the game's pick (favoredEnemies in character.ts). Older saves and other classes lack it.
+   */
+  favoredEnemies?: FavoredKind[];
+  /**
    * Spell uses spent since the last rest (HR-REST), by spell id, or scroll:<id> for a premade hero's own scroll
-   * (Ilsabet's Web), or ability:<id> for rage, smite evil and turn undead (abilityKey, D-297, D-298). Absent in older saves, and after a rest: absent means every spell is ready.
+   * (Ilsabet's Web), or ability:<id> for rage, smite evil, turn undead, bardic music and lay on hands (abilityKey,
+   * D-297, D-298, D-322, D-323; lay on hands counts hit points). Absent in older saves, and after a rest: absent means every spell is ready.
    */
   spentSpells?: Record<string, number>;
 }
