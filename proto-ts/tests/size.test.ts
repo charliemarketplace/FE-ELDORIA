@@ -216,14 +216,14 @@ describe('Bless (owner check, 2026-12-19)', () => {
     expect(after.mods.map((m) => m.label)).toContain('Bless');
   });
 
-  it('next to a support partner the bigger morale bonus counts, so Bless adds nothing there (SRD stacking, D-204)', () => {
+  it('next to a support partner Bless still adds its +1 (HR-SUPPORT, D-336)', () => {
     const b = rigged(OPEN9, [{ def: { ...pell, supports: { brannoc: 1 } }, pos: at(3, 3) }, { def: brannoc, pos: at(3, 4) }, { def: ogre, pos: at(4, 2) }]);
     const p = b.unit('pell');
     const supported = b.forecast(p, b.unit('o'), p.attacks[0], false);
     p.blessed = true;
     const both = b.forecast(p, b.unit('o'), p.attacks[0], false);
-    expect(both.bonus).toBe(supported.bonus);
-    expect(both.mods.map((m) => m.label)).toContain('Support');
+    expect(both.bonus).toBe(supported.bonus + 1);
+    expect(both.mods.map((m) => m.label)).toEqual(expect.arrayContaining(['Support', 'Bless']));
   });
 });
 

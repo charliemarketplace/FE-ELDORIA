@@ -166,6 +166,16 @@ describe('house rules', () => {
     expect(c.canStandard(c.unit('ilsabet'))).toBe(false);
   });
 
+  it('HR-SUPPORT: the camp support bonus adds to Bless; only the best friend next to the hero counts', () => {
+    const b = rigged(OPEN, [{ def: { ...brannoc, supports: { pell: 1, gorza: 2 } }, pos: at(1, 1) }, { def: pell, pos: at(1, 2) }, { def: gorza, pos: at(0, 1) }, { def: beetle, pos: at(2, 1) }]);
+    const u = b.unit('brannoc');
+    const plain = b.forecast(u, b.unit('b'), u.attacks[0], false).bonus;
+    u.blessed = true;
+    const f = b.forecast(u, b.unit('b'), u.attacks[0], false);
+    expect(f.mods.filter((m) => m.label === 'Support').map((m) => m.value)).toEqual([2]);
+    expect(f.bonus).toBe(plain + 1);
+  });
+
   it('HR-RAGE: once a battle; the lost hit points never take the barbarian below 1; then fatigued', () => {
     const b = rigged(OPEN, [{ def: { ...gorza, rage: { uses: 2, level: 3, conMod: 2 } }, pos: at(0, 0) }, { def: beetle, pos: at(4, 4) }]);
     const u = b.unit('gorza');

@@ -98,6 +98,13 @@ export const HOUSE_RULES: HouseRule[] = [
     srd: 'SRD: casting time 1 round (the spell works just before the caster\'s next turn); any humanoid can be the target, an unwilling one with a Fortitude save; with too little room the creature grows as far as it can.',
   },
   {
+    id: 'HR-SUPPORT',
+    title: 'Support adds to Bless',
+    rule:
+      'The camp support bonus on attack rolls is a circumstance bonus. It adds to Bless and to inspire courage. Only the best friend next to the hero counts.',
+    srd: 'SRD: camp supports are not in the SRD. Bless and inspire courage are morale bonuses, which do not add to each other.',
+  },
+  {
     id: 'HR-RAGE',
     title: 'Rage in battle',
     rule:

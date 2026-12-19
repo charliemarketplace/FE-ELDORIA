@@ -6,7 +6,7 @@
  * - +1 bond for each won battle where both heroes took part (fallen ones too), +1 for each camp talk seen.
  * - Support ranks C, B and A at bond thresholds (RANK_AT). Each rank opens one camp talk for the pair, seen once.
  * - In battle a hero gets +1 on attack rolls while an ally of rank C or B stands next to it, +2 at rank A.
- *   Only the best ally counts. It is a morale bonus, so it does not stack with other morale bonuses.
+ *   Only the best ally counts. It is a circumstance bonus, so it adds to Bless and inspire courage (HR-SUPPORT, D-336).
  *
  * The state lives in GameState.camp (an optional field; older saves lack it). Until types.ts declares it,
  * this module reads it through a local type guard (decision log: camp-decisions.md).

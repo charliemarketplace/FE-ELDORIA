@@ -1189,7 +1189,8 @@ export class Battle {
     if (u.supports) {
       const sup = u.supports;
       const best = Math.max(0, ...this.living(u.side).filter((ally) => ally.id !== u.id && spacesTouch(ally.pos, spaceOf(ally), from, spaceOf(u))).map((ally) => sup[ally.id] ?? 0));
-      if (best > 0) mods.push(bonus('Support', best, 'morale'));
+      // HR-SUPPORT (D-336): a circumstance bonus, so it adds to Bless and inspire courage (morale).
+      if (best > 0) mods.push(bonus('Support', best, 'circumstance', 'support'));
     }
     if (melee && this.map.terrain(from).high && !this.map.terrain(target.pos).high) mods.push(bonus('Higher ground', 1));
     if (melee && target.paralyzedRounds > 0) mods.push(bonus('Helpless target', 4));
