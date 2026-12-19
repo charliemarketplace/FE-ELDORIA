@@ -259,7 +259,8 @@ body.hc .b-book-row.sel { background: #ff0; color: #000; }
    (or M). Heroes green, foes red, the hero whose turn it is ringed in gold, exits gold, the camera's view framed in
    white. A tap on the picture moves the camera there. */
 .b-mini {
-  position: absolute; z-index: 18; pointer-events: auto; box-sizing: border-box;
+  /* Over the pad's corner buttons (z-index 22) while it is open: a small phone puts A and B over the map's corner. */
+  position: absolute; z-index: 24; pointer-events: auto; box-sizing: border-box;
   left: calc(var(--bmap-x, 0px) + var(--bmap-w, 100vw) / 2); top: calc(var(--bmap-y, 0px) + 8px); transform: translateX(-50%);
   max-width: calc(var(--bmap-w, 100vw) - 8px); padding: 6px 8px 8px; border-radius: 10px; border: 2px solid #f4d35e;
   background: rgba(20, 26, 52, .96); color: #fffdf6; box-shadow: 0 6px 16px rgba(0, 0, 0, .5);

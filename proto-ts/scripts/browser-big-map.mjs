@@ -61,7 +61,7 @@ for (const screen of SCREENS) {
     check(Math.abs(c2.zoom - c1.zoom) < 0.001, `${at} the next hero turn keeps the zoom (${c1.zoom.toFixed(3)} -> ${c2.zoom.toFixed(3)})`);
     const hero = await ev(() => { const u = window.__proto.battle.current(); return { ...u.pos }; });
     const seen = (c, p) => Math.abs((p.x + 0.5) * c.tile - c.cx) <= c.w / c.zoom / 2 && Math.abs((p.y + 0.5) * c.tile - c.cy) <= c.h / c.zoom / 2;
-    check(seen(c2, hero), `${at} the hero whose turn it is is in view`);
+    check(seen(c2, hero), `${at} the hero whose turn it is is in view (hero ${hero.x},${hero.y}; view center ${Math.round(c2.cx)},${Math.round(c2.cy)}, ${Math.round(c2.w / c2.zoom)}x${Math.round(c2.h / c2.zoom)} world px)`);
     await shot('02-next-turn-zoom-kept');
 
     // 2. The Map button opens the overview; a tap on the exit moves the camera there and keeps the zoom.
@@ -79,7 +79,10 @@ for (const screen of SCREENS) {
     const cell = map ? map.width / 20 : 0;
     check(cell >= 7, `${at} each square of the overview is 7 css px or more (${cell.toFixed(1)})`);
     await shot('03-map-open');
-    if (map) await page.touchscreen.tap(map.x + (EXIT.x + 0.5) * cell, map.y + (EXIT.y + 0.5) * cell);
+    const tx = map ? map.x + (EXIT.x + 0.5) * cell : 0, ty = map ? map.y + (EXIT.y + 0.5) * cell : 0;
+    const under = await ev(([x, y]) => { const e = document.elementFromPoint(x, y); return e ? `${e.tagName}.${e.className}` : 'nothing'; }, [tx, ty]);
+    check(/b-mini-map/.test(under), `${at} the overview is the top element where the exit is drawn (${under})`);
+    if (map) await page.touchscreen.tap(tx, ty);
     await page.waitForTimeout(400);
     check(!(await panel.count()), `${at} a tap on the overview closes it`);
     const c3 = await cam();

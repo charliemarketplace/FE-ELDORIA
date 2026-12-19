@@ -520,10 +520,10 @@ export class BattleScene extends Phaser.Scene {
    * (keeping the player's zoom). Zooms out, within the limits, until the nearest foe shows.
    * On a desktop at the whole-map zoom everything shows already.
    */
-  private frameTurn(u: Unit, turnStart = true, instant = false): void {
+  private frameTurn(u: Unit, turnStart = true, instant = false): { zoom: number; sx: number; sy: number } | null {
     const cam = this.cameras.main;
     const fit = this.fitZoom();
-    if (!this.L.phone && cam.zoom <= fit + 0.01) return;
+    if (!this.L.phone && cam.zoom <= fit + 0.01) return null;
     const foes = this.battle.foesOf(u).map((f) => f.pos);
     const z = turnZoom({ phone: this.L.phone, turnStart, userZoomed: this.userZoomed, current: cam.zoom, tap: this.tapZoom(), fit });
     const f = frameUnits(u.pos, foes, { w: cam.width, h: cam.height }, { tile: TILE, map: { w: this.battle.map.width, h: this.battle.map.height }, ...z });
@@ -532,9 +532,10 @@ export class BattleScene extends Phaser.Scene {
     this.tweens.killTweensOf(cam);
     if (instant) {
       cam.setZoom(f.zoom).setScroll(sx, sy);
-      return;
+      return { zoom: f.zoom, sx, sy };
     }
     this.tweens.add({ targets: cam, zoom: f.zoom, scrollX: sx, scrollY: sy, duration: 280, ease: 'Sine.easeInOut' });
+    return { zoom: f.zoom, sx, sy };
   }
 
   /**
@@ -1417,21 +1418,37 @@ export class BattleScene extends Phaser.Scene {
   }
 
   /** Pan (not zoom) so a square shows, when the player moved the cursor off the edge of a zoomed map. */
-  private keepInView(p: Pos): void {
+  /**
+   * Pan (not zoom) so a square shows. `from` is a camera move already under way (a turn start's frame): the pan starts
+   * from where that move ends, so it does not cut it short. `keep` is a square that must stay in view too (the hero
+   * whose turn it is, D-329); when both cannot show, it wins.
+   */
+  private keepInView(p: Pos, from?: { zoom: number; sx: number; sy: number } | null, keep?: Pos): void {
     const cam = this.cameras.main;
-    const v = cam.worldView;
+    const zoom = from?.zoom ?? cam.zoom;
+    const vw = cam.width / zoom, vh = cam.height / zoom;
     const m = TILE * 0.6;
-    const cx = p.x * TILE + TILE / 2, cy = p.y * TILE + TILE / 2;
-    let sx = cam.scrollX, sy = cam.scrollY;
-    if (cx - m < v.x) sx -= v.x - (cx - m);
-    else if (cx + m > v.right) sx += cx + m - v.right;
-    if (cy - m < v.y) sy -= v.y - (cy - m);
-    else if (cy + m > v.bottom) sy += cy + m - v.bottom;
-    sx = clampAxis(sx, cam.zoom, cam.width, this.mapW());
-    sy = clampAxis(sy, cam.zoom, cam.height, this.mapH());
-    if (sx === cam.scrollX && sy === cam.scrollY) return;
+    let sx = from?.sx ?? cam.scrollX, sy = from?.sy ?? cam.scrollY;
+    // The visible world rectangle's left and top for a scroll (Phaser zooms about the view's center).
+    const left = (s: number): number => s + cam.width / 2 - vw / 2;
+    const top = (s: number): number => s + cam.height / 2 - vh / 2;
+    const fit = (s: number, edge: (v: number) => number, size: number, c: number): number => {
+      if (c - m < edge(s)) return s - (edge(s) - (c - m));
+      if (c + m > edge(s) + size) return s + (c + m - (edge(s) + size));
+      return s;
+    };
+    sx = fit(sx, left, vw, p.x * TILE + TILE / 2);
+    sy = fit(sy, top, vh, p.y * TILE + TILE / 2);
+    if (keep) {
+      sx = fit(sx, left, vw, keep.x * TILE + TILE / 2);
+      sy = fit(sy, top, vh, keep.y * TILE + TILE / 2);
+    }
+    sx = clampAxis(sx, zoom, cam.width, this.mapW());
+    sy = clampAxis(sy, zoom, cam.height, this.mapH());
+    const was = from ?? { sx: cam.scrollX, sy: cam.scrollY };
+    if (sx === was.sx && sy === was.sy) return;
     this.tweens.killTweensOf(cam);
-    this.tweens.add({ targets: cam, scrollX: sx, scrollY: sy, duration: 160, ease: 'Sine.easeOut' });
+    this.tweens.add({ targets: cam, zoom, scrollX: sx, scrollY: sy, duration: from ? 280 : 160, ease: from ? 'Sine.easeInOut' : 'Sine.easeOut' });
   }
 
   // ---------------------------------------------------------------------- HUD
@@ -3432,14 +3449,15 @@ export class BattleScene extends Phaser.Scene {
     this.refreshOptions();
     if (!this.battle.outcome()) {
       const u = this.battle.current();
-      this.frameTurn(u);
+      const to = this.frameTurn(u);
       // D-284: the turn starts with the cursor on the nearest foe the hero can attack this turn (after a move if need
       // be), so A, A, A attacks it; with none in reach it starts on the hero, who bobs either way.
       const t = this.openingCursor(u);
       this.setCursor(t, true);
       if (!samePos(t, u.pos)) {
         this.hoverTile(t);
-        this.keepInView(t);
+        // The pan to the target starts where the turn's frame ends, and the hero stays in view (D-329).
+        this.keepInView(t, to, u.pos);
       }
       this.setBob(u.id);
     }
