@@ -79,7 +79,7 @@ objects:
     x: 12
     y: 4
     when: { flag: ford_cleared, is: false }
-    text: "GUILD NOTICES. Gravewatch Ford: ghouls on the north road. Rank F parties welcome. Report to Saldana first. A party that leaves its alignment hands back its guild keys. A party that breaks the law gets a notice of its own."
+    text: "GUILD NOTICES. Gravewatch Ford: ghouls on the north road. Rank F parties welcome. Report to Saldana first. NOTE: a party that leaves its alignment must return its guild keys. Lawbreakers will be posted for bounty."
   - id: notice_board_owl
     kind: sign
     name: "Notice board"
@@ -93,7 +93,7 @@ objects:
     name: "Founders' plaque"
     x: 11
     y: 6
-    text: "A brass plaque by the fountain: SHE FOR WHOM THE EARTH BORE IRON. Below it, in smaller letters: AND THE MAMAMA CLAN, WHO HELPED."
+    text: "A brass plaque by the fountain: SHE FOR WHOM THE EARTH BORE IRON. Below it, in smaller letters: AND THE MAMAMA CLAN, WHO STOOD WITH HER."
   - id: stillwater_font
     kind: shrine
     name: "the Stillwater Font"

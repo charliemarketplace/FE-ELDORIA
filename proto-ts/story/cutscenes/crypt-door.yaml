@@ -7,7 +7,7 @@ location: gravewatch_ford
 cast: [oswin]
 lines:
   - stage: "The last ghoul sinks into the river. Across the ford, stone grinds on stone. A crypt door swings open in the graveyard."
-  - say: { who: oswin, text: "That door has been shut since my grandfather's day. Something down there is awake." }
-  - say: { who: oswin, text: "It's slow, but it's strong, and its dread freezes the bold. Fire hurts it. So does a wizard's bolt." }
-  - say: { who: party.lead, text: "We go in now, or we come back for it." }
+  - say: { who: oswin, text: "That door's been shut since my grandfather's day. Gods help us, something down there is awake." }
+  - say: { who: oswin, text: "I've read of these. It's slow, but it's strong, and the dread of it can freeze you where you stand. Fire hurts it. So does a wizard's bolt." }
+  - say: { who: party.lead, text: "Do we go down now, or come back for it?" }
   - choice: crypt_door

@@ -1,4 +1,4 @@
-// Big battle maps on a phone (D-329, D-330): the water trial (Storm Cavern, 20x14) on 390x844 and 360x640.
+// Big battle maps on a phone (D-330, D-331): the water trial (Storm Cavern, 20x14) on 390x844 and 360x640.
 // Checks, on each screen:
 //   1. the player zooms in, ends the turn, and the next hero turn keeps that zoom;
 //   2. the Map button opens the whole-field overview inside the map view; a tap on the exit moves the camera there,

@@ -20,7 +20,7 @@ nodes:
     root: true
     when: { flag: owl_egg, not: none }
     lines:
-      - "The hen is back on her nest, fluffed up over her last egg. She has not missed the other one. Best leave her be."
+      - "The hen is back on the nest, fluffed up over the one egg left. Her eyes are shut."
     options:
       - { text: "Leave quietly.", end: true }
 
@@ -29,7 +29,7 @@ nodes:
     when: { all: [ { quest: giant_owl_egg, is: active }, { flag: owl_hen, is: alert } ] }
     lines:
       - "The hen is awake. She spreads wings wider than a cart and hisses at you over the nest."
-      - { text: "Tamsin's crew is long gone. Their noise woke her.", when: { flag: owl_tamsin, is: tamsin_first } }
+      - { text: "Tamsin's crew is gone. One of their ropes still hangs off the cut steps.", when: { flag: owl_tamsin, is: tamsin_first } }
     options:
       - { text: "Fight her for the egg.", effects: [ { battle: owl_roost } ], end: true }
       - { text: "Back away.", end: true }
@@ -38,7 +38,7 @@ nodes:
     root: true
     when: { quest: giant_owl_egg, is: active }
     lines:
-      - "A giant owl hen sleeps on a nest of sticks and bones, as big as a haycart. Her feathers rise and fall."
+      - "A giant owl hen sleeps on a nest of sticks and bones. She is as big as a haycart. Her feathers rise and fall as she breathes."
       - "Under her you can see two eggs, each as big as a helmet. Even asleep, her ears turn at every sound."
       - { text: "Tamsin waits at the foot of the cliff for her share.", when: { flag: owl_tamsin, is: split } }
     options:
@@ -113,6 +113,6 @@ nodes:
   - id: quiet
     root: true
     lines:
-      - "A giant owl sleeps on a nest high on the cliff ledge. You have no business with her."
+      - "A giant owl sleeps on a nest high on the cliff ledge. Her ears turn toward you, then settle."
     options:
       - { text: "Leave her be.", end: true }

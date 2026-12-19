@@ -1,5 +1,5 @@
 /**
- * The battle map overview (D-330): a small picture of the whole field that the Map button opens over the map view.
+ * The battle map overview (D-331): a small picture of the whole field that the Map button opens over the map view.
  * Each square is one block of colour, heroes are green dots, foes red dots, the hero whose turn it is has a gold ring,
  * a trial floor's exit squares are gold, and a white frame shows what the camera shows now. A tap on the overview
  * moves the camera to that square and keeps the zoom.

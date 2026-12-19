@@ -1,6 +1,6 @@
 /// <reference types="vite/client" />
 /**
- * Theodogre leaves the market after the bet fight (D-328). Win or lose, the truth about his forge is out, so his stall
+ * Theodogre leaves the market after the bet fight (D-329). Win or lose, the truth about his forge is out, so his stall
  * is empty. When the party lets him walk free there is no fight, and he stays. The story goes on in each case:
  * Saldana offers her job once the fight is over.
  */

@@ -6,8 +6,8 @@ nodes:
     root: true
     when: { flag: theodogre_case, in: [open, investigating] }
     lines:
-      - { text: "I am Saldana. I rule Eldoria. Today I also hold the trials. You arrive on a busy day.", when: { memory: met, is: 0 } }
-      - "Veras accuses Theodogre of cheating. Under our law, an accusation needs a second witness."
+      - { text: "I am Saldana. I rule Eldoria, and today I also oversee the guild trials, so I will be brief.", when: { memory: met, is: 0 } }
+      - "Veras says that Theodogre cheats his customers. Under our law one accuser is not enough. I need a second witness."
       - { text: "You asked for time. Has your search found anything?", when: { flag: theodogre_case, is: investigating } }
     choice: market_dispute
     after:
@@ -22,8 +22,8 @@ nodes:
     root: true
     when: { all: [ { flag: theodogre_case, is: witnessed }, { flag: duel_result, is: none } ] }
     lines:
-      - "The truth is out. Theodogre and the Haterades wait for you in the square."
-      - "Theodogre wants to bet 100 coins on the fight. Answer him."
+      - "Theodogre has confessed. He and the Haterades are waiting for you in the square."
+      - "He wishes to bet 100 coins on the outcome. He is waiting for your answer."
     choice: duel_terms
     after:
       _: { end: true }
@@ -37,9 +37,9 @@ nodes:
         - { flag: saldana_job, in: [open, waiting] }
         - any: [ { flag: duel_result, not: none }, { flag: theodogre_case, is: walked_free } ]
     lines:
-      - "Eldoria needs order, and order needs hands. I have work for you."
-      - "Nine embassies stand on one street in my city. Each flies its flag. Each pays its taxes. Some pay late."
-      - "You may say no. Nothing will happen to you. That rule is older than this city."
+      - "I have work for you, if you want it. It will take you out of the city."
+      - "Nine cities keep embassies on one street here. Some of them pay their taxes late. I would like that to stop."
+      - "You may refuse, and nothing will be done to you for it. That rule is older than this city."
     choice: saldana_job
     after:
       agree_vanguard: { standing: 1, end: true }
@@ -53,34 +53,34 @@ nodes:
     root: true
     when: { quest: return_to_saldana, is: available }
     lines:
-      - "Back already? You told me what you think of my plan."
-      - "The offer stands. Eldoria still needs hands."
+      - "You have come back. When we last spoke, you refused my offer."
+      - "The offer still stands."
     options:
       - { text: "We will take the job after all.", effects: [ { quest: { return_to_saldana: done } } ], goto: job }
-      - { text: "We have not changed our minds.", end: true }
+      - { text: "We haven't changed our minds.", end: true }
 
   - id: hello
     root: true
     lines:
-      - { text: "I am Saldana. Eldoria keeps its laws. So will you.", when: { memory: met, is: 0 } }
-      - "Stay out of trouble. If you can't, bring witnesses."
-      - { text: "The ford is clear. It was in the Ledger before you got back.", when: { flag: ford_cleared, is: true } }
+      - { text: "I am Saldana. While you are in Eldoria, you will keep its laws.", when: { memory: met, is: 0 } }
+      - "If you must accuse someone, come to me with a second witness."
+      - { text: "The ford is clear. It was entered in the Ledger an hour before you came back to the city.", when: { flag: ford_cleared, is: true } }
     options:
       - { text: "Goodbye.", end: true }
 
   - id: witness_after
     lines:
-      - "Good. Stand back."
+      - "Thank you. Stand back."
     options:
       - { text: "Go on.", end: true }
 
   - id: investigate_after
     lines:
-      - "You have until sundown. Today that is nineteen minutes past seven. Look closely at his forge."
+      - "Then you have until sundown. Today the sun sets at nineteen minutes past seven. Theodogre keeps his stall until dark, so his forge will be empty."
     options:
       - { text: "We'll be back.", end: true }
 
   - id: stay_out_after
     lines:
-      - "Then nobody speaks, and Theodogre goes free. I may not make you."
-      - "He goes back to his forge. He will make a sword tonight. Somebody will buy it."
+      - "Then no one speaks against him, and Theodogre goes free. I may not compel a witness."
+      - "He will light his forge again tonight, and tomorrow he will sell what he makes in it."

@@ -48,7 +48,7 @@ objects:
     name: "Hunter's marker"
     x: 3
     y: 3
-    text: "OWL ROOST. A giant owl nests on the ledge above. She sleeps by day and hears everything. Keep your voice down."
+    text: "OWL ROOST. A giant owl nests on the ledge above. She sleeps by day, but she hears almost everything. Keep quiet."
 triggers:
   # The fight from the nest dialogue (owl_nest.yaml) uses the same battle, so this on_win runs after either way in.
   - id: hen_strikes

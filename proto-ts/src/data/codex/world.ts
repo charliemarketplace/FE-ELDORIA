@@ -51,7 +51,7 @@ export const MONSTER_ENTRIES: CodexEntry[] = [
   monster({
     id: 'monster.giant-owl',
     title: 'Giant Owl',
-    summary: 'A huge, clever owl. Sharp claws, sharper hearing.',
+    summary: 'A huge, clever owl with sharp claws and very keen hearing.',
     body: [
       'Giant owls nest on cliffs and hunt at night. They hear almost everything, even asleep, so sneaking past one is hard.',
       'A giant owl claws twice (1d6+4) and bites (1d8+2) in a full attack. AC 15, 26 hit points. It flies 70 feet.',
@@ -209,7 +209,7 @@ export const MONSTER_ENTRIES: CodexEntry[] = [
   monster({
     id: 'monster.owlbear',
     title: 'Owlbear',
-    summary: 'Half owl, half bear and all angry, CR 4. Two claws and a beak.',
+    summary: 'A beast that is half owl and half bear, CR 4. Two claws and a beak.',
     body: [
       'An owlbear has a bear\'s body and an owl\'s head. It attacks with a claw (1d6+5). If it does not move first, it makes a full attack: two claws (1d6+5) and a bite (1d8+2).',
       'AC 15, 52 hit points. (In the d20 rules it can also grab; the battles here have no grapple yet.)',
@@ -291,10 +291,10 @@ export const PEOPLE_ENTRIES: CodexEntry[] = [
     title: 'Saldana',
     summary: 'God-Empress of Eldoria and leader of the Ironfist Vanguard. The Guild and the Sanctioned Depths answer to her.',
     body: [
-      'Saldana has ruled Eldoria for three hundred years. She still judges market quarrels herself. She can lay a zone of truth over a dispute, and her word ends it.',
+      'Saldana has ruled Eldoria for three hundred years and still judges market quarrels herself. She can lay a zone of truth over a dispute, and her ruling settles it.',
       'Under her law an accusation needs a second witness. A wronged party can claim its right to justice in an honor duel.',
-      'She hands out the guild\'s trial floors and watches how parties use the law. Her favor opens doors in the city.',
-      'Blessings come from the gods, for deeds that amuse them. Saldana has one. Nobody in the city can name the deed.',
+      'She assigns the guild\'s trial floors and keeps track of how parties use the law. Parties she favors find doors open to them in the city.',
+      'Blessings are given by the gods, for deeds that amuse them. Saldana has one, and nobody in the city can say what deed earned it.',
     ],
     keywords: ['judge', 'Lady Saldana', 'God-Empress'],
     see: ['spell.zone-of-truth', 'place.guild-hall', 'place.sanctioned-depths'],
@@ -315,8 +315,8 @@ export const PEOPLE_ENTRIES: CodexEntry[] = [
     title: 'Veras',
     summary: 'A smith in Section A8 of the market, and Theodogre\'s main rival.',
     body: [
-      'Veras runs a forge and a stall in the market. He sells rope, oil and potions on the side. He says Theodogre sells too cheap to be clean, but under Eldorian law he needs a second witness.',
-      'He remembers who stood with him. A good friend of Veras gets a discount; an enemy finds his stall closed.',
+      'Veras runs a forge and a stall in the market, and sells rope, oil and potions on the side. He says Theodogre\'s prices are too low to be clean, but under Eldorian law he needs a second witness before he can accuse him.',
+      'He remembers who stood with him. His friends get a discount, and people who crossed him find his stall closed.',
     ],
     keywords: ['merchant', 'Veras the merchant'],
     see: ['person.theodogre', 'place.market'],
@@ -326,8 +326,8 @@ export const PEOPLE_ENTRIES: CodexEntry[] = [
     title: 'Theodogre',
     summary: 'A half-orc smith with the lowest prices in the market, and a secret: a devil-pact forge.',
     body: [
-      'Theodogre runs a forge in the Steamworks Quarter. His blades are good and cheap, and the market wants to know why.',
-      'Under a zone of truth he admitted it: his fire is cheap because a devil keeps it hot.',
+      'Theodogre runs a forge in the Steamworks Quarter. His blades are good and cheap, and the other smiths have been asking how.',
+      'Under a zone of truth he admitted that a devil keeps his forge hot, which is why his fire costs him so little.',
     ],
     keywords: ['smith', 'the smith', 'devil-pact forge', 'forge'],
     see: ['person.veras', 'item.theodogre-axe', 'spell.zone-of-truth'],
@@ -335,10 +335,10 @@ export const PEOPLE_ENTRIES: CodexEntry[] = [
   person({
     id: 'person.haterades',
     title: 'The Haterades',
-    summary: 'A rival guild party of seven: loud, skilled, and always looking for a fight.',
+    summary: 'A rival guild party of seven, good at fighting and fond of starting fights.',
     body: [
       'The Haterades are Brannoc Hale (human fighter), Gorza Redtusk (half-orc fighter), Pell Underbough (halfling rogue), Wren Calloway (human ranger), Brother Durgan Ashfall (dwarf cleric), Tamsin Reyl (half-elf bard) and Ilsabet Marrow (human sorcerer).',
-      'They like a fight that is not even, and they bet on it. How you treat them decides whether they stay rivals, turn hostile, or become friends.',
+      'They like a fight with uneven odds, and they bet on it. How you treat them decides whether they stay rivals, turn hostile or become friends.',
       'If you start with the premade party, you play the Haterades yourself.',
     ],
     keywords: ['Haterades', 'Haterade', 'rivals', 'Brannoc', 'Pell', 'Wren', 'Durgan', 'Ilsabet'],
@@ -347,9 +347,9 @@ export const PEOPLE_ENTRIES: CodexEntry[] = [
   person({
     id: 'person.tamsin',
     title: 'Tamsin Reyl',
-    summary: 'The Haterades\' bard and voice. Quick with a bet and a jibe.',
+    summary: 'The Haterades\' bard, who does their talking and takes their bets.',
     body: [
-      'Tamsin speaks for the Haterades. Tamsin opens a fight with Grease and likes the odds to be uneven.',
+      'Tamsin speaks for the Haterades, opens a fight with Grease, and likes the odds to be uneven.',
       'Treat the Haterades fairly and Tamsin may one day offer a joint job.',
     ],
     keywords: ['Tamsin'],
@@ -358,8 +358,8 @@ export const PEOPLE_ENTRIES: CodexEntry[] = [
   person({
     id: 'person.gorza',
     title: 'Gorza Redtusk',
-    summary: 'The Haterades\' half-orc fighter. Food first, then the score.',
-    body: ['Gorza is a half-orc fighter with a big weapon. Gorza keeps score of every fight, and of every meal.'],
+    summary: 'The Haterades\' half-orc fighter, who thinks mostly about food and fighting.',
+    body: ['Gorza fights with a greataxe and keeps count of the blows landed in every fight.'],
     keywords: ['Gorza'],
     see: ['person.haterades', 'race.half-orc', 'class.fighter'],
   }),
@@ -370,7 +370,7 @@ export const PEOPLE_ENTRIES: CodexEntry[] = [
     body: [
       'Alco Holic runs the Arcane Eye, a magic eye that floats over a party and shows its fights to the whole city.',
       'A sponsorship from Alco Holic brings gear, rest coins and fans who call in with hints and gifts. It also means your foes can watch your plans.',
-      'The guild licenses the Arcane Eye. The Eye shows the guild\'s parties to the city. The city pays to watch. Everyone agrees this is not a tax.',
+      'The Arcane Eye works under a guild license, and the city pays to watch the guild\'s parties on it.',
     ],
     keywords: ['Alco', 'Arcane Eye', 'sponsor', 'broadcast'],
     see: ['place.sanctioned-depths', 'place.guild-hall'],
@@ -391,8 +391,8 @@ export const PEOPLE_ENTRIES: CodexEntry[] = [
     title: 'Lyra Keswick',
     summary: 'The guild registrar, by the guild door in the market.',
     body: [
-      'Lyra stamps every party\'s rank card and keeps the guild\'s books. Some people call Lyra the guild master. Lyra does not correct them.',
-      'A rank F card does not open a rank C quest. Lyra checks.',
+      'Lyra stamps every party\'s rank card and keeps the guild\'s books. Some people think Lyra is the guild master.',
+      'Lyra checks each party\'s rank before handing out a quest. A rank F party cannot take a rank C quest.',
     ],
     keywords: ['Lyra', 'registrar', 'guild master'],
     see: ['place.guild-hall', 'person.saldana'],
@@ -402,7 +402,7 @@ export const PEOPLE_ENTRIES: CodexEntry[] = [
     title: 'Brother Oswin',
     summary: 'A travelling pilgrim who prays for the dead at Gravewatch Ford.',
     body: [
-      'Brother Oswin walks the North Road to pray at the graves by the ford. He knows the dead there have been restless.',
+      'Brother Oswin walks the North Road to pray at the graves by the ford. He has heard that the dead there have been restless.',
       'Talk to him on the road before and after the ford.',
     ],
     keywords: ['Oswin', 'pilgrim'],
@@ -413,7 +413,7 @@ export const PEOPLE_ENTRIES: CodexEntry[] = [
     title: 'Hesper Quill',
     summary: "The guild's beast-keeper. She raises the animals the guild uses as scouts.",
     body: [
-      'Hesper keeps crates of straw by the market notice board and always smells of feathers.',
+      'Hesper keeps crates of straw by the market notice board and usually has feathers on her sleeves.',
       'She wants a giant owl egg to raise a guild owl, and pays a bonus only if the mother lives.',
     ],
     keywords: ['Hesper', 'beast-keeper'],
@@ -424,7 +424,7 @@ export const PEOPLE_ENTRIES: CodexEntry[] = [
     title: 'Edda Thorne',
     summary: 'The gravedigger at Gravewatch Ford.',
     body: [
-      'Edda keeps the graves by the river. While the ghouls walk she digs by day and sleeps with a shovel.',
+      'Edda keeps the graves by the river. While the ghouls walk, she digs by day and keeps her shovel beside her at night.',
       'Talk to her before the ford fight, after it, and after the crypt.',
     ],
     keywords: ['Edda', 'gravedigger'],
@@ -435,8 +435,8 @@ export const PEOPLE_ENTRIES: CodexEntry[] = [
     title: 'Ash Fallow',
     summary: 'A hunter who camps under the owl cliff.',
     body: [
-      'Ash hunts rabbits under the cliff and watches the giant owl hen through the trees. She does not hunt the owl.',
-      'She knows the cut steps wake the hen, and that sharp eyes can find a quieter way up.',
+      'Ash hunts rabbits under the cliff and watches the giant owl hen through the trees, but leaves the owl alone.',
+      'She knows that climbing the cut steps wakes the hen, and that a careful climber can find a quieter way up.',
     ],
     keywords: ['Ash Fallow', 'hunter'],
     see: ['place.owl-roost', 'monster.giant-owl', 'person.hesper'],
@@ -472,7 +472,7 @@ export const PLACE_ENTRIES: CodexEntry[] = [
     title: 'The Market',
     summary: 'Eldoria\'s busy shopping district, full of stalls, smiths and gossip.',
     body: [
-      'Merchants sell gear, potions and odd finds in the market square. Prices depend on who likes you.',
+      'Merchants sell gear, potions and odd finds in the market square. A merchant charges friends less.',
       'Disputes here are settled by Saldana\'s law: two witnesses, a zone of truth, and sometimes an honor duel in the square.',
     ],
     keywords: ['market', 'market square', 'shopping district', 'shops', 'shop', 'stall'],
@@ -485,7 +485,7 @@ export const PLACE_ENTRIES: CodexEntry[] = [
     body: [
       'The Depths are dungeon floors the Guild stocks with monsters for its trials. Each floor has its own terrain and its own trick.',
       'Clear the floors to raise your guild rank. The Arcane Eye may be watching.',
-      'Licensed trappers stock the floors. The guild pays them for each monster that goes in, and again for each one that comes out dead.',
+      'Licensed trappers stock the floors. The guild pays them for each monster they bring in, and pays again when it is carried out dead.',
     ],
     keywords: ['Depths', 'trial', 'trials', 'trial floor'],
     see: ['place.guild-hall', 'person.alco-holic'],
@@ -528,7 +528,7 @@ export const PLACE_ENTRIES: CodexEntry[] = [
     title: 'The Gravewatch crypt',
     summary: 'A stone crypt in the graveyard across Gravewatch Ford, opened when the ghouls fell.',
     body: [
-      'Cold air rolls out of the open door. Something old and wrapped in rags walks the dark below.',
+      'Cold air comes out of the open door. Something wrapped in rags walks in the dark below.',
       'You can face it at once or leave it for later. The door stays open, and the fight starts when you step inside.',
     ],
     keywords: ['crypt', 'crypt door', 'Gravewatch crypt'],
@@ -540,7 +540,7 @@ export const PLACE_ENTRIES: CodexEntry[] = [
     summary: 'A cliff east off the north road, where a giant owl hen nests.',
     body: [
       'A trail runs east from the north road to a rock face. Steps cut in the rock lead to a narrow ledge and the nest.',
-      'There is a campfire at the foot of the cliff. Keep your voice down.',
+      'There is a campfire at the foot of the cliff. Noise on the steps can wake the owl.',
     ],
     keywords: ['roost', 'owl roost', 'the cliff'],
     see: ['monster.giant-owl', 'person.hesper'],

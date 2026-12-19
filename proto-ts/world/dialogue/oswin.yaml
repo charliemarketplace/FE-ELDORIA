@@ -7,8 +7,8 @@ nodes:
     root: true
     when: { all: [ { here: north_road }, { memory: met, is: 0 } ] }
     lines:
-      - "Peace on the road, friends. I walk to Gravewatch Ford to pray for the dead."
-      - "The graves there have been restless."
+      - "Peace on the road, friends. I'm walking up to Gravewatch Ford to pray for the dead there."
+      - "The graves have been restless this month, the poor souls."
     options:
       - { text: "Restless how?", goto: ghouls }
       - { text: "Walk safely.", standing: 1, end: true }
@@ -17,8 +17,8 @@ nodes:
     root: true
     when: { all: [ { here: north_road }, { flag: ford_cleared, is: true } ] }
     lines:
-      - "The ford is quiet. I slept a whole night without hearing scratching."
-      - { text: "Crows circle the owl cliff now. I said a prayer for the hen, too.", when: { flag: owl_hen, is: slain } }
+      - "The ford's quiet. I slept right through last night, and not a sound of scratching under the bridge."
+      - { text: "I saw crows over the owl cliff this morning. I said a prayer for the hen as well.", when: { flag: owl_hen, is: slain } }
       - { text: "We last spoke at {lastPlace}. You kept your word to the dead.", when: { memory: lastPlace, is: gravewatch_approach } }
     options:
       - { text: "Goodbye, Brother.", end: true }
@@ -27,8 +27,8 @@ nodes:
     root: true
     when: { here: north_road }
     lines:
-      - "Still on the road? So am I. Slow feet, steady prayers."
-      - "Somebody in my family fought Herkeles for Saldana. Nobody remembers who. Then the peace came. It has been boring for three hundred years. We like boring."
+      - "Still on the road? So am I. I stop at every milestone to say a prayer, so it's slow going."
+      - "A man of my family is buried somewhere along this road. He fought Herkeles for Saldana, before the peace, three hundred years ago. Nobody wrote down which grave was his, so I pray at all of them."
     options:
       - { text: "Tell us about the ford again.", goto: ghouls }
       - { text: "Goodbye.", end: true }
@@ -38,8 +38,8 @@ nodes:
     root: true
     when: { all: [ { here: gravewatch_approach }, { flag: ford_cleared, is: false }, { memory: lastPlace, is: north_road } ] }
     lines:
-      - "You came after all. Listen well."
-      - "Edda says to stay together. Edda is usually right. I am usually praying."
+      - "You came after all. I'm glad."
+      - "Edda says to keep together on the bridge and not let them get their hands on you. I'd do as she says."
     options:
       - { text: "Thank you.", standing: 1, end: true }
 
@@ -47,7 +47,7 @@ nodes:
     root: true
     when: { all: [ { here: gravewatch_approach }, { flag: ford_cleared, is: false } ] }
     lines:
-      - "Don't cross alone. The dead wait under the bridge at night."
+      - "Don't cross alone, friends. They wait under the bridge after dark."
     options:
       - { text: "We won't.", end: true }
 
@@ -55,11 +55,11 @@ nodes:
     root: true
     when: { here: gravewatch_approach }
     lines:
-      - "The dead are quiet again. I'll say a prayer for the ones you put to rest."
-      - { text: "But the crypt door across the ford stands open. What walks in there is older than any ghoul.", when: { flag: crypt_cleared, is: false } }
-      - { text: "Its dread freezes the bold. Fire hurts it, and so does a wizard's bolt.", when: { flag: crypt_cleared, is: false } }
-      - { text: "And the crypt is quiet too. My grandfather would not believe it.", when: { flag: crypt_cleared, is: true } }
-      - { text: "You listened to an old pilgrim on the road. Few do.", when: { memory: standing, gte: 1 } }
+      - "The dead are quiet again. I'll pray tonight for the ones you put to rest. Most of them were farmers from up the valley."
+      - { text: "But that crypt door across the ford is standing open, and whatever's down there is a good deal older than a ghoul.", when: { flag: crypt_cleared, is: false } }
+      - { text: "If it looks at you, the dread of it can freeze you where you stand, however brave you are. Fire hurts it. So does a wizard's bolt.", when: { flag: crypt_cleared, is: false } }
+      - { text: "And the crypt's quiet too. My grandfather made us walk the long way round that graveyard when I was a boy.", when: { flag: crypt_cleared, is: true } }
+      - { text: "You stopped for me on the road, back there. I remember that.", when: { memory: standing, gte: 1 } }
     options:
       - id: blessing
         text: "Will you bless us, Brother?"
@@ -78,11 +78,11 @@ nodes:
 
   - id: ghouls
     lines:
-      - "Ghouls. I pray for them every night. It hasn't helped them yet."
-      - "Edda digs the graves at the ford. Ask her how they fight. I only pray."
+      - "Ghouls. Dead folk who've come up hungry. I pray for them every night."
+      - "Edda digs the graves up at the ford. She can tell you how they fight. I've only ever prayed over them."
     options:
       - { text: "We'll be careful.", standing: 1, end: true }
 
   - id: blessed
     lines:
-      - "Go in peace, and rest when you need it. This coin buys one good night's sleep."
+      - "Kneel a moment. There. Take this coin, and spend it on a proper night's rest when you need one. Go in peace."

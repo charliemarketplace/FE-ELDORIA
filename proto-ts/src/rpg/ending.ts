@@ -96,7 +96,7 @@ export function endSummary(state: GameState): EndSummary {
         : "You stood as the second witness, and the Zone of Truth exposed Theodogre's devil-pact forge.");
       break;
     case 'walked_free':
-      lines.push('You walked away from the market dispute. Theodogre went free, and his forge still burns. The law was satisfied.');
+      lines.push('You walked away from the market dispute. Theodogre went free, and his forge still burns.');
       break;
     default:
       lines.push('The case against Theodogre is still open.');
@@ -155,7 +155,7 @@ export function owlLine(state: GameState): string | null {
   const race = f.owl_tamsin === 'party_first' ? ' You beat Tamsin up the cliff.' : '';
   if (f.owl_hen === 'slain') {
     const split = f.owl_tamsin === 'split' ? ', for you or for Tamsin' : '';
-    return `You killed the owl hen for her egg. Hesper paid the 120 gp fee, but no bonus${split}.${race} The hen was not in the contract. Fair price.`;
+    return `You killed the owl hen for her egg. Hesper paid the 120 gp fee, but no bonus${split}.${race}`;
   }
   const how =
     f.owl_hen === 'lured' ? 'You lured the owl hen off her nest with bait and brought her egg to Hesper.'

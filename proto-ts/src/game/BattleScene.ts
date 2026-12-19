@@ -111,7 +111,7 @@ export interface BattleInit {
   title?: string;
   /** Optional: each hero's token look by unit id (Character.look), drawn when the hero has no art. */
   looks?: Record<string, { color: string; shape: string; sprite?: string }>;
-  /** The camera to keep when the scene restarts for a new layout (a phone turns, the browser bar hides): D-329. */
+  /** The camera to keep when the scene restarts for a new layout (a phone turns, the browser bar hides): D-330. */
   camera?: CameraKeep;
 }
 
@@ -182,13 +182,13 @@ export class BattleScene extends Phaser.Scene {
   /** The spellbook sheet while it is open (D-286), and the ring row over the forecast. */
   private book: BookState | null = null;
   private ringEl: HTMLElement | null = null;
-  /** The map overview over the map view (D-330), while it is open. */
+  /** The map overview over the map view (D-331), while it is open. */
   private miniEl: HTMLElement | null = null;
-  /** The camera to put back after a restart for a new layout (D-329). */
+  /** The camera to put back after a restart for a new layout (D-330). */
   private keepCamera: CameraKeep | null = null;
-  /** The player zoomed this battle: turns keep their zoom from then on (D-329). */
+  /** The player zoomed this battle: turns keep their zoom from then on (D-330). */
   private userZoomed = false;
-  /** Zoom and view center before Fit, so a second tap on Fit goes back (D-330). */
+  /** Zoom and view center before Fit, so a second tap on Fit goes back (D-331). */
   private preFit: { zoom: number; cx: number; cy: number } | null = null;
   private duelLowNow = false;
   private fullAttack = true;
@@ -342,7 +342,7 @@ export class BattleScene extends Phaser.Scene {
     const keep = this.keepCamera;
     this.keepCamera = null;
     if (keep) {
-      // A restart for a new layout keeps the player's zoom and the point they were looking at (D-329).
+      // A restart for a new layout keeps the player's zoom and the point they were looking at (D-330).
       cam.setZoom(Phaser.Math.Clamp(keep.zoom, this.fitZoom(), 2.5));
       cam.setScroll(keep.cx - cam.width / 2, keep.cy - cam.height / 2);
       this.clampScroll();
@@ -420,12 +420,12 @@ export class BattleScene extends Phaser.Scene {
         return this.toClient(this.L.hud.x + bt.bg.x, this.L.hud.y + bt.bg.y - HUD_Y);
       },
       zoom: (f: number) => this.zoomBy(f),
-      /** The map camera: zoom and the world point at the view's center (D-329). */
+      /** The map camera: zoom and the world point at the view's center (D-330). */
       camera: () => {
         const c = this.cameras.main;
         return { zoom: c.zoom, cx: c.scrollX + c.width / 2, cy: c.scrollY + c.height / 2, w: c.width, h: c.height, fit: this.fitZoom(), tile: TILE };
       },
-      /** Is the map overview open (D-330)? */
+      /** Is the map overview open (D-331)? */
       miniOpen: () => !!this.miniEl,
       /** Is the Expanded sheet open? Its buttons take taps only while it is. */
       sheetOpen: () => this.sheetOpen,
@@ -504,7 +504,7 @@ export class BattleScene extends Phaser.Scene {
   private zoomAt(gx: number, gy: number, factor: number): void {
     const cam = this.cameras.main;
     this.tweens.killTweensOf(cam);
-    // Every caller is the player (pinch, wheel, the zoom buttons, the pad): from now on turns keep this zoom (D-329).
+    // Every caller is the player (pinch, wheel, the zoom buttons, the pad): from now on turns keep this zoom (D-330).
     this.userZoomed = true;
     const before = this.gameToWorld(gx, gy);
     const z = Phaser.Math.Clamp(cam.zoom * factor, this.fitZoom(), 2.5);
@@ -539,7 +539,7 @@ export class BattleScene extends Phaser.Scene {
   }
 
   /**
-   * Fit shows the whole map; a second tap on Fit goes back to the zoom and the place the player had before (D-330),
+   * Fit shows the whole map; a second tap on Fit goes back to the zoom and the place the player had before (D-331),
    * as Fire Emblem's map view does. The button reads Back while that is on offer.
    */
   private toggleFit(): void {
@@ -570,7 +570,7 @@ export class BattleScene extends Phaser.Scene {
   }
 
   /**
-   * The Map button (D-330): open or close a picture of the whole field over the map view. Heroes are green, foes red,
+   * The Map button (D-331): open or close a picture of the whole field over the map view. Heroes are green, foes red,
    * the hero whose turn it is has a gold ring, exits are gold, and the white frame is what the camera shows. A tap on
    * the picture moves the camera there and closes it; the zoom stays as it was.
    */
@@ -1013,7 +1013,7 @@ export class BattleScene extends Phaser.Scene {
   /** Keyboard play in battle: arrows or WASD move the cursor, Enter acts on its square, Esc cancels or undoes (D-254, D-262). */
   private onKey(e: KeyboardEvent): void {
     if (this.book) return this.bookKey(e);
-    // M opens or closes the map overview (D-330); Esc closes it.
+    // M opens or closes the map overview (D-331); Esc closes it.
     const typing = document.activeElement?.matches('input, textarea, select');
     if (!typing && !(e.altKey || e.ctrlKey || e.metaKey) && (e.key === 'm' || e.key === 'M')) {
       e.preventDefault();
@@ -1421,7 +1421,7 @@ export class BattleScene extends Phaser.Scene {
   /**
    * Pan (not zoom) so a square shows. `from` is a camera move already under way (a turn start's frame): the pan starts
    * from where that move ends, so it does not cut it short. `keep` is a square that must stay in view too (the hero
-   * whose turn it is, D-329); when both cannot show, it wins.
+   * whose turn it is, D-330); when both cannot show, it wins.
    */
   private keepInView(p: Pos, from?: { zoom: number; sx: number; sy: number } | null, keep?: Pos): void {
     const cam = this.cameras.main;
@@ -3456,7 +3456,7 @@ export class BattleScene extends Phaser.Scene {
       this.setCursor(t, true);
       if (!samePos(t, u.pos)) {
         this.hoverTile(t);
-        // The pan to the target starts where the turn's frame ends, and the hero stays in view (D-329).
+        // The pan to the target starts where the turn's frame ends, and the hero stays in view (D-330).
         this.keepInView(t, to, u.pos);
       }
       this.setBob(u.id);

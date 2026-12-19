@@ -40,7 +40,7 @@ for (let i = 0; i < 40; i++) {
 const scene = said.join(' | ') + ' | ' + (await page.locator('[data-testid="cutscene"]').innerText().catch(() => ''));
 await page.screenshot({ path: `${out}/bet-01-choice.png` });
 check(/Let's bet 100 coins on this/.test(scene), 'Theodogre says "Let\'s bet 100 coins on this"');
-check(/for their own amusement/.test(scene), 'the Haterades join for their own amusement');
+check(/stand with Theodogre/.test(scene), 'the Haterades stand with Theodogre');
 const choices = await page.locator('[data-testid^="cutscene-choice-"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')));
 check(JSON.stringify(choices) === JSON.stringify(['cutscene-choice-match_wager', 'cutscene-choice-raise_wager']), `the choice is bet 100 or make it 150 (${choices})`);
 const choiceText = await page.locator('[data-testid^="cutscene-choice-"]').allInnerTexts();
@@ -92,7 +92,7 @@ check(/Gravewatch Ford is next/.test(resultText), 'the result window says the st
 
 await tap('result-ok');
 await page.waitForTimeout(400);
-// D-328: Theodogre leaves the market after the bet fight, won or lost.
+// D-329: Theodogre leaves the market after the bet fight, won or lost.
 const theodogreStands = await page.evaluate(() => window.__world?.scene?.npcs?.has('theodogre') ?? null);
 check(theodogreStands === false, `Theodogre is gone from the market after the fight (on the map: ${theodogreStands})`);
 await page.evaluate(() => window.__eldoria.talk('saldana'));

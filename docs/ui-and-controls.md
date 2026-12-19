@@ -170,13 +170,13 @@ HTML parts over the battle map, all added to `#ui` by `BattleScene`:
 | Forecast card | `duel-card` | D-276 |
 | Roll line | `roll-line` | D-277 |
 | Spell ring row and spellbook | `ring-row`, `spellbook` | D-286 |
-| Map overview `.b-mini` | `mini-panel`, `mini-map`, `mini-close` | D-330 |
+| Map overview `.b-mini` | `mini-panel`, `mini-map`, `mini-close` | D-331 |
 | Units, Status, Options, Equip windows | `battle-units`, `battle-status`, `battle-options`, `battle-equip` | D-277 |
 
 `BattleScene` also writes `--bmap-x`, `--bmap-y`, `--bmap-w`, `--bmap-h` on `#ui` and sets `data-bmap="short"`
 when the map is under 260 css px high. pad.css uses them to put the cross and A, B over the map corners.
 
-### The battle camera and the map overview (D-329, D-330)
+### The battle camera and the map overview (D-330, D-331)
 
 - A drag pans and a pinch or the wheel zooms. The zoom buttons sit over the map's bottom-right corner on a portrait
   phone (`mapButtons()`), in the control row on a desktop and in the compact landscape HUD.
@@ -380,7 +380,7 @@ setPadField({
 | `tests/seed-confirm.test.ts` | `skipsPreview`: which taps skip the preview with Confirm moves off (D-319). |
 | `tests/settings.test.ts` | `settingsStyle()`, stored settings, battle speed (D-225), left-hand layout (D-227). |
 | `tests/world-camera.test.ts` | `fieldGameSize()`, `fieldView()`, `controlsLayout()`. |
-| `tests/big-map-camera.test.ts` | The turn camera keeps the player's zoom; the Map button and the overview fit every phone size (D-329, D-330). |
+| `tests/big-map-camera.test.ts` | The turn camera keeps the player's zoom; the Map button and the overview fit every phone size (D-330, D-331). |
 | `tests/juice.test.ts`, `tests/wipe.test.ts`, `tests/type-scale.test.ts` | Battle feel helpers, the wipe, the feat picker (D-258). |
 | `tests/critic-ui.test.ts` | Menu labels and badges (src/ui/uiText.ts). |
 
@@ -395,7 +395,7 @@ no unit tests. The browser scripts cover them in CI:
 | `scripts/browser-walk.mjs` | Walking by real touch and keyboard input on phone and desktop. |
 | `scripts/browser-spellbook.mjs` | The spellbook by hero menu, tabs, sort, filter and stars (D-286). |
 | `scripts/browser-hero-panel.mjs` | The battle info panel is above the deck and inside the window on five screens (D-321). |
-| `scripts/browser-big-map.mjs` | Water trial on two phones: the zoom kept across a turn, the Map overview and its jump, Fit and Back (D-329, D-330). |
+| `scripts/browser-big-map.mjs` | Water trial on two phones: the zoom kept across a turn, the Map overview and its jump, Fit and Back (D-330, D-331). |
 
 See [testing.md](testing.md) for how to run them.
 

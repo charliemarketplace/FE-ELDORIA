@@ -255,7 +255,7 @@ body.hc .b-book-row.sel { background: #ff0; color: #000; }
 .win-list { display: flex; flex-direction: column; gap: 8px; }
 .win-opt { min-height: 48px; text-align: left; padding: .5em .9em; }
 
-/* The map overview (D-330): the whole battlefield in one small picture over the map view, opened by the Map button
+/* The map overview (D-331): the whole battlefield in one small picture over the map view, opened by the Map button
    (or M). Heroes green, foes red, the hero whose turn it is ringed in gold, exits gold, the camera's view framed in
    white. A tap on the picture moves the camera there. */
 .b-mini {

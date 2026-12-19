@@ -108,7 +108,7 @@ export function phoneHud(L: Layout, leftHand = false): PhoneHud {
 }
 
 /**
- * The phone's buttons over the map's bottom-right corner: Map (the whole-field overview, D-330), zoom out, zoom in
+ * The phone's buttons over the map's bottom-right corner: Map (the whole-field overview, D-331), zoom out, zoom in
  * and Fit, in one row. On a narrow map view the Map button goes on top of the zoom buttons, so the row keeps clear of
  * the left edge.
  */
@@ -316,7 +316,7 @@ export interface FrameOpts {
 }
 
 /**
- * Zoom limits for framing a turn (D-329). Until the player zooms, a phone turn starts at the tap-sized zoom and the
+ * Zoom limits for framing a turn (D-330). Until the player zooms, a phone turn starts at the tap-sized zoom and the
  * frame may zoom out to show the nearest foes. Once the player has zoomed (pinch, wheel, the zoom buttons or Fit),
  * their zoom is kept: the frame only pans, so the active unit is in view and the view leans toward its nearest foe.
  */

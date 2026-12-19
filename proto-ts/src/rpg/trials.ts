@@ -66,7 +66,7 @@ export const TRIAL_FLOORS: Record<string, TrialFloor> = {
     goal: 'Floor 5: defeat the mummy commander, or get one hero through the True Exit in the north wall.',
     intro: [
       'Sand pours through the broken ceiling. Three gates stand in the north wall of the hall: A to the west, B in the middle, C to the east.',
-      'The Ledger: The mummy commander had watched every floor. It knew where each of them would stand. Somebody had given it a good memory.',
+      'The Ledger: The mummy commander had watched every floor. It knew where each hero would stand.',
     ],
     pamphlet: 'The pamphlet says nothing about floor 5. Its last page is torn out.',
   },

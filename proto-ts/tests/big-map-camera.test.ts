@@ -1,6 +1,6 @@
 /**
- * The battle camera keeps the player's zoom from turn to turn (D-329), and the Map button opens an overview of the
- * whole field that moves the camera with one tap (D-330). Phone sizes from docs/ui-and-controls.md: 360x640,
+ * The battle camera keeps the player's zoom from turn to turn (D-330), and the Map button opens an overview of the
+ * whole field that moves the camera with one tap (D-331). Phone sizes from docs/ui-and-controls.md: 360x640,
  * 390x844, 430x932 portrait and 667x375, 844x390 landscape.
  */
 import { describe, expect, it } from 'vitest';
@@ -16,7 +16,7 @@ const LANDSCAPE = [[667, 375], [844, 390]] as const;
 /** The pad deck's height in css px, as tests/battle-deck.test.ts works it out from pad.css. */
 const deckFor = (w: number): number => 30 + 50 + 8 + 3 * (w > 380 ? 68 : w >= 360 ? 62 : w > 335 ? 56 : 52) + 10;
 
-describe('turn camera keeps the player zoom (D-329)', () => {
+describe('turn camera keeps the player zoom (D-330)', () => {
   const base = { phone: true, turnStart: true, current: 1.9, tap: 1.2, fit: 0.6 };
 
   it('before the player zooms, a phone turn starts at the tap zoom and may zoom out to show foes', () => {
@@ -50,7 +50,7 @@ describe('turn camera keeps the player zoom (D-329)', () => {
   });
 });
 
-describe('Map button (D-330)', () => {
+describe('Map button (D-331)', () => {
   const apart = (a: { x: number; y: number; w: number; h: number }, b: typeof a) => Math.abs(a.x - b.x) >= (a.w + b.w) / 2 || Math.abs(a.y - b.y) >= (a.h + b.h) / 2;
 
   it('sits with the zoom buttons over the map on every portrait phone, with and without the pad deck, 44 css px or more', () => {
@@ -90,7 +90,7 @@ describe('Map button (D-330)', () => {
   });
 });
 
-describe('map overview on a phone (D-330)', () => {
+describe('map overview on a phone (D-331)', () => {
   it('has a colour for every terrain', () => {
     for (const id of Object.keys(TERRAIN)) expect(MINI_COLOR[id as keyof typeof MINI_COLOR], id).toMatch(/^#[0-9a-f]{6}$/);
   });

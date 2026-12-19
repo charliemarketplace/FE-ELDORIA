@@ -11,8 +11,8 @@ nodes:
     once: true
     when: { flag: lost_boy, is: rushed }
     lines:
-      - "I hear you promised that boy a rescue at the old fortress."
-      - "Rank F card. Rank C quest. No. Pass the trials first."
+      - "I hear you promised that little boy you'd get his mother out of the old fortress."
+      - "That's a rank C job, and your cards say rank F. I can't give it to you. Pass the trials first."
     options:
       - { text: "We promised.", end: true }
 
@@ -20,9 +20,9 @@ nodes:
     root: true
     when: { flag: guild_rank, in: [D, C, B, A, S] }
     lines:
-      - "Rank D. Stamped, signed, filed. Five floors in one sprint, the whole hall heard."
-      - "The rank C board is open to you now. Somebody has to take the old fortress back from the goblins."
-      - "That job is not ready for you yet. Come back when the guild posts it."
+      - "Rank D. Hold your card still. There. All five floors in one go, the whole hall was talking about it."
+      - "You can take jobs off the rank C board now. Somebody has to take the old fortress back from the goblins."
+      - "That job isn't posted yet. Come back when it is."
     options:
       - { text: "We'll be ready.", end: true }
 
@@ -30,10 +30,10 @@ nodes:
     root: true
     when: { all: [ { flag: ford_cleared, is: true }, { flag: sponsor, is: none } ] }
     lines:
-      - "Gravewatch Ford, cleared. Finally, something I can write down."
-      - "That opens the guild trials to you: five floors of the Sanctioned Depths, under the Guild Hall. Clear all five and I stamp rank D."
-      - "Your entry fee came in this morning. Paid in full, no name on the slip. Purple ink. Somebody likes you."
-      - "Alco Holic is at the trial gate. He makes every new party the same offer, so hear him out."
+      - "Gravewatch Ford, cleared. Good. That goes in the book."
+      - "That means you can sit the guild trials: five floors of the Sanctioned Depths, under the Guild Hall. Clear all five and I'll stamp you rank D."
+      - "Your entry fee came in this morning, paid in full. The slip is written in purple ink, and there's no name on it."
+      - "Alco Holic will be at the trial gate. He makes every new party the same offer. Hear him out before you say no."
     choice: sponsorship
     after:
       _: { goto: evening }
@@ -42,7 +42,7 @@ nodes:
     root: true
     when: { all: [ { flag: ford_cleared, is: true }, { flag: sponsor, not: none }, { flag: trials_done, is: 0 }, { flag: evening_spent, is: false } ] }
     lines:
-      - "The first floor opens tomorrow afternoon. You have one free evening. Spend it well."
+      - "The first floor opens tomorrow afternoon. Tonight's your own."
     choice: evening_before_trials
     after:
       _: { goto: trials }
@@ -51,11 +51,11 @@ nodes:
     root: true
     when: { all: [ { flag: ford_cleared, is: true }, { flag: trials_done, lte: 4 } ] }
     lines:
-      - { text: "Floor 1 of 5. The Storm Cavern. Mind the water.", when: { flag: trials_done, is: 0 } }
-      - { text: "Floor 2 of 5. The Fungal Mire. Two crocodiles live down there. Nobody counts the second one.", when: { flag: trials_done, is: 1 } }
-      - { text: "Floor 3 of 5. The Frozen Hall. The mephits wait for you to move first.", when: { flag: trials_done, is: 2 } }
-      - { text: "Floor 4 of 5. The Ember Rift. Bring water. It will not help.", when: { flag: trials_done, is: 3 } }
-      - { text: "Floor 5 of 5. The Sandstorm Crypt. Most parties come back up on a stretcher.", when: { flag: trials_done, is: 4 } }
+      - { text: "Floor 1 of 5, the Storm Cavern. Mind the water down there.", when: { flag: trials_done, is: 0 } }
+      - { text: "Floor 2 of 5, the Fungal Mire. There are two crocodiles in it, not one. Parties keep forgetting that.", when: { flag: trials_done, is: 1 } }
+      - { text: "Floor 3 of 5, the Frozen Hall. The mephits won't come to you. They wait for you to move first.", when: { flag: trials_done, is: 2 } }
+      - { text: "Floor 4 of 5, the Ember Rift. It's full of thoqquas. They're hot enough to set your boots alight, so don't let them close.", when: { flag: trials_done, is: 3 } }
+      - { text: "Floor 5 of 5, the Sandstorm Crypt. Most parties come back up from that one on stretchers.", when: { flag: trials_done, is: 4 } }
       - "A floor ends when one of you reaches its exit, or when nothing on it is left standing."
     options:
       - { text: "Go down to floor 1, the Storm Cavern.", when: { flag: trials_done, is: 0 }, effects: [ { battle: storm_cavern } ], end: true }
@@ -68,7 +68,7 @@ nodes:
   - id: hello
     root: true
     lines:
-      - "Lyra Keswick, registrar. Rank F, rank F, rank F. Dozens of you today."
-      - "Sign here. Then go and do something I can write down."
+      - "Lyra Keswick, registrar. Names on the roll, please. I've had dozens of parties through today, and every one of them rank F."
+      - "When you've done a job, come back and I'll put it in the book."
     options:
       - { text: "Goodbye.", end: true }

@@ -14,7 +14,7 @@ quests:
     main: true
     title: "The Guild's Newest Party"
     source: "Diary 2026-11-01; story/key-decision-points.md, Decisions 1 and 2; the guild notice board on the Gravewatch Ford job"
-    summary: "The annual call is today. Dozens of rank F parties want in. Pass the trials, reach rank D, and decide whether to sign with Eldoria."
+    summary: "The guild's annual call is today, and dozens of rank F parties have come to sign up. Pass the trials, reach rank D, and decide whether to sign with Eldoria."
     goals:
       - id: meet_saldana
         text: "Talk to Saldana in the market. Veras says the smith Theodogre cheats, and the law needs a second witness."
@@ -148,7 +148,7 @@ quests:
     title: "The Admirer"
     source: "Diary 2026-11-22 (an admirer sends the party wizard a rest coin); lore/planning.md beat 7 (anonymous sponsor)"
     unlock_when: { all: [ { flag: arcane_eye, is: true }, { flag: fame, gte: 2 } ] }
-    summary: "Someone in the city liked the party's caster and sent a rest coin through the Arcane Eye. The coin made the caster ready to fight again. On the broadcast, that is what love looked like. Later a cloaked figure in purple asks for a favor in return."
+    summary: "Someone in the city liked the party's caster and sent a rest coin through the Arcane Eye. The coin made the caster ready to fight again. Later a cloaked figure in purple asks for a favor in return."
     # Writers' note (D-326): the figure in purple works for Saldana in secret. The game only hints at it: the trial
     # fee paid in purple ink (world/dialogue/lyra.yaml) and the figure in the gallery (story/cutscenes/the-true-exit.yaml).
     # No line ever says it.

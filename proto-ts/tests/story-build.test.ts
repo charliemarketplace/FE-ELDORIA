@@ -85,7 +85,7 @@ describe('1b: the Zone of Truth knows whose side the Haterades are on', () => {
     expect(text.join('\n')).toMatch(/tamsin: We'll stand with him/);
     expect(text.join('\n')).toMatch(/Haterades push to the front/);
     expect(text.join('\n')).toMatch(/theodogre: Let's bet 100 coins on this/);
-    expect(promptFor(duel, s.state.story)).toMatch(/Haterades stand with Theodogre, for their own amusement/);
+    expect(promptFor(duel, s.state.story)).toMatch(/Haterades stand with Theodogre/);
   });
 
   it('the Haterades party sees the Haterades on the bench join Theodogre, and Tamsin does not speak for them', () => {
@@ -95,7 +95,7 @@ describe('1b: the Zone of Truth knows whose side the Haterades are on', () => {
     expect(said.join('\n')).not.toMatch(/We'll stand with him/);
     expect(said.join('\n')).toMatch(/theodogre: Let's bet 100 coins on this/);
     const stage = lines.filter((l) => 'stage' in l).map((l) => ('stage' in l ? l.stage : '')).join(' ');
-    expect(stage).toMatch(/sat this one out .* stand with Theodogre, for their own amusement/);
+    expect(stage).toMatch(/sat this one out .* stand with Theodogre/);
     expect(promptFor(duel, s.state.story)).toMatch(/Haterades on the bench stand with Theodogre/);
   });
 

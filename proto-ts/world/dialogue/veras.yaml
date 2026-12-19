@@ -9,8 +9,8 @@ nodes:
     root: true
     when: { all: [ { here: gravewatch_approach }, { memory: met, is: 0 } ] }
     lines:
-      - "We haven't met, but I know who cleared the ford. Everyone on the road does."
-      - "Veras, smith. I follow brave people. Brave people buy potions."
+      - "You must be the ones who cleared the ford. Everyone coming up the road is talking about you."
+      - "I'm Veras. I've a stall in the market, but when I heard about the ghouls I loaded up the cart and came out. Somebody had to bring potions out here."
     options:
       - { text: "Show us your wares.", opens: { shop: veras_wares } }
       - { text: "Good to meet you.", standing: 1, end: true }
@@ -19,8 +19,8 @@ nodes:
     root: true
     when: { all: [ { here: gravewatch_approach }, { flag: theodogre_case, is: walked_free } ] }
     lines:
-      - "Oh. The ones who walked away in the market."
-      - "Trade is trade. My prices are the same for everyone. Even you."
+      - "Oh. It's you. You were in the market that day."
+      - "I won't turn your coin away. You pay what everyone pays, that's all."
     options:
       - { text: "Show us your wares.", opens: { shop: veras_wares } }
       - id: sorry
@@ -37,9 +37,9 @@ nodes:
         - { here: gravewatch_approach }
         - any: [ { flag: theodogre_case, is: witnessed }, { flag: veras_relation, gte: 1 } ]
     lines:
-      - "My friends from the market! You stood up for me when nobody else would."
-      - "I kept the fire going for you. Sit, warm your hands."
-      - { text: "For you, the tea is free. So is the second cup.", when: { memory: standing, gte: 2 } }
+      - "There they are, my friends from the market! Nobody else would say a word for me. A whole year I'd been asking."
+      - "Come and sit. I kept the fire going in case you came back this way."
+      - { text: "And the tea is free for you, as much as you can drink.", when: { memory: standing, gte: 2 } }
     options:
       - { text: "Show us your wares.", opens: { shop: veras_wares } }
       - { text: "How is the market?", goto: market_news }
@@ -49,8 +49,8 @@ nodes:
     root: true
     when: { here: gravewatch_approach }
     lines:
-      - "We met at {lastPlace}, didn't we? Good to see a known face out here."
-      - "The road is quiet now the ford is clear. Quiet roads are good for trade."
+      - "We met at {lastPlace}, didn't we? It's good to see a face I know out here."
+      - "The road's been quiet since the ford was cleared. I've had three carts past already this morning."
     options:
       - { text: "Show us your wares.", opens: { shop: veras_wares } }
       - { text: "Goodbye.", end: true }
@@ -60,8 +60,8 @@ nodes:
     root: true
     when: { flag: theodogre_axe, is: held }
     lines:
-      - "Is that Theodogre's axe? Devil steel or not, I can sell it."
-      - "I'll pay you 125 gold, today, no questions."
+      - "Is that Theodogre's axe? Let me see. Oh, that's his work all right, you can smell it on the steel."
+      - "I know a buyer who won't ask where it came from. I'll give you 125 gold for it, today."
     choice: axe_sale
     after:
       first_offer: { standing: 1, end: true }
@@ -76,8 +76,8 @@ nodes:
     once: true
     when: { memory: met, is: 0 }
     lines:
-      - "Welcome, welcome! Veras's Wares: rope, oil, potions, and free advice."
-      - "The advice is worth what you pay for it."
+      - "Welcome, welcome! Veras's Wares. Rope, lamp oil, potions, and smithing, when Theodogre leaves me any customers."
+      - "New in the city? If you're going out on the north road, you'll want rope and a healing potion at least."
     options:
       - { text: "Show us your wares.", opens: { shop: veras_wares } }
       - { text: "Any trouble in the market?", goto: smith_talk, when: { flag: theodogre_case, in: [open, investigating] } }
@@ -87,8 +87,8 @@ nodes:
     root: true
     when: { flag: theodogre_case, is: walked_free }
     lines:
-      - "I closed early yesterday. Some people saw a cheat and said nothing."
-      - "Still, gold is gold. Buy something."
+      - "I shut the stall early yesterday. I didn't want to talk to anybody after what happened."
+      - "But I've a living to make. If you're buying, buy."
     options:
       - { text: "Show us your wares.", opens: { shop: veras_wares } }
       - { text: "Goodbye.", end: true }
@@ -97,7 +97,7 @@ nodes:
     root: true
     when: { memory: lastPlace, is: gravewatch_approach }
     lines:
-      - "Back from the ford, and in one piece! My fire out there is still warm, I hope."
+      - "Back from the ford, and all of you still walking! Did you pass my cart? I left a fire going out there."
     options:
       - { text: "Show us your wares.", opens: { shop: veras_wares } }
       - { text: "Goodbye.", end: true }
@@ -105,10 +105,10 @@ nodes:
   - id: market_hello
     root: true
     lines:
-      - "Back again? Good. Have a look around."
-      - { text: "You're my favourite customers. Don't tell the others.", when: { memory: standing, gte: 2 } }
-      - { text: "I watch my purse when you're near.", when: { memory: standing, lte: -1 } }
-      - { text: "Hesper's in a mood. Something about a dead owl. You wouldn't know anything about that?", when: { flag: owl_hen, is: slain } }
+      - "Back again? Good, have a look."
+      - { text: "I kept the good rope back for you. Don't tell anyone.", when: { memory: standing, gte: 2 } }
+      - { text: "Keep your hands where I can see them, please.", when: { memory: standing, lte: -1 } }
+      - { text: "Hesper's been in a black mood all morning. Something about a dead owl up on the cliff. You were out that way, weren't you?", when: { flag: owl_hen, is: slain } }
     options:
       - { text: "Show us your wares.", opens: { shop: veras_wares } }
       - { text: "What about the smith?", goto: smith_talk, when: { flag: theodogre_case, in: [open, investigating] } }
@@ -117,26 +117,25 @@ nodes:
   # --- Shared nodes ---
   - id: smith_talk
     lines:
-      - "Theodogre cut his prices again. Nobody sells steel that cheap without a trick."
-      - "Pyronia prints every blade it sells. Theodogre prints nothing."
-      - "I asked Saldana for justice. But the law needs a second witness, and nobody will speak."
-      - "I first asked her a year ago. She said knowing is not the same as a witness."
+      - "Theodogre's cut his prices again. I know what iron costs. He's selling blades for less than the iron in them."
+      - "Every blade out of Pyronia carries a maker's print. Look at one of his. There's nothing on it."
+      - "I've asked Saldana for justice. The law wants a second witness, and nobody in this market will stand up and say it with me."
+      - "The first time I asked her was a year ago. She told me that knowing a thing isn't the same as having a witness to it."
     options:
       - { text: "We'll talk to Saldana.", standing: 1, end: true }
       - { text: "That's not our business.", end: true }
 
   - id: market_news
     lines:
-      - "Busy. People ask about the ford, and I tell them it was you."
-      - "Good stories sell potions."
-      - "Two more villages on the western plain joined Eldoria this spring. They wanted the lanterns. The knights out there are not happy."
+      - "Busy! Everyone wants to hear about the ford. I tell them it was you, and they buy a potion while they listen."
+      - "Two more villages out on the western plain joined Eldoria this spring. They wanted the lanterns, and the work. The knights out there don't like it one bit."
     options:
       - { text: "Show us your wares.", opens: { shop: veras_wares } }
       - { text: "Goodbye.", end: true }
 
   - id: camp_sorry
     lines:
-      - "Hm. Sorry doesn't fill a stall. But it helps a little."
+      - "Hm. Well. Thank you for saying it. It was a bad week for me."
     options:
       - { text: "Show us your wares.", opens: { shop: veras_wares } }
       - { text: "Goodbye.", end: true }
