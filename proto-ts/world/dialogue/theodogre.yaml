@@ -6,8 +6,8 @@ nodes:
     root: true
     when: { flag: theodogre_case, is: walked_free }
     lines:
-      - "Smart folk. You know when to keep your noses out of a smith's business."
-      - { text: "Come by the forge some time. I give friends a fair price.", when: { memory: standing, gte: 0 } }
+      - "There they are! I knew you had sense. You keep out of my forge, I keep out of yours, eh, friends?"
+      - { text: "Come by the stall. Friends get a price from me they won't get from Veras, I can tell you that.", when: { memory: standing, gte: 0 } }
     options:
       - { text: "We're not your friends.", standing: -1, end: true }
       - { text: "Maybe.", standing: 1, end: true }
@@ -16,7 +16,7 @@ nodes:
     root: true
     when: { flag: theodogre_case, is: witnessed }
     lines:
-      - "You put me in a ring with a death sentence. No hard feelings. Hard feelings cost extra."
+      - "You. You stood up there and put me in that ring in front of the whole market. Don't think I've forgotten it. Go buy from Veras."
     options:
       - { text: "We'll pass.", end: true }
 
@@ -24,7 +24,7 @@ nodes:
     root: true
     when: { flag: theodogre_case, is: investigating }
     lines:
-      - "Why are you poking around my forge? Buy something or move along."
+      - "Oi! What are you nosing round my forge for? You buying something, or are you leaving?"
     options:
       - { text: "Just looking.", end: true }
 
@@ -32,7 +32,7 @@ nodes:
     root: true
     when: { memory: met, is: 0 }
     lines:
-      - "Theodogre. Cheapest smith in Eldoria. Whatever the other smith says."
+      - "Theodogre, friend. Cheapest blades in Eldoria. Whatever the other smith told you about me, he's lying."
     options:
       - { text: "Why does your forge smell of sulfur?", standing: -1, goto: sulfur }
       - { text: "Good day.", end: true }
@@ -40,10 +40,10 @@ nodes:
   - id: hello
     root: true
     lines:
-      - "Need a blade sharpened? Come back when I'm not busy."
+      - "I'm up to my elbows today, friend. Come back tomorrow and I'll sharpen anything you like, cheap."
     options:
       - { text: "Goodbye.", end: true }
 
   - id: sulfur
     lines:
-      - "Coal smells, friend. All coal. Run along."
+      - "That's coal, friend. Cheap coal stinks, and cheap coal is why my prices are low. Now, are you buying or not?"

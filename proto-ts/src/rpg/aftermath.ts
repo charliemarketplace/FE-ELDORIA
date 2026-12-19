@@ -103,7 +103,7 @@ export function battleAftermath(state: GameState, story: Story, world: World | n
  * these lines say what moved. A loss gives no XP, and the story goes on.
  */
 /** After the market bet, win or lose: the party is healed (D-283). */
-export const BET_HEAL_LINE = 'Guild medics touch each of you with a Medallion of Health. Everyone is back to full health. The guild sends no bill.';
+export const BET_HEAL_LINE = 'Guild medics touch each of you with a Medallion of Health. Everyone is back to full health.';
 
 export function betLines(wager: number, won: boolean): string[] {
   if (won) return wager > 0 ? [`You win the bet: +${wager} gp.`] : [];

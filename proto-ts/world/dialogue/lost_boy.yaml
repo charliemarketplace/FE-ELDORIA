@@ -7,7 +7,7 @@ nodes:
     when: { flag: lost_boy, is: not_met }
     lines:
       - "Whereza Mamama?"
-      - "She has long yellow hair. Lots of men bring her flowers. Her eyes are kind."
+      - "She's got yellow hair, long, down to here. Men bring her flowers, lots of men. And she's got nice eyes, Mama does."
     choice: lost_boy
     after:
       help: { goto: helped_now, standing: 2 }
@@ -19,8 +19,8 @@ nodes:
     when: { flag: lost_boy, is: helped }
     lines:
       - "You're the nice ones! Did you find her yet?"
-      - "The old fortress is scary. Goblins live there now."
-      - "I'm not hungry. I show Mama's watch at the bakery, and they give me bread."
+      - "The old fortress has goblins in it now. Did you see any goblins?"
+      - "I'm not hungry. I showed Mama's watch at the bakery and the man gave me bread. Two times."
       - { text: "You're my best friends.", when: { memory: standing, gte: 3 } }
     options:
       - { text: "We'll find her.", standing: 1, end: true }
@@ -29,7 +29,7 @@ nodes:
     root: true
     when: { flag: lost_boy, is: rushed }
     lines:
-      - "You're really going? Right now? Thank you!"
+      - "You're getting Mama? I'm still here. I didn't move."
     options:
       - { text: "Wait here for us.", end: true }
 
@@ -40,17 +40,17 @@ nodes:
 
   - id: helped_now
     lines:
-      - "A woman by the fountain saw her. She went to the old fortress, past the hills."
-      - "The guild lady with the stamp says she can't send anybody. Somebody has to choose to go."
-      - "Mama said to show the watch if I need anything. I need Mama."
+      - "The lady at the fountain saw her. Mama went to the old fortress. It's past the hills."
+      - "The guild lady with the stamp says she can't send anybody. She says somebody has to pick it."
+      - "This is Mama's watch. She said show it if I need something."
       - "Will you bring her back?"
     options:
       - { text: "We'll try.", end: true }
 
   - id: rushed_now
     lines:
-      - "Now? Good. Most people say tomorrow."
+      - "Now? Right now? I'll wait here by the fountain. I won't move."
 
   - id: ignored_now
     lines:
-      - "Oh. Okay."
+      - "Oh."

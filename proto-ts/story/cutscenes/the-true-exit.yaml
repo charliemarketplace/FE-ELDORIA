@@ -12,23 +12,23 @@ lines:
     when: { flag: crypt_strategy, is: true_exit }
   - stage: "The party walks out of the crypt gate. Behind them, the mummies lie in the sand, and the ghouls stand still with no orders."
     when: { flag: crypt_strategy, not: true_exit }
-  - say: { who: alco_holic, text: "Floor five is done! Pour one out for the ghouls, Eldoria." }
+  - say: { who: alco_holic, text: "Floor five is done! Raise your cups, Eldoria, here they come up out of the sand!" }
     when: { flag: arcane_eye, is: true }
-  - say: { who: saldana, text: "Five floors in one sprint. Rank D. Floor five is your new start point. Lyra will stamp your cards." }
+  - say: { who: saldana, text: "You cleared five floors in one descent. That is rank D. From now on your trials begin at floor five. Lyra will stamp your cards." }
   - stage: "High in the gallery, a figure in a purple-trimmed cloak writes one line in a small book. It leaves before the cheering stops."
   - say:
       who: saldana
-      text: "You left a commander and nine ghouls in my crypt. That saves me a restock. The trappers will not thank you."
+      text: "You left the commander and nine ghouls in my crypt. They will stand there for the next party."
     when: { flag: crypt_strategy, is: true_exit }
   - say:
       who: saldana
-      text: "You broke a commander. I paid a trapper good money for him. That is what he was for."
+      text: "You destroyed the commander. I paid a trapper well to put him down there. The next party will face a new one."
     when: { flag: crypt_strategy, not: true_exit }
   - stage: "Across the hall, the Haterades check their gear at the crypt gate."
   - say: { who: saldana, text: "The Haterades run next." }
   - say:
       who: tamsin
-      text: "Was it hard? Don't answer. We'll find out."
+      text: "Look at you, sand in every boot. Was it hard? No, don't tell me, we'll see for ourselves."
     when: { flag: haterades_attitude, not: hostile }
   - choice: warn_haterades
     when: { flag: crypt_strategy, is: true_exit }

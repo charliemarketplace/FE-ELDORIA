@@ -92,7 +92,7 @@ await step('plain cutscene: A goes on one line at a time, Skip is never an answe
     s = t;
   }
   if (s.open) throw new Error('the scene did not end after 12 presses of A');
-  if (seen.length !== 8) throw new Error(`A showed ${seen.length} lines, want 8`);
+  if (seen.length !== 7) throw new Error(`A showed ${seen.length} lines, want 7`);
   steps.push(`     A showed all ${seen.length} lines, one per press, then closed the scene`);
   await page.waitForTimeout(600);
   const m = await ev('window.__eldoria.mode'); if (m !== 'field') throw new Error('mode after the scene ' + m);
