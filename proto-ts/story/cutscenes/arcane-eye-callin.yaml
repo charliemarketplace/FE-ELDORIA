@@ -6,10 +6,9 @@ when: { flag: arcane_eye, is: true }
 cast: [alco_holic, professor]
 lines:
   - stage: "Green fog drifts over the mud. Two pairs of eyes break the surface in the east pit. The Arcane Eye above the party glows, and Alco Holic's voice fills the cavern."
-  - say: { who: alco_holic, text: "The Fungus Room, Eldoria! And we have a caller. You're live in the Depths." }
-  - say: { who: professor, text: "Professor of natural history, lower campus. Those are giant crocodiles. They bite and they don't let go." }
-  - say: { who: professor, text: "That's the small problem. The large problem comes out the back end. It'll put your front line on its knees." }
-  - say: { who: party.caster, text: "Does it burn?" }
-  - say: { who: professor, text: "I wouldn't stand behind one with a torch." }
-  - say: { who: party.caster, text: "Then we bring a torch." }
-  - say: { who: alco_holic, text: "You heard the professor. This floor comes to you from Alco Holic's Tavern. If a hero dies, the next round is half price." }
+  - say: { who: alco_holic, text: "Floor two, Eldoria! The Fungus Room! And somebody's calling in. Go on, friend, the whole city can hear you." }
+  - say: { who: professor, text: "I teach natural history at the lower college. Those are giant crocodiles. When they bite, they hold on and pull you under." }
+  - say: { who: professor, text: "They keep a gas in the gut, too. When one lets it out, the stink can put a whole front line on its knees." }
+  - say: { who: party.caster, text: "Will the gas burn?" }
+  - say: { who: professor, text: "Like lamp oil. Light it while they're in it, and keep your own people back." }
+  - say: { who: alco_holic, text: "There you have it, from the college! This floor comes to you from Alco Holic's Tavern. If a hero dies down there, next round's half price!" }

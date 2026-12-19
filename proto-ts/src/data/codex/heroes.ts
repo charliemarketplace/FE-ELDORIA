@@ -187,7 +187,7 @@ export const RACE_ENTRIES: CodexEntry[] = [
     summary: 'Small and lucky: +2 Dexterity, -2 Strength, +1 on every saving throw.',
     body: [
       'Halflings are Small: +1 on attack rolls and +1 AC, speed 20 feet. They get +1 on all saving throws and +1 with thrown weapons.',
-      'A halfling with a flask of alchemist\'s fire is a menace. Ask Pell Underbough.',
+      'Pell Underbough of the Haterades is a halfling rogue who throws flasks of alchemist\'s fire.',
     ],
     keywords: ['halflings'],
     see: ['race.gnome', 'item.alchemists-fire'],

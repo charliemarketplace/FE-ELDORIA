@@ -7,9 +7,9 @@ nodes:
     root: true
     when: { memory: met, is: 0 }
     lines:
-      - "Welcome to the Stillwater Font. I am Oriel. I keep the water still."
-      - "Look into it, and you see the hero you might have been. Pay me in gold, and you wake as that hero."
-      - "Your name, your memories and your gear stay. Your race, class, scores, skills and feats can all change."
+      - "Welcome to the Stillwater Font. I am Oriel, and I keep it."
+      - "Look into the water and you will see the hero you might have been. Pay me in gold, and you wake as that hero."
+      - "You keep your name, your memories and your gear. Race, class, scores, skills and feats can all change."
     options:
       - { text: "Rebuild a hero.", opens: { respec: shrine } }
       - { text: "What does it cost?", goto: cost }
@@ -18,7 +18,7 @@ nodes:
   - id: hello
     root: true
     lines:
-      - "The water is still. Is one of you ready to wake as someone new?"
+      - "Back again. Is one of you ready to look into the water?"
     options:
       - { text: "Rebuild a hero.", opens: { respec: shrine } }
       - { text: "What does it cost?", goto: cost }
@@ -27,10 +27,10 @@ nodes:
   - id: cost
     lines:
       # {respec_gp_per_level} and {respec_gp_level3} come from src/rpg/respec.ts (COST_PER_LEVEL), so the words match the price.
-      - "The first rebuild of each hero is free. The water likes a new face."
+      - "The first rebuild of each hero is free."
       - "After that, I ask {respec_gp_per_level} gold for each level the hero has. A hero of level 3 pays {respec_gp_level3} gold."
-      - "The level and the XP stay. Only the shape of the training changes."
-      - "The Naturalization Office rebuilds whole families. It costs nothing and takes a year. I am faster."
+      - "You keep your level and your XP. Only the training changes."
+      - "If you would rather not pay, the Naturalization Office does it for nothing, whole families at a time. It takes them a year."
     options:
       - { text: "Rebuild a hero.", opens: { respec: shrine } }
       - { text: "Maybe later.", end: true }

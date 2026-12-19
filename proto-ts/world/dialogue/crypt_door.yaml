@@ -8,8 +8,8 @@ nodes:
     when: { flag: crypt_cleared, is: false }
     lines:
       - "A stone door stands open in the graveyard. Cold air rolls out of the dark."
-      - "Something old and wrapped in rags walks the crypt below. Its slow steps never stop."
-      - { text: "You left it for later. It is still waiting.", when: { flag: crypt_door, is: later } }
+      - "From somewhere below comes the scrape of slow feet on stone, and a smell of dust and old linen."
+      - { text: "The footsteps below haven't stopped.", when: { flag: crypt_door, is: later } }
     choice: crypt_door
     after:
       _: { end: true }
@@ -19,6 +19,6 @@ nodes:
   - id: quiet
     root: true
     lines:
-      - "The crypt is quiet now. Whatever walked here rests."
+      - "The crypt door stands open. No sound comes up from below."
     options:
       - { text: "Leave it in peace.", end: true }

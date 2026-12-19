@@ -6,24 +6,24 @@ nodes:
     root: true
     when: { flag: haterades_attitude, is: hostile }
     lines:
-      - "We failed floor five in front of the whole city. My mother watched. She wrote me a letter. It was short."
+      - "We failed floor five with the whole city watching. My mother was there. She sent me a letter after. Go away."
     options:
-      - { text: "Noted.", end: true }
+      - { text: "Fine.", end: true }
 
   - id: friendly
     root: true
     when: { flag: haterades_attitude, is: friendly }
     lines:
-      - "Thanks. For before. Don't make it weird."
+      - "I owe you for before, and I hate owing people. So. Thank you."
     options:
-      - { text: "Too late.", standing: 1, end: true }
+      - { text: "Anytime.", standing: 1, end: true }
 
   - id: market_first
     root: true
     when: { all: [ { here: eldoria_market }, { memory: met, is: 0 } ] }
     lines:
       - "Look, the new crew. Matching boots and everything."
-      - "The Haterades were here first. Stay out of our way."
+      - "We're the Haterades. We were here first, so stay out of our way, Boots."
     options:
       - { text: "We'll see.", end: true }
       - { text: "Nice sash.", standing: 1, end: true }
@@ -33,13 +33,13 @@ nodes:
     root: true
     when: { all: [ { here: north_road }, { memory: lastPlace, is: eldoria_market } ] }
     lines:
-      - "Following us from the market? Cute."
+      - "Boots! Did you follow us all the way from the market?"
       # The line follows the honor duel: the Haterades stood with Theodogre, so a lost duel is their win.
       - { text: "We beat you once. We can do it again.", when: { flag: duel_result, is: lost } }
-      - { text: "You got lucky in the market. Luck runs out at the ford.", when: { flag: duel_result, is: won } }
-      - { text: "Your duel is still waiting in the market. Cold feet?", when: { all: [ { flag: duel_result, is: none }, { flag: theodogre_case, is: witnessed } ] } }
-      - { text: "No duel, no nerve. Go home before the ghouls find you.", when: { all: [ { flag: duel_result, is: none }, { flag: theodogre_case, not: witnessed } ] } }
-      - { text: "The ford is ours, if the ghouls leave anything.", when: { flag: ford_cleared, is: false } }
+      - { text: "You got lucky in the market. Let's see you do it at the ford.", when: { flag: duel_result, is: won } }
+      - { text: "You still owe us a duel in the market. Or have you thought better of it?", when: { all: [ { flag: duel_result, is: none }, { flag: theodogre_case, is: witnessed } ] } }
+      - { text: "You wouldn't even speak up in the market. Go home before the ghouls find you.", when: { all: [ { flag: duel_result, is: none }, { flag: theodogre_case, not: witnessed } ] } }
+      - { text: "We're taking the ford job, so don't bother.", when: { flag: ford_cleared, is: false } }
     options:
       - { text: "Race you there.", standing: 1, end: true }
       - { text: "Whatever you say.", end: true }
@@ -48,7 +48,7 @@ nodes:
     root: true
     when: { here: north_road }
     lines:
-      - "Out of the way, newbies. Real adventurers are walking."
+      - "Make way! Guild business, coming through."
     options:
       - { text: "After you.", end: true }
 
@@ -56,19 +56,19 @@ nodes:
     root: true
     when: { flag: duel_result, is: won }
     lines:
-      - "Lucky swing in the market. Next time we won't go easy."
+      - "That was a lucky swing in the market. We won't go easy next time."
       # The owl roost (owl_tamsin.yaml): she split Hesper's bonus with the party, or lost the race up the cliff.
-      - { text: "Half a bonus, and no climbing. Best deal I made all month.", when: { all: [ { flag: owl_tamsin, is: split }, { flag: owl_hen, not: slain }, { quest: giant_owl_egg, is: done } ] } }
-      - { text: "You beat me up that cliff. Once. Don't get used to it.", when: { flag: owl_tamsin, is: party_first } }
+      - { text: "Half a bonus, and I never had to climb. I'll take that.", when: { all: [ { flag: owl_tamsin, is: split }, { flag: owl_hen, not: slain }, { quest: giant_owl_egg, is: done } ] } }
+      - { text: "You beat me up that cliff, I know. I want a rematch.", when: { flag: owl_tamsin, is: party_first } }
     options:
-      - { text: "Sure you won't.", end: true }
+      - { text: "We'll see.", end: true }
 
   - id: hello
     root: true
     lines:
-      - "You again. Don't you have a quest?"
-      - "Quit the guild and you hand back your keys. Break the law and the guild hands out your portrait. We asked. For a friend."
-      - { text: "Half a bonus, and no climbing. Best deal I made all month.", when: { all: [ { flag: owl_tamsin, is: split }, { flag: owl_hen, not: slain }, { quest: giant_owl_egg, is: done } ] } }
-      - { text: "You beat me up that cliff. Once. Don't get used to it.", when: { flag: owl_tamsin, is: party_first } }
+      - "You again."
+      - "Pell wanted to know what happens if you quit the guild. You hand back your keys, that's all. Break the law, though, and they post a bounty on you. I've told him."
+      - { text: "Half a bonus, and I never had to climb. I'll take that.", when: { all: [ { flag: owl_tamsin, is: split }, { flag: owl_hen, not: slain }, { quest: giant_owl_egg, is: done } ] } }
+      - { text: "You beat me up that cliff, I know. I want a rematch.", when: { flag: owl_tamsin, is: party_first } }
     options:
       - { text: "Goodbye.", end: true }

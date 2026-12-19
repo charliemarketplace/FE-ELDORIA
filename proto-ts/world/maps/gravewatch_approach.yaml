@@ -43,7 +43,7 @@ objects:
     name: "Warning sign"
     x: 10
     y: 2
-    text: "GRAVEWATCH FORD. The dead walk here at night. Cross together or not at all."
+    text: "GRAVEWATCH FORD. The dead walk here at night. Do not cross alone."
   - id: guild_barrier
     kind: sign
     name: "Guild barrier"

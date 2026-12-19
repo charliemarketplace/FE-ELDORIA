@@ -243,7 +243,7 @@ describe('market bet and the story', () => {
     expect(ids(40)).toEqual(['no_wager']);
     const prompt = story.choices.find((c) => c.id === 'duel_terms')!.prompt;
     expect(prompt).toMatch(/Let's bet 100 coins on this/);
-    expect(prompt).toMatch(/for their own amusement/);
+    expect(prompt).toMatch(/Haterades stand with Theodogre/);
   });
 
   it('a lost 150 bet takes 150 gp and still moves the story on', () => {

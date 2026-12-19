@@ -7,18 +7,18 @@ nodes:
     root: true
     when: { all: [ { memory: met, is: 0 }, { flag: ford_cleared, is: false } ] }
     lines:
-      - "Mind the fresh earth. Three graves opened this week, and I did not open them."
-      - "The dead climb out at night and wait under the bridge. I dig by day and sleep with a shovel."
-      - "The guild posted a notice. Then it waited for someone to choose it. The dead did not wait."
+      - "Mind where you step, that's fresh dirt. Three graves come open this week, and I never dug one of 'em."
+      - "They climb out after dark and sit under the bridge, waiting on whoever crosses. I dig by day and I sleep with the shovel."
+      - "The guild put a notice up. You're the first that's come."
     options:
       - { text: "What do they want?", goto: want }
-      - { text: "We will clear the ford.", standing: 1, end: true }
+      - { text: "We'll clear the ford.", standing: 1, end: true }
 
   - id: before
     root: true
     when: { flag: ford_cleared, is: false }
     lines:
-      - "Still here? The ghouls do not care how brave you look. Cross together."
+      - "Still standing about? Go over together, all of you at once. Them ghouls pick off whoever's at the back."
     options:
       - { text: "We will.", end: true }
 
@@ -26,8 +26,8 @@ nodes:
     root: true
     when: { flag: crypt_cleared, is: true }
     lines:
-      - "The crypt is quiet. For the first time in a year I can fill a grave and know it stays filled."
-      - { text: "You listened to an old digger. I will not forget it.", when: { memory: standing, gte: 1 } }
+      - "Crypt's quiet. First time in a year I can fill a grave, go home, and not lie awake wondering about it."
+      - { text: "You took my word about them, and you came back. I won't forget it.", when: { memory: standing, gte: 1 } }
     options:
       - { text: "Rest easy, Edda.", end: true }
 
@@ -35,16 +35,16 @@ nodes:
   - id: after_ford
     root: true
     lines:
-      - "The bridge is clear. I filled four graves this morning and none of them argued."
-      - "But the crypt door across the ford is open. The cold comes out of it like breath."
-      - "Saldana came to my grandmother's burial. Grandmother said she came to her grandmother's too, and stood in the same spot."
+      - "Bridge is clear. I put four back in the ground this morning. Two of 'em I'd buried once already."
+      - "But that crypt door across the ford's standing open. You can feel the cold off it from here."
+      - "Saldana came to my grandmother's burying. Stood over by the wall. Grandmother said she came to her own grandmother's too, and stood in the same spot."
     options:
-      - { text: "We will look inside.", standing: 1, end: true }
+      - { text: "We'll take a look inside.", standing: 1, end: true }
       - { text: "Goodbye.", end: true }
 
   - id: want
     lines:
       - "Want? To eat. They touch you, you go stiff as a fence post. Then they eat."
-      - "Bring a friend who pulls."
+      - "So don't go alone. You want somebody there to drag you clear."
     options:
-      - { text: "Thank you for the warning.", standing: 1, end: true }
+      - { text: "Thanks for the warning.", standing: 1, end: true }

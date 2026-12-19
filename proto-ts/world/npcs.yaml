@@ -46,13 +46,13 @@ npcs:
     name: Tamsin
     look: { color: "#9be22d", shape: diamond, sprite: npc-tamsin }
     home: eldoria_market
-    bio: "Leader of the Haterades. Sharp tongue, sharper plans. A rival guild party."
+    bio: "Leader of the Haterades, a rival guild party. A bard, and she plays every fight to the crowd."
     codex: person.tamsin
   - id: gorza
     name: Gorza
     look: { color: "#9be22d", shape: square, sprite: npc-gorza }
     home: eldoria_market
-    bio: "The Haterades' biggest fighter. Likes a brawl more than a meal, and likes meals a lot."
+    bio: "The Haterades' biggest fighter. Thinks mostly about food and the next fight."
     codex: person.gorza
   - id: oriel
     name: Oriel the Reshaper

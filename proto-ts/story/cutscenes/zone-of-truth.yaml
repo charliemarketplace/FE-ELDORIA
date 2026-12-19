@@ -12,7 +12,7 @@ map: eldoria_market
 # party.lead (the leader), party.scout, party.caster, party.healer, party.any.
 lines:
   - camera: { to: saldana, ms: 700 }
-  - stage: "The market goes quiet. Saldana walks through the crowd. Purple-clad guards hold a ring of open stone around Veras and Theodogre."
+  - stage: "The market goes quiet. Saldana comes through the crowd, and her guards in purple clear a ring of open stone around Veras and Theodogre."
   # The ring forms south of the fountain: Saldana in the middle, the smith on the left, Veras on the right.
   - move: { who: saldana, to: [10, 8], wait: false }
   - move: { who: theodogre, to: [8, 9], wait: false }
@@ -24,23 +24,23 @@ lines:
   - face: { who: veras, to: left }
   - face: { who: party.lead, to: up }
   - wait: 300
-  - say: { who: saldana, text: "Two witnesses. The law is satisfied. Now we'll have the truth." }
+  - say: { who: saldana, text: "There are two witnesses. That is enough for the law. Now we will hear the truth from him." }
   - face: { who: saldana, to: theodogre }
-  - stage: "Saldana puts on iron spectacles. Verity Lenses. Pale light settles on Theodogre. He cannot lie now."
+  - stage: "Saldana puts on a pair of iron spectacles, the Verity Lenses. A pale light falls on Theodogre. His mouth works for a moment before any words come."
   - flash: "#e6dcff"
   - emote: { who: theodogre, icon: "..." }
   - wait: 500
-  - say: { who: theodogre, text: "My prices are low because my fire is cheap. A devil keeps it hot." }
+  - say: { who: theodogre, text: "My prices are low because my fire costs me nothing. There's a devil keeps it hot for me." }
   - emote: { who: veras, icon: "!" }
   - say: { who: veras, text: "There. You all heard him." }
   - say:
       who: saldana
-      text: "I did. And I already knew. Your contract was found before I arrived."
+      text: "I heard. I had already read the contract they found in your cellar, Theodogre."
     when: { flag: theodogre_evidence, is: true }
   - face: { who: saldana, to: down }
-  - say: { who: saldana, text: "A devil-pact forge inside my walls. The punishment is death." }
-  - say: { who: party.lead, text: "We witnessed. We claim the right to justice." }
-  - say: { who: saldana, text: "Then it's an honor fight. Theodogre may find allies, if anyone wants to stand with him." }
+  - say: { who: saldana, text: "A forge bound to a devil, inside my walls. Under our law the punishment for that is death." }
+  - say: { who: party.lead, text: "We stood as your witnesses. We claim the right to justice." }
+  - say: { who: saldana, text: "Then it will be an honor fight. Theodogre may take allies, if anyone here will stand with him." }
   # The Haterades always join Theodogre, for their own amusement (D-283). A custom party: Tamsin and Gorza speak for them.
   - stage: "Laughter from the edge of the crowd. The Haterades push to the front."
     when: { none: [ { party_has: "mode:haterades" } ] }
@@ -52,14 +52,14 @@ lines:
     when: { none: [ { party_has: "mode:haterades" } ] }
   - face: { who: gorza, to: right }
     when: { none: [ { party_has: "mode:haterades" } ] }
-  - say: { who: tamsin, text: "We'll stand with him. It's no fun if the fight is even." }
+  - say: { who: tamsin, text: "We'll stand with him. I'm not letting the new crew win their first fight in front of the whole market." }
     when: { none: [ { party_has: "mode:haterades" } ] }
-  - say: { who: tamsin, text: "We ask exemption from death. We put up 100 gold if we lose." }
+  - say: { who: tamsin, text: "But we're not dying for a smith. If we lose, we pay 100 gold, and that's the end of it." }
     when: { none: [ { party_has: "mode:haterades" } ] }
-  - say: { who: gorza, text: "Good. I was bored." }
+  - say: { who: gorza, text: "Fight now? Good." }
     when: { none: [ { party_has: "mode:haterades" } ] }
   # The Haterades party: the Haterades on the bench want in too, and stand with Theodogre.
-  - stage: "The Haterades who sat this one out push to the front and stand with Theodogre, for their own amusement."
+  - stage: "The Haterades who sat this one out push to the front, laughing, and stand with Theodogre."
     when: { party_has: "mode:haterades" }
   - say: { who: theodogre, text: "Let's bet 100 coins on this." }
   - camera: { to: theodogre, ms: 500 }

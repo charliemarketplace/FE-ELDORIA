@@ -8,17 +8,17 @@ nodes:
     when: { flag: owl_hen, is: slain }
     lines:
       - "Crows on the cliff now. I watched that hen for three summers."
-      - "I know the guild wanted the egg. I hoped it would cost less."
+      - "The guild only wanted the egg."
     options:
-      - { text: "We are sorry.", standing: 1, end: true }
+      - { text: "We're sorry.", standing: 1, end: true }
       - { text: "Goodbye.", end: true }
 
   - id: egg_gone
     root: true
     when: { flag: owl_egg, not: none }
     lines:
-      - "The hen is calling for her egg. She will lay again in spring."
-      - { text: "And you did it without blood. Good hunting.", when: { flag: owl_hen, not: slain } }
+      - "Hear her? She's calling for it. She'll lay again in spring."
+      - { text: "You didn't hurt her. Thank you for that.", when: { flag: owl_hen, not: slain } }
     options:
       - { text: "Goodbye, Ash.", end: true }
 
@@ -26,11 +26,11 @@ nodes:
     root: true
     when: { memory: met, is: 0 }
     lines:
-      - "Quiet, please. She is asleep up there, and her ears are better than mine."
-      - "I hunt rabbits under this cliff. I do not hunt her."
+      - "Keep it down. She's asleep up there, and she can hear a mouse in the grass."
+      - "I come here for the rabbits. She takes the ones I miss."
     options:
       - { text: "Any advice for the climb?", goto: advice }
-      - { text: "We will be quiet.", standing: 1, end: true }
+      - { text: "We'll be quiet.", standing: 1, end: true }
 
   - id: hello
     root: true
@@ -42,8 +42,8 @@ nodes:
 
   - id: advice
     lines:
-      - "The cut steps creak. Everyone who climbs them wakes her."
-      - "Look at the ledge before you climb. Sharp eyes find a quieter way up."
-      - "Or bring her a meal she wants more than her egg. Hesper sells mutton in the market."
+      - "Don't take the cut steps. They're loose, and she wakes every time."
+      - "Look the ledge over before you go up. There's a quieter way, if you spot it."
+      - "Or bring her something to eat. She'll leave the nest for meat. Hesper sells mutton in the market."
     options:
-      - { text: "Thank you, Ash.", standing: 1, end: true }
+      - { text: "Thanks, Ash.", standing: 1, end: true }

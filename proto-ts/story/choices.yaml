@@ -9,7 +9,7 @@ choices:
     title: "Who's to judge?"
     source: "Diary 2026-11-01; story/key-decision-points.md, Decision 1"
     when: { flag: theodogre_case, in: [open, investigating] }
-    prompt: "Veras, a smith, says his rival Theodogre sells too cheap to be clean. Veras holds Theodogre's account books. He did not buy them. In Eldoria one witness is a complaint. Two witnesses are a sentence. Saldana looks at the crowd."
+    prompt: "Veras, a smith, says his rival Theodogre sells blades too cheap to be clean. He has Theodogre's account books under his arm, taken from the forge without asking. Eldorian law needs two witnesses before it punishes anyone, and so far there is one. Saldana looks at the crowd."
     options:
       - id: second_witness
         text: "Stand as the second witness against Theodogre."
@@ -50,11 +50,11 @@ choices:
     title: "The bet"
     source: "Diary 2026-11-01; simplified by the owner 2026-12-13 (D-283)"
     when: { all: [ { flag: theodogre_case, is: witnessed }, { flag: duel_result, is: none } ] }
-    prompt: "The Haterades stand with Theodogre, for their own amusement. Theodogre grins: \"Let's bet 100 coins on this.\""
+    prompt: "The Haterades stand with Theodogre, grinning and waving to the crowd. Theodogre slaps his chest: \"Let's bet 100 coins on this, friend.\""
     # The Haterades party (the premade party): the Haterades on the bench stand with Theodogre.
     prompts:
       - when: { party_has: "mode:haterades" }
-        text: "The Haterades on the bench stand with Theodogre, for their own amusement. Theodogre grins: \"Let's bet 100 coins on this.\""
+        text: "The Haterades on the bench stand with Theodogre, grinning and waving to the crowd. Theodogre slaps his chest: \"Let's bet 100 coins on this, friend.\""
     options:
       - id: match_wager
         text: "Bet 100 coins."
@@ -74,7 +74,7 @@ choices:
         short_term: "+1 fame. Win: +150 gp and the fight's XP. Lose: -150 gp and no XP. Either way, Gravewatch Ford is next."
         long_term: "Fame opens the side story The Admirer sooner."
       - id: no_wager
-        text: "We are short of coins. Fight for pride."
+        text: "We're short of coins. We'll fight for pride."
         when: { none: [ { flag: gold, gte: 100 } ] }
         effects:
           - set: { duel_wager: 0 }
@@ -126,7 +126,7 @@ choices:
     title: "Whereza Mamama?"
     source: "Diary 2026-11-01 and 2026-11-08"
     when: { flag: lost_boy, is: not_met }
-    prompt: "A small boy walks the market and looks for his mother. He holds a gold pocketwatch. It is worth more than the fountain."
+    prompt: "A small boy walks through the market calling for his mother. He holds out a gold pocketwatch to anyone who stops. It's worth more than most of the stalls around him."
     options:
       - id: help
         text: "Ask around the market with him."
@@ -210,7 +210,7 @@ choices:
     prompt: "Two giant crocodiles live on this floor. The first waits in the east pit. The second lies still in the west pit, near the way in. Once the first is dead, the exit opens."
     prompts:
       - when: { flag: arcane_eye, is: true }
-        text: "Two giant crocodiles live on this floor. The first waits in the east pit. The second lies still in the west pit, near the way in. A caller offers 100 gold if the second crocodile dies before round 5. Nobody tells the crocodile."
+        text: "Two giant crocodiles live on this floor. The first waits in the east pit. The second lies still in the west pit, near the way in. A caller offers 100 gold if the second crocodile dies before round 5."
     options:
       - id: fight_for_bounty
         text: "Take the fans' bet. Kill the second one before round 5."
@@ -262,7 +262,7 @@ choices:
         text: "Tell them about the battalion and the gate order."
         effects:
           - set: { warned_haterades: true, haterades_trial: passed, haterades_attitude: friendly }
-        short_term: "The Haterades pass floor 5. Tamsin thanks the party, which surprises everyone."
+        short_term: "The Haterades pass floor 5. Tamsin thanks the party."
         long_term: "The side story Rivals No More opens. Two Haterades can join the party as guest units."
       - id: stay_quiet
         text: "Say nothing."
@@ -279,7 +279,7 @@ choices:
       all:
         - { flag: saldana_job, in: [open, waiting] }
         - any: [ { flag: duel_result, not: none }, { flag: theodogre_case, is: walked_free } ]
-    prompt: "Saldana unrolls maps and charts. Ten cities. One set of rules. One ruler. She says some people disagree. The contract has exit fees, renewal bonuses and some required quests. Nobody is punished for saying no."
+    prompt: "Saldana unrolls a map of ten cities across the table. She wants them under one law and one ruler, and she says that some people in those cities disagree. The contract lists exit fees, renewal bonuses and a few required quests. She says nobody is punished for saying no."
     options:
       - id: agree_vanguard
         text: "Take the job and join the Ironfist Vanguard."
