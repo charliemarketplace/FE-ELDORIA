@@ -8,7 +8,8 @@ import { startingBag, suggestedParty } from '../src/rpg/character';
 import type { Party } from '../src/rpg/types';
 import { autoBattle } from '../src/rules/ai';
 import type { Battle } from '../src/rules/battle';
-import { GridMap, key, Pos, reachable, walkPath } from '../src/rules/grid';
+import { footprint, GridMap, key, Pos, reachable, spaceFits, walkPath } from '../src/rules/grid';
+import { squaresOf } from '../src/rules/units';
 import { Rng } from '../src/rules/rng';
 import { DEFAULT_SEED, FIGHTS, FightId, newBattle } from '../src/scenario';
 
@@ -23,14 +24,16 @@ function randomMap(rng: Rng, n: number): GridMap {
   return new GridMap(`random ${n}`, Array.from({ length: h }, () => Array.from({ length: w }, pick).join('')));
 }
 
-/** Every live creature stands on its own passable square. One line per problem. */
+/** Every live creature stands on its own passable squares (all 4 or 9 of a big one's, D-332). One line per problem. */
 function standing(b: Battle): string[] {
   const out: string[] = [];
   const seen = new Set<string>();
   for (const u of b.living()) {
-    if (!b.map.passable(u.pos)) out.push(`${u.id} stands on ${b.map.terrainId(u.pos)} at ${key(u.pos)}`);
-    if (seen.has(key(u.pos))) out.push(`two creatures share ${key(u.pos)}`);
-    seen.add(key(u.pos));
+    for (const p of squaresOf(u)) {
+      if (!b.map.passable(p)) out.push(`${u.id} stands on ${b.map.terrainId(p)} at ${key(p)}`);
+      if (seen.has(key(p))) out.push(`two creatures share ${key(p)}`);
+      seen.add(key(p));
+    }
   }
   return out;
 }
@@ -66,6 +69,31 @@ describe('Q2: movement on seeded random maps', () => {
           if (dx && dy) expect(map.passable({ x: a.x + dx, y: a.y }) && map.passable({ x: a.x, y: a.y + dy }), `${where}: step ${i} cuts a corner`).toBe(true);
         }
         if (r.path.length > 1) expect(walkPath(map, r.path, budget, { blocked: () => null })?.cost, where).toBe(r.cost);
+      }
+    }
+  });
+
+  it('moves a Large (2 x 2) or Huge (3 x 3) creature only where its whole space fits, corners included (D-332)', () => {
+    const rng = new Rng(20261219);
+    for (let n = 0; n < 200; n++) {
+      const map = randomMap(rng, n);
+      const size = 2 + (n % 2);
+      const open = [...map.squares()].filter((p) => spaceFits(map, p, size));
+      if (!open.length) continue;
+      const start = open[Math.floor(rng.next() * open.length)];
+      const budget = 1 + rng.die(8);
+      const reach = reachable(map, start, budget, { blocked: () => null, size });
+      for (const [k, r] of reach) {
+        const where = `map ${n} size ${size} start ${key(start)} square ${k}`;
+        expect(r.cost, where).toBeLessThanOrEqual(budget);
+        for (let i = 1; i < r.path.length; i++) {
+          const a: Pos = r.path[i - 1];
+          const c: Pos = r.path[i];
+          expect(footprint(c, size).every((q) => map.passable(q)), `${where}: step ${i} puts the space on a wall or water`).toBe(true);
+          const dx = c.x - a.x, dy = c.y - a.y;
+          if (dx && dy) expect(spaceFits(map, { x: a.x + dx, y: a.y }, size) && spaceFits(map, { x: a.x, y: a.y + dy }, size), `${where}: step ${i} cuts a corner`).toBe(true);
+        }
+        if (r.path.length > 1) expect(walkPath(map, r.path, budget, { blocked: () => null, size })?.cost, where).toBe(r.cost);
       }
     }
   });

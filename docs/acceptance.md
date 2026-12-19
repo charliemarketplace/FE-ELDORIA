@@ -16,8 +16,8 @@ Test files are in `proto-ts/tests/`. Commands are in [testing.md](testing.md).
 | # | Default | Status | Check |
 | --- | --- | --- | --- |
 | 1 | C: every square has a terrain, every open square can be reached | Covered | `map.test.ts`: every square has a known terrain with sane costs; every open square reaches every other (doors opened); every fight's units start on their own passable square. |
-| 2 | C: unit tests plus seeded random maps where a path never crosses a wall or goes past MOV | Added | `acceptance-rules.test.ts` "Q2": 300 seeded random maps. Every route from `reachable()` stays in budget, steps one square at a time, enters no wall or water, cuts no blocked corner, and costs the same in `walkPath()`. Hand-made grids: `rules.test.ts`. |
-| 3 | C: each level loads with no graphics and plays a round; D on preview builds | Added | `acceptance-rules.test.ts` "Q3": every fight in `FIGHTS` and every field battle in `FIELD_BATTLES` builds for a new party and plays round 1 with each creature on its own passable square. In a browser: the `browser` CI jobs play the built game on every pull request. |
+| 2 | C: unit tests plus seeded random maps where a path never crosses a wall or goes past MOV | Added | `acceptance-rules.test.ts` "Q2": 300 seeded random maps. Every route from `reachable()` stays in budget, steps one square at a time, enters no wall or water, cuts no blocked corner, and costs the same in `walkPath()`. A second run moves Large (2 x 2) and Huge (3 x 3) creatures on 200 more maps: every square of the space stays on open ground, corners included (D-332). Hand-made grids: `rules.test.ts`, `size.test.ts`. |
+| 3 | C: each level loads with no graphics and plays a round; D on preview builds | Added | `acceptance-rules.test.ts` "Q3": every fight in `FIGHTS` and every field battle in `FIELD_BATTLES` builds for a new party and plays round 1 with each creature on its own passable squares (every square of a big creature's space). In a browser: the `browser` CI jobs play the built game on every pull request. |
 
 ## Rules against the SRD
 
@@ -25,9 +25,9 @@ Test files are in `proto-ts/tests/`. Commands are in [testing.md](testing.md).
 | --- | --- | --- | --- |
 | 4 | B: 3.5e SRD plus a list of house rules, each with a test | Covered | `src/rules/houseRules.ts` lists every change from the SRD. `house-rules.test.ts` has one test per rule and fails when a rule has none. |
 | 5 | C: table tests for attack against AC, natural 1 and 20, threat range and confirm roll | Covered | `rules.test.ts`: attack rolls (natural 1, natural 20, equal AC, 1-damage minimum), crits with threat range and confirm. |
-| 6 | C: every spell in the game has a test | Added | The game has 7 spells (`SpellId` in `src/rules/units.ts`). `acceptance-data.test.ts` "Q6" fails when a spell id is named in no test file. Spell rules: `rules.test.ts`, `class-magic.test.ts`, `spell-rest.test.ts`. |
-| 7 | B: six conditions, each with tests for start, effect and end | Adapted | The game has its own set of 12 (flat-footed, prone, entangled, stuck, paralyzed, burning, held by plants, raging, fatigued, blessed, turned, down; table in [combat.md](combat.md)). Tests: `rules.test.ts`, `class-magic.test.ts`, `mummy.test.ts`. Shaken, stunned and blinded are not in the game. |
-| 8 | C: flanking, cover, attacks of opportunity, 5-foot step | Covered | `rules.test.ts` (flanking, cover, attacks of opportunity, 5-foot step, withdraw); `tap-plan.test.ts`, `square-menu.test.ts`. |
+| 6 | C: every spell in the game has a test | Added | The game has 8 spells (`SpellId` in `src/rules/units.ts`). `acceptance-data.test.ts` "Q6" fails when a spell id is named in no test file. Spell rules: `rules.test.ts`, `class-magic.test.ts`, `spell-rest.test.ts`. |
+| 7 | B: six conditions, each with tests for start, effect and end | Adapted | The game has its own set of 13 (flat-footed, prone, entangled, stuck, paralyzed, burning, held by plants, raging, fatigued, blessed, enlarged, turned, down; table in [combat.md](combat.md)). Tests: `rules.test.ts`, `class-magic.test.ts`, `mummy.test.ts`, `size.test.ts`. Shaken, stunned and blinded are not in the game. |
+| 8 | C: flanking, cover, attacks of opportunity, 5-foot step | Covered | `rules.test.ts` (flanking, cover, attacks of opportunity, 5-foot step, withdraw); `tap-plan.test.ts`, `square-menu.test.ts`. Big creatures (D-332): `size.test.ts` checks the 4- and 9-square spaces, 10-foot reach and the attack of opportunity it gives, flanking across a big space, one save per spell, and moves that need the whole space. |
 | 9 | C: move plus standard action, counter only from a readied action or a feat | Adapted | The game follows the 3.5e action budget with no free counter (option B): move, standard, full attack, 5-foot step, withdraw. Attacks of opportunity are the only reactions. `rules.test.ts` covers the budget. Ready and delay are not built ([combat.md](combat.md), Known gaps). |
 
 ## Determinism and test speed
@@ -65,7 +65,7 @@ Test files are in `proto-ts/tests/`. Commands are in [testing.md](testing.md).
 | --- | --- | --- | --- |
 | 24 | D: terrain, cover, high ground, objects that change, spells that change terrain | Covered | `rules.test.ts` and `map.test.ts`: cover, high ground, doors, breakable palisade, fire that spreads and burns carpet and straw, Grease, Web and Entangle fields. |
 | 25 | D: at least two win paths per map, proved by a bot | Not built | Every fight is won by defeating all foes (`Battle.outcome`). Quests have other paths: the owl egg by lure or fight (`owl-egg.test.ts`), the market dispute by witness or duel (`choice-effects.yaml`). |
-| 26 | C: scenario tests, no illegal moves over many seeds, enemy turn under 2 s | Added | `ai.balance.test.ts`: 40 seeds of every fight and field battle play to the end with each creature on its own passable square at every turn and no turn over 2 s. Scenario tests: `class-magic.test.ts`, `mummy.test.ts`, `danger.test.ts`. |
+| 26 | C: scenario tests, no illegal moves over many seeds, enemy turn under 2 s | Added | `ai.balance.test.ts`: 40 seeds of every fight and field battle play to the end with each creature on its own passable squares (every square of a big creature's space) at every turn and no turn over 2 s. Scenario tests: `class-magic.test.ts`, `mummy.test.ts`, `danger.test.ts`. |
 
 ## Save, browser and phone
 

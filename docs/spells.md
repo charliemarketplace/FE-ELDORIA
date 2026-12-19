@@ -30,7 +30,7 @@ Heroes and foes cast spells in battle as a standard action. Arcane casters have 
 
 ## How it works
 
-### The seven spells
+### The eight spells
 
 | Id | Name | Level, school | Range | Area | Effect |
 | --- | --- | --- | --- | --- | --- |
@@ -41,6 +41,7 @@ Heroes and foes cast spells in battle as a standard action. Arcane casters have 
 | `cureModerateWounds` | Cure Moderate Wounds | 2, Conjuration | Touch | As Cure Light Wounds | Heals 2d8 + caster level (max +10). Undead as above. |
 | `bless` | Bless | 1, Enchantment | 50 ft. | Cast on the caster's own square: the caster and every living ally within 50 ft. in line of sight | `blessed`: +1 morale on attack rolls and on saves against fear (the mummy's despair). Lasts the battle (HR-BLESS). |
 | `entangle` | Entangle | 1, Transmutation | 400 ft. | 20-ft.-radius spread, as Web, on passable squares | Field `entangle` for 10 rounds per caster level. Reflex save or held: `entangled` and `stuck` until a DC 20 Strength check (Break free). The plants try again at the start of each round. 2 squares to enter (HR-ENTANGLE). |
+| `enlargePerson` | Enlarge Person | 1, Transmutation | Close: 25 ft. + 5 ft. per 2 caster levels (`closeRange`) | The caster or one humanoid ally of Medium or Small size, with a 2 x 2 open space that holds its square (`growSpace`: down-right, left, up, up-left) | Full-round action, works at once, no save (HR-ENLARGE). The ally becomes Large (`enlarged`, D-333): 2 x 2 squares, reach 10 ft., +2 Str, -2 Dex, -1 attack and AC for size, melee weapons and bows one size larger (`largerDice`). 10 rounds per caster level. |
 
 Range and area text live in `SPELLS` (battle.ts). Level, school and role live in `SPELL_INFO` (spellBook.ts). The spell's level for Concentration DCs lives in each `SpellKnown.level`.
 
@@ -236,7 +237,7 @@ The example is a new spell id `newSpell`. Work from `proto-ts/`.
 
 **Who gets it**
 
-7. A class spell: add it to `BATTLE_SPELLS` in `src/rpg/srd.ts` for each class. `castSpells` in `src/rpg/character.ts` gives one slot to the second spell of a level and the rest to the first, so a third spell at a level needs a new split rule and a decision row.
+7. A class spell: add it to `BATTLE_SPELLS` in `src/rpg/srd.ts` for each class. `castSpells` in `src/rpg/character.ts` gives one slot to the second spell of a level and the rest to the first. A third spell (Enlarge Person for wizards and sorcerers, D-333) gets one slot when the level has four or more, so the first keeps two. A fourth spell needs a new split rule and a decision row.
 8. A premade or monster: add a `SpellKnown` to its `spells` in `src/data/roster.ts` or `src/data/bestiary.ts`. Give it `concentration` if it casts next to foes.
 9. A scroll: add a consumable to `ITEMS` in `src/rpg/items.ts`, a field to `UnitGear.scrolls`, the hand-out in `partyUnitDefs`, the bag count in `applyBattleResult`, and the item to a shop stock (`src/rpg/shop.ts`, `src/rpg/tutorialArena.ts`).
 

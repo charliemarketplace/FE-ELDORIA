@@ -7,7 +7,7 @@
  * - Each spell with uses left (Magic Missile hits any foe in range and sight, the one next to the caster too).
  * - Alchemist's fire, while the hero carries a flask.
  */
-import { SPELLS, type Battle } from '../rules/battle';
+import { closeRange, SPELLS, type Battle } from '../rules/battle';
 import type { Attack, SpellId, Unit } from '../rules/units';
 
 export type Act =
@@ -106,7 +106,8 @@ export function actParts(u: Unit, act: Act): { icon: string; name: string; reach
     const s = SPELLS[act.id];
     const known = u.spells?.find((x) => x.id === act.id);
     const uses = known?.uses ?? 0;
-    return { icon: '✦', name: `${s.name} ×${uses}`, reach: act.id === 'bless' ? 'you' : act.id.startsWith('cure') ? 'touch' : `${s.rangeFt} ft.`, effect: spellEffect(act.id, known?.cl ?? 1) };
+    const reach = act.id === 'bless' ? 'you' : act.id.startsWith('cure') ? 'touch' : act.id === 'enlargePerson' ? `${closeRange(known?.cl ?? 1)} ft.` : `${s.rangeFt} ft.`;
+    return { icon: '✦', name: `${s.name} ×${uses}`, reach, effect: spellEffect(act.id, known?.cl ?? 1) };
   }
   return { icon: '♨', name: `Fire flask ×${u.alchemistsFire ?? 0}`, reach: '50 ft.', effect: '1d6 fire, splash 1' };
 }
@@ -129,6 +130,8 @@ export function spellEffect(id: SpellId, cl: number): string {
       return '+1 to hit for you and allies within 50 ft.';
     case 'entangle':
       return `${s.area}, plants hold foes (and allies)`;
+    case 'enlargePerson':
+      return 'you or an ally grows Large: 2 x 2 squares, reach 10 ft., +1 melee damage, bigger weapon dice; whole round';
   }
 }
 

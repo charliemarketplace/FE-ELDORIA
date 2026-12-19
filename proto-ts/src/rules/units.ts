@@ -1,5 +1,5 @@
 import { CritSpec, DiceExpr, parseCrit, parseDice } from './dice';
-import { Pos } from './grid';
+import { footprint, Pos } from './grid';
 
 export type Side = 'haterades' | 'monsters';
 export type CreatureType = 'humanoid' | 'undead' | 'vermin' | 'animal' | 'magicalBeast' | 'giant' | 'elemental' | 'outsider';
@@ -32,7 +32,24 @@ export interface Attack {
   dmgType?: string;
 }
 
-export type SpellId = 'grease' | 'web' | 'magicMissile' | 'cureLightWounds' | 'cureModerateWounds' | 'bless' | 'entangle';
+export type SpellId = 'grease' | 'web' | 'magicMissile' | 'cureLightWounds' | 'cureModerateWounds' | 'bless' | 'entangle' | 'enlargePerson';
+
+/**
+ * SRD size categories the battle runs (D-332). Size changes the space a creature fills and its natural reach. The
+ * size modifiers to attack and AC are already in each SRD stat block, so the battle adds none for a creature's own size.
+ */
+export type Size = 'small' | 'medium' | 'large' | 'huge';
+/** SRD space in squares a side: Small and Medium 5 ft. (1 square), Large 10 ft. (2 x 2), Huge 15 ft. (3 x 3). */
+export const SIZE_SPACE: Record<Size, number> = { small: 1, medium: 1, large: 2, huge: 3 };
+/** SRD natural reach of a tall creature, in feet. A long creature (a wolf, a bear, a crocodile) sets its own reachFt. */
+export const SIZE_REACH: Record<Size, number> = { small: 5, medium: 5, large: 10, huge: 15 };
+export const SIZE_NAME: Record<Size, string> = { small: 'Small', medium: 'Medium', large: 'Large', huge: 'Huge' };
+/** Squares a side of a creature's space. */
+export const spaceOf = (u: Pick<UnitDef, 'size'>): number => SIZE_SPACE[u.size ?? 'medium'];
+/** A creature's natural reach in feet. */
+export const reachOf = (u: Pick<UnitDef, 'size' | 'reachFt'>): number => u.reachFt ?? SIZE_REACH[u.size ?? 'medium'];
+/** Every square a creature fills now (its pos is the top-left square of its space). */
+export const squaresOf = (u: Pick<Unit, 'pos' | 'size'>): Pos[] => footprint(u.pos, spaceOf(u));
 
 export interface SpellKnown {
   id: SpellId;
@@ -199,6 +216,10 @@ export function favoredBonus(u: Pick<UnitDef, 'favoredEnemies'>, target: Pick<Un
 }
 
 export interface UnitDef {
+  /** SRD size (D-332). Unset: Medium. Large fills 2 x 2 squares, Huge 3 x 3; pos is the top-left square. */
+  size?: Size;
+  /** SRD natural reach in feet, when it is not the size's usual reach (a long Large creature reaches 5 ft.). */
+  reachFt?: number;
   /** Camp supports (src/rpg/camp.ts supportTable): ally unit id -> attack bonus while that ally stands adjacent. The best one counts. */
   supports?: Record<string, number>;
   id: string;
@@ -306,6 +327,11 @@ export interface Unit extends UnitDef {
   courageRounds: number;
   /** Id of the bard whose song gives the courage now (unset once the song stops). */
   courageBy?: string;
+  /**
+   * Enlarge Person (D-333): rounds left, and what the creature was before it grew (size, reach, weapon dice), to put
+   * back when the spell ends.
+   */
+  enlarged?: { rounds: number; size?: Size; reachFt?: number; attacks: Attack[]; fullAttack?: Attack[] };
 }
 
 /** SRD: an alignment with E is evil. */
@@ -408,6 +434,7 @@ export function fromExport(n: ExportedNpc, extra: Partial<UnitDef> = {}): UnitDe
     side: 'haterades',
     type: 'humanoid',
     race: n.race,
+    size: /halfling|gnome/i.test(n.race) ? 'small' : undefined, // SRD Small races take one square too (D-332)
     label: `${n.race} ${n.cls} ${n.level}`,
     hp: n.hp,
     ac: n.ac,

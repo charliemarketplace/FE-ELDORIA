@@ -90,6 +90,14 @@ export const HOUSE_RULES: HouseRule[] = [
     srd: 'SRD: 1 minute per caster level (10 rounds a level).',
   },
   {
+    id: 'HR-ENLARGE',
+    title: 'Enlarge Person in battle',
+    rule:
+      'Enlarge Person takes the caster\'s whole turn and works at once. It is cast on the caster or an ally, who takes no save. ' +
+      'The enlarged creature grows into a 2 x 2 space that holds its square, down and right first; with no open room the spell cannot be cast there.',
+    srd: 'SRD: casting time 1 round (the spell works just before the caster\'s next turn); any humanoid can be the target, an unwilling one with a Fortitude save; with too little room the creature grows as far as it can.',
+  },
+  {
     id: 'HR-RAGE',
     title: 'Rage in battle',
     rule:

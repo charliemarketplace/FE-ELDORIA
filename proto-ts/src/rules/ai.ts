@@ -1,6 +1,9 @@
 import { Battle, CURES, turningStep } from './battle';
-import { adjacent, DIRS, distanceSquares, key, Pos, Reach, samePos } from './grid';
-import { Attack, isEvil, SpellId, Unit } from './units';
+import { DIRS, flanks, footprint, inSpace, key, Pos, Reach, spaceDistance, spaceFits, spacesTouch, withinReach } from './grid';
+import { Attack, isEvil, reachOf, spaceOf, SpellId, Unit } from './units';
+
+/** SRD distance in squares between the nearest squares of two creatures; u stands on `at` (D-332). */
+const gapTo = (u: Unit, at: Pos, f: Unit): number => spaceDistance(at, spaceOf(u), f.pos, spaceOf(f));
 
 /**
  * Simple deterministic tactics for one creature's turn, issued as commands.
@@ -37,7 +40,7 @@ export function takeAiTurn(b: Battle): void {
     attackInReach(b, u);
   } else {
     // Class magic first (D-302). Each step checks for its own ability, so a creature without one is not changed.
-    if (b.canRage(u) && foesOf(b, u).some((f) => distanceSquares(f.pos, u.pos) <= b.speedSquares(u) + 1)) b.exec({ t: 'rage' });
+    if (b.canRage(u) && foesOf(b, u).some((f) => gapTo(u, u.pos, f) <= b.speedSquares(u) + 1)) b.exec({ t: 'rage' });
     // A singing bard casts no spell that is not a cure: casting ends the song (D-323).
     const cast = (): boolean => !u.singing && castSpell(b, u);
     if (!turnUndead(b, u) && !heal(b, u) && !layOnHands(b, u) && !sing(b, u) && !bless(b, u) && !cast() && !throwFire(b, u)) fight(b, u);
@@ -53,7 +56,7 @@ function flee(b: Battle, u: Unit): void {
   const from = b.units.find((x) => x.id === u.turnedBy);
   if (!from || u.stuck) return;
   if (u.prone) b.exec({ t: 'standUp' });
-  const away = (p: Pos): number => distanceSquares(p, from.pos);
+  const away = (p: Pos): number => gapTo(u, p, from);
   for (let i = 0; i < 2 && b.canMove(u) && !u.down && u.paralyzedRounds === 0; i++) {
     let best: { pos: Pos; score: number } | null = null;
     for (const o of b.moveOptions(u, true).values()) {
@@ -95,7 +98,7 @@ function heal(b: Battle, u: Unit): boolean {
     const id = ready.find((x) => a.maxHp - a.hp >= avg(x)) ?? ready[ready.length - 1];
     if (!b.spellArea(u, id, a.pos) && b.budget.move && b.canMove(u)) {
       const spot = [...b.moveOptions(u, true).values()]
-        .filter((o) => o.cost > 0 && !o.provokers.length && adjacent(o.path[o.path.length - 1], a.pos))
+        .filter((o) => o.cost > 0 && !o.provokers.length && spacesTouch(o.path[o.path.length - 1], spaceOf(u), a.pos, spaceOf(a)))
         .sort((x, y) => x.cost - y.cost || key(x.path[x.path.length - 1]).localeCompare(key(y.path[y.path.length - 1])))[0];
       if (!spot) continue;
       b.exec({ t: 'move', to: spot.path[spot.path.length - 1], avoid: true });
@@ -158,7 +161,7 @@ const castsDefensively = (b: Battle, u: Unit, id: SpellId): boolean => b.provoke
 
 /** A guard (the mummy) stays put until a foe comes close or something hurts it. */
 const holdsGround = (b: Battle, u: Unit): boolean =>
-  u.guardsWithin !== undefined && u.hp === u.maxHp && !foesOf(b, u).some((f) => distanceSquares(f.pos, u.pos) <= u.guardsWithin!);
+  u.guardsWithin !== undefined && u.hp === u.maxHp && !foesOf(b, u).some((f) => gapTo(u, u.pos, f) <= u.guardsWithin!);
 
 /** Attack a foe already in reach, with a full attack when it helps. */
 function attackInReach(b: Battle, u: Unit): void {
@@ -168,7 +171,8 @@ function attackInReach(b: Battle, u: Unit): void {
   const t = pickTarget(b, u, foesOf(b, u).filter((f) => b.canAttack(u, f, a)), a);
   if (t) attack(b, u, t, melee, b.canFullAttack(u) && b.fullAttackHelps(u, a));
 }
-const engagedAt = (b: Battle, u: Unit, p: Pos): boolean => foesOf(b, u).some((f) => adjacent(f.pos, p));
+/** In melee at p: u can reach a foe from p, or a foe's reach covers u's space at p (D-332: next to it, for 1-square creatures). */
+const engagedAt = (b: Battle, u: Unit, p: Pos): boolean => foesOf(b, u).some((f) => b.engaged(u, f, p));
 
 /** Ilsabet and Tamsin: Web or Grease on a cluster of foes with no allies in it, else Magic Missile. */
 function castSpell(b: Battle, u: Unit): boolean {
@@ -180,8 +184,8 @@ function castSpell(b: Battle, u: Unit): boolean {
     for (const p of b.map.squares()) {
       const area = b.spellArea(u, id, p);
       if (!area) continue;
-      const hits = foes.filter((f) => area.some((q) => samePos(q, f.pos))).length;
-      const allies = b.living(u.side).some((a) => area.some((q) => samePos(q, a.pos)));
+      const hits = foes.filter((f) => area.some((q) => inSpace(f.pos, spaceOf(f), q))).length;
+      const allies = b.living(u.side).some((a) => area.some((q) => inSpace(a.pos, spaceOf(a), q)));
       if (allies || hits < (id === 'web' ? 3 : 2)) continue; // Entangle, like Grease, on 2 foes or more
       if (!best || hits > best.hits) best = { at: p, hits };
     }
@@ -212,7 +216,7 @@ function throwFire(b: Battle, u: Unit): boolean {
   const pick = () =>
     foesOf(b, u)
       .filter((f) => (f.vulnerableToFire || (f.damageReduction ?? 0) > 0) && b.canThrow(u, f.pos))
-      .filter((f) => b.living(u.side).filter((a) => a.id !== u.id && adjacent(a.pos, f.pos)).length <= 1)
+      .filter((f) => b.living(u.side).filter((a) => a.id !== u.id && b.touching(a, f)).length <= 1)
       .sort((x, y) => x.hp - y.hp || x.id.localeCompare(y.id))[0];
   if (!pick()) return false;
   stepOutOfReach(b, u);
@@ -257,7 +261,7 @@ function fight(b: Battle, u: Unit): void {
     for (const o of options) {
       const p = o.path[o.path.length - 1];
       for (const f of foes) {
-        if (!adjacent(p, f.pos)) continue;
+        if (!b.canAttack(u, f, u.attacks[melee], p)) continue;
         const score = squareScore(b, u, p, f) - pathPenalty(b, u, o);
         if (!best || score > best.score) best = { pos: p, score };
       }
@@ -314,26 +318,40 @@ function fight(b: Battle, u: Unit): void {
 function approachField(b: Battle, u: Unit): Map<string, number> {
   const dist = new Map<string, number>();
   const queue: Array<{ p: Pos; d: number }> = [];
-  for (const f of foesOf(b, u)) {
-    for (const [dx, dy] of DIRS) {
-      const p = { x: f.pos.x + dx, y: f.pos.y + dy };
-      if (!b.map.passable(p) || dist.has(key(p))) continue;
+  const n = spaceOf(u), r = reachOf(u);
+  const foes = foesOf(b, u);
+  const fits = (p: Pos) => spaceFits(b.map, p, n);
+  if (n === 1 && r === 5 && foes.every((f) => spaceOf(f) === 1)) {
+    for (const f of foes) {
+      for (const [dx, dy] of DIRS) {
+        const p = { x: f.pos.x + dx, y: f.pos.y + dy };
+        if (!b.map.passable(p) || dist.has(key(p))) continue;
+        dist.set(key(p), 0);
+        queue.push({ p, d: 0 });
+      }
+    }
+  } else {
+    // A big creature or a big foe (D-332): the goal is every top-left square where u's space fits and its reach
+    // covers a square of a foe's space.
+    for (const p of b.map.squares()) {
+      if (!fits(p) || !foes.some((f) => footprint(f.pos, spaceOf(f)).some((q) => !inSpace(p, n, q) && withinReach(p, n, r, q)))) continue;
       dist.set(key(p), 0);
       queue.push({ p, d: 0 });
     }
   }
+  const cost = (p: Pos) => (n === 1 ? b.enterCost(p) : Math.max(...footprint(p, n).map((q) => b.enterCost(q))));
   while (queue.length) {
     queue.sort((a, c) => a.d - c.d);
     const { p, d } = queue.shift()!;
     if (d > (dist.get(key(p)) ?? Infinity)) continue;
     for (const [dx, dy] of DIRS) {
-      const n = { x: p.x + dx, y: p.y + dy };
-      if (!b.map.passable(n)) continue;
-      const step = b.enterCost(p) * (dx && dy ? 1.5 : 1);
+      const nb = { x: p.x + dx, y: p.y + dy };
+      if (!fits(nb)) continue;
+      const step = cost(p) * (dx && dy ? 1.5 : 1);
       const nd = d + step;
-      if (nd < (dist.get(key(n)) ?? Infinity)) {
-        dist.set(key(n), nd);
-        queue.push({ p: n, d: nd });
+      if (nd < (dist.get(key(nb)) ?? Infinity)) {
+        dist.set(key(nb), nd);
+        queue.push({ p: nb, d: nd });
       }
     }
   }
@@ -392,9 +410,7 @@ function shoot(b: Battle, u: Unit, ranged: Array<{ a: Attack; i: number }>): boo
 
 function squareScore(b: Battle, u: Unit, p: Pos, f: Unit): number {
   let s = 0;
-  const dx = p.x - f.pos.x;
-  const dy = p.y - f.pos.y;
-  const flank = b.living(u.side).some((a) => a.id !== u.id && a.pos.x - f.pos.x === -dx && a.pos.y - f.pos.y === -dy);
+  const flank = b.living(u.side).some((a) => a.id !== u.id && flanks(p, spaceOf(u), a.pos, spaceOf(a), f.pos, spaceOf(f)));
   if (flank) s += u.sneakAttack ? 20 : 10;
   if (b.map.terrain(p).high) s += 3;
   if (b.map.terrain(p).concealment) s += 2;

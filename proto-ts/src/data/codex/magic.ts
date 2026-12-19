@@ -95,6 +95,20 @@ export const SPELL_ENTRIES: CodexEntry[] = [
     srd: 'Spells: Entangle',
   }),
   spell({
+    id: 'spell.enlarge-person',
+    title: 'Enlarge Person',
+    summary: '1st-level wizard and sorcerer spell. The caster or an ally grows to Large: 2 x 2 squares and 10-foot reach.',
+    body: [
+      'Close range: 25 feet + 5 feet per 2 caster levels. One humanoid: the caster or an ally. It takes the whole turn to cast (a full-round action).',
+      'The creature becomes Large. It fills 2 x 2 squares and reaches 10 feet, so it threatens squares two away and gets attacks of opportunity on foes that come close.',
+      'It gets +2 Strength (+1 on melee attacks and on melee and thrown damage) and -2 Dexterity (-1 AC, -1 on ranged attacks and Reflex saves), and -1 on attack rolls and AC for its size. Its melee weapons and bows deal damage one size larger (1d8 becomes 2d6).',
+      'It needs room: the 2 x 2 space must be open ground with no one else in it. The spell lasts 1 minute (10 rounds) per caster level.',
+    ],
+    keywords: ['enlarge', 'enlarged', 'grow', 'large', 'bigger'],
+    see: ['house.enlarge', 'rule.size', 'class.wizard', 'class.sorcerer'],
+    srd: 'Spells: Enlarge Person',
+  }),
+  spell({
     id: 'spell.zone-of-truth',
     title: 'Zone of Truth',
     summary: 'A 2nd-level cleric spell. No one inside can speak a deliberate lie.',

@@ -12,7 +12,7 @@
  * - With a cure spell picked, a tap on an ally (or the hero) out of touch range walks next to it, then casts (D-303).
  */
 import { CURES, SPELLS, type Battle, type Command } from '../rules/battle';
-import { adjacent, key, Pos, Reach, samePos } from '../rules/grid';
+import { key, Pos, Reach, samePos } from '../rules/grid';
 import type { SpellId, Unit } from '../rules/units';
 import { trailTo } from './route';
 
@@ -91,12 +91,14 @@ export function planTap(b: Battle, u: Unit, t: Pos, o: TapOptions): Plan | null 
 /** A spell aimed at square t, or null when it cannot be cast there now. */
 function castPlan(b: Battle, u: Unit, t: Pos, spell: SpellId | undefined): Plan | null {
   const area = spell ? b.spellArea(u, spell, t) : null;
-  return spell && area && b.canStandard(u) ? { kind: 'cast', spell, at: t, area } : null;
+  // Enlarge Person takes the whole turn (D-333): only with the standard and move actions both unused.
+  const can = spell === 'enlargePerson' ? b.canFullAttack(u) : b.canStandard(u);
+  return spell && area && can ? { kind: 'cast', spell, at: t, area } : null;
 }
 
 /** A spell at square t after the shortest walk that brings t into range and sight (D-272). */
 function castFrom(b: Battle, u: Unit, t: Pos, spell: SpellId | undefined, o: TapOptions): Plan | null {
-  if (!spell || !b.canStandard(u)) return null;
+  if (!spell || spell === 'enlargePerson' || !b.canStandard(u)) return null;
   const w = walksTo(b, u, o, (p) => !!standing(u, p, () => b.spellArea(u, spell, t)))[0];
   const area = w && standing(u, w.to, () => b.spellArea(u, spell, t));
   return w && area ? { kind: 'cast', spell, at: t, area, approach: w } : null;
@@ -162,7 +164,7 @@ export function attackPlan(b: Battle, u: Unit, foe: Unit, o: TapOptions): Plan |
 export function approachOptions(b: Battle, u: Unit, foe: Unit, weapon: number, o: TapOptions): Approach[] {
   const a = u.attacks[weapon];
   if (!a) return [];
-  return walksTo(b, u, o, (p) => (a.mode !== 'melee' || adjacent(p, foe.pos)) && b.canAttack(u, foe, a, p));
+  return walksTo(b, u, o, (p) => b.canAttack(u, foe, a, p));
 }
 
 /**

@@ -149,6 +149,23 @@ describe('house rules', () => {
     expect(b.unit('brannoc').blessed).toBe(true);
   });
 
+  it('HR-ENLARGE: Enlarge Person takes the whole turn, works at once on an ally with no save, and needs a 2 x 2 open space', () => {
+    const wiz = { ...ilsabet, spells: [{ id: 'enlargePerson' as const, uses: 1, dc: 14, level: 1, cl: 1 }] };
+    const map = ['.....', '.....', '.....', '....#'];
+    const b = rigged(map, [{ def: wiz, pos: at(0, 0) }, { def: brannoc, pos: at(3, 2) }, { def: beetle, pos: at(0, 3) }]);
+    // Down and right from (3,2) is the wall at (4,3); left (2,2) fits.
+    expect(b.spellArea(b.unit('ilsabet'), 'enlargePerson', at(3, 2))).toEqual([at(2, 2), at(3, 2), at(2, 3), at(3, 3)]);
+    b.exec({ t: 'move', to: at(1, 0) }); // a move action: no full round left (a 5-foot step would leave one)
+    expect(b.spellArea(b.unit('ilsabet'), 'enlargePerson', at(3, 2))).not.toBeNull();
+    expect(() => b.exec({ t: 'cast', spell: 'enlargePerson', at: at(3, 2) })).toThrow(/full round/);
+    const c = rigged(map, [{ def: wiz, pos: at(0, 0) }, { def: brannoc, pos: at(3, 2) }, { def: beetle, pos: at(0, 3) }]);
+    c.exec({ t: 'cast', spell: 'enlargePerson', at: at(3, 2) });
+    expect(c.unit('brannoc').size).toBe('large');
+    expect(c.unit('brannoc').pos).toEqual(at(2, 2));
+    expect(c.log.some((l) => l.text.includes('save vs'))).toBe(false);
+    expect(c.canStandard(c.unit('ilsabet'))).toBe(false);
+  });
+
   it('HR-RAGE: once a battle; the lost hit points never take the barbarian below 1; then fatigued', () => {
     const b = rigged(OPEN, [{ def: { ...gorza, rage: { uses: 2, level: 3, conMod: 2 } }, pos: at(0, 0) }, { def: beetle, pos: at(4, 4) }]);
     const u = b.unit('gorza');

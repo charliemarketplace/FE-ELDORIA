@@ -215,7 +215,7 @@ export const CLASSES: Record<ClassId, ClassDef> = {
     id: 'sorcerer', name: 'Sorcerer', hitDie: 4, bab: 'poor', goodSaves: ['will'], skillPoints: 2,
     classSkills: ['bluff', 'concentration', 'knowledgeArcana', 'spellcraft'],
     armor: [], shields: false, weaponGroup: 'simple', extraWeapons: [], castingAbility: 'cha',
-    features: { 1: ['Arcane spells from birth: Magic Missile and Grease', 'Familiar'], 4: ['2nd-level spells: Web'] },
+    features: { 1: ['Arcane spells from birth: Magic Missile, Grease and Enlarge Person (with four 1st-level slots)', 'Familiar'], 4: ['2nd-level spells: Web'] },
     keyAbilities: ['cha', 'dex', 'con'],
     summary: 'A born spellcaster whose magic comes from the blood. Sorcerers know few spells but cast them often.',
     inBattle: 'The most Magic Missiles a day. Web from 4th level. Very few hit points.',
@@ -225,10 +225,10 @@ export const CLASSES: Record<ClassId, ClassDef> = {
     classSkills: ['concentration', 'decipherScript', 'knowledgeArcana', 'knowledgeDungeoneering', 'knowledgeHistory', 'knowledgeNature',
       'knowledgePlanes', 'knowledgeReligion', 'spellcraft'],
     armor: [], shields: false, weaponGroup: 'simple', extraWeapons: [], castingAbility: 'int',
-    features: { 1: ['Spellbook: Magic Missile and Grease', 'Scribe Scroll', 'Familiar'], 3: ['2nd-level spells: Web'], 5: ['Bonus feat'], 10: ['Bonus feat'] },
+    features: { 1: ['Spellbook: Magic Missile, Grease and Enlarge Person (with four 1st-level slots)', 'Scribe Scroll', 'Familiar'], 3: ['2nd-level spells: Web'], 5: ['Bonus feat'], 10: ['Bonus feat'] },
     keyAbilities: ['int', 'dex', 'con'],
     summary: 'A scholar of arcane magic who prepares spells from a book each morning.',
-    inBattle: 'Magic Missile at 1st level, Grease, and Web from 3rd level. Very few hit points.',
+    inBattle: 'Magic Missile at 1st level, Grease, Enlarge Person to make an ally Large, and Web from 3rd level. Very few hit points.',
   },
 };
 
@@ -376,8 +376,9 @@ export const SPELL_SLOTS: Partial<Record<ClassId, { 1: Array<number | null>; 2: 
  * 2nd-level battle spell (Cure Moderate Wounds is 3rd level for paladins). For a ranger, Cure Light Wounds is 2nd level.
  */
 export const BATTLE_SPELLS: Partial<Record<ClassId, { 1: SpellId[]; 2: SpellId[] }>> = {
-  wizard: { 1: ['magicMissile', 'grease'], 2: ['web'] },
-  sorcerer: { 1: ['magicMissile', 'grease'], 2: ['web'] },
+  // Enlarge Person (D-333): SRD Sor/Wiz 1. It gets a slot once the caster has four 1st-level slots (castSpells).
+  wizard: { 1: ['magicMissile', 'grease', 'enlargePerson'], 2: ['web'] },
+  sorcerer: { 1: ['magicMissile', 'grease', 'enlargePerson'], 2: ['web'] },
   bard: { 1: ['grease'], 2: [] },
   cleric: { 1: ['cureLightWounds', 'bless'], 2: ['cureModerateWounds'] },
   paladin: { 1: ['cureLightWounds', 'bless'], 2: [] },

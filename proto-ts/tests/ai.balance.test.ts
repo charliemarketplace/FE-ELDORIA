@@ -10,6 +10,7 @@ import type { Party } from '../src/rpg/types';
 import { autoBattle } from '../src/rules/ai';
 import type { Battle } from '../src/rules/battle';
 import { key } from '../src/rules/grid';
+import { squaresOf } from '../src/rules/units';
 import { FightId, FIGHTS, newBattle } from '../src/scenario';
 
 const SEEDS = 40;
@@ -31,10 +32,11 @@ function play(b: Battle): { problems: string[]; slowest: number } {
     slowest = Math.max(slowest, now - last);
     last = now;
     const seen = new Set<string>();
-    for (const u of b.living()) {
-      if (!b.map.passable(u.pos)) problems.push(`round ${b.round}: ${u.id} on ${b.map.terrainId(u.pos)} at ${key(u.pos)}`);
-      if (seen.has(key(u.pos))) problems.push(`round ${b.round}: two creatures on ${key(u.pos)}`);
-      seen.add(key(u.pos));
+    // Every square of a big creature's space too (D-332).
+    for (const u of b.living()) for (const p of squaresOf(u)) {
+      if (!b.map.passable(p)) problems.push(`round ${b.round}: ${u.id} on ${b.map.terrainId(p)} at ${key(p)}`);
+      if (seen.has(key(p))) problems.push(`round ${b.round}: two creatures on ${key(p)}`);
+      seen.add(key(p));
     }
   };
   autoBattle(b);

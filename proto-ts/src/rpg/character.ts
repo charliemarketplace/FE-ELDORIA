@@ -316,6 +316,7 @@ function slowArmor(c: Character): boolean {
 /**
  * Battle spells per day from the class table, bonus spells, and the split of each level's slots between the spells.
  * - Wizards and sorcerers, 1st level: one Grease and the rest Magic Missile; with one slot, Magic Missile (D-047).
+ *   With four slots or more, one of them is Enlarge Person, so Magic Missile keeps two (D-333).
  * - Clerics and paladins, 1st level: one Bless and the rest Cure Light Wounds; with one slot, Cure Light Wounds (D-295).
  * - A class with one spell at a level puts every slot of that level into it (bard Grease, Web, Cure Moderate Wounds,
  *   ranger Entangle, ranger 2nd-level Cure Light Wounds).
@@ -335,14 +336,17 @@ export function castSpells(cls: ClassId, level: number, scores: Abilities): Spel
   };
   const divine = cls === 'cleric' || cls === 'paladin' || cls === 'ranger';
   const make = (id: SpellKnown['id'], uses: number, sl: 1 | 2): SpellKnown => ({
-    id, uses, dc: id === 'magicMissile' ? 0 : 10 + sl + mod, level: sl, ...(divine ? { cl: casterLevel(cls, level) } : {}),
+    id, uses, dc: id === 'magicMissile' ? 0 : 10 + sl + mod, level: sl, ...(divine || id === 'enlargePerson' ? { cl: casterLevel(cls, level) } : {}),
   });
   const out: SpellKnown[] = [];
   const first = per(1);
   if (first > 0) {
-    const [main, extra] = known[1];
+    const [main, extra, third] = known[1];
     if (!extra) out.push(make(main, first, 1));
-    else if (first >= 2) {
+    else if (first >= 4 && third) {
+      // Three spells (wizard, sorcerer): one slot each for Grease and Enlarge Person, the rest (2 or more) Magic Missile (D-333).
+      out.push(make(main, first - 2, 1), make(extra, 1, 1), make(third, 1, 1));
+    } else if (first >= 2) {
       // Two spells at this level: one slot for the second (Grease, Bless), the rest for the first (decision log).
       out.push(make(main, first - 1, 1), make(extra, 1, 1));
     } else out.push(make(main, first, 1));
@@ -1089,6 +1093,7 @@ export function toUnitDef(c: Character, gear: UnitGear = {}, use: SpellUse = {})
     side: 'haterades',
     type: 'humanoid',
     race: s.race.name,
+    size: s.size === 'Small' ? 'small' : undefined, // one square either way (D-332)
     label: labelOf(c),
     hp: Math.min(hp, s.hpMax),
     maxHp: s.hpMax,

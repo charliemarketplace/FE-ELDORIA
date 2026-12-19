@@ -46,6 +46,7 @@ export const SPELL_INFO: Record<SpellId, SpellInfo> = {
   cureModerateWounds: { level: 2, school: 'con', role: 'heal' },
   bless: { level: 1, school: 'enc', role: 'buff' },
   entangle: { level: 1, school: 'tra', role: 'ctrl' },
+  enlargePerson: { level: 1, school: 'tra', role: 'buff' },
 };
 
 export const SORTS: SpellSort[] = ['damage', 'level', 'recent', 'name'];
