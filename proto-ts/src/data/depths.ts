@@ -56,12 +56,12 @@ export const DIRE_RAT: MonsterBase = {
 /**
  * SRD Giant Crocodile (monsters/crocodileGiant.htm), CR 4. Huge animal, 7 Hit Dice (59 hit points). Str 27, Dex 12,
  * Con 19. AC 16 (-2 size, +1 Dex, +7 natural), touch 9, flat-footed 15. Init +1. Fort +9, Ref +6, Will +3.
- * Bite +11 (2d8+12). Improved grab and the tail slap are left out. The SRD makes it Huge (15 ft. space, 10 ft. reach); the
- * owner asked on 2026-12-19 for the crocodiles to stay Medium, so it takes one square and reaches 5 ft. (D-332).
+ * Bite +11 (2d8+12). Improved grab and the tail slap are left out. Huge and long, as the SRD has it: a 15 ft. space
+ * (3 x 3 squares) and 10 ft. reach (D-332, D-335: the owner chose Huge crocodiles on 2026-12-19).
  * The campaign's stinking cloud is left out too. Trial floor 2 softens it on Normal and Story (src/rpg/trials.ts).
  */
 export const GIANT_CROCODILE: MonsterBase = {
-  side: 'monsters', type: 'animal', race: 'Giant Crocodile', label: 'Giant Crocodile, CR 4', alignment: 'N',
+  side: 'monsters', type: 'animal', race: 'Giant Crocodile', label: 'Giant Crocodile, CR 4', alignment: 'N', size: 'huge', reachFt: 10,
   hp: 59, ac: 16, touchAc: 9, flatFootedAc: 15, dexMod: 1, strMod: 8, init: 1, speedFt: 20,
   fort: 9, ref: 6, will: 3, feats: ['Alertness', 'Endurance', 'Skill Focus (Hide)'], bab: 5,
   attacks: [atk('Bite', 11, '2d8', 12, 'bludgeoning and piercing')],

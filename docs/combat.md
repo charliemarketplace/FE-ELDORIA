@@ -80,7 +80,7 @@ Combat is a turn-based fight on a square grid that follows the D&D 3.5e SRD rule
 - A spell area, Grease's or Entangle's save, a splash: a big creature is hit once however many of its squares are in it. Field effects under it (`fieldUnder`) count when any square of its space has them.
 - Set-up: a big creature whose set-up square leaves part of its space on a wall or another creature moves to the nearest top-left square where it fits, keeping the set-up square when it can (`placeBig`). Maps made for 1-square creatures need no change.
 - Size modifiers to attack and AC are already in each SRD stat block, so the battle adds none for a creature's own size. Enlarge Person adds them (D-333, below).
-- The giant crocodiles stay Medium at the owner's word (2026-12-19), though the SRD makes them Huge.
+- The giant crocodiles of trial floor 2 are Huge and long, as the SRD has them: 3 x 3 squares, 10-foot reach (D-335).
 
 ### Movement
 
