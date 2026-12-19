@@ -254,3 +254,22 @@ body.hc .b-book-row.sel { background: #ff0; color: #000; }
 /* Start in the spellbook (D-289): a short list the pad's cross and A work through. */
 .win-list { display: flex; flex-direction: column; gap: 8px; }
 .win-opt { min-height: 48px; text-align: left; padding: .5em .9em; }
+
+/* The map overview (D-330): the whole battlefield in one small picture over the map view, opened by the Map button
+   (or M). Heroes green, foes red, the hero whose turn it is ringed in gold, exits gold, the camera's view framed in
+   white. A tap on the picture moves the camera there. */
+.b-mini {
+  position: absolute; z-index: 18; pointer-events: auto; box-sizing: border-box;
+  left: calc(var(--bmap-x, 0px) + var(--bmap-w, 100vw) / 2); top: calc(var(--bmap-y, 0px) + 8px); transform: translateX(-50%);
+  max-width: calc(var(--bmap-w, 100vw) - 8px); padding: 6px 8px 8px; border-radius: 10px; border: 2px solid #f4d35e;
+  background: rgba(20, 26, 52, .96); color: #fffdf6; box-shadow: 0 6px 16px rgba(0, 0, 0, .5);
+  font: 12px/1.3 var(--font, system-ui, sans-serif); animation: b-mini-in .14s ease-out both;
+}
+@keyframes b-mini-in { from { opacity: 0; } to { opacity: 1; } }
+.b-mini-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; font-size: 14px; }
+.b-mini-x { width: 44px; height: 32px; border: 0; border-radius: 6px; background: #2d3566; color: #fffdf6; font: 800 20px/1 var(--font, system-ui, sans-serif); cursor: pointer; }
+.b-mini-map { display: block; margin: 0 auto; border-radius: 4px; touch-action: none; cursor: crosshair; image-rendering: pixelated; }
+.b-mini-key { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-top: 5px; opacity: .9; }
+.b-mini-key .hero { color: #6fe582; }
+.b-mini-key .foe { color: #ff8f8f; }
+body.reduced-motion .b-mini { animation: none; }

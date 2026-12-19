@@ -54,7 +54,7 @@ describe('layoutFor', () => {
         expect(b.x - b.w / 2, b.name).toBeGreaterThanOrEqual(0);
         expect(b.y + b.h / 2, b.name).toBeLessThanOrEqual(L.map.h);
       }
-      expect(g.overlay.map((b) => b.name)).toEqual(['zoomOut', 'zoomIn', 'zoomFit']);
+      expect(g.overlay.map((b) => b.name)).toEqual(['mapView', 'zoomOut', 'zoomIn', 'zoomFit']);
       // Text spots stay inside the HUD, and the log starts below the last button row.
       for (const [name, at] of Object.entries(g.at)) expect(at.x + at.w, name).toBeLessThanOrEqual(L.w);
       expect(g.logY).toBeGreaterThan(Math.max(...g.buttons.map((b) => b.y + b.h / 2)));

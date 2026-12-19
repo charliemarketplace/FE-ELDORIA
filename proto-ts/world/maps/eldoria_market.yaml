@@ -35,7 +35,9 @@ exits:
   - { id: south_gate_e, x: 10, y: 14, to: gravewatch_approach, spawn: from_market_gate }
 npcs:
   - { id: veras, npc: veras, x: 14, y: 7, facing: left }
-  - { id: theodogre, npc: theodogre, x: 4, y: 7, facing: right }
+  # Theodogre leaves the market once the bet fight is over, won or lost (duel_result). The truth about his forge is out
+  # either way. If the party let him walk free, he stays at his stall.
+  - { id: theodogre, npc: theodogre, x: 4, y: 7, facing: right, when: { flag: duel_result, is: none } }
   - { id: saldana, npc: saldana, x: 5, y: 4, facing: down }
   - { id: lost_boy, npc: lost_boy, x: 7, y: 10, facing: down }
   # The guild registrar, by the guild door.

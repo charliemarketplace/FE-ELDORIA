@@ -10,7 +10,8 @@ import { addFigure, figurePortrait, HATERADE_GREEN, makeHeroTexture, makeTerrain
 import { cursorKey, cursorStep, facingFor, outline, pointVerb, roundBanner, rushSpeed, shakeFor, type CursorKey } from './juice';
 import { pushPadField, setPadHint, setPadShortcutLabel, type PadShortcut } from '../ui/gbaPad';
 import { unitFigure } from '../rpg/castSprites';
-import { ACTION, clampScroll as clampAxis, COMMANDS, damagePopup, deskHud, flagSquares, frameUnits, MORE, phoneHud, type PhoneHud } from './battleUx';
+import { ACTION, clampScroll as clampAxis, COMMANDS, damagePopup, deskHud, flagSquares, frameUnits, MORE, phoneHud, type PhoneHud, turnZoom } from './battleUx';
+import { MINI_COLOR, miniFrame, miniLayout, miniRoom, miniSquare } from './minimap';
 import { duel, type Side } from './forecastCard';
 import { equipRows, nextSpeed, rollLine, SPEED_NAME, SPEEDS, statusLines, unitRows } from './battleScreens';
 import { actLabel, actParts, backStep, damageText, heroActs, nextAct, nextTarget, ringPlace, sameAct, type Act } from './actionBar';
@@ -110,6 +111,16 @@ export interface BattleInit {
   title?: string;
   /** Optional: each hero's token look by unit id (Character.look), drawn when the hero has no art. */
   looks?: Record<string, { color: string; shape: string; sprite?: string }>;
+  /** The camera to keep when the scene restarts for a new layout (a phone turns, the browser bar hides): D-329. */
+  camera?: CameraKeep;
+}
+
+/** The map camera across a scene restart: zoom, the world point at the view's center, and whether the player zoomed. */
+export interface CameraKeep {
+  zoom: number;
+  cx: number;
+  cy: number;
+  userZoomed: boolean;
 }
 
 /** The spellbook sheet while it is open (D-286). */
@@ -171,6 +182,14 @@ export class BattleScene extends Phaser.Scene {
   /** The spellbook sheet while it is open (D-286), and the ring row over the forecast. */
   private book: BookState | null = null;
   private ringEl: HTMLElement | null = null;
+  /** The map overview over the map view (D-330), while it is open. */
+  private miniEl: HTMLElement | null = null;
+  /** The camera to put back after a restart for a new layout (D-329). */
+  private keepCamera: CameraKeep | null = null;
+  /** The player zoomed this battle: turns keep their zoom from then on (D-329). */
+  private userZoomed = false;
+  /** Zoom and view center before Fit, so a second tap on Fit goes back (D-330). */
+  private preFit: { zoom: number; cx: number; cy: number } | null = null;
   private duelLowNow = false;
   private fullAttack = true;
   /** Off by default: moves take the shortest route and only warn about attacks of opportunity. */
@@ -241,6 +260,9 @@ export class BattleScene extends Phaser.Scene {
     this.leftHand = data.leftHand ?? false;
     this.sideName = data.sideName ?? 'The Haterades';
     this.title = data.title ?? FIGHTS[this.fight]?.name ?? 'Battle';
+    this.keepCamera = data.camera ?? null;
+    this.userZoomed = data.camera?.userZoomed ?? false;
+    this.preFit = null;
     this.ended = false;
     // The scene restarts when the window changes shape (a phone turns): start from clean state.
     this.tokens = new Map();
@@ -262,7 +284,9 @@ export class BattleScene extends Phaser.Scene {
 
   /** What to restart this scene with for a new layout: the same battle, fight, hooks, looks and Avoid AoO setting. */
   restartData(layout: Layout): BattleInit {
-    return { battle: this.battle, layout, fight: this.fight, hooks: this.hooks, avoidAoO: this.avoid, confirmMoves: this.confirmMoves, leftHand: this.leftHand, sideName: this.sideName, title: this.title, looks: this.looks };
+    const cam = this.cameras?.main;
+    const camera = cam ? { zoom: cam.zoom, cx: cam.scrollX + cam.width / 2, cy: cam.scrollY + cam.height / 2, userZoomed: this.userZoomed } : undefined;
+    return { battle: this.battle, layout, fight: this.fight, hooks: this.hooks, avoidAoO: this.avoid, confirmMoves: this.confirmMoves, leftHand: this.leftHand, sideName: this.sideName, title: this.title, looks: this.looks, camera };
   }
 
   /** Tell the RPG layer about a moment in the fight (tutorial hints, tips, unlocks). */
@@ -315,9 +339,18 @@ export class BattleScene extends Phaser.Scene {
     this.clampScroll();
     this.cameras.add(hud.x, hud.y, hud.w, hud.h).setScroll(0, HUD_Y);
     this.buildHud();
-    // Open on the first hero and the nearest foes (on a phone the whole map is too small to tap).
-    const first = b.units.find((x) => x.side === 'haterades' && !x.down);
-    if (first) this.frameTurn(first, true, true);
+    const keep = this.keepCamera;
+    this.keepCamera = null;
+    if (keep) {
+      // A restart for a new layout keeps the player's zoom and the point they were looking at (D-329).
+      cam.setZoom(Phaser.Math.Clamp(keep.zoom, this.fitZoom(), 2.5));
+      cam.setScroll(keep.cx - cam.width / 2, keep.cy - cam.height / 2);
+      this.clampScroll();
+    } else {
+      // Open on the first hero and the nearest foes (on a phone the whole map is too small to tap).
+      const first = b.units.find((x) => x.side === 'haterades' && !x.down);
+      if (first) this.frameTurn(first, true, true);
+    }
 
     this.attach(b);
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
@@ -360,6 +393,8 @@ export class BattleScene extends Phaser.Scene {
       this.infoEls.forEach((el) => el.remove());
       this.duelEl?.remove();
       this.rollEl?.remove();
+      this.miniEl?.remove();
+      this.miniEl = null;
       clearTimeout(this.rollTimer);
       this.padDir(null);
       this.closeMenu();
@@ -385,6 +420,13 @@ export class BattleScene extends Phaser.Scene {
         return this.toClient(this.L.hud.x + bt.bg.x, this.L.hud.y + bt.bg.y - HUD_Y);
       },
       zoom: (f: number) => this.zoomBy(f),
+      /** The map camera: zoom and the world point at the view's center (D-329). */
+      camera: () => {
+        const c = this.cameras.main;
+        return { zoom: c.zoom, cx: c.scrollX + c.width / 2, cy: c.scrollY + c.height / 2, w: c.width, h: c.height, fit: this.fitZoom(), tile: TILE };
+      },
+      /** Is the map overview open (D-330)? */
+      miniOpen: () => !!this.miniEl,
       /** Is the Expanded sheet open? Its buttons take taps only while it is. */
       sheetOpen: () => this.sheetOpen,
       layout: () => this.L.kind,
@@ -462,6 +504,8 @@ export class BattleScene extends Phaser.Scene {
   private zoomAt(gx: number, gy: number, factor: number): void {
     const cam = this.cameras.main;
     this.tweens.killTweensOf(cam);
+    // Every caller is the player (pinch, wheel, the zoom buttons, the pad): from now on turns keep this zoom (D-329).
+    this.userZoomed = true;
     const before = this.gameToWorld(gx, gy);
     const z = Phaser.Math.Clamp(cam.zoom * factor, this.fitZoom(), 2.5);
     cam.setZoom(z);
@@ -481,10 +525,8 @@ export class BattleScene extends Phaser.Scene {
     const fit = this.fitZoom();
     if (!this.L.phone && cam.zoom <= fit + 0.01) return;
     const foes = this.battle.foesOf(u).map((f) => f.pos);
-    const f = frameUnits(u.pos, foes, { w: cam.width, h: cam.height }, {
-      tile: TILE, map: { w: this.battle.map.width, h: this.battle.map.height }, minZoom: Math.min(fit, 2.5), maxZoom: 2.5,
-      prefZoom: this.L.phone && turnStart ? this.tapZoom() : cam.zoom,
-    });
+    const z = turnZoom({ phone: this.L.phone, turnStart, userZoomed: this.userZoomed, current: cam.zoom, tap: this.tapZoom(), fit });
+    const f = frameUnits(u.pos, foes, { w: cam.width, h: cam.height }, { tile: TILE, map: { w: this.battle.map.width, h: this.battle.map.height }, ...z });
     const sx = clampAxis(f.cx - cam.width / 2, f.zoom, cam.width, this.mapW());
     const sy = clampAxis(f.cy - cam.height / 2, f.zoom, cam.height, this.mapH());
     this.tweens.killTweensOf(cam);
@@ -493,6 +535,125 @@ export class BattleScene extends Phaser.Scene {
       return;
     }
     this.tweens.add({ targets: cam, zoom: f.zoom, scrollX: sx, scrollY: sy, duration: 280, ease: 'Sine.easeInOut' });
+  }
+
+  /**
+   * Fit shows the whole map; a second tap on Fit goes back to the zoom and the place the player had before (D-330),
+   * as Fire Emblem's map view does. The button reads Back while that is on offer.
+   */
+  private toggleFit(): void {
+    const cam = this.cameras.main;
+    const fit = this.fitZoom();
+    if (this.preFit && cam.zoom <= fit + 0.01) {
+      const back = this.preFit;
+      this.preFit = null;
+      this.userZoomed = true;
+      this.tweens.killTweensOf(cam);
+      cam.setZoom(Phaser.Math.Clamp(back.zoom, fit, 2.5));
+      cam.setScroll(back.cx - cam.width / 2, back.cy - cam.height / 2);
+      this.clampScroll();
+    } else {
+      if (cam.zoom > fit + 0.01) this.preFit = { zoom: cam.zoom, cx: cam.scrollX + cam.width / 2, cy: cam.scrollY + cam.height / 2 };
+      this.zoomBy(0.01);
+    }
+    this.refreshHud();
+  }
+
+  /** Move the camera so a square is at the view's center, at the current zoom. */
+  private centerOn(p: Pos): void {
+    const cam = this.cameras.main;
+    this.tweens.killTweensOf(cam);
+    this.preFit = null;
+    cam.setScroll(p.x * TILE + TILE / 2 - cam.width / 2, p.y * TILE + TILE / 2 - cam.height / 2);
+    this.clampScroll();
+  }
+
+  /**
+   * The Map button (D-330): open or close a picture of the whole field over the map view. Heroes are green, foes red,
+   * the hero whose turn it is has a gold ring, exits are gold, and the white frame is what the camera shows. A tap on
+   * the picture moves the camera there and closes it; the zoom stays as it was.
+   */
+  private toggleMini(): void {
+    if (this.miniEl) {
+      this.closeMini();
+      return;
+    }
+    this.closeMenu();
+    this.closeDetails();
+    this.closeBook(false);
+    const b = this.battle;
+    const mapW = b.map.width, mapH = b.map.height;
+    const s = this.game.canvas.getBoundingClientRect().width / this.L.w || 1;
+    const lay = miniLayout(mapW, mapH, miniRoom({ w: this.L.map.w * s, h: this.L.map.h * s }));
+    const dpr = Math.max(1, Math.min(3, window.devicePixelRatio || 1));
+    const canvas = h('canvas.b-mini-map', { 'data-testid': 'mini-map', width: String(lay.w * dpr), height: String(lay.h * dpr), 'aria-label': 'Map of the whole battlefield. Tap a place to look there.' }) as HTMLCanvasElement;
+    canvas.style.width = `${lay.w}px`;
+    canvas.style.height = `${lay.h}px`;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      ctx.scale(dpr, dpr);
+      const c = lay.cell;
+      for (const p of b.map.squares()) {
+        ctx.fillStyle = MINI_COLOR[b.map.terrainId(p)] ?? '#888888';
+        ctx.fillRect(p.x * c, p.y * c, c, c);
+      }
+      const exits = (b as unknown as { rules?: { exits?: Pos[] } }).rules?.exits ?? [];
+      ctx.strokeStyle = '#f4d35e';
+      ctx.lineWidth = Math.max(2, c / 4);
+      for (const e of exits) ctx.strokeRect(e.x * c + 1, e.y * c + 1, c - 2, c - 2);
+      const now = b.outcome() ? null : b.current();
+      for (const u of b.units) {
+        if (u.down) continue;
+        const cx = u.pos.x * c + c / 2, cy = u.pos.y * c + c / 2;
+        ctx.beginPath();
+        ctx.arc(cx, cy, Math.max(2.5, c * 0.36), 0, Math.PI * 2);
+        ctx.fillStyle = u.side === 'haterades' ? '#2fd14a' : '#ff3b3b';
+        ctx.fill();
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = '#11121a';
+        ctx.stroke();
+        if (now && u.id === now.id) {
+          ctx.beginPath();
+          ctx.arc(cx, cy, Math.max(4, c * 0.62), 0, Math.PI * 2);
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = '#f4d35e';
+          ctx.stroke();
+        }
+      }
+      const v = this.cameras.main.worldView;
+      const f = miniFrame({ x: v.x / TILE, y: v.y / TILE, w: v.width / TILE, h: v.height / TILE }, lay);
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#ffffff';
+      ctx.strokeRect(f.x + 1, f.y + 1, Math.max(0, f.w - 2), Math.max(0, f.h - 2));
+    }
+    // As the action ring's buttons do: no default on pointerdown, the work on click, so the release never reaches the
+    // battle canvas as a tap on a square.
+    canvas.addEventListener('pointerdown', (e) => e.preventDefault());
+    canvas.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const r = canvas.getBoundingClientRect();
+      const sq = miniSquare(e.clientX - r.left, e.clientY - r.top, lay, mapW, mapH);
+      if (sq) this.centerOn(sq);
+      this.closeMini();
+    });
+    const close = h('button.b-mini-x', { type: 'button', 'data-testid': 'mini-close', 'aria-label': 'Close the map' }, '×');
+    close.addEventListener('pointerdown', (e) => e.preventDefault());
+    close.addEventListener('click', (e) => { e.stopPropagation(); this.closeMini(); });
+    const heroes = b.units.filter((u) => u.side === 'haterades' && !u.down).length;
+    const foes = b.units.filter((u) => u.side !== 'haterades' && !u.down).length;
+    const key = h('div.b-mini-key', {}, h('span.hero', {}, `● ${heroes} heroes`), h('span.foe', {}, `● ${foes} foes`), h('span', {}, 'Tap to look there'));
+    const el = h('div.b-mini', { 'data-testid': 'mini-panel', role: 'dialog', 'aria-label': 'Battle map' }, h('div.b-mini-top', {}, h('b', {}, 'Map'), close), canvas, key);
+    el.addEventListener('pointerdown', (e) => e.stopPropagation());
+    this.miniEl = el;
+    (document.getElementById('ui') ?? document.body).append(el);
+    this.refreshHud();
+  }
+
+  private closeMini(): void {
+    if (!this.miniEl) return;
+    this.miniEl.remove();
+    this.miniEl = null;
+    this.refreshHud();
   }
 
   /** Phone zoom at a turn start: at least 1, and enough that a square is about 46 css px (the game may be scaled to fit). */
@@ -851,6 +1012,18 @@ export class BattleScene extends Phaser.Scene {
   /** Keyboard play in battle: arrows or WASD move the cursor, Enter acts on its square, Esc cancels or undoes (D-254, D-262). */
   private onKey(e: KeyboardEvent): void {
     if (this.book) return this.bookKey(e);
+    // M opens or closes the map overview (D-330); Esc closes it.
+    const typing = document.activeElement?.matches('input, textarea, select');
+    if (!typing && !(e.altKey || e.ctrlKey || e.metaKey) && (e.key === 'm' || e.key === 'M')) {
+      e.preventDefault();
+      this.toggleMini();
+      return;
+    }
+    if (this.miniEl && e.key === 'Escape') {
+      e.preventDefault();
+      this.closeMini();
+      return;
+    }
     // Tab picks the next action on the bar, Shift+Tab the one before (D-257). Q and E are the pad's L and R (D-270).
     const free = this.hero() && !this.busy && !document.querySelector('#ui > .scrim, #ui > .dlg') && !(e.altKey || e.ctrlKey || e.metaKey);
     if (free && e.key === 'Tab') {
@@ -1714,7 +1887,8 @@ export class BattleScene extends Phaser.Scene {
       avoid: () => this.toggleAvoid(),
       zoomOut: () => this.zoomBy(1 / 1.25),
       zoomIn: () => this.zoomBy(1.25),
-      zoomFit: () => this.zoomBy(0.01),
+      zoomFit: () => this.toggleFit(),
+      mapView: () => this.toggleMini(),
     };
     const pX = this.G ? this.G.portrait.x : 12;
     const pSize = this.G ? this.G.portrait.size : 52;
@@ -1743,7 +1917,7 @@ export class BattleScene extends Phaser.Scene {
 
     // Landscape phone: one compact column to the right of the map, drawn near 1:1.
     const textW = HW - nx - 12;
-    t('banner', 12, 8, 16, C.gold, 'bold', HW - 150);
+    t('banner', 12, 8, 16, C.gold, 'bold', HW - 196);
     t('name', nx, 32, 15, C.text, 'bold', textW);
     t('label', nx, 50, 12, C.dim, '', textW);
     t('hp', nx, 65, 13, C.text, '', textW);
@@ -1778,6 +1952,7 @@ export class BattleScene extends Phaser.Scene {
     this.buildSheet();
     const zx = HW - 12;
     const zh = 26, zy = y0 + 16;
+    this.button('mapView', zx - 166, zy, 44, zh, 'Map', act.mapView);
     this.button('zoomOut', zx - 120, zy, 40, zh, '−', act.zoomOut);
     this.button('zoomIn', zx - 74, zy, 40, zh, '+', act.zoomIn);
     this.button('zoomFit', zx - 26, zy, 48, zh, 'Fit', act.zoomFit);
@@ -2165,7 +2340,10 @@ export class BattleScene extends Phaser.Scene {
     this.setButton('auto', !!hero && !b.canUndo());
     if (this.L.deck) this.writePadHint(hero, cur);
     this.drawRing(hero, acts, cur);
-    for (const z of ['zoomOut', 'zoomIn', 'zoomFit']) this.setButton(z, true);
+    for (const z of ['zoomOut', 'zoomIn']) this.setButton(z, true);
+    const atFit = this.cameras.main.zoom <= this.fitZoom() + 0.01;
+    this.setButton('zoomFit', true, this.preFit && atFit ? 'Back' : 'Fit');
+    this.setButton('mapView', true, 'Map', !!this.miniEl);
     const n = (this.ui.log.getData('lines') as number) ?? 4;
     const tail = b.log.filter((l) => !l.text.startsWith('Round ')).slice(-n).map((l) => l.text);
     this.ui.log.setText(tail.join('\n'));
@@ -3163,7 +3341,7 @@ export class BattleScene extends Phaser.Scene {
       if (this.hooks.end) return; // the game takes over after a battle
       // The plain prototype: after a battle the same button starts the next fight, or the same fight with a new seed.
       const fight = nextFight(this.fight, out);
-      this.scene.restart({ ...this.restartData(this.L), battle: newBattle(this.battle.seed + 1, fight), fight });
+      this.scene.restart({ ...this.restartData(this.L), battle: newBattle(this.battle.seed + 1, fight), fight, camera: undefined });
       return;
     }
     this.plan = null;
@@ -3227,6 +3405,7 @@ export class BattleScene extends Phaser.Scene {
 
   /** Run enemy and paralyzed turns until a Haterade can act. */
   private async runUntilPlayer(): Promise<void> {
+    this.closeMini();
     this.busy = true;
     this.setBob(null);
     this.setCursor(null);

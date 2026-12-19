@@ -170,10 +170,24 @@ HTML parts over the battle map, all added to `#ui` by `BattleScene`:
 | Forecast card | `duel-card` | D-276 |
 | Roll line | `roll-line` | D-277 |
 | Spell ring row and spellbook | `ring-row`, `spellbook` | D-286 |
+| Map overview `.b-mini` | `mini-panel`, `mini-map`, `mini-close` | D-330 |
 | Units, Status, Options, Equip windows | `battle-units`, `battle-status`, `battle-options`, `battle-equip` | D-277 |
 
 `BattleScene` also writes `--bmap-x`, `--bmap-y`, `--bmap-w`, `--bmap-h` on `#ui` and sets `data-bmap="short"`
 when the map is under 260 css px high. pad.css uses them to put the cross and A, B over the map corners.
+
+### The battle camera and the map overview (D-329, D-330)
+
+- A drag pans and a pinch or the wheel zooms. The zoom buttons sit over the map's bottom-right corner on a portrait
+  phone (`mapButtons()`), in the control row on a desktop and in the compact landscape HUD.
+- Until the player zooms, a phone turn starts at the tap-sized zoom (`tapZoom()`) and may zoom out to show the
+  nearest foes. Once the player zooms, later turns keep that zoom and only pan (`turnZoom()`, `frameTurn()`).
+- A restart of the scene for a new layout keeps the zoom and the point in view (`BattleInit.camera`, `restartData()`).
+- Fit shows the whole map. While the map is at Fit after a zoom, the button reads Back and returns to that zoom.
+- Map (or the M key) opens `.b-mini` (test ids `mini-panel`, `mini-map`, `mini-close`): the whole field, one colour
+  per square (`MINI_COLOR`), heroes green, foes red, the active hero ringed in gold, trial exits gold, the camera's
+  view framed in white. A tap moves the camera to that square and closes the overview. Esc closes it too. A foe turn
+  closes it, because the picture is a snapshot.
 
 ### The square menu (src/game/squareMenu.ts)
 
@@ -262,7 +276,8 @@ the ids listed above. Windows use their `WindowOpts.id`.
 `finishBattle()` lets the computer play both sides to the end. `rest()` heals with no roll, for tests only.
 
 `window.__proto` (BattleScene) has: `battle`, `scene`, `tileToClient(x, y)`, `buttonToClient(name)`, `zoom(f)`,
-`sheetOpen()`, `layout()`, `isIdle()`, `command(name)`, `can(name)`, `label(name)`. `buttonToClient()` returns
+`camera()` (zoom, view center, view size, fit zoom, square size), `miniOpen()`, `sheetOpen()`, `layout()`,
+`isIdle()`, `command(name)`, `can(name)`, `label(name)`. `buttonToClient()` returns
 null on the deck layout, which has no canvas buttons. Use `command(name)` there.
 
 `window.__world` (WorldScene) has: `scene`, `pos`, `tileToClient(x, y)`, `isIdle()`, `walkTo(x, y)`, `layout()`.
@@ -365,6 +380,7 @@ setPadField({
 | `tests/seed-confirm.test.ts` | `skipsPreview`: which taps skip the preview with Confirm moves off (D-319). |
 | `tests/settings.test.ts` | `settingsStyle()`, stored settings, battle speed (D-225), left-hand layout (D-227). |
 | `tests/world-camera.test.ts` | `fieldGameSize()`, `fieldView()`, `controlsLayout()`. |
+| `tests/big-map-camera.test.ts` | The turn camera keeps the player's zoom; the Map button and the overview fit every phone size (D-329, D-330). |
 | `tests/juice.test.ts`, `tests/wipe.test.ts`, `tests/type-scale.test.ts` | Battle feel helpers, the wipe, the feat picker (D-258). |
 | `tests/critic-ui.test.ts` | Menu labels and badges (src/ui/uiText.ts). |
 
@@ -379,6 +395,7 @@ no unit tests. The browser scripts cover them in CI:
 | `scripts/browser-walk.mjs` | Walking by real touch and keyboard input on phone and desktop. |
 | `scripts/browser-spellbook.mjs` | The spellbook by hero menu, tabs, sort, filter and stars (D-286). |
 | `scripts/browser-hero-panel.mjs` | The battle info panel is above the deck and inside the window on five screens (D-321). |
+| `scripts/browser-big-map.mjs` | Water trial on two phones: the zoom kept across a turn, the Map overview and its jump, Fit and Back (D-329, D-330). |
 
 See [testing.md](testing.md) for how to run them.
 
