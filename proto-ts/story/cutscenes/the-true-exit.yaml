@@ -18,11 +18,11 @@ lines:
   - stage: "High in the gallery, a figure in a purple-trimmed cloak writes one line in a small book. It leaves before the cheering stops."
   - say:
       who: saldana
-      text: "You left the commander and nine ghouls in my crypt. They will stand there for the next party. The trappers will have less work this season."
+      text: "You left the commander and nine ghouls in my crypt. They will stand there for the next party."
     when: { flag: crypt_strategy, is: true_exit }
   - say:
       who: saldana
-      text: "You destroyed the commander. I paid a trapper well to put him down there. That is what he was for."
+      text: "You destroyed the commander. I paid a trapper well to put him down there. The next party will face a new one."
     when: { flag: crypt_strategy, not: true_exit }
   - stage: "Across the hall, the Haterades check their gear at the crypt gate."
   - say: { who: saldana, text: "The Haterades run next." }

@@ -6,7 +6,7 @@ when: { flag: arcane_eye, is: true }
 cast: [alco_holic, professor]
 lines:
   - stage: "Green fog drifts over the mud. Two pairs of eyes break the surface in the east pit. The Arcane Eye above the party glows, and Alco Holic's voice fills the cavern."
-  - say: { who: alco_holic, text: "Floor two, Eldoria! The Fungus Room! And somebody's calling in. Go on, friend, the whole city can hear you." }
+  - say: { who: alco_holic, text: "Floor two, Eldoria! The Fungus Room! And somebody's calling in. Speak up, caller, the whole city can hear you." }
   - say: { who: professor, text: "I teach natural history at the lower college. Those are giant crocodiles. When they bite, they hold on and pull you under." }
   - say: { who: professor, text: "They keep a gas in the gut, too. When one lets it out, the stink can put a whole front line on its knees." }
   - say: { who: party.caster, text: "Will the gas burn?" }

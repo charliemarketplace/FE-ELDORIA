@@ -9,7 +9,7 @@ C:
   - lead: "I never saw you move."
   - scout: "Good. You keep their eyes on you, and I get to work."
   - lead: "Then thank you."
-  - scout: "Just don't spin around when I'm behind you. You nearly took my ear off twice."
+  - scout: "Then don't spin around when I'm behind you. You nearly hit me twice."
 B:
   - scout: "Can I ask you something? Are you scared, up front?"
   - lead: "Every time. My hands shake until the first blow lands. After that I'm too busy."
@@ -22,4 +22,4 @@ A:
   - scout: "You were stuck, so I pulled."
   - lead: "I'm sorry. That's never happened to me before."
   - scout: "It'll happen again, to one of us. When it's me, you pull."
-  - lead: "I'll pull. Every time, {scout}."
+  - lead: "All right, {scout}. I'll pull."

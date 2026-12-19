@@ -8,7 +8,7 @@ nodes:
     when: { flag: owl_hen, is: slain }
     lines:
       - "Crows on the cliff now. I watched that hen for three summers."
-      - "The guild only wanted the egg."
+      - "I won't hunt here now."
     options:
       - { text: "We're sorry.", standing: 1, end: true }
       - { text: "Goodbye.", end: true }
@@ -27,7 +27,7 @@ nodes:
     when: { memory: met, is: 0 }
     lines:
       - "Keep it down. She's asleep up there, and she can hear a mouse in the grass."
-      - "I come here for the rabbits. She takes the ones I miss."
+      - "I'm after rabbits. Don't scare them off either."
     options:
       - { text: "Any advice for the climb?", goto: advice }
       - { text: "We'll be quiet.", standing: 1, end: true }

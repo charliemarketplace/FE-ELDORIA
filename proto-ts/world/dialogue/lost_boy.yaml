@@ -7,7 +7,7 @@ nodes:
     when: { flag: lost_boy, is: not_met }
     lines:
       - "Whereza Mamama?"
-      - "She's got yellow hair, long, down to here. And nice eyes. Men bring her flowers. Lots of men."
+      - "She's got yellow hair, long, down to here. Men bring her flowers, lots of men. And she's got nice eyes, Mama does."
     choice: lost_boy
     after:
       help: { goto: helped_now, standing: 2 }
@@ -29,7 +29,7 @@ nodes:
     root: true
     when: { flag: lost_boy, is: rushed }
     lines:
-      - "You're really going? Right now? Thank you!"
+      - "You're getting Mama? I'm still here. I didn't move."
     options:
       - { text: "Wait here for us.", end: true }
 

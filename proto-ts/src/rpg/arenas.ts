@@ -124,7 +124,7 @@ export function duelResultLines(b: DuelBattle, won: boolean): string[] {
   const foe = b.units.find((u) => u.id === 'theodogre') ?? b.units.find((u) => u.side === 'monsters')!;
   const lines: string[] = [];
   if (b.judged) {
-    lines.push(`Saldana stops the fight after round ${b.rounds}, on the exact second. Both sides still stand.`);
+    lines.push(`Saldana stops the fight after round ${b.rounds}. Her back is to the referee's sandglass, and its last grain falls as she raises her hand. Both sides still stand.`);
     lines.push(won ? `She judges your party the winner: ${foe.name}'s side is worse hurt.` : `She judges ${foe.name}'s side the winner: your party did not prove the case.`);
   } else if (won) {
     lines.push(`${foe.name} and the Haterades yield.`);
@@ -135,7 +135,7 @@ export function duelResultLines(b: DuelBattle, won: boolean): string[] {
   // A won duel sets blessing_coordination (story/maps/market-duel.yaml). In the diary Saldana calls the Haterades
   // embarrassing and hands it over; in the lore a god gives a blessing for a deed that amused it.
   if (won) {
-    lines.push('Saldana: "Enough. The gods were watching, and it amused them. They have sent you a blessing. I am only delivering it."');
+    lines.push('Saldana: "The Haterades have embarrassed themselves. Kneel, all of you."');
     lines.push("Saldana puts a hand on each hero's shoulder. The party now holds the Blessing of Eldorian Coordination.");
   }
   return lines;

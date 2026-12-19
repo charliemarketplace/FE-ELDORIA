@@ -23,7 +23,7 @@ nodes:
 
   - id: result
     lines:
-      - { text: "Behind a loose brick, a key. In the cellar, wrapped in oilcloth, a scorched contract signed in red ink. One signature is Theodogre's. The other is a mark no human hand made.", when: { quest: theodogre_forge, is: done } }
+      - { text: "Behind a loose brick, a key. In the cellar, wrapped in oilcloth, a scorched contract signed in red ink. One signature is Theodogre's. The other is a three-clawed mark burned through the paper.", when: { quest: theodogre_forge, is: done } }
       - { text: "Take it to Saldana in the market.", when: { quest: theodogre_forge, is: done } }
       - { text: "Soot, scrap iron, a pair of broken tongs. Then the sundown bell rings, and heavy boots stop in the doorway behind you.", when: { quest: theodogre_forge, is: failed } }
       - { text: "You have no proof. Go back to Saldana and decide what to do.", when: { quest: theodogre_forge, is: failed } }

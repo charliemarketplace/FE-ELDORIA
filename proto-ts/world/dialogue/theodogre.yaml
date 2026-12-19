@@ -6,7 +6,7 @@ nodes:
     root: true
     when: { flag: theodogre_case, is: walked_free }
     lines:
-      - "There they are! I knew you had sense. A smith's business is a smith's business, eh, friends?"
+      - "There they are! I knew you had sense. You keep out of my forge, I keep out of yours, eh, friends?"
       - { text: "Come by the stall. Friends get a price from me they won't get from Veras, I can tell you that.", when: { memory: standing, gte: 0 } }
     options:
       - { text: "We're not your friends.", standing: -1, end: true }
