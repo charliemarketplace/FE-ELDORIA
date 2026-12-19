@@ -187,7 +187,22 @@ when the map is under 260 css px high. pad.css uses them to put the cross and A,
 - Map (or the M key) opens `.b-mini` (test ids `mini-panel`, `mini-map`, `mini-close`): the whole field, one colour
   per square (`MINI_COLOR`), heroes green, foes red, the active hero ringed in gold, trial exits gold, the camera's
   view framed in white. A tap moves the camera to that square and closes the overview. Esc closes it too. A foe turn
-  closes it, because the picture is a snapshot.
+  closes it, because the picture is a snapshot. A Large or Huge creature is a dot 2 or 3 times as big, in the middle
+  of its space (D-332).
+
+### Big creatures on the battle map (D-332, D-333)
+
+- A Large or Huge creature's token is drawn 2 or 3 times as big, centred on its 2 x 2 or 3 x 3 space
+  (`spaceCenter`, `tokenDepth`). Its red target fill and outline, the danger outline and the white target frame cover
+  the whole space (`spaceRect`). A tap on any square of its space picks it.
+- The red edges of threatened squares follow its reach: an ogre's band is 2 squares wide.
+- An enlarged hero's move dots mark the top-left square of where its space would go; the previewed move shows the
+  whole space it will fill. A tap on any of its own squares opens its own square menu.
+- Enlarge Person: the spell's yellow range counts from the caster's nearest square; allies it can grow are green; the
+  preview shows the 2 x 2 space in yellow. The token grows (and later shrinks) with a short tween (the `size` event).
+- The unit panel lists `Large 2x2, reach 10 ft.` for a big creature and `Enlarged N rd` while the spell lasts.
+- The attack forecast's first line (kept in the Simple view) lists the bonuses that help, such as `Bless +1` and
+  `Flanking +2` (D-334).
 
 ### The square menu (src/game/squareMenu.ts)
 

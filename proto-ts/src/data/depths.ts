@@ -47,7 +47,7 @@ export const STORM_ELEMENTAL: MonsterBase = {
  * The d20srd page would not load when this was written, so these numbers are from the SRD as known: check them there.
  */
 export const DIRE_RAT: MonsterBase = {
-  side: 'monsters', type: 'animal', race: 'Dire Rat', label: 'Dire Rat, CR 1/3', alignment: 'N',
+  side: 'monsters', type: 'animal', race: 'Dire Rat', label: 'Dire Rat, CR 1/3', alignment: 'N', size: 'small',
   hp: 5, ac: 15, touchAc: 14, flatFootedAc: 12, dexMod: 3, strMod: 0, init: 3, speedFt: 40,
   fort: 3, ref: 5, will: 3, feats: ['Alertness', 'Weapon Finesse'], bab: 0,
   attacks: [atk('Bite', 4, '1d4', 0, 'piercing')],
@@ -56,7 +56,8 @@ export const DIRE_RAT: MonsterBase = {
 /**
  * SRD Giant Crocodile (monsters/crocodileGiant.htm), CR 4. Huge animal, 7 Hit Dice (59 hit points). Str 27, Dex 12,
  * Con 19. AC 16 (-2 size, +1 Dex, +7 natural), touch 9, flat-footed 15. Init +1. Fort +9, Ref +6, Will +3.
- * Bite +11 (2d8+12). Improved grab and the tail slap are left out, and it takes one square like every creature here.
+ * Bite +11 (2d8+12). Improved grab and the tail slap are left out. The SRD makes it Huge (15 ft. space, 10 ft. reach); the
+ * owner asked on 2026-12-19 for the crocodiles to stay Medium, so it takes one square and reaches 5 ft. (D-332).
  * The campaign's stinking cloud is left out too. Trial floor 2 softens it on Normal and Story (src/rpg/trials.ts).
  */
 export const GIANT_CROCODILE: MonsterBase = {
@@ -74,7 +75,7 @@ export const GIANT_CROCODILE: MonsterBase = {
  * through and does half again (vulnerable to fire). The breath of ice shards and fast healing 2 are left out.
  */
 export const ICE_MEPHIT: MonsterBase = {
-  side: 'monsters', type: 'outsider', race: 'Ice Mephit', label: 'Ice Mephit, CR 3', alignment: 'N',
+  side: 'monsters', type: 'outsider', race: 'Ice Mephit', label: 'Ice Mephit, CR 3', alignment: 'N', size: 'small',
   hp: 13, ac: 18, touchAc: 14, flatFootedAc: 15, dexMod: 3, strMod: 0, init: 7, speedFt: 50,
   fort: 3, ref: 6, will: 3, feats: ['Dodge', 'Improved Initiative'], bab: 3,
   damageReduction: 5, vulnerableToFire: true,

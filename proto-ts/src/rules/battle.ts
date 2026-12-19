@@ -1,10 +1,14 @@
 import { Bonus, bonus, stack, total } from './bonus';
 import { DiceExpr, rollDice } from './dice';
 import {
-  adjacent, distanceFeet, fromKey, GridMap, hasCover, key, lineOfSight, neighbors, orthogonal, Pos, Reach, reachable, samePos, spreadSquares, walkPath,
+  adjacent, distanceFeet, footprint, fromKey, GridMap, hasCover, inSpace, key, lineOfSight, neighbors, orthogonal, Pos, Reach, reachable, samePos,
+  spaceDistance, spaceFits, spacesOverlap, spacesTouch, spreadSquares, walkPath, withinReach, flanks,
 } from './grid';
 import { Rng } from './rng';
-import { aooLimit, Attack, drAgainst, drText, favoredBonus, hasMelee, immuneToCrits, isEvil, makeUnit, Side, SpellId, SpellKnown, Unit, UnitDef } from './units';
+import {
+  aooLimit, Attack, drAgainst, drText, favoredBonus, hasMelee, immuneToCrits, isEvil, makeUnit, reachOf, Side, SIZE_NAME, spaceOf, SpellId, SpellKnown,
+  squaresOf, Unit, UnitDef,
+} from './units';
 
 // ---------------------------------------------------------------- commands
 
@@ -96,7 +100,9 @@ export type BattleEvent =
   | { kind: 'status'; unit: string; text: string }
   | { kind: 'terrain'; at: Pos }
   | { kind: 'fields' }
-  | { kind: 'spell'; unit: string; spell: SpellId; squares: Pos[]; lost: boolean };
+  | { kind: 'spell'; unit: string; spell: SpellId; squares: Pos[]; lost: boolean }
+  /** A creature changed size (Enlarge Person begins or ends, D-333): redraw it over its new space. */
+  | { kind: 'size'; unit: string };
 
 export interface Setup {
   def: UnitDef;
@@ -133,7 +139,29 @@ export const SPELLS: Record<SpellId, { name: string; rangeFt: number; area: stri
   bless: { name: 'Bless', rangeFt: 50, area: 'you and allies within 50 ft.' },
   // SRD: long range (400 ft. + 40 ft. a level) and a 40-ft.-radius spread; cut to Web's 20-ft. spread for these maps (D-296).
   entangle: { name: 'Entangle', rangeFt: 400, area: '20-ft.-radius spread' },
+  // SRD: close range (25 ft. + 5 ft. per 2 caster levels; closeRange), one humanoid; casting time 1 round (D-333).
+  enlargePerson: { name: 'Enlarge Person', rangeFt: 25, area: 'one humanoid ally' },
 };
+
+/** SRD close range in feet: 25 ft. + 5 ft. per 2 caster levels. */
+export const closeRange = (cl: number): number => 25 + 5 * Math.floor(Math.max(1, cl) / 2);
+
+/** SRD Enlarge Person: rounds it lasts (1 minute, 10 rounds, per caster level). */
+export const enlargeRounds = (cl: number): number => 10 * Math.max(1, cl);
+
+/**
+ * SRD weapon damage one size larger (the table under Enlarge Person and "Weapon size"): a Medium weapon's dice as a
+ * Large weapon's. Dice the table does not list stay as they are.
+ */
+export const LARGER_DICE: Record<string, string> = {
+  '1d2': '1d3', '1d3': '1d4', '1d4': '1d6', '1d6': '1d8', '1d8': '2d6', '1d10': '2d8', '1d12': '3d6', '2d4': '2d6', '2d6': '3d6', '2d8': '3d8', '2d10': '4d8',
+};
+export function largerDice(d: DiceExpr): DiceExpr {
+  const to = LARGER_DICE[`${d.count}d${d.sides}`];
+  if (!to) return d;
+  const [count, sides] = to.split('d').map(Number);
+  return { ...d, count, sides };
+}
 
 /** SRD cure spells: dice and the cap on the caster level bonus. */
 export const CURES: Partial<Record<SpellId, { count: number; sides: number; cap: number }>> = {
@@ -197,6 +225,7 @@ export class Battle {
       if (s.hp !== undefined) u.hp = Math.min(u.maxHp, s.hp);
       return u;
     });
+    this.placeBig();
     const rolls = rollInitiative(this.units, this.rng);
     this.order = rolls.map((r) => r.id);
     this.say(`Initiative: ${rolls.map((r) => `${this.unit(r.id).short} ${r.total}`).join(', ')}`);
@@ -254,8 +283,152 @@ export class Battle {
     return this.living(u.side === 'haterades' ? 'monsters' : 'haterades');
   }
 
+  /** The living creature whose space holds square p (a Large creature fills 4 squares, a Huge one 9). */
   unitAt(p: Pos): Unit | undefined {
-    return this.units.find((u) => !u.down && u.pos.x === p.x && u.pos.y === p.y);
+    return this.units.find((u) => !u.down && inSpace(u.pos, spaceOf(u), p));
+  }
+
+  /**
+   * A Large or Huge creature whose set-up square leaves part of its space on a wall or another creature moves to the
+   * nearest top-left square where all of its space fits (D-332). Maps and set-ups made for 1-square creatures keep
+   * working. Medium and Small creatures never move.
+   */
+  private placeBig(): void {
+    const placed: Unit[] = this.units.filter((u) => spaceOf(u) === 1);
+    for (const u of this.units) {
+      const n = spaceOf(u);
+      if (n === 1) continue;
+      const free = (p: Pos) => spaceFits(this.map, p, n) && !placed.some((o) => spacesOverlap(o.pos, spaceOf(o), p, n));
+      if (!free(u.pos)) {
+        const cands: Pos[] = [];
+        for (let r = 0; r <= Math.max(this.map.width, this.map.height) && !cands.length; r++) {
+          for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+            if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+            const p = { x: u.pos.x + dx, y: u.pos.y + dy };
+            if (this.map.inBounds(p) && free(p)) cands.push(p);
+          }
+        }
+        // Prefer a space that still holds the set-up square, then the nearest by SRD distance, then top-left first.
+        cands.sort((a, b) => Number(inSpace(b, n, u.pos)) - Number(inSpace(a, n, u.pos)) || distanceFeet(a, u.pos) - distanceFeet(b, u.pos) || a.y - b.y || a.x - b.x);
+        if (cands[0]) u.pos = { ...cands[0] };
+      }
+      placed.push(u);
+    }
+  }
+
+  // ------------------------------------------------------------ size (D-332)
+
+  /** SRD distance in feet between the nearest squares of two creatures; u stands on `from`. */
+  distFt(u: Unit, t: Unit, from: Pos = u.pos): number {
+    return spaceDistance(from, spaceOf(u), t.pos, spaceOf(t)) * 5;
+  }
+
+  /** Do the spaces of two creatures touch (next to each other)? u stands on `from`. */
+  touching(u: Unit, t: Unit, from: Pos = u.pos): boolean {
+    return spacesTouch(from, spaceOf(u), t.pos, spaceOf(t));
+  }
+
+  /** Line of effect between two groups of squares: any square of one to any square of the other. */
+  private losBetween(a: Pos[], b: Pos[]): boolean {
+    return a.some((p) => b.some((q) => lineOfSight(this.map, p, q, this.solid)));
+  }
+
+  /** The square of u's space (standing on `from`) that a spell, a throw or a shot at p starts from: the nearest one in line of effect. */
+  originFor(u: Unit, p: Pos, from: Pos = u.pos): Pos {
+    const n = spaceOf(u);
+    if (n === 1) return from;
+    const sq = footprint(from, n).sort((a, b) => spaceDistance(a, 1, p, 1) - spaceDistance(b, 1, p, 1) || a.y - b.y || a.x - b.x);
+    return sq.find((q) => lineOfSight(this.map, q, p, this.solid)) ?? sq[0];
+  }
+
+  /** Is square p in u's natural reach from `from`, with nothing solid in the way (the corner of a wall, or a wall on the line)? */
+  reachesSquare(u: Unit, from: Pos, p: Pos): boolean {
+    const n = spaceOf(u), r = reachOf(u);
+    if (n === 1 && r === 5) return adjacent(from, p) && !hasCover(this.map, from, p, this.solid, true);
+    if (!this.map.inBounds(p) || !withinReach(from, n, r, p)) return false;
+    const sq = footprint(from, n);
+    const d = Math.min(...sq.map((s) => spaceDistance(s, 1, p, 1)));
+    return sq.filter((s) => spaceDistance(s, 1, p, 1) <= Math.max(d, 2)).some((s) => (adjacent(s, p) ? !hasCover(this.map, s, p, this.solid, true) : lineOfSight(this.map, s, p, this.solid)));
+  }
+
+  /** Every square a space of n squares with reach r (feet) might reach: the space's box grown by the reach. */
+  private reachBox(from: Pos, n: number, r: number): Pos[] {
+    const R = Math.floor(r / 5);
+    const out: Pos[] = [];
+    for (let y = from.y - R; y < from.y + n + R; y++) for (let x = from.x - R; x < from.x + n + R; x++) {
+      const p = { x, y };
+      if (this.map.inBounds(p) && !inSpace(from, n, p)) out.push(p);
+    }
+    return out;
+  }
+
+  /** Does u threaten any square of a space of n squares whose top-left square is p? */
+  threatensSpace(u: Unit, p: Pos, n = 1): boolean {
+    return n === 1 ? this.threatensSquare(u, p) : footprint(p, n).some((q) => this.threatensSquare(u, q));
+  }
+
+  /** Can u hit creature t in melee from `from` (its reach; a creature next to it always)? */
+  private meleeReach(u: Unit, t: Unit, from: Pos): boolean {
+    const n = spaceOf(u), r = reachOf(u), tn = spaceOf(t);
+    if (n === 1 && r === 5 && tn === 1) return adjacent(from, t.pos);
+    if (spacesTouch(from, n, t.pos, tn)) return true;
+    return footprint(t.pos, tn).some((q) => withinReach(from, n, r, q) && footprint(from, n).some((s) => lineOfSight(this.map, s, q, this.solid)));
+  }
+
+  /**
+   * Are u (standing on `from`) and foe f in melee: u can reach f, or f's reach covers u's space (D-332)? For two
+   * 1-square creatures with 5-foot reach: next to each other.
+   */
+  engaged(u: Unit, f: Unit, from: Pos = u.pos): boolean {
+    const n = spaceOf(u), fn = spaceOf(f);
+    if (n === 1 && fn === 1 && reachOf(u) === 5 && reachOf(f) === 5) return adjacent(from, f.pos);
+    if (spacesTouch(from, n, f.pos, fn)) return true;
+    if (hasMelee(u) && this.meleeReach(u, f, from)) return true;
+    return hasMelee(f) && footprint(from, n).some((q) => withinReach(f.pos, fn, reachOf(f), q));
+  }
+
+  /** Does creature t's space have cover from an attacker whose space (n squares) is at `from`? The attacker uses its best square and target square. */
+  private coverFrom(from: Pos, n: number, t: Unit, blocks: (p: Pos) => boolean, melee: boolean): boolean {
+    const tn = spaceOf(t);
+    if (n === 1 && tn === 1) return hasCover(this.map, from, t.pos, blocks, melee);
+    const a = footprint(from, n), b = footprint(t.pos, tn);
+    return a.every((s) => b.every((q) => hasCover(this.map, s, q, blocks, melee)));
+  }
+
+  /** Concealment of a creature: its square's, or for a big creature the clearest square of its space. */
+  concealOf(t: Unit): number {
+    if (spaceOf(t) === 1) return this.map.terrain(t.pos).concealment;
+    return Math.min(...squaresOf(t).map((q) => this.map.terrain(q).concealment));
+  }
+
+  /** The spell effects under a creature: its square's, or for a big creature each effect found under any square of its space. */
+  fieldUnder(u: Unit, at: Pos = u.pos): Field {
+    const n = spaceOf(u);
+    if (n === 1) return this.field(at);
+    const out: Field = {};
+    for (const q of footprint(at, n)) {
+      const f = this.field(q);
+      out.fire ??= f.fire;
+      out.grease ??= f.grease;
+      out.web ??= f.web;
+      out.entangle ??= f.entangle;
+    }
+    return out;
+  }
+
+  /** Is any square of a space of n squares hampered (difficult terrain, grease, web)? */
+  private hamperedSpace(p: Pos, n: number): boolean {
+    return n === 1 ? this.hampered(p) : footprint(p, n).some((q) => this.hampered(q));
+  }
+
+  /** Is any square of u's space at p taken by another living creature? */
+  private takenFor(u: Unit, p: Pos): boolean {
+    const n = spaceOf(u);
+    if (n === 1) return !!this.unitAt(p);
+    return footprint(p, n).some((q) => {
+      const o = this.unitAt(q);
+      return !!o && o.id !== u.id;
+    });
   }
 
   outcome(): Outcome {
@@ -279,8 +452,8 @@ export class Battle {
   private solid = (p: Pos): boolean => this.map.blocksSight(p);
 
   /** Soft cover against ranged attacks: other creatures, and web (SRD Web). */
-  private softBlock(a: Pos, b: Pos): (p: Pos) => boolean {
-    return (p) => !samePos(p, a) && !samePos(p, b) && (!!this.unitAt(p) || !!this.field(p).web);
+  private softBlock(a: Pos, b: Pos, an = 1, bn = 1): (p: Pos) => boolean {
+    return (p) => !inSpace(a, an, p) && !inSpace(b, bn, p) && (!!this.unitAt(p) || !!this.field(p).web);
   }
 
   /** Squares of movement to enter p, with grease (HR-GREASE) and web (HR-WEB). */
@@ -301,7 +474,7 @@ export class Battle {
 
   /** Does u threaten square p? SRD: a creature with a melee weapon threatens the squares next to it. */
   threatensSquare(u: Unit, p: Pos): boolean {
-    return !u.down && u.paralyzedRounds === 0 && u.turnedRounds === 0 && hasMelee(u) && adjacent(u.pos, p) && !hasCover(this.map, u.pos, p, this.solid, true);
+    return !u.down && u.paralyzedRounds === 0 && u.turnedRounds === 0 && hasMelee(u) && this.reachesSquare(u, u.pos, p);
   }
 
   /** Can u make an attack of opportunity now? Flat-footed creatures cannot, unless they have Combat Reflexes (SRD). */
@@ -313,7 +486,7 @@ export class Battle {
   provokersAt(mover: Unit, p: Pos): string[] {
     return this.order
       .map((id) => this.unit(id))
-      .filter((e) => e.side !== mover.side && this.threatensSquare(e, p) && this.canAoo(e) && !this.moveAoo.has(`${e.id}>${mover.id}`))
+      .filter((e) => e.side !== mover.side && this.threatensSpace(e, p, spaceOf(mover)) && this.canAoo(e) && !this.moveAoo.has(`${e.id}>${mover.id}`))
       .map((e) => e.id);
   }
 
@@ -321,7 +494,8 @@ export class Battle {
   threatened(side: Side): Map<string, string[]> {
     const out = new Map<string, string[]>();
     for (const e of this.living(side === 'haterades' ? 'monsters' : 'haterades')) {
-      for (const p of neighbors(e.pos)) {
+      const n = spaceOf(e), r = reachOf(e);
+      for (const p of n === 1 && r === 5 ? neighbors(e.pos) : this.reachBox(e.pos, n, r)) {
         if (!this.map.inBounds(p) || !this.threatensSquare(e, p)) continue;
         out.set(key(p), [...(out.get(key(p)) ?? []), e.id]);
       }
@@ -340,25 +514,41 @@ export class Battle {
     const ends = u.stuck || u.prone || this.speedSquares(u) === 0
       ? [u.pos]
       : [...reachable(this.map, u.pos, this.speedSquares(u), this.moveRules(u)).values()].map((r) => r.path[r.path.length - 1]);
+    const n = spaceOf(u), r = reachOf(u);
     for (const from of ends) {
-      for (const p of neighbors(from)) if (this.map.inBounds(p) && this.map.passable(p) && !hasCover(this.map, from, p, this.solid, true)) out.add(key(p));
+      if (n === 1 && r === 5) {
+        for (const p of neighbors(from)) if (this.map.inBounds(p) && this.map.passable(p) && !hasCover(this.map, from, p, this.solid, true)) out.add(key(p));
+      } else for (const p of this.reachBox(from, n, r)) if (this.map.passable(p) && this.reachesSquare(u, from, p)) out.add(key(p));
     }
     return out;
   }
 
   /** avoid: keep the route that provokes the fewest attacks of opportunity; otherwise the shortest route (the player sees the warning and decides). */
   private moveRules(u: Unit, exemptStart = false, avoid = false) {
+    const n = spaceOf(u);
+    const one = (p: Pos) => {
+      const o = this.unitAt(p);
+      if (!o || o.id === u.id) return null;
+      return o.side === u.side ? ('ally' as const) : ('enemy' as const);
+    };
     return {
       prefer: avoid ? ('safe' as const) : ('short' as const),
+      // A big creature (D-332): every square of its space counts; an enemy anywhere in it blocks.
       blocked: (p: Pos) => {
-        const o = this.unitAt(p);
-        if (!o || o.id === u.id) return null;
-        return o.side === u.side ? ('ally' as const) : ('enemy' as const);
+        if (n === 1) return one(p);
+        let res: 'ally' | null = null;
+        for (const q of footprint(p, n)) {
+          const b = one(q);
+          if (b === 'enemy') return b;
+          if (b) res = b;
+        }
+        return res;
       },
-      enterCost: (p: Pos) => this.enterCost(p),
+      enterCost: (p: Pos) => (n === 1 ? this.enterCost(p) : Math.max(...footprint(p, n).map((q) => (this.map.inBounds(q) ? this.enterCost(q) : Infinity)))),
       provokers: (p: Pos) => this.provokersAt(u, p),
-      hazard: (p: Pos) => (this.field(p).fire ? 1 : 0),
+      hazard: (p: Pos) => (footprint(p, n).some((q) => this.map.inBounds(q) && this.field(q).fire) ? 1 : 0),
       exemptStart,
+      size: n,
     };
   }
 
@@ -429,16 +619,17 @@ export class Battle {
 
   canStep(u: Unit): boolean {
     const b = this.budget;
-    return this.able(u) && !u.stuck && !u.prone && !b.moved && !b.stepped && u.speedFt > 5 && !this.hampered(u.pos);
+    return this.able(u) && !u.stuck && !u.prone && !b.moved && !b.stepped && u.speedFt > 5 && !this.hamperedSpace(u.pos, spaceOf(u));
   }
 
   /** SRD 5-foot step: one square, never into hampered terrain, never provokes. */
   stepOptions(u: Unit): Pos[] {
     if (!this.canStep(u)) return [];
+    const n = spaceOf(u);
     return neighbors(u.pos).filter((p) => {
-      if (!this.map.passable(p) || this.unitAt(p) || this.hampered(p)) return false;
+      if (!spaceFits(this.map, p, n) || this.takenFor(u, p) || this.hamperedSpace(p, n)) return false;
       const dx = p.x - u.pos.x, dy = p.y - u.pos.y;
-      if (dx && dy && (!this.map.passable({ x: u.pos.x + dx, y: u.pos.y }) || !this.map.passable({ x: u.pos.x, y: u.pos.y + dy }))) return false;
+      if (dx && dy && (!spaceFits(this.map, { x: u.pos.x + dx, y: u.pos.y }, n) || !spaceFits(this.map, { x: u.pos.x, y: u.pos.y + dy }, n))) return false;
       return true;
     });
   }
@@ -477,8 +668,8 @@ export class Battle {
   /** Undead foes within 60 ft. and in line of effect of u, nearest first (SRD turn undead). */
   turnTargets(u: Unit): Unit[] {
     return this.foesOf(u)
-      .filter((f) => f.type === 'undead' && distanceFeet(u.pos, f.pos) <= 60 && lineOfSight(this.map, u.pos, f.pos, this.solid))
-      .sort((x, y) => distanceFeet(u.pos, x.pos) - distanceFeet(u.pos, y.pos) || x.id.localeCompare(y.id));
+      .filter((f) => f.type === 'undead' && this.distFt(u, f) <= 60 && this.losBetween(squaresOf(u), squaresOf(f)))
+      .sort((x, y) => this.distFt(u, x) - this.distFt(u, y) || x.id.localeCompare(y.id));
   }
 
   /** Turn undead: a use left, the standard action, no rage, and an undead foe in range. */
@@ -492,7 +683,7 @@ export class Battle {
    */
   layTargets(u: Unit): Unit[] {
     if (!u.layOnHands || u.layOnHands.uses <= 0) return [];
-    const near = (t: Unit): boolean => t.id === u.id || adjacent(u.pos, t.pos);
+    const near = (t: Unit): boolean => t.id === u.id || this.touching(u, t);
     const allies = this.living(u.side).filter((t) => near(t) && t.type !== 'undead' && t.hp < t.maxHp);
     const undead = this.foesOf(u).filter((t) => near(t) && t.type === 'undead');
     return [...allies, ...undead].sort((x, y) => (x.id === u.id ? -1 : y.id === u.id ? 1 : 0) || x.id.localeCompare(y.id));
@@ -512,17 +703,17 @@ export class Battle {
 
   /** Allies who hear u's song (HR-MUSIC: living allies within 60 ft., u itself included). */
   songTargets(u: Unit): Unit[] {
-    return this.living(u.side).filter((t) => t.id === u.id || distanceFeet(u.pos, t.pos) <= SONG_FEET);
+    return this.living(u.side).filter((t) => t.id === u.id || this.distFt(u, t) <= SONG_FEET);
   }
 
   /** Can this attack reach the target from a square? */
   canAttack(u: Unit, target: Unit, a: Attack, from: Pos = u.pos): boolean {
     if (target.down || target.side === u.side) return false;
     if (u.prone && a.mode !== 'melee' && !a.crossbow) return false; // SRD prone: no ranged attacks but a crossbow
-    if (a.mode === 'melee') return adjacent(from, target.pos);
+    if (a.mode === 'melee') return this.meleeReach(u, target, from);
     if (!a.rangeIncrement) return false;
     const maxIncrements = a.mode === 'thrown' ? 5 : 10;
-    return distanceFeet(from, target.pos) <= a.rangeIncrement * maxIncrements && lineOfSight(this.map, from, target.pos, this.solid);
+    return this.distFt(u, target, from) <= a.rangeIncrement * maxIncrements && this.losBetween(footprint(from, spaceOf(u)), squaresOf(target));
   }
 
   /** Attacks in one attack action, or in a full attack. */
@@ -559,7 +750,7 @@ export class Battle {
 
   /** Flat damage added to each damage roll: the weapon's own, Point Blank Shot and Power Attack (doubled two-handed). */
   private flatDamage(u: Unit, target: Unit, a: Attack): number {
-    const pbs = a.mode !== 'melee' && u.feats.includes('Point Blank Shot') && distanceFeet(u.pos, target.pos) <= 30 ? 1 : 0;
+    const pbs = a.mode !== 'melee' && u.feats.includes('Point Blank Shot') && this.distFt(u, target) <= 30 ? 1 : 0;
     const power = a.mode === 'melee' ? (a.power ?? 0) * (a.twoHanded ? 2 : 1) : 0;
     return a.dmgMod + pbs + power + this.strChange(u, a) + (a.smite?.dmg ?? 0) + this.damageExtras(u, target).reduce((n, e) => n + e.value, 0);
   }
@@ -581,9 +772,10 @@ export class Battle {
    * here: the sheet does not say which bows add it.
    */
   private strChange(u: Unit, a: Attack): number {
-    if (a.mode === 'projectile' || (!u.rageRounds && !u.fatigued)) return 0;
+    if (a.mode === 'projectile' || (!u.rageRounds && !u.fatigued && !u.enlarged)) return 0;
     const two = a.mode === 'melee' && !!a.twoHanded;
-    const now = u.strMod + (u.rageRounds ? 2 : 0) - (u.fatigued ? 1 : 0);
+    // Rage +4 Str, fatigue -2 Str, Enlarge Person +2 Str (D-333).
+    const now = u.strMod + (u.rageRounds ? 2 : 0) - (u.fatigued ? 1 : 0) + (u.enlarged ? 1 : 0);
     return strDamage(now, two) - strDamage(u.strMod, two);
   }
 
@@ -609,7 +801,7 @@ export class Battle {
   provokersHere(u: Unit): string[] {
     return this.order
       .map((id) => this.unit(id))
-      .filter((e) => e.side !== u.side && this.threatensSquare(e, u.pos) && this.canAoo(e))
+      .filter((e) => e.side !== u.side && this.threatensSpace(e, u.pos, spaceOf(u)) && this.canAoo(e))
       .map((e) => e.id);
   }
 
@@ -620,8 +812,9 @@ export class Battle {
   /** Squares a spell would cover when aimed at p, or null when it cannot be cast there. */
   spellArea(u: Unit, id: SpellId, at: Pos): Pos[] | null {
     if (!this.map.inBounds(at)) return null;
-    const range = SPELLS[id].rangeFt;
-    if (distanceFeet(u.pos, at) > range || !lineOfSight(this.map, u.pos, at, this.solid)) return null;
+    const range = id === 'enlargePerson' ? closeRange(this.spell(u, id)?.cl ?? 1) : SPELLS[id].rangeFt;
+    const src = this.originFor(u, at);
+    if (distanceFeet(src, at) > range || !lineOfSight(this.map, src, at, this.solid)) return null;
     if (id === 'magicMissile') {
       const t = this.unitAt(at);
       return t && t.side !== u.side ? [at] : null;
@@ -629,13 +822,20 @@ export class Battle {
     if (CURES[id]) {
       // SRD touch: the caster or a creature next to it. An ally to heal, or an undead foe to hurt (D-295).
       const t = this.unitAt(at);
-      if (!t || (t !== u && !adjacent(u.pos, at)) || hasCover(this.map, u.pos, at, this.solid, true)) return null;
+      if (!t || (t !== u && (!this.touching(u, t) || this.coverFrom(u.pos, spaceOf(u), t, this.solid, true)))) return null;
       return t.side === u.side || t.type === 'undead' ? [at] : null;
     }
     if (id === 'bless') {
       // SRD: a 50-ft. burst centred on the caster; it reaches the caster and every ally in line of effect.
       if (!samePos(at, u.pos)) return null;
-      return [u.pos, ...this.living(u.side).filter((a) => a !== u && distanceFeet(u.pos, a.pos) <= 50 && lineOfSight(this.map, u.pos, a.pos, this.solid)).map((a) => a.pos)];
+      return [u.pos, ...this.living(u.side).filter((a) => a !== u && this.distFt(u, a) <= 50 && this.losBetween(squaresOf(u), squaresOf(a))).map((a) => a.pos)];
+    }
+    if (id === 'enlargePerson') {
+      // SRD: one humanoid creature. Here an ally or the caster (it is a buff); the new space must fit (D-333).
+      const t = this.unitAt(at);
+      if (!t || t.side !== u.side || t.type !== 'humanoid' || t.enlarged || spaceOf(t) !== 1) return null;
+      const grow = this.growSpace(t);
+      return grow ? footprint(grow, 2) : null;
     }
     if (!this.map.passable(at)) return null;
     if (id === 'grease') {
@@ -646,19 +846,20 @@ export class Battle {
   }
 
   canThrow(u: Unit, at: Pos): boolean {
-    return (u.alchemistsFire ?? 0) > 0 && !u.prone && this.map.inBounds(at) && distanceFeet(u.pos, at) <= 50 && distanceFeet(u.pos, at) > 0 &&
-      lineOfSight(this.map, u.pos, at, this.solid);
+    if ((u.alchemistsFire ?? 0) <= 0 || u.prone || !this.map.inBounds(at)) return false;
+    const src = this.originFor(u, at);
+    return distanceFeet(src, at) <= 50 && !inSpace(u.pos, spaceOf(u), at) && lineOfSight(this.map, src, at, this.solid);
   }
 
   /** Doors next to u that it could open or close. */
   doorAt(u: Unit, at: Pos): boolean {
     const t = this.map.terrain(at);
-    if (!t.door || !adjacent(u.pos, at)) return false;
+    if (!t.door || !spacesTouch(u.pos, spaceOf(u), at, 1)) return false;
     return t.door === 'closed' || !this.unitAt(at);
   }
 
   smashable(u: Unit, at: Pos): boolean {
-    return this.map.inBounds(at) && !!this.map.terrain(at).object && adjacent(u.pos, at) && hasMelee(u);
+    return this.map.inBounds(at) && !!this.map.terrain(at).object && spacesTouch(u.pos, spaceOf(u), at, 1) && hasMelee(u);
   }
 
   // ------------------------------------------------------------ the one entry point
@@ -778,13 +979,14 @@ export class Battle {
         if (!this.canFullAttack(u)) throw new Error(`${u.short} needs a full round to break loose`);
         Object.assign(this.budget, { standard: false, move: false, fullRound: true });
         const roll = this.rng.d20();
-        const res = roll + u.strMod;
+        const str = u.strMod + (u.enlarged ? 1 : 0);
+        const res = roll + str;
         const ok = res >= 20;
         if (ok) {
           u.stuck = false;
-          u.entangled = !!this.field(u.pos).web; // out of Entangle's plants; a web still entangles (D-296)
+          u.entangled = !!this.fieldUnder(u).web; // out of Entangle's plants; a web still entangles (D-296)
         }
-        this.say(`${u.short} Strength check ${roll}${sgn(u.strMod)} = ${res} vs DC 20: ${ok ? 'breaks loose' : 'still stuck'}`);
+        this.say(`${u.short} Strength check ${roll}${sgn(str)} = ${res} vs DC 20: ${ok ? 'breaks loose' : 'still stuck'}`);
         this.emit({ kind: 'status', unit: u.id, text: ok ? 'Breaks loose' : 'Still stuck' });
         break;
       }
@@ -821,8 +1023,8 @@ export class Battle {
   private approach(u: Unit, from: Pos): void {
     for (const f of this.units) {
       if (f.down || f.turnedRounds === 0 || f.turnedBy !== u.id) continue;
-      const now = distanceFeet(u.pos, f.pos);
-      if (now <= 10 && now < distanceFeet(from, f.pos)) {
+      const now = this.distFt(u, f);
+      if (now <= 10 && now < this.distFt(u, f, from)) {
         f.turnedRounds = 0;
         f.turnedBy = undefined;
         f.cowering = false;
@@ -838,7 +1040,7 @@ export class Battle {
       if (!noAoo && !(exemptStart && i === 0)) {
         for (const id of this.provokersAt(u, path[i])) {
           const e = this.unit(id);
-          if (!this.canAoo(e) || !this.threatensSquare(e, u.pos)) continue;
+          if (!this.canAoo(e) || !this.threatensSpace(e, u.pos, spaceOf(u))) continue;
           this.moveAoo.add(`${e.id}>${u.id}`);
           this.aoo(e, u);
           if (u.down) return;
@@ -851,7 +1053,7 @@ export class Battle {
       const from = u.pos;
       u.pos = { ...path[i + 1] };
       this.emit({ kind: 'step', unit: u.id, from, to: u.pos });
-      const shared = this.units.some((o) => o !== u && !o.down && samePos(o.pos, u.pos));
+      const shared = this.units.some((o) => o !== u && !o.down && spacesOverlap(o.pos, spaceOf(o), u.pos, spaceOf(u)));
       if (!shared) lastFree = i + 1;
       if (!this.enter(u)) {
         // Stopped on an ally's square (grease or web): it ends in the last free square it passed (SRD: no shared squares).
@@ -859,19 +1061,20 @@ export class Battle {
         break;
       }
     }
-    u.entangled = !!this.field(u.pos).web || (u.stuck && !!this.field(u.pos).entangle);
+    const under = this.fieldUnder(u);
+    u.entangled = !!under.web || (u.stuck && !!under.entangle);
   }
 
   /** A creature stopped on an ally's square moves back to the last free square it passed (SRD: no shared squares). */
   private settle(u: Unit, back: Pos): void {
-    if (!this.units.some((o) => o !== u && !o.down && samePos(o.pos, u.pos))) return;
+    if (!this.units.some((o) => o !== u && !o.down && spacesOverlap(o.pos, spaceOf(o), u.pos, spaceOf(u)))) return;
     this.emit({ kind: 'step', unit: u.id, from: u.pos, to: { ...back } });
     u.pos = { ...back };
   }
 
   /** Effects of entering a square. Returns false when the creature must stop. */
   private enter(u: Unit): boolean {
-    const f = this.field(u.pos);
+    const f = this.fieldUnder(u);
     if (f.fire) {
       this.hurt(u, f.web ? { count: 2, sides: 4, mod: 0 } : { count: 1, sides: 6, mod: 0 }, 'fire');
       if (u.down) return false;
@@ -909,7 +1112,7 @@ export class Battle {
    */
   private saveExtra(u: Unit, kind: 'ref' | 'fort' | 'will', fear: boolean): number {
     if (kind === 'fort') return u.rageRounds ? 2 : 0;
-    if (kind === 'ref') return u.fatigued ? -1 : 0;
+    if (kind === 'ref') return (u.fatigued ? -1 : 0) + (u.enlarged ? -1 : 0); // Enlarge Person: -2 Dex
     return Math.max(u.rageRounds ? 2 : 0, fear && u.blessed ? 1 : 0, fear ? u.courage : 0);
   }
 
@@ -965,11 +1168,11 @@ export class Battle {
     return Math.max(0, hp - u.hp);
   }
 
-  private flanked(attacker: Unit, target: Unit, from: Pos = attacker.pos): boolean {
-    const dx = from.x - target.pos.x;
-    const dy = from.y - target.pos.y;
+  /** SRD flanking: an ally threatens the target from the far side (for big creatures, across opposite borders, D-332). */
+  flanked(attacker: Unit, target: Unit, from: Pos = attacker.pos): boolean {
+    const an = spaceOf(attacker), tn = spaceOf(target);
     return this.living(attacker.side).some(
-      (ally) => ally.id !== attacker.id && this.threatensSquare(ally, target.pos) && ally.pos.x - target.pos.x === -dx && ally.pos.y - target.pos.y === -dy,
+      (ally) => ally.id !== attacker.id && this.threatensSpace(ally, target.pos, tn) && flanks(from, an, ally.pos, spaceOf(ally), target.pos, tn),
     );
   }
 
@@ -985,7 +1188,7 @@ export class Battle {
     if (melee && this.flanked(u, target, from)) mods.push(bonus('Flanking', 2, 'flanking'));
     if (u.supports) {
       const sup = u.supports;
-      const best = Math.max(0, ...this.living(u.side).filter((ally) => ally.id !== u.id && adjacent(ally.pos, from)).map((ally) => sup[ally.id] ?? 0));
+      const best = Math.max(0, ...this.living(u.side).filter((ally) => ally.id !== u.id && spacesTouch(ally.pos, spaceOf(ally), from, spaceOf(u))).map((ally) => sup[ally.id] ?? 0));
       if (best > 0) mods.push(bonus('Support', best, 'morale'));
     }
     if (melee && this.map.terrain(from).high && !this.map.terrain(target.pos).high) mods.push(bonus('Higher ground', 1));
@@ -999,19 +1202,21 @@ export class Battle {
     if (melee && u.rageRounds) mods.push(bonus('Rage (+4 Str)', 2));
     if (u.fatigued) mods.push(bonus('Fatigued', -1));
     if (target.cowering && target.turnedRounds > 0) mods.push(bonus('Cowering target', 2));
+    // Enlarge Person (D-333): Large (-1 size), +2 Str on melee, -2 Dex on ranged attacks.
+    if (u.enlarged) mods.push(bonus('Large size', -1), melee ? bonus('Enlarged (+2 Str)', 1) : bonus('Enlarged (-2 Dex)', -1));
     if (!melee) {
-      const ft = distanceFeet(from, target.pos);
+      const ft = this.distFt(u, target, from);
       const increments = Math.floor((ft - 1) / (a.rangeIncrement ?? 1));
       if (increments > 0) mods.push(bonus('Range', -2 * increments));
       if (u.feats.includes('Point Blank Shot') && ft <= 30) mods.push(bonus('Point Blank Shot', 1));
-      const inMelee = this.living(u.side).some((ally) => ally.id !== u.id && this.threatensSquare(ally, target.pos));
+      const inMelee = this.living(u.side).some((ally) => ally.id !== u.id && this.threatensSpace(ally, target.pos, spaceOf(target)));
       if (inMelee && !u.feats.includes('Precise Shot')) mods.push(bonus('Into melee', -4));
     }
     return mods;
   }
 
   /** Hook list for the target's Armor Class against one attack. */
-  acBonuses(target: Unit, a: Attack, from: Pos, touch = false): Bonus[] {
+  acBonuses(target: Unit, a: Attack, from: Pos, touch = false, fromSize = 1): Bonus[] {
     const melee = a.mode === 'melee';
     const helpless = target.paralyzedRounds > 0;
     const dex = Math.max(0, target.dexMod);
@@ -1021,21 +1226,26 @@ export class Battle {
     else base = bonus(touch ? 'Touch AC' : 'AC', touch ? target.touchAc : target.ac, 'armor');
     const mods = [base];
     if (melee) {
-      if (hasCover(this.map, from, target.pos, this.solid, true)) mods.push(bonus('Cover', 4, 'cover', 'wall'));
+      if (this.coverFrom(from, fromSize, target, this.solid, true)) mods.push(bonus('Cover', 4, 'cover', 'wall'));
     } else {
-      if (hasCover(this.map, from, target.pos, this.solid)) mods.push(bonus('Cover', 4, 'cover', 'wall'));
-      if (hasCover(this.map, from, target.pos, this.softBlock(from, target.pos))) mods.push(bonus('Soft cover', 4, 'cover', 'creatures'));
+      if (this.coverFrom(from, fromSize, target, this.solid, false)) mods.push(bonus('Cover', 4, 'cover', 'wall'));
+      if (this.coverFrom(from, fromSize, target, this.softBlock(from, target.pos, fromSize, spaceOf(target)), false)) mods.push(bonus('Soft cover', 4, 'cover', 'creatures'));
     }
     if (target.prone) mods.push(melee ? bonus('Prone', -4) : bonus('Prone', 4));
     if (target.entangled && !helpless) mods.push(bonus('Entangled', -2));
     if (target.rageRounds) mods.push(bonus('Rage', -2));
     if (target.fatigued && !helpless && !target.flatFooted) mods.push(bonus('Fatigued (-2 Dex)', -1));
+    // Enlarge Person (D-333): Large (-1 size) and -2 Dex (lost with the Dex bonus when flat-footed or helpless).
+    if (target.enlarged) {
+      mods.push(bonus('Large size', -1));
+      if (!helpless && (!target.flatFooted || target.dexMod <= 0)) mods.push(bonus('Enlarged (-2 Dex)', -1));
+    }
     return mods;
   }
 
   private sneakApplies(u: Unit, target: Unit, a: Attack, from: Pos = u.pos): boolean {
     if (!u.sneakAttack || immuneToCrits(target)) return false; // SRD: undead and elementals have no vital spots
-    if (a.mode !== 'melee' && distanceFeet(from, target.pos) > 30) return false;
+    if (a.mode !== 'melee' && this.distFt(u, target, from) > 30) return false;
     return (a.mode === 'melee' && this.flanked(u, target, from)) || this.deniedDex(target);
   }
 
@@ -1044,11 +1254,11 @@ export class Battle {
     const steps = this.routine(u, a, full, power);
     if (smite && this.canSmite(u, a)) steps[0] = this.smitten(u, target, steps[0]);
     const mods = stack(this.attackBonuses(u, target, steps[0]));
-    const acMods = stack(this.acBonuses(target, steps[0], u.pos));
+    const acMods = stack(this.acBonuses(target, steps[0], u.pos, false, spaceOf(u)));
     const bonusV = total(mods);
     const ac = total(acMods);
     const need = Math.min(20, Math.max(2, ac - bonusV));
-    const concealment = this.map.terrain(target.pos).concealment;
+    const concealment = this.concealOf(target);
     const pct = (21 - need) * 5;
     const hitPct = Math.round(pct * (1 - concealment / 100));
     const flat = this.flatDamage(u, target, steps[0]);
@@ -1072,7 +1282,7 @@ export class Battle {
   /** One attack roll and its damage. */
   resolve(u: Unit, target: Unit, a: Attack, opts: { aoo?: boolean } = {}): AttackResult {
     const mods = stack(this.attackBonuses(u, target, a));
-    const acMods = stack(this.acBonuses(target, a, u.pos));
+    const acMods = stack(this.acBonuses(target, a, u.pos, false, spaceOf(u)));
     const bonusV = total(mods);
     const ac = total(acMods);
     const natural = this.rng.d20();
@@ -1082,7 +1292,7 @@ export class Battle {
       attacker: u.id, target: target.id, attack: a.name, aoo: !!opts.aoo, natural, mods, acMods, total: totalV, targetAc: ac, hit,
       critThreat: false, critConfirmed: false, damageRolls: [], damage: 0, downed: false, text: '',
     };
-    const conceal = this.map.terrain(target.pos).concealment;
+    const conceal = this.concealOf(target);
     if (hit && conceal > 0) {
       const roll = this.rng.d100();
       res.missChance = { chance: conceal, roll };
@@ -1142,7 +1352,7 @@ export class Battle {
     this.emit({ kind: 'attack', result: res });
     // SRD Cleave: once per round, an extra melee attack on another adjacent foe after dropping one.
     if (res.downed && a.mode === 'melee' && u.feats.includes('Cleave') && !this.cleavedBy(u)) {
-      const next = this.foesOf(u).filter((f) => adjacent(f.pos, u.pos)).sort((x, y) => x.hp - y.hp || x.id.localeCompare(y.id))[0];
+      const next = this.foesOf(u).filter((f) => this.meleeReach(u, f, u.pos)).sort((x, y) => x.hp - y.hp || x.id.localeCompare(y.id))[0];
       if (next) {
         this.markCleave(u);
         this.say(`${u.short} cleaves into ${next.short}`);
@@ -1168,8 +1378,14 @@ export class Battle {
     if (u.rageRounds) throw new Error(`${u.short} cannot cast in a rage`);
     const area = this.spellArea(u, id, at);
     if (!area) throw new Error(`${SPELLS[id].name} cannot reach ${key(at)}`);
-    if (!this.canStandard(u)) throw new Error(`${u.short} has no standard action left`);
-    this.budget.standard = false;
+    if (id === 'enlargePerson') {
+      // HR-ENLARGE: casting time 1 round is a full-round action here, and the spell takes effect at once (D-333).
+      if (!this.canFullAttack(u)) throw new Error(`${u.short} needs a full round to cast ${SPELLS[id].name}`);
+      Object.assign(this.budget, { standard: false, move: false, fullRound: true });
+    } else {
+      if (!this.canStandard(u)) throw new Error(`${u.short} has no standard action left`);
+      this.budget.standard = false;
+    }
     // SRD bardic music: a bard cannot cast spells or use scrolls while singing. Here casting ends the song (D-323).
     if (u.singing) this.stopSong(u, `${u.short} stops singing to cast`);
     s.uses -= 1;
@@ -1220,7 +1436,11 @@ export class Battle {
         t.blessed = true;
         this.emit({ kind: 'status', unit: t.id, text: 'Blessed' });
       }
-      this.say(`Blessed: ${area.map((p) => this.unitAt(p)?.short).filter(Boolean).join(', ')} (+1 morale on attack rolls and on saves against fear)`);
+      this.say(`Blessed: ${[...new Set(area.map((p) => this.unitAt(p)?.short).filter(Boolean))].join(', ')} (+1 morale on attack rolls and on saves against fear)`);
+      return;
+    }
+    if (id === 'enlargePerson') {
+      this.enlarge(u, s, this.unitAt(at)!);
       return;
     }
     for (const p of area) {
@@ -1232,10 +1452,12 @@ export class Battle {
     }
     this.emit({ kind: 'spell', unit: u.id, spell: id, squares: area, lost: false });
     this.emit({ kind: 'fields' });
-    // Creatures in the area when the spell is cast save at once.
+    // Creatures in the area when the spell is cast save at once (a big creature once).
+    const caught = new Set<Unit>();
     for (const p of area) {
       const t = this.unitAt(p);
-      if (!t) continue;
+      if (!t || caught.has(t)) continue;
+      caught.add(t);
       if (id === 'grease') {
         if (!this.save(t, 'ref', s.dc, 'grease')) {
           t.prone = true;
@@ -1275,7 +1497,7 @@ export class Battle {
     // SRD: a touch spell on an unwilling target needs a melee touch attack (base attack + Str).
     const touch: Attack = { name: `${name} (touch)`, bonus: (u.bab ?? 0) + u.strMod, dice: { count: 0, sides: 1, mod: 0 }, dmgMod: 0, crit: { threat: 21, mult: 1 }, mode: 'melee' };
     const mods = stack(this.attackBonuses(u, t, touch));
-    const acMods = stack(this.acBonuses(t, touch, u.pos, true));
+    const acMods = stack(this.acBonuses(t, touch, u.pos, true, spaceOf(u)));
     const nat = this.rng.d20();
     const hit = nat === 20 || (nat !== 1 && nat + total(mods) >= total(acMods));
     this.say(`${u.short} touches ${t.short} with ${name}: d20 ${nat} ${sgn(total(mods))} = ${nat + total(mods)} vs touch AC ${total(acMods)}, ${hit ? 'hit' : 'miss'}`);
@@ -1384,7 +1606,7 @@ export class Battle {
     }
     const touch: Attack = { name: 'Lay on hands (touch)', bonus: (u.bab ?? 0) + u.strMod, dice: { count: 0, sides: 1, mod: 0 }, dmgMod: 0, crit: { threat: 21, mult: 1 }, mode: 'melee' };
     const mods = stack(this.attackBonuses(u, t, touch));
-    const acMods = stack(this.acBonuses(t, touch, u.pos, true));
+    const acMods = stack(this.acBonuses(t, touch, u.pos, true, spaceOf(u)));
     const nat = this.rng.d20();
     const hit = nat === 20 || (nat !== 1 && nat + total(mods) >= total(acMods));
     this.say(`${u.short} lays on hands on ${t.short}: d20 ${nat} ${sgn(total(mods))} = ${nat + total(mods)} vs touch AC ${total(acMods)}, ${hit ? 'hit' : 'miss (no points spent)'}`);
@@ -1398,6 +1620,63 @@ export class Battle {
     this.say(`${t.short} takes ${dmg} positive energy damage (lay on hands, ${pool.uses} hp left today)`);
     this.emit({ kind: 'damage', unit: t.id, amount: dmg, cause: 'positive energy (lay on hands)' });
     if (t.hp <= 0) this.down(t);
+  }
+
+  /**
+   * Where a 1-square creature's Large space would go (D-333): a 2 x 2 space that holds its square, on open ground with
+   * no other creature in it. Down and right first, then left, up, up-left. Null when there is no room (SRD: the
+   * creature cannot grow past what the room allows, so the spell cannot be cast on it here).
+   */
+  growSpace(t: Unit): Pos | null {
+    for (const [dx, dy] of [[0, 0], [-1, 0], [0, -1], [-1, -1]]) {
+      const p = { x: t.pos.x + dx, y: t.pos.y + dy };
+      if (!spaceFits(this.map, p, 2)) continue;
+      if (footprint(p, 2).some((q) => {
+        const o = this.unitAt(q);
+        return !!o && o.id !== t.id;
+      })) continue;
+      return p;
+    }
+    return null;
+  }
+
+  /**
+   * SRD Enlarge Person (D-333): the creature becomes Large. Space 10 ft. (2 x 2 squares) and natural reach 10 ft.;
+   * +2 Str (+1 on melee attacks and on melee and thrown damage), -2 Dex (-1 AC, ranged attacks and Reflex), -1 on
+   * attacks and AC for size; melee weapons and projectile weapons deal damage one size larger. A willing ally takes no
+   * save. It lasts 1 minute (10 rounds) per caster level.
+   */
+  private enlarge(u: Unit, s: SpellKnown, t: Unit): void {
+    const to = this.growSpace(t);
+    if (!to) return;
+    const rounds = enlargeRounds(s.cl ?? 1);
+    t.enlarged = { rounds, size: t.size, reachFt: t.reachFt, attacks: t.attacks, fullAttack: t.fullAttack };
+    const grow = (a: Attack): Attack => (a.mode === 'thrown' ? a : { ...a, dice: largerDice(a.dice) });
+    t.attacks = t.attacks.map(grow);
+    t.fullAttack = t.fullAttack?.map(grow);
+    t.size = 'large';
+    t.reachFt = undefined;
+    const from = t.pos;
+    t.pos = { ...to };
+    this.emit({ kind: 'spell', unit: u.id, spell: 'enlargePerson', squares: footprint(to, 2), lost: false });
+    if (!samePos(from, to)) this.emit({ kind: 'step', unit: t.id, from, to: t.pos });
+    this.emit({ kind: 'size', unit: t.id });
+    this.emit({ kind: 'status', unit: t.id, text: 'Enlarged' });
+    this.say(`${t.short} grows to Large for ${rounds} rounds: 2 x 2 squares, reach 10 ft., +2 Str, -2 Dex, -1 attack and AC for size, bigger weapon damage`);
+  }
+
+  /** Enlarge Person ends: the creature is its own size again, in the top-left square of the space it had. */
+  private shrink(u: Unit): void {
+    const e = u.enlarged;
+    if (!e) return;
+    u.size = e.size;
+    u.reachFt = e.reachFt;
+    u.attacks = e.attacks;
+    u.fullAttack = e.fullAttack;
+    u.enlarged = undefined;
+    this.emit({ kind: 'size', unit: u.id });
+    this.emit({ kind: 'status', unit: u.id, text: `${SIZE_NAME[u.size ?? 'medium']} again` });
+    this.say(`${u.short}'s Enlarge Person ends: ${SIZE_NAME[u.size ?? 'medium']} again`);
   }
 
   /** SRD inspire courage (D-323): the bard starts to sing; every ally who hears it is inspired at once. */
@@ -1448,7 +1727,7 @@ export class Battle {
     if (t && t.side !== u.side) {
       // SRD splash weapon: a ranged touch attack.
       const mods = stack(this.attackBonuses(u, t, att));
-      const acMods = stack(this.acBonuses(t, att, u.pos, true));
+      const acMods = stack(this.acBonuses(t, att, u.pos, true, spaceOf(u)));
       const nat = this.rng.d20();
       direct = nat === 20 || (nat !== 1 && nat + total(mods) >= total(acMods));
       this.say(`${u.short} throws alchemist's fire at ${t.short}: d20 ${nat} ${sgn(total(mods))} vs touch AC ${total(acMods)}, ${direct ? 'direct hit' : 'miss'}`);
@@ -1460,9 +1739,11 @@ export class Battle {
       this.say(`${u.short} throws alchemist's fire at ${key(at)}`);
     }
     // Splash: 1 fire damage to every creature within 5 ft. (HR-SPLASH: a miss lands in the target square).
+    const splashed = new Set<Unit>();
     for (const p of [at, ...neighbors(at)]) {
       const s = this.map.inBounds(p) ? this.unitAt(p) : undefined;
-      if (!s || (direct && s === t)) continue;
+      if (!s || (direct && s === t) || splashed.has(s)) continue;
+      splashed.add(s);
       this.hurt(s, { count: 0, sides: 1, mod: 1 }, 'fire (splash)');
     }
     this.ignite(at);
@@ -1534,7 +1815,11 @@ export class Battle {
       u.burning = false;
       this.hurt(u, ALCH_FIRE.dice, 'fire (burning)');
     }
-    const f = this.field(u.pos);
+    if (u.enlarged) {
+      u.enlarged.rounds -= 1;
+      if (u.enlarged.rounds <= 0) this.shrink(u);
+    }
+    const f = this.fieldUnder(u);
     if (!u.down && f.fire) this.hurt(u, f.web ? { count: 2, sides: 4, mod: 0 } : { count: 1, sides: 6, mod: 0 }, 'fire');
     if (!u.down && f.grease && !u.prone && !this.save(u, 'ref', f.grease.dc, 'grease')) {
       u.prone = true;
@@ -1551,7 +1836,7 @@ export class Battle {
   private faceDespair(u: Unit): void {
     for (const f of this.foesOf(u)) {
       if (!f.despair || u.despairFaced.includes(f.id)) continue;
-      if (!lineOfSight(this.map, u.pos, f.pos)) continue;
+      if (!this.losBetween(squaresOf(u), squaresOf(f))) continue;
       u.despairFaced.push(f.id);
       if (!this.save(u, 'will', f.despair.dc, `${f.short}'s despair`, true)) {
         const rounds = rollDice(this.rng, f.despair.duration).total;
@@ -1633,9 +1918,11 @@ export class Battle {
   private entangleRound(): void {
     const squares = [...this.fields.entries()].filter(([, f]) => f.entangle).map(([k]) => fromKey(k));
     if (!squares.length) return;
+    const tried = new Set<Unit>();
     for (const p of squares) {
       const t = this.unitAt(p);
-      if (t && !t.stuck) this.grabbed(t, this.field(p).entangle!.dc);
+      if (t && !t.stuck && !tried.has(t)) this.grabbed(t, this.field(p).entangle!.dc);
+      if (t) tried.add(t);
     }
     for (const p of squares) {
       const f = { ...this.field(p) };

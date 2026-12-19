@@ -66,6 +66,7 @@ export const FIRE_BEETLE: Omit<UnitDef, 'id' | 'name' | 'short'> = {
   side: 'monsters',
   type: 'vermin',
   race: 'Giant Fire Beetle',
+  size: 'small', // SRD: Small vermin, one square (D-332)
   alignment: 'N', // SRD alignment, for smite evil (D-299)
   label: 'Giant Fire Beetle, CR 1/3',
   hp: 4,

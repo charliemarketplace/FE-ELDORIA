@@ -63,6 +63,12 @@ const EXTRA: Record<string, Pick<CodexEntry, 'summary' | 'keywords' | 'see' | 's
     see: ['spell.bless'],
     srd: 'Spells: Bless',
   },
+  'HR-ENLARGE': {
+    summary: 'Enlarge Person takes the whole turn and works at once, on the caster or an ally, and needs a 2 x 2 open space.',
+    keywords: ['enlarge casting time', 'enlarge room'],
+    see: ['spell.enlarge-person', 'rule.size'],
+    srd: 'Spells: Enlarge Person',
+  },
   'HR-RAGE': {
     summary: 'Rage once a battle; the lost Con hit points never take the barbarian below 1; fatigued for the rest of the battle.',
     keywords: ['rage ends', 'rage hit points', 'fatigue after rage'],

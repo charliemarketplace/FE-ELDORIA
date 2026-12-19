@@ -80,6 +80,90 @@ export const distanceFeet = (a: Pos, b: Pos): number => distanceSquares(a, b) * 
 export const adjacent = (a: Pos, b: Pos): boolean =>
   Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)) === 1;
 
+/**
+ * The squares a creature of `size` squares a side fills when its top-left square is p (SRD space: 1 for Small and
+ * Medium, 2 for Large, 3 for Huge).
+ */
+export function footprint(p: Pos, size = 1): Pos[] {
+  if (size <= 1) return [p];
+  const out: Pos[] = [];
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) out.push({ x: p.x + x, y: p.y + y });
+  return out;
+}
+
+/** Is q inside the space of size `size` whose top-left square is p? */
+export const inSpace = (p: Pos, size: number, q: Pos): boolean => q.x >= p.x && q.y >= p.y && q.x < p.x + size && q.y < p.y + size;
+
+/** Squares of gap between two spaces on each axis (0: they share a row or column span). */
+function gap(a: Pos, an: number, b: Pos, bn: number): { dx: number; dy: number } {
+  return {
+    dx: Math.max(0, b.x - (a.x + an - 1), a.x - (b.x + bn - 1)),
+    dy: Math.max(0, b.y - (a.y + an - 1), a.y - (b.y + bn - 1)),
+  };
+}
+
+/** SRD distance in squares between the nearest squares of two spaces (every second diagonal counts 2). */
+export function spaceDistance(a: Pos, an: number, b: Pos, bn: number): number {
+  const { dx, dy } = gap(a, an, b, bn);
+  return Math.max(dx, dy) + Math.floor(Math.min(dx, dy) / 2);
+}
+
+/** Do two spaces touch (side or corner) without overlapping? For two 1-square spaces this is `adjacent`. */
+export function spacesTouch(a: Pos, an: number, b: Pos, bn: number): boolean {
+  const { dx, dy } = gap(a, an, b, bn);
+  return Math.max(dx, dy) === 1;
+}
+
+/** Do two spaces overlap? */
+export function spacesOverlap(a: Pos, an: number, b: Pos, bn: number): boolean {
+  const { dx, dy } = gap(a, an, b, bn);
+  return a.x < b.x + bn && b.x < a.x + an && a.y < b.y + bn && b.y < a.y + an && dx === 0 && dy === 0;
+}
+
+/**
+ * Is square q within natural reach of a space (SRD reach in feet)? Reach counts from the nearest square of the space.
+ * SRD exception for 10-foot reach: it reaches 2 squares diagonally too (the reach diagram), though that counts as
+ * 15 feet. A creature with natural reach still threatens the squares next to it.
+ */
+export function withinReach(a: Pos, an: number, reachFt: number, q: Pos): boolean {
+  const { dx, dy } = gap(a, an, q, 1);
+  if (!dx && !dy) return false;
+  const r = Math.floor(reachFt / 5);
+  if (Math.max(dx, dy) + Math.floor(Math.min(dx, dy) / 2) <= r) return true;
+  return r === 2 && Math.max(dx, dy) <= 2;
+}
+
+/**
+ * SRD flanking: the attacker and the ally are on opposite sides of the target. For three 1-square creatures the ally
+ * stands in the square opposite the attacker. For bigger creatures: a line between the attacker's and the ally's
+ * centers passes through opposite borders of the target's space (corners count for both borders they touch).
+ */
+export function flanks(a: Pos, an: number, ally: Pos, alln: number, t: Pos, tn: number): boolean {
+  if (an === 1 && alln === 1 && tn === 1) return ally.x - t.x === -(a.x - t.x) && ally.y - t.y === -(a.y - t.y);
+  const x0 = a.x + an / 2, y0 = a.y + an / 2, x1 = ally.x + alln / 2, y1 = ally.y + alln / 2;
+  const minX = t.x, maxX = t.x + tn, minY = t.y, maxY = t.y + tn;
+  let t0 = 0, t1 = 1;
+  const dx = x1 - x0, dy = y1 - y0;
+  const clip = (p: number, q: number): boolean => {
+    if (p === 0) return q >= 0;
+    const r = q / p;
+    if (p < 0) {
+      if (r > t1) return false;
+      if (r > t0) t0 = r;
+    } else {
+      if (r < t0) return false;
+      if (r < t1) t1 = r;
+    }
+    return true;
+  };
+  if (!(clip(-dx, x0 - minX) && clip(dx, maxX - x0) && clip(-dy, y0 - minY) && clip(dy, maxY - y0)) || t1 - t0 < 1e-9) return false;
+  const e = 1e-6;
+  const sides = (x: number, y: number) => ({ l: Math.abs(x - minX) < e, r: Math.abs(x - maxX) < e, t: Math.abs(y - minY) < e, b: Math.abs(y - maxY) < e });
+  const p = sides(x0 + dx * t0, y0 + dy * t0);
+  const q = sides(x0 + dx * t1, y0 + dy * t1);
+  return (p.l && q.r) || (p.r && q.l) || (p.t && q.b) || (p.b && q.t);
+}
+
 export const DIRS: Array<[number, number]> = [
   [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1],
 ];
@@ -114,6 +198,17 @@ export interface MoveRules {
    * fewest hazards. Both reach the same squares; only the route differs.
    */
   prefer?: 'safe' | 'short';
+  /**
+   * Squares a side of the mover's space (SRD: 2 for Large, 3 for Huge). Positions are the space's top-left square;
+   * every square of the space must be on the map and passable. The callbacks get the top-left square too.
+   */
+  size?: number;
+}
+
+/** Can a space of `size` squares a side stand with its top-left square on p (on the map, every square passable)? */
+export function spaceFits(map: GridMap, p: Pos, size = 1): boolean {
+  if (size <= 1) return map.passable(p);
+  return footprint(p, size).every((q) => map.passable(q));
 }
 
 /**
@@ -130,6 +225,8 @@ export function reachable(map: GridMap, start: Pos, budgetSquares: number, rules
   const enterCost = r.enterCost ?? ((p: Pos) => map.terrain(p).cost);
   const provokers = r.provokers ?? (() => []);
   const hazard = r.hazard ?? (() => 0);
+  const size = r.size ?? 1;
+  const fits = (p: Pos) => spaceFits(map, p, size);
   interface Label { pos: Pos; parity: 0 | 1; cost: number; prov: string[]; hazards: number; path: Pos[] }
   const labels = new Map<string, Label[]>();
   const out = new Map<string, Reach>();
@@ -158,11 +255,11 @@ export function reachable(map: GridMap, start: Pos, budgetSquares: number, rules
     const prov = [...node.prov, ...leaving.filter((id) => !node.prov.includes(id))];
     for (const [dx, dy] of DIRS) {
       const next = { x: node.pos.x + dx, y: node.pos.y + dy };
-      if (!map.inBounds(next) || !map.passable(next) || r.blocked(next) === 'enemy') continue;
+      if (!map.inBounds(next) || !fits(next) || r.blocked(next) === 'enemy') continue;
       const m = enterCost(next);
       if (!Number.isFinite(m)) continue;
       const diagonal = dx !== 0 && dy !== 0;
-      if (diagonal && (!map.passable({ x: node.pos.x + dx, y: node.pos.y }) || !map.passable({ x: node.pos.x, y: node.pos.y + dy }))) continue;
+      if (diagonal && (!fits({ x: node.pos.x + dx, y: node.pos.y }) || !fits({ x: node.pos.x, y: node.pos.y + dy }))) continue;
       let step: number;
       let parity = node.parity;
       if (diagonal) {
@@ -193,6 +290,8 @@ export function reachable(map: GridMap, start: Pos, budgetSquares: number, rules
 export function walkPath(map: GridMap, path: Pos[], budgetSquares: number, rules: MoveRules): Reach | null {
   if (path.length < 2) return null;
   const enterCost = rules.enterCost ?? ((p: Pos) => map.terrain(p).cost);
+  const size = rules.size ?? 1;
+  const fits = (p: Pos) => spaceFits(map, p, size);
   const seen = new Set<string>([key(path[0])]);
   let cost = 0;
   let parity = 0;
@@ -204,12 +303,12 @@ export function walkPath(map: GridMap, path: Pos[], budgetSquares: number, rules
     const dx = b.x - a.x;
     const dy = b.y - a.y;
     if (Math.abs(dx) > 1 || Math.abs(dy) > 1 || (!dx && !dy)) return null;
-    if (seen.has(key(b)) || !map.inBounds(b) || !map.passable(b) || rules.blocked(b) === 'enemy') return null;
+    if (seen.has(key(b)) || !map.inBounds(b) || !fits(b) || rules.blocked(b) === 'enemy') return null;
     seen.add(key(b));
     const m = enterCost(b);
     if (!Number.isFinite(m)) return null;
     const diagonal = dx !== 0 && dy !== 0;
-    if (diagonal && (!map.passable({ x: a.x + dx, y: a.y }) || !map.passable({ x: a.x, y: a.y + dy }))) return null;
+    if (diagonal && (!fits({ x: a.x + dx, y: a.y }) || !fits({ x: a.x, y: a.y + dy }))) return null;
     if (diagonal) {
       cost += m > 1 ? Math.ceil(m * 1.5) : parity ? 2 : 1;
       parity = parity ? 0 : 1;

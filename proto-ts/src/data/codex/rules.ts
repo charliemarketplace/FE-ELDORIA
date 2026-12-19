@@ -70,12 +70,27 @@ export const RULES: CodexEntry[] = [
     srd: 'Combat: critical hits',
   }),
   rule({
+    id: 'rule.size',
+    title: 'Size, space and reach',
+    summary: 'Small and Medium creatures fill one square. Large ones fill 2 x 2 squares and Huge ones 3 x 3, and most reach farther.',
+    body: [
+      'Every square is 5 feet. Small and Medium creatures fill one square and reach 5 feet: they threaten the squares next to them.',
+      'A Large creature fills 2 x 2 squares (10 feet). A tall one, like an ogre, reaches 10 feet: it threatens every square up to two away, so walking up to it provokes an attack of opportunity. A long one, like a dire wolf or an owlbear, reaches 5 feet.',
+      'A Huge creature fills 3 x 3 squares (15 feet) and reaches 15 feet if tall, 10 feet if long.',
+      'Distances count from the nearest square of each creature. You can attack any square of a big creature. It moves as one block: every square of its space must be open, and an enemy in any of them blocks it. Spells and splash hit it once, however many of its squares they cover.',
+      'Size is already in each monster\'s attack bonus and Armor Class, as the SRD prints them. Enlarge Person makes a hero Large for a while.',
+    ],
+    keywords: ['size', 'large', 'huge', 'small', 'medium', 'space', 'reach', 'natural reach', 'big creature', '2x2', '3x3'],
+    see: ['rule.aoo', 'rule.threatened', 'rule.flanking', 'spell.enlarge-person'],
+    srd: 'Combat: big and little creatures in combat',
+  }),
+  rule({
     id: 'rule.flanking',
     title: 'Flanking',
     summary: 'Two allies on opposite sides of a foe each get +2 on melee attacks against it.',
     body: [
       'When you make a melee attack and an ally threatens the same foe from the opposite side, you flank it. You get +2 on the attack roll.',
-      'Draw a line between the centres of your square and your ally\'s square. If it passes through the foe\'s square, you flank. Your ally must be able to attack that foe in melee.',
+      'Draw a line between the centres of your square and your ally\'s square. If it passes through the foe\'s square, you flank. Your ally must be able to attack that foe in melee. For big creatures the line runs between the centres of their spaces and must cross opposite sides of the foe\'s space.',
       'Rogues love flanking: a flanked foe takes sneak attack damage.',
     ],
     keywords: ['flank', 'flanked', 'flanking bonus', 'opposite sides'],

@@ -1,8 +1,9 @@
 /**
  * More SRD 3.5 creatures for the Tutorial Arena, CR 1/4 to 4 (decision D-290). Stat blocks from d20srd.org
  * monsters pages, cut to what the battle rules run:
- * - Size changes nothing on the grid: every creature takes one square and reaches 5 feet (the ogre's 10-foot reach
- *   and the Large creatures' space are left out). Size is already in AC and attack bonuses, as the SRD prints them.
+ * - Size (D-332): each creature has its SRD size, space and reach. Small and Medium take one square; the Large dire
+ *   wolf, ogre and owlbear take 2 x 2. The ogre is tall (reach 10 ft.); the dire wolf and owlbear are long (5 ft.).
+ *   Size is already in AC and attack bonuses, as the SRD prints them.
  * - Trip (wolves, worg, dire wolf) and improved grab (owlbear) are left out: the battle has no trip or grapple.
  * - Light sensitivity, darkvision and scent are left out: the arena is lit and open.
  * The weapon a warrior carries has its SRD damage type, so DR x/type works (skeleton DR 5/bludgeoning).
@@ -23,7 +24,7 @@ const shot = (name: string, bonus: number, dice: string, dmgMod: number, crit: s
 
 /** SRD Kobold, 1st-level warrior (monsters/kobold.htm). Small humanoid, CR 1/4. */
 export const KOBOLD: MonsterBase = {
-  side: 'monsters', type: 'humanoid', race: 'Kobold', label: 'Kobold, CR 1/4', alignment: 'LE',
+  side: 'monsters', type: 'humanoid', race: 'Kobold', label: 'Kobold, CR 1/4', alignment: 'LE', size: 'small',
   hp: 4, ac: 15, touchAc: 12, flatFootedAc: 14, dexMod: 1, strMod: -1, init: 1, speedFt: 30,
   fort: 2, ref: 1, will: -1, feats: ['Alertness'], bab: 1,
   attacks: [atk('Spear', 1, '1d6', -1, 'x3', 'piercing', { twoHanded: true }), shot('Sling', 3, '1d3', -1, 'x2', 50, 'bludgeoning')],
@@ -31,7 +32,7 @@ export const KOBOLD: MonsterBase = {
 
 /** SRD Goblin, 1st-level warrior (monsters/goblin.htm). Small humanoid, CR 1/3. */
 export const GOBLIN: MonsterBase = {
-  side: 'monsters', type: 'humanoid', race: 'Goblin', label: 'Goblin, CR 1/3', alignment: 'NE',
+  side: 'monsters', type: 'humanoid', race: 'Goblin', label: 'Goblin, CR 1/3', alignment: 'NE', size: 'small',
   hp: 5, ac: 15, touchAc: 12, flatFootedAc: 14, dexMod: 1, strMod: 0, init: 1, speedFt: 30,
   fort: 3, ref: 1, will: -1, feats: ['Alertness'], bab: 1,
   attacks: [atk('Morningstar', 2, '1d6', 0, 'x2', 'bludgeoning and piercing'), thrown('Javelin', 3, '1d4', 0, 30)],
@@ -107,25 +108,25 @@ export const BLACK_BEAR: MonsterBase = {
   fullAttack: [atk('Claw', 6, '1d4', 4, 'x2', 'slashing'), atk('Claw', 6, '1d4', 4, 'x2', 'slashing'), atk('Bite', 1, '1d6', 2, 'x2', 'piercing')],
 };
 
-/** SRD Dire Wolf (monsters/direWolf.htm). Large animal, CR 3. One huge bite. */
+/** SRD Dire Wolf (monsters/direWolf.htm). Large animal, CR 3. One huge bite. Space 10 ft., reach 5 ft. */
 export const DIRE_WOLF: MonsterBase = {
-  side: 'monsters', type: 'animal', race: 'Dire Wolf', label: 'Dire Wolf, CR 3', alignment: 'N',
+  side: 'monsters', type: 'animal', race: 'Dire Wolf', label: 'Dire Wolf, CR 3', alignment: 'N', size: 'large', reachFt: 5,
   hp: 45, ac: 14, touchAc: 11, flatFootedAc: 12, dexMod: 2, strMod: 7, init: 2, speedFt: 50,
   fort: 8, ref: 7, will: 6, feats: ['Alertness', 'Run', 'Track', 'Weapon Focus (bite)'], bab: 4,
   attacks: [atk('Bite', 11, '1d8', 10, 'x2', 'piercing')],
 };
 
-/** SRD Ogre (monsters/ogre.htm). Large giant, CR 3. Greatclub in two hands. */
+/** SRD Ogre (monsters/ogre.htm). Large giant, CR 3. Greatclub in two hands. Space 10 ft., reach 10 ft. */
 export const OGRE: MonsterBase = {
-  side: 'monsters', type: 'giant', race: 'Ogre', label: 'Ogre, CR 3', alignment: 'CE',
+  side: 'monsters', type: 'giant', race: 'Ogre', label: 'Ogre, CR 3', alignment: 'CE', size: 'large',
   hp: 29, ac: 16, touchAc: 8, flatFootedAc: 16, dexMod: -1, strMod: 5, init: -1, speedFt: 30,
   fort: 6, ref: 0, will: 1, feats: ['Toughness', 'Weapon Focus (greatclub)'], bab: 3,
   attacks: [atk('Greatclub', 8, '2d8', 7, 'x2', 'bludgeoning', { twoHanded: true }), thrown('Javelin', 1, '1d8', 5, 30)],
 };
 
-/** SRD Owlbear (monsters/owlbear.htm). Large magical beast, CR 4. Two claws and a bite when it stands still. */
+/** SRD Owlbear (monsters/owlbear.htm). Large magical beast, CR 4. Two claws and a bite when it stands still. Space 10 ft., reach 5 ft. */
 export const OWLBEAR: MonsterBase = {
-  side: 'monsters', type: 'magicalBeast', race: 'Owlbear', label: 'Owlbear, CR 4', alignment: 'N',
+  side: 'monsters', type: 'magicalBeast', race: 'Owlbear', label: 'Owlbear, CR 4', alignment: 'N', size: 'large', reachFt: 5,
   hp: 52, ac: 15, touchAc: 10, flatFootedAc: 14, dexMod: 1, strMod: 5, init: 1, speedFt: 30,
   fort: 9, ref: 5, will: 2, feats: ['Alertness', 'Track'], bab: 5,
   attacks: [atk('Claw', 9, '1d6', 5, 'x2', 'slashing')],

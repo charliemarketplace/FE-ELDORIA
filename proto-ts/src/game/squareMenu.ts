@@ -97,7 +97,7 @@ function squareItems(b: Battle, u: Unit, t: Pos, o: TapOptions, cur: Act): MenuI
     items.push({ id: 'danger', label: 'Danger area' });
     return items;
   }
-  if (samePos(t, u.pos)) {
+  if (samePos(t, u.pos) || there === u) {
     if ((u.prone && !u.stuck) || (u.stuck && b.canFullAttack(u))) items.push({ id: 'rise', label: u.stuck ? 'Break free' : 'Stand up', plan: u.stuck ? { kind: 'breakFree' } : { kind: 'standUp' } });
     items.push(...abilityItems(b, u));
     const lay = layItem(b, u, u);
@@ -176,11 +176,11 @@ function layItem(b: Battle, u: Unit, t: Unit): MenuItem | null {
   };
 }
 
-/** Each spell on the bar that can be cast on square t (a cure on an ally, after a walk when needed; Bless). */
+/** Each spell on the bar that can be cast on square t (a cure on an ally, after a walk when needed; Bless; Enlarge Person). */
 function castItems(b: Battle, u: Unit, t: Pos, o: TapOptions, label: (name: string) => string): MenuItem[] {
   const items: MenuItem[] = [];
   for (const act of heroActs(b, u, o.ring)) {
-    if (act.kind !== 'spell' || (act.id !== 'bless' && !isCure(act.id))) continue;
+    if (act.kind !== 'spell' || (act.id !== 'bless' && act.id !== 'enlargePerson' && !isCure(act.id))) continue;
     const plan = planTap(b, u, t, optionsFor(o, act));
     if (plan?.kind === 'cast') items.push({ id: 'cast', label: label(SPELLS[plan.spell].name), act, plan });
   }

@@ -68,9 +68,24 @@ Combat is a turn-based fight on a square grid that follows the D&D 3.5e SRD rule
 - `routine(u, a, full, power)` gives the attacks of one action. A full attack with a melee weapon uses `UnitDef.fullAttack` (iterative attacks, or a ghoul's bite and two claws). Rapid Shot gives two projectile shots at -2. `fullAttackHelps` is true when the full attack gives more than one attack.
 - Speed in squares is `floor(speedFt / 5)`, halved when `entangled` (`speedSquares`).
 
+### Size, space and reach (D-332)
+
+- `UnitDef.size` is `small`, `medium` (unset), `large` or `huge`. `spaceOf(u)` gives the squares a side: 1, 1, 2, 3. `reachOf(u)` gives the natural reach in feet: 5, 5, 10, 15, or `UnitDef.reachFt` for a long creature (dire wolf, owlbear and giant owl: 5).
+- `u.pos` is the top-left square of the space. `squaresOf(u)` lists every square. `unitAt(p)` finds the creature whose space holds `p`.
+- Distances between creatures count from the nearest squares (`spaceDistance`, `Battle.distFt`). Range, Point Blank Shot, sneak attack range, Bless, the song, turn undead and the turned-undead approach use it.
+- Reach (`withinReach`): squares within the reach of any square of the space. SRD exception: 10-foot reach also covers 2 squares diagonally. A creature with natural reach still threatens the squares next to it. Past the squares next to it, a wall on the line blocks the reach (`reachesSquare`).
+- Line of effect between two creatures: from any square of one to any square of the other (`losBetween`). A spell, a throw or a shot starts from the square of the caster's space nearest the target (`originFor`).
+- Cover: the attacker picks its best square and the target square it sees best; there is cover only when every pair has it (`coverFrom`). Concealment of a big creature: its clearest square (`concealOf`).
+- Flanking (`flanks` in grid.ts): for three 1-square creatures, the square opposite, as before. Otherwise a line between the attacker's and the ally's centers must cross opposite borders of the target's space (corners count for both borders).
+- A spell area, Grease's or Entangle's save, a splash: a big creature is hit once however many of its squares are in it. Field effects under it (`fieldUnder`) count when any square of its space has them.
+- Set-up: a big creature whose set-up square leaves part of its space on a wall or another creature moves to the nearest top-left square where it fits, keeping the set-up square when it can (`placeBig`). Maps made for 1-square creatures need no change.
+- Size modifiers to attack and AC are already in each SRD stat block, so the battle adds none for a creature's own size. Enlarge Person adds them (D-333, below).
+- The giant crocodiles stay Medium at the owner's word (2026-12-19), though the SRD makes them Huge.
+
 ### Movement
 
 - `reachable` (grid.ts) finds every square one move reaches. Diagonals cost 1, 2, 1, 2. Difficult terrain costs 2 (3 on a diagonal). No diagonal past the corner of an impassable square. Allies can be passed but not ended on. Foes block.
+- A big creature (`MoveRules.size`, D-332) moves as one block: every square of its space must be passable (`spaceFits`), a foe in any of them blocks, an ally in any of them can be passed but not ended on, and the cost to enter is the highest of the new space's squares. It provokes when it leaves a square a foe threatens, as anyone does. Its 5-foot step needs a space with no hampered square.
 - `Battle.enterCost` adds field effects: grease doubles the cost, web makes it at least 2.
 - `walk` moves the unit one square at a time. On each square it leaves, each foe that threatens it gets one attack of opportunity (`provokersAt`). Each foe counts once per mover per turn (`moveAoo`). On each square it enters, `enter` applies fire, grease and web.
 - A unit that is paralyzed mid-walk, or stopped on an ally's square, goes back to the last free square (`settle`).
@@ -78,7 +93,7 @@ Combat is a turn-based fight on a square grid that follows the D&D 3.5e SRD rule
 
 ### Attacks of opportunity
 
-- `threatensSquare(u, p)`: `u` is up, not paralyzed, has a melee attack, `p` is next to it, and no wall corner lies between them.
+- `threatensSquare(u, p)`: `u` is up, not paralyzed, has a melee attack, and `p` is in its reach (next to it for 5-foot reach), with no wall corner or wall between them. An ogre (10-foot reach) threatens 2 squares out, so walking up to it provokes. `threatensSpace` asks the same for any square of a big creature's space.
 - `canAoo(u)`: not down, not flat-footed (Combat Reflexes lifts this), not paralyzed, and `aooUsed < aooLimit(u)`. `aooLimit` is 1, or 1 + Dex bonus with Combat Reflexes. `aooUsed` resets when the unit's own turn starts.
 - What provokes: leaving a threatened square (not on a 5-foot step, not the start square of a withdraw), a ranged attack while threatened (`provoke(u, 'shooting in melee')`), casting while threatened unless cast defensively, throwing a flask, standing up.
 - An attack of opportunity uses the foe's first melee attack (`aoo`).
@@ -140,7 +155,8 @@ Conditions are fields on `Unit` (units.ts).
 | Held by plants | `stuck` and `entangled` in an `entangle` field | As stuck. | `breakFree`, or the Entangle runs out (HR-ENTANGLE). |
 | Raging | `rageRounds` (and `rageHp`) | +4 Str, +4 Con (`rageHp` = 2 a level, added to hp and max hp), +2 Fort, +2 morale on Will, -2 AC. No spells, no turn undead. | At the start of its own turn when `rageRounds` reaches 0 (`endRage`, HR-RAGE). |
 | Fatigued | `fatigued` | -1 attack, -1 melee and thrown damage, -1 AC, -1 Reflex. Cannot rage. | The battle ends. |
-| Blessed | `blessed` | +1 morale on attack rolls and on saves against fear. | The battle ends (HR-BLESS). |
+| Blessed | `blessed` | +1 morale on attack rolls and on saves against fear. Morale bonuses do not stack: next to a support partner (Support, also morale, D-204) only the bigger one counts, and the forecast says so. | The battle ends (HR-BLESS). |
+| Enlarged | `enlarged` (rounds and what the creature was) | Large: 2 x 2 squares, reach 10 ft.; +1 melee attack and +1 AC lost for Str and Dex, -1 attack and AC for size; melee and thrown damage +1 (x1.5 two-handed); melee weapons and bows deal damage one size larger (`largerDice`); -1 Reflex. | At the start of its own turn when the rounds run out (`shrink`): its own size again in the top-left square of its space. |
 | Singing | `singing` | The bard sings inspire courage: at the start of each of its turns every ally within 60 ft. is inspired again (`inspire`). Casting a spell or a scroll stops it. Tag SONG. | The bard casts, goes down, or starts its turn paralyzed (`stopSong`, HR-MUSIC). |
 | Inspired | `courage`, `courageBy`, `courageRounds` | +`courage` morale on attack rolls, weapon damage and saves against fear. | 5 rounds (`COURAGE_AFTER`) after no song holds it (`courageBy` unset): counts down at each round start. |
 | Turned | `turnedRounds`, `turnedBy`, `cowering` | Threatens nothing, no attacks or spells (`canStandard` and `canFullAttack` are false). The AI flees from `turnedBy`. Ends its turn without moving: `cowering`, +2 to hit it. | After 10 of its own turns, or when `turnedBy` comes within 10 ft. and closer (`approach`, HR-TURN). |
@@ -375,7 +391,8 @@ CI (`.github/workflows/proto-ts.yml`) runs the type check and unit tests on ever
 
 - No dying, stable or dead states: 0 hp is down (HR-DOWN).
 - No charge, grapple, trip, bull rush, disarm, ready, delay, total defense, fighting defensively, aid another or coup de grace.
-- Every creature takes one square with 5 ft. reach. No Large reach or reach weapons (D-290).
+- No reach weapons (a longspear's 10 ft.). No squeezing: a big creature never moves through a space narrower than it (SRD: it can, at half speed and -4).
+- Size grapple and Hide modifiers are not modeled; the battle has no grapple or Hide.
 - Cover gives +4 AC only. The SRD +2 on Reflex saves from cover is not modeled.
 - Concealment comes only from the target's terrain. No total concealment, no darkness.
 - Entangled casters make no Concentration check to cast.

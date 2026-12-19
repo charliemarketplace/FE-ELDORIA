@@ -1,8 +1,8 @@
 import Phaser from 'phaser';
 import { takeAiTurn } from '../rules/ai';
-import { AttackResult, Battle, BattleEvent, Command, CURES, Outcome, SPELLS } from '../rules/battle';
+import { AttackResult, Battle, BattleEvent, closeRange, Command, CURES, enlargeRounds, Outcome, SPELLS } from '../rules/battle';
 import { distanceFeet, key, lineOfSight, Pos, Reach, samePos } from '../rules/grid';
-import { Attack, drText, FAVORED_SHORT, favoredBonus, immuneToCrits, isEvil, SpellId, Unit } from '../rules/units';
+import { Attack, drText, FAVORED_SHORT, favoredBonus, immuneToCrits, isEvil, reachOf, SIZE_NAME, spaceOf, SpellId, Unit } from '../rules/units';
 import { preloadTiles, TilePainter, type TileSlot } from './tiles';
 import { LEGEND } from '../rules/terrain';
 import { addPaintedMap, CHANGED_TILE_DEPTH, preloadPaintedMap } from './paintedMap';
@@ -605,9 +605,11 @@ export class BattleScene extends Phaser.Scene {
       const now = b.outcome() ? null : b.current();
       for (const u of b.units) {
         if (u.down) continue;
-        const cx = u.pos.x * c + c / 2, cy = u.pos.y * c + c / 2;
+        // A big creature (D-332): a bigger dot in the middle of its 2 x 2 or 3 x 3 space.
+        const n = spaceOf(u);
+        const cx = u.pos.x * c + (n * c) / 2, cy = u.pos.y * c + (n * c) / 2;
         ctx.beginPath();
-        ctx.arc(cx, cy, Math.max(2.5, c * 0.36), 0, Math.PI * 2);
+        ctx.arc(cx, cy, Math.max(2.5, c * 0.36 * n), 0, Math.PI * 2);
         ctx.fillStyle = u.side === 'haterades' ? '#2fd14a' : '#ff3b3b';
         ctx.fill();
         ctx.lineWidth = 1.5;
@@ -615,7 +617,7 @@ export class BattleScene extends Phaser.Scene {
         ctx.stroke();
         if (now && u.id === now.id) {
           ctx.beginPath();
-          ctx.arc(cx, cy, Math.max(4, c * 0.62), 0, Math.PI * 2);
+          ctx.arc(cx, cy, Math.max(4, c * 0.62 * n), 0, Math.PI * 2);
           ctx.lineWidth = 2;
           ctx.strokeStyle = '#f4d35e';
           ctx.stroke();
@@ -666,13 +668,33 @@ export class BattleScene extends Phaser.Scene {
 
   // ------------------------------------------------------------------ drawing
 
+  /** World point at the centre of a creature's space with its top-left square on p (D-332: 1, 2 or 3 squares a side). */
+  private spaceCenter(u: Unit, p: Pos = u.pos): [number, number] {
+    const half = (spaceOf(u) * TILE) / 2;
+    return [p.x * TILE + half, p.y * TILE + half];
+  }
+
+  /** Draw order of a token: lower on the map in front; a big creature by its bottom row. */
+  private tokenDepth(u: Unit): number {
+    return 10 + u.pos.y + spaceOf(u) - 1;
+  }
+
+  /** Outline (or fill) a creature's whole space, inset by `inset` px. `style` sets the line or fill first. */
+  private spaceRect(g: Phaser.GameObjects.Graphics, u: Unit, inset: number, style: () => void, fill = false): void {
+    const n = spaceOf(u);
+    style();
+    const x = u.pos.x * TILE + inset, y = u.pos.y * TILE + inset, w = n * TILE - inset * 2;
+    if (fill) g.fillRect(x, y, w, w);
+    else g.strokeRect(x, y, w, w);
+  }
+
   private addToken(u: Unit): void {
     const spr = u.art && this.textures.exists(`spr-${u.art}`) ? `spr-${u.art}` : null;
     const ring = u.side === 'haterades' ? HATERADE_GREEN : 0xc0392b;
     // A pixel figure (or its sprite sheet) for every unit without campaign art: the hero's own figure,
     // a Haterade's, or the foe's (src/rpg/castSprites.ts). Old custom heroes with no figure keep their shape token.
     const figId = spr ? null : this.figureId(u);
-    const c = this.add.container(u.pos.x * TILE + TILE / 2, u.pos.y * TILE + TILE / 2);
+    const c = this.add.container(...this.spaceCenter(u));
     let img: Phaser.GameObjects.Image | Phaser.GameObjects.Container;
     let imgs: Phaser.GameObjects.Image[] = [];
     let turn: Token['turn'];
@@ -709,7 +731,9 @@ export class BattleScene extends Phaser.Scene {
     const tag = this.add.text(0, -6, '', { fontFamily: FONT, fontSize: '10px', fontStyle: 'bold', color: '#fff', backgroundColor: '#6a4cff' })
       .setOrigin(0.5).setVisible(false);
     c.add([img, label, hp, tag]);
-    c.setDepth(10 + u.pos.y);
+    // A Large or Huge creature (D-332): the whole token drawn 2 or 3 times as big, over its space.
+    c.setScale(spaceOf(u));
+    c.setDepth(this.tokenDepth(u));
     this.tokens.set(u.id, { c, hp, tag, body: img, imgs, turn, by: img.y });
     this.drawHp(u);
   }
@@ -825,9 +849,11 @@ export class BattleScene extends Phaser.Scene {
       this.strokeArea(g, [...ks, key(u.pos)], 0xf3e8ff, 0.95);
     } else if (this.mode === 'spell' || this.mode === 'throw') {
       const spell = this.currentSpell(u);
-      const range = this.mode === 'throw' ? 50 : spell ? SPELLS[spell].rangeFt : 0;
+      const range = this.mode === 'throw' ? 50 : spell === 'enlargePerson' ? closeRange(b.spell(u, spell)?.cl ?? 1) : spell ? SPELLS[spell].rangeFt : 0;
       for (const p of b.map.squares()) {
-        if (distanceFeet(u.pos, p) <= range && lineOfSight(b.map, u.pos, p, (q) => b.map.blocksSight(q))) this.square(g, p, 0xf4d35e, 0.12);
+        // From the square of the hero's space nearest p (a Large hero has four, D-332).
+        const o = b.originFor(u, p);
+        if (distanceFeet(o, p) <= range && lineOfSight(b.map, o, p, (q) => b.map.blocksSight(q))) this.square(g, p, 0xf4d35e, 0.12);
       }
       // Where the hero can walk first: an outline and the walk dots, so the range stays readable.
       const single = [...this.moves].filter(([, r]) => r.cost > 0).map(([k]) => k);
@@ -840,19 +866,19 @@ export class BattleScene extends Phaser.Scene {
           if (fp?.kind !== (this.mode === 'spell' ? 'cast' : 'throw')) continue;
           // A walk into range first: the red outline only, as for a melee foe a move away (D-272).
           if (fp.kind === 'cast' && fp.approach) {
-            g.lineStyle(3, 0xff6b5b, 1).strokeRect(f.pos.x * TILE + 2, f.pos.y * TILE + 2, TILE - 4, TILE - 4);
+            this.spaceRect(g, f, 2, () => g.lineStyle(3, 0xff6b5b, 1));
             continue;
           }
-          g.fillStyle(0xe5533d, 0.45).fillRect(f.pos.x * TILE + 1, f.pos.y * TILE + 1, TILE - 2, TILE - 2);
-          g.lineStyle(3, 0xff6b5b, 1).strokeRect(f.pos.x * TILE + 2, f.pos.y * TILE + 2, TILE - 4, TILE - 4);
+          this.spaceRect(g, f, 1, () => g.fillStyle(0xe5533d, 0.45), true);
+          this.spaceRect(g, f, 2, () => g.lineStyle(3, 0xff6b5b, 1));
         }
         // A cure (D-303): allies it can heal, the hero too, in green; an outline when a walk comes first.
-        if (this.mode === 'spell' && spell && CURES[spell]) {
+        if (this.mode === 'spell' && spell && (CURES[spell] || spell === 'enlargePerson')) {
           for (const a of b.living(u.side)) {
             const ap = this.planFor(u, a.pos);
             if (ap?.kind !== 'cast') continue;
-            if (!ap.approach) g.fillStyle(0x22c55e, 0.4).fillRect(a.pos.x * TILE + 1, a.pos.y * TILE + 1, TILE - 2, TILE - 2);
-            g.lineStyle(3, 0x86efac, 1).strokeRect(a.pos.x * TILE + 2, a.pos.y * TILE + 2, TILE - 4, TILE - 4);
+            if (!ap.approach) this.spaceRect(g, a, 1, () => g.fillStyle(0x22c55e, 0.4), true);
+            this.spaceRect(g, a, 2, () => g.lineStyle(3, 0x86efac, 1));
           }
         }
       }
@@ -875,7 +901,7 @@ export class BattleScene extends Phaser.Scene {
         g.fillStyle(0xec4899, 0.5).fillRect(x * TILE + 1, y * TILE + 1, TILE - 2, TILE - 2);
         g.lineStyle(2, 0xfbcfe8, 0.9).strokeRect(x * TILE + 4, y * TILE + 4, TILE - 8, TILE - 8);
       }
-      g.lineStyle(3, 0xf9a8d4, 1).strokeRect(dz.pos.x * TILE + 2, dz.pos.y * TILE + 2, TILE - 4, TILE - 4);
+      this.spaceRect(g, dz, 2, () => g.lineStyle(3, 0xf9a8d4, 1));
     }
 
     // Foes to tap: filled red when the hero can hit them from here, a red outline when a walk comes first.
@@ -883,11 +909,11 @@ export class BattleScene extends Phaser.Scene {
       for (const f of b.foesOf(u)) {
         const pl = f.down ? null : this.planFor(u, f.pos);
         if (pl?.kind !== 'attack') continue;
-        if (!pl.approach) g.fillStyle(0xe5533d, 0.45).fillRect(f.pos.x * TILE + 1, f.pos.y * TILE + 1, TILE - 2, TILE - 2);
-        g.lineStyle(3, 0xff6b5b, 1).strokeRect(f.pos.x * TILE + 2, f.pos.y * TILE + 2, TILE - 4, TILE - 4);
+        if (!pl.approach) this.spaceRect(g, f, 1, () => g.fillStyle(0xe5533d, 0.45), true);
+        this.spaceRect(g, f, 2, () => g.lineStyle(3, 0xff6b5b, 1));
       }
     }
-    g.lineStyle(3, 0xf4d35e, 1).strokeRect(u.pos.x * TILE + 1, u.pos.y * TILE + 1, TILE - 2, TILE - 2);
+    this.spaceRect(g, u, 1, () => g.lineStyle(3, 0xf4d35e, 1));
 
     const pl = this.plan;
     // No plan yet: one flag on the hero's square if leaving it provokes (not one on every square in reach).
@@ -909,7 +935,8 @@ export class BattleScene extends Phaser.Scene {
     if (walk) {
       pg.lineStyle(4, 0xffffff, 0.9);
       pg.beginPath();
-      walk.path.forEach((p, i) => (i ? pg.lineTo(p.x * TILE + TILE / 2, p.y * TILE + TILE / 2) : pg.moveTo(p.x * TILE + TILE / 2, p.y * TILE + TILE / 2)));
+      const half = (spaceOf(u) * TILE) / 2;
+      walk.path.forEach((p, i) => (i ? pg.lineTo(p.x * TILE + half, p.y * TILE + half) : pg.moveTo(p.x * TILE + half, p.y * TILE + half)));
       pg.strokePath();
       // Squares along this path where leaving provokes: red fill, a red edge and a flag (D-272).
       for (const p of flagSquares(walk.kind, walk.path, (q) => b.provokersAt(u, q).length > 0)) {
@@ -917,12 +944,19 @@ export class BattleScene extends Phaser.Scene {
         pg.lineStyle(3, 0xff3b3b, 1).strokeRect(p.x * TILE + 3, p.y * TILE + 3, TILE - 6, TILE - 6);
         this.flag(pg, p);
       }
-      pg.lineStyle(3, 0xffffff, 1).strokeCircle(walk.to.x * TILE + TILE / 2, walk.to.y * TILE + TILE / 2, TILE / 2 - 4);
-      pg.fillStyle(0xffffff, 0.25).fillCircle(walk.to.x * TILE + TILE / 2, walk.to.y * TILE + TILE / 2, TILE / 2 - 4);
+      if (spaceOf(u) > 1) {
+        // A big hero (D-332): the whole space it will fill.
+        const n = spaceOf(u);
+        pg.lineStyle(3, 0xffffff, 1).strokeRect(walk.to.x * TILE + 3, walk.to.y * TILE + 3, n * TILE - 6, n * TILE - 6);
+        pg.fillStyle(0xffffff, 0.2).fillRect(walk.to.x * TILE + 3, walk.to.y * TILE + 3, n * TILE - 6, n * TILE - 6);
+      } else {
+        pg.lineStyle(3, 0xffffff, 1).strokeCircle(walk.to.x * TILE + TILE / 2, walk.to.y * TILE + TILE / 2, TILE / 2 - 4);
+        pg.fillStyle(0xffffff, 0.25).fillCircle(walk.to.x * TILE + TILE / 2, walk.to.y * TILE + TILE / 2, TILE / 2 - 4);
+      }
     }
     if (pl.kind === 'attack') {
       const t = b.unit(pl.target);
-      pg.lineStyle(4, 0xffffff, 1).strokeRect(t.pos.x * TILE - 2, t.pos.y * TILE - 2, TILE + 4, TILE + 4);
+      this.spaceRect(pg, t, -2, () => pg.lineStyle(4, 0xffffff, 1));
     } else if (pl.kind === 'cast') {
       for (const p of pl.area) this.square(pg, p, 0xf4d35e, 0.5, 0xffffff);
     } else if (pl.kind === 'throw') {
@@ -2296,7 +2330,10 @@ export class BattleScene extends Phaser.Scene {
     // Class magic (D-303): rage, fatigue, Bless, turned undead, and what the hero has left today.
     if (shown.rageRounds > 0) st.push(`Raging ${shown.rageRounds} rd`);
     if (shown.fatigued) st.push('Fatigued');
-    if (shown.blessed) st.push('Blessed');
+    if (shown.blessed) st.push('Blessed +1 to hit');
+    // Size (D-332): a big creature says how many squares it fills and how far it reaches; Enlarge Person its rounds.
+    if (spaceOf(shown) > 1) st.push(`${SIZE_NAME[shown.size ?? 'medium']} ${spaceOf(shown)}x${spaceOf(shown)}, reach ${reachOf(shown)} ft.`);
+    if (shown.enlarged) st.push(`Enlarged ${shown.enlarged.rounds} rd`);
     if (shown.turnedRounds > 0) st.push(`Turned ${shown.turnedRounds} rd${shown.cowering ? ', cowering' : ''}`);
     // Bardic music, lay on hands and favored enemy (D-322 to D-324).
     if (shown.singing) st.push('Singing');
@@ -2532,7 +2569,14 @@ export class BattleScene extends Phaser.Scene {
       const v = this.cameras.main.worldView;
       duelLow = (t.pos.y + 0.5) * TILE < v.y + v.height / 2;
       title = `${a.name}${full ? ` full attack x${f.attacks}` : ''} → ${t.short}`;
-      lines.push(`${f.odds}${f.attacks > 1 ? ' each' : ''} · damage ${f.min}-${f.max}`);
+      // The headline keeps the bonuses that help this attack (Bless, flanking, inspire courage), so the Simple view
+      // shows them too (D-334).
+      const helps = f.mods.slice(1).filter((m) => m.value > 0)
+        .map((m) => `${m.label} ${sgn(m.value)}${u.blessed && m.type === 'morale' && m.label !== 'Bless' ? ' (Bless does not add)' : ''}`);
+      lines.push(`${f.odds}${f.attacks > 1 ? ' each' : ''} · damage ${f.min}-${f.max}${helps.length ? ` · ${helps.join(', ')}` : ''}`);
+      // Bless is a morale bonus: next to a support partner (also morale) only the bigger one counts (SRD stacking, D-204).
+      const morale = f.mods.find((m) => m.type === 'morale');
+      if (u.blessed && morale && morale.label !== 'Bless') lines.push(`Bless +1 adds nothing on this attack: ${morale.label} ${sgn(morale.value)} is also a morale bonus, and morale bonuses do not stack.`);
       if (pl.approach) {
         const into = a.mode === 'melee' ? 'next to it' : 'into range';
         lines.push(pl.approach.kind === 'step' ? `First a 5-foot step ${into} (never provokes).` : `First move ${pl.approach.feet} ft. ${into}, the nearest square. No full attack after a move.`);
@@ -2587,9 +2631,15 @@ export class BattleScene extends Phaser.Scene {
         title = `${s.name} → ${target === u ? 'yourself' : target.short}`;
         if (target.type === 'undead') lines.push(`Melee touch attack. Hit: ${dice} positive energy damage, Will save (DC ${b.spell(u, pl.spell)?.dc}) for half.`);
         else lines.push(`Heals ${dice}: ${Math.max(0, target.hp)}/${target.maxHp} hp now${target.hp >= target.maxHp ? ', already at full' : ''}.`);
+      } else if (pl.spell === 'enlargePerson' && target) {
+        // Enlarge Person (D-333).
+        const cl = b.spell(u, pl.spell)?.cl ?? 1;
+        title = `${s.name} → ${target === u ? 'yourself' : target.short}`;
+        lines.push(`Whole turn. Grows Large for ${enlargeRounds(cl)} rounds: 2 x 2 squares (the yellow ones), reach 10 ft.`);
+        lines.push('+1 melee damage and bigger weapon dice; -1 AC, -1 on ranged attacks and Reflex saves.');
       } else if (pl.spell === 'bless') lines.push(`Blessed: ${hit.map((x) => x.short).join(', ')}. +1 to hit for the rest of the battle.`);
       else lines.push(`Caught: ${hit.length ? hit.map((x) => x.short).join(', ') : 'nobody yet'}`);
-      if (!cure && pl.spell !== 'bless' && hit.some((x) => x.side === u.side)) warn.push('Your own allies are in the area');
+      if (!cure && pl.spell !== 'bless' && pl.spell !== 'enlargePerson' && hit.some((x) => x.side === u.side)) warn.push('Your own allies are in the area');
       if (pl.approach) {
         lines.push(pl.approach.kind === 'step' ? 'First a 5-foot step into range (never provokes).' : `First move ${pl.approach.feet} ft. into range, the nearest square.`);
         if (pl.approach.provokers.length) warn.push(`The walk provokes attacks of opportunity: ${names(pl.approach.provokers)}`);
@@ -3340,7 +3390,7 @@ export class BattleScene extends Phaser.Scene {
     for (const u of b.units) {
       const t = this.tokens.get(u.id)!;
       this.tweens.killTweensOf(t.c);
-      t.c.setPosition(u.pos.x * TILE + TILE / 2, u.pos.y * TILE + TILE / 2).setAlpha(u.down ? 0 : 1).setScale(1).setDepth(10 + u.pos.y);
+      t.c.setPosition(...this.spaceCenter(u)).setAlpha(u.down ? 0 : 1).setScale(spaceOf(u)).setDepth(this.tokenDepth(u));
       this.tweens.killTweensOf(t.body);
       t.body.y = t.by;
       for (const i of t.imgs) i.clearTint();
@@ -3508,7 +3558,7 @@ export class BattleScene extends Phaser.Scene {
   private showUnit(u: Unit): void {
     const cam = this.cameras.main;
     const v = cam.worldView;
-    const cx = u.pos.x * TILE + TILE / 2, cy = u.pos.y * TILE + TILE / 2;
+    const [cx, cy] = this.spaceCenter(u);
     if (cx > v.x + TILE / 2 && cx < v.right - TILE / 2 && cy > v.y + TILE / 2 && cy < v.bottom - TILE / 2) return;
     const sx = clampAxis(cx - cam.width / 2, cam.zoom, cam.width, this.mapW());
     const sy = clampAxis(cy - cam.height / 2, cam.zoom, cam.height, this.mapH());
@@ -3610,6 +3660,15 @@ export class BattleScene extends Phaser.Scene {
           await this.wait(350);
           break;
         }
+        case 'size': {
+          // Enlarge Person begins or ends (D-333): the token grows or shrinks over its new space.
+          const u = this.battle.unit(e.unit);
+          const t = this.tokens.get(e.unit)!;
+          const [x, y] = this.spaceCenter(u);
+          t.c.setDepth(this.tokenDepth(u));
+          await this.tween({ targets: t.c, x, y, scale: spaceOf(u), duration: 260, ease: 'Back.easeOut' });
+          break;
+        }
         case 'turn':
           this.refreshHud();
           break;
@@ -3646,7 +3705,9 @@ export class BattleScene extends Phaser.Scene {
   /** One square of a walk: the figure turns that way and glides there with a small hop (D-254). */
   private async animStep(id: string, to: Pos): Promise<void> {
     const t = this.tokens.get(id)!;
-    const from = { x: Math.round((t.c.x - TILE / 2) / TILE), y: Math.round((t.c.y - TILE / 2) / TILE) };
+    const u = this.battle.unit(id);
+    const n = spaceOf(u);
+    const from = { x: Math.round((t.c.x - (n * TILE) / 2) / TILE), y: Math.round((t.c.y - (n * TILE) / 2) / TILE) };
     if (t.turn) {
       const f = facingFor(from, to, t.turn.facing);
       if (f !== t.turn.facing) {
@@ -3654,18 +3715,19 @@ export class BattleScene extends Phaser.Scene {
         turnFigure(this, t.turn.img, t.turn.id, f);
       }
     }
-    t.c.setDepth(10 + Math.max(to.y, from.y));
+    t.c.setDepth(10 + Math.max(to.y, from.y) + n - 1);
     if (!this.reducedMotion()) this.tween({ targets: t.body, y: { from: t.by, to: t.by - 4 }, duration: 55, yoyo: true, ease: 'Sine.easeOut' });
-    await this.tween({ targets: t.c, x: to.x * TILE + TILE / 2, y: to.y * TILE + TILE / 2, duration: 115 });
+    const [x, y] = this.spaceCenter(u, to);
+    await this.tween({ targets: t.c, x, y, duration: 115 });
     t.body.y = t.by;
-    t.c.setDepth(10 + to.y);
+    t.c.setDepth(10 + to.y + n - 1);
   }
 
   /** A downed unit: three white flashes, then it sinks and fades. */
   private async animDown(t: Token): Promise<void> {
     this.flash(t, 2);
     await this.wait(260);
-    await this.tween({ targets: t.c, alpha: 0, scale: 0.6, y: t.c.y + 8, duration: 300, ease: 'Quad.easeIn' });
+    await this.tween({ targets: t.c, alpha: 0, scale: t.c.scale * 0.6, y: t.c.y + 8, duration: 300, ease: 'Quad.easeIn' });
   }
 
   /**
