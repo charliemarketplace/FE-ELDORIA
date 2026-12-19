@@ -174,7 +174,9 @@ jobs:
           - name: battle maps on phone and desktop screens
             slug: maps
             desktop: false
-            run: node scripts/browser-maps.mjs http://localhost:4173/ shots/maps
+            run: |
+              node scripts/browser-maps.mjs http://localhost:4173/ shots/maps
+              node scripts/browser-big-map.mjs http://localhost:4173/ shots/big-map
           - name: walk by real input (phone)
             slug: walk-phone
             desktop: false

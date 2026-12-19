@@ -107,6 +107,22 @@ export function phoneHud(L: Layout, leftHand = false): PhoneHud {
   };
 }
 
+/**
+ * The phone's buttons over the map's bottom-right corner: Map (the whole-field overview, D-331), zoom out, zoom in
+ * and Fit, in one row. On a narrow map view the Map button goes on top of the zoom buttons, so the row keeps clear of
+ * the left edge.
+ */
+export function mapButtons(mapW: number, mapH: number, zs: number, zg: number, edge: number): Box[] {
+  const zoom: Array<[string, string]> = [['zoomOut', '−'], ['zoomIn', '+'], ['zoomFit', 'Fit']];
+  const row = (items: Array<[string, string]>, y: number): Box[] => items.map(([name, label], i) => ({
+    name, label, w: zs, h: zs, x: mapW - edge - zs / 2 - (items.length - 1 - i) * (zs + zg), y,
+  }));
+  const y = mapH - edge - zs / 2;
+  const wide = 4 * zs + 3 * zg + 2 * edge + 100 <= mapW;
+  if (wide) return row([['mapView', 'Map'], ...zoom], y);
+  return [...row(zoom, y), ...row([['mapView', 'Map']], y - zs - zg)];
+}
+
 function rightHandPhoneHud(L: Layout): PhoneHud {
   if (L.deck) return deckPhoneHud(L);
   const W = L.hud.w;
@@ -125,11 +141,7 @@ function rightHandPhoneHud(L: Layout): PhoneHud {
     ...grid(MORE, pad, sheetTop, W - pad * 2, 3, bh, gap),
   ];
   const zs = 44, zg = 6, edge = 8;
-  const overlay: Box[] = [['zoomOut', '−'], ['zoomIn', '+'], ['zoomFit', 'Fit']].map(([name, label], i) => ({
-    name, label, w: zs, h: zs,
-    x: L.map.w - edge - zs / 2 - (2 - i) * (zs + zg),
-    y: mapH - edge - zs / 2,
-  }));
+  const overlay = mapButtons(L.map.w, mapH, zs, zg, edge);
   const logY = by0 + gridHeight(COMMANDS.length, cols, bh, gap) + 8;
   return {
     text: { banner: 17, name: 16, label: 13, hp: 13, budget: 13, status: 13, terrain: 13, fcTitle: 14, fc: 13, warn: 13, log: 13, button: 15 },
@@ -172,11 +184,7 @@ function deckPhoneHud(L: Layout): PhoneHud {
   const nx = p.x + p.size + 10;
   const bh = 44;
   const zs = 44, zg = 6, edge = 8;
-  const overlay: Box[] = [['zoomOut', '−'], ['zoomIn', '+'], ['zoomFit', 'Fit']].map(([name, label], i) => ({
-    name, label, w: zs, h: zs,
-    x: L.map.w - edge - zs / 2 - (2 - i) * (zs + zg),
-    y: L.map.h - edge - zs / 2,
-  }));
+  const overlay = mapButtons(L.map.w, L.map.h, zs, zg, edge);
   const right = W - pad;
   const hpW = Math.min(200, Math.round((W - nx - pad) * 0.6));
   const bannerW = Math.min(150, Math.round((W - nx - pad) * 0.45));
@@ -232,7 +240,7 @@ export function deskHud(L: Layout): PhoneHud {
   const nx = portrait.x + portrait.size + 12;
   // Controls row under the unit block: zoom out / in / fit on the right of the column.
   const ctlTop = 192, ctlH = 40;
-  const zoom: Array<[string, string, number]> = [['zoomFit', 'Fit', 56], ['zoomIn', '+', 48], ['zoomOut', '−', 48]];
+  const zoom: Array<[string, string, number]> = [['zoomFit', 'Fit', 56], ['zoomIn', '+', 48], ['zoomOut', '−', 48], ['mapView', 'Map', 56]];
   let zr = colW - pad;
   const zoomBoxes = zoom.map(([name, label, w]): Box => {
     const b = { name, label, w, h: ctlH, x: zr - w / 2, y: ctlTop + ctlH / 2 };
@@ -305,6 +313,17 @@ export interface FrameOpts {
   foes?: number;
   /** Margin around the framed units, in squares. Default 0.5. */
   pad?: number;
+}
+
+/**
+ * Zoom limits for framing a turn (D-330). Until the player zooms, a phone turn starts at the tap-sized zoom and the
+ * frame may zoom out to show the nearest foes. Once the player has zoomed (pinch, wheel, the zoom buttons or Fit),
+ * their zoom is kept: the frame only pans, so the active unit is in view and the view leans toward its nearest foe.
+ */
+export function turnZoom(o: { phone: boolean; turnStart: boolean; userZoomed: boolean; current: number; tap: number; fit: number; max?: number }): { prefZoom: number; minZoom: number; maxZoom: number } {
+  const max = o.max ?? 2.5;
+  if (o.userZoomed) return { prefZoom: o.current, minZoom: o.current, maxZoom: o.current };
+  return { prefZoom: o.phone && o.turnStart ? o.tap : o.current, minZoom: Math.min(o.fit, max), maxZoom: max };
 }
 
 /**

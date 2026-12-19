@@ -62,7 +62,7 @@ describe('desktop HUD size', () => {
       for (const k of ['banner', 'name', 'fcTitle']) expect(g.text[k], `${at} ${k}`).toBeGreaterThan(Math.max(g.text.label, g.text.fc, g.text.log));
       for (const b of g.buttons) expect(b.h * s, `${at} ${b.name}`).toBeGreaterThanOrEqual(DESK_MIN_BUTTON);
       expect(g.overlay, at).toEqual([]);
-      expect(g.buttons.map((b) => b.name).sort(), at).toEqual(['zoomFit', 'zoomIn', 'zoomOut', ...ACTION_NAMES, ...COMMAND_NAMES, ...SHEET].sort());
+      expect(g.buttons.map((b) => b.name).sort(), at).toEqual(['mapView', 'zoomFit', 'zoomIn', 'zoomOut', ...ACTION_NAMES, ...COMMAND_NAMES, ...SHEET].sort());
     }
   });
 

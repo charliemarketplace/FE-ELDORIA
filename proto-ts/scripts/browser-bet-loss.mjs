@@ -92,6 +92,9 @@ check(/Gravewatch Ford is next/.test(resultText), 'the result window says the st
 
 await tap('result-ok');
 await page.waitForTimeout(400);
+// D-329: Theodogre leaves the market after the bet fight, won or lost.
+const theodogreStands = await page.evaluate(() => window.__world?.scene?.npcs?.has('theodogre') ?? null);
+check(theodogreStands === false, `Theodogre is gone from the market after the fight (on the map: ${theodogreStands})`);
 await page.evaluate(() => window.__eldoria.talk('saldana'));
 await page.waitForTimeout(800);
 const saldana = await page.locator('[data-testid="dialogue"]').innerText().catch(() => '');
