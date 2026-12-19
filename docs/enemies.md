@@ -43,9 +43,10 @@ is Medium. The size modifiers are already in the printed AC and attack bonuses.
 | Size | Space | Creatures |
 | --- | --- | --- |
 | Small | 1 square | kobold, goblin, dire rat, ice mephit, giant fire beetle |
-| Medium | 1 square | the rest, and the giant crocodiles (Huge in the SRD; Medium at the owner's word) |
+| Medium | 1 square | the rest |
 | Large, long (reach 5 ft.) | 2 x 2 squares | dire wolf, owlbear, giant owl |
 | Large, tall (reach 10 ft.) | 2 x 2 squares | ogre |
+| Huge, long (reach 10 ft.) | 3 x 3 squares | giant crocodile (D-335) |
 
 `bestiary.ts` builds attacks with three private helpers: `atk` (melee), `thrown` and `shot` (projectile). Each one
 parses the dice and crit text and sets the SRD damage type (`dmgType`).
@@ -371,7 +372,6 @@ waves, break window, merchants), `scripts/browser-smoke.mjs` (the ford), `script
 
 ## Known gaps
 
-- No Huge creature is in the game yet. The giant crocodiles are Huge in the SRD and stay Medium.
 - No trip, grapple, flight, darkvision, scent or light sensitivity.
 - Turn resistance and evil clerics who rebuke undead are not modeled. No monster casts the new divine spells.
 - `giantOwl` has `type: 'vermin'`, though the SRD owl is a magical beast and `CreatureType` has `magicalBeast`. The

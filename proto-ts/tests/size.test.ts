@@ -24,11 +24,11 @@ const sorcerer: UnitDef = {
 };
 
 describe('size: space and reach', () => {
-  it('gives the bestiary its SRD sizes; the crocodiles stay Medium as the owner asked', () => {
+  it('gives the bestiary its SRD sizes; the giant crocodiles are Huge and long (D-335)', () => {
     expect([spaceOf(OGRE), reachOf(OGRE)]).toEqual([2, 10]);
     expect([spaceOf(DIRE_WOLF), reachOf(DIRE_WOLF)]).toEqual([2, 5]);
     expect([spaceOf(OWLBEAR), reachOf(OWLBEAR)]).toEqual([2, 5]);
-    expect([spaceOf(GIANT_CROCODILE), reachOf(GIANT_CROCODILE)]).toEqual([1, 5]);
+    expect([spaceOf(GIANT_CROCODILE), reachOf(GIANT_CROCODILE)]).toEqual([3, 10]);
     expect([spaceOf(brannoc), reachOf(brannoc)]).toEqual([1, 5]);
     expect([spaceOf(huge), reachOf(huge)]).toEqual([3, 15]);
   });
