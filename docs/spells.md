@@ -47,6 +47,12 @@ Range and area text live in `SPELLS` (battle.ts). Level, school and role live in
 
 ### Aiming: `spellArea(u, id, at)`
 
+Spells cast on a creature (Magic Missile, the cures, Enlarge Person, Bless on the caster) take any square of the
+creature's space: range and line of effect count to the creature's nearest square, not to the square tapped (D-332,
+2026-12-20). A cure reaches all 4 squares of an enlarged ally from next to it. The tap planner aims such a spell at
+the creature's top-left square (`aimAt` in `tapPlan.ts`), so a tap on any of its squares gives the same plan, and A on
+any of them confirms it (`planAt`). Lay on hands takes any square of the creature too (`canLayOnHands`).
+
 1. `at` must be on the map, within `SPELLS[id].rangeFt` (`distanceFeet`), and in line of sight from the caster (walls and closed doors block).
 2. Magic Missile: `at` must hold a foe. The area is `[at]`.
 3. Grease, Web and Entangle: `at` must be passable. The area is as in the table above.
