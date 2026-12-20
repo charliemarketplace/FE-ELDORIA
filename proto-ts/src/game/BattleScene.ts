@@ -21,7 +21,7 @@ import {
 } from './spellBook';
 import { squareMenu, type MenuItem } from './squareMenu';
 import { h, openWindow } from '../ui/dom';
-import { goRoundPlan, noAttackReason, noStepReason, planCommands, plansFullAttack, planTap, skipsPreview, type Plan, type TapMode } from './tapPlan';
+import { goRoundPlan, noAttackReason, noStepReason, planAt, planCommands, plansFullAttack, planTap, skipsPreview, type Plan, type TapMode } from './tapPlan';
 import { Layout, TILE } from './layout';
 import { extendTrail } from './route';
 import { FIGHTS, FightId, newBattle, nextFight } from '../scenario';
@@ -1113,7 +1113,8 @@ export class BattleScene extends Phaser.Scene {
     const at = this.cursorAt ?? u.pos;
     if (k === 'act') {
       // A on the square of the preview confirms it; A on any other square opens the square menu (D-271).
-      if (this.plan && samePos(at, this.planSquare(u, this.plan))) return this.confirm();
+      // Any square of a big target's space counts (D-332): all 9 squares of a Huge crocodile.
+      if (this.plan && planAt(this.battle, u, this.plan, at)) return this.confirm();
       // D-284: A on an open square the hero can walk to shows the route at once; A again moves. No menu in between.
       if (this.walkPreview(u, at)) return;
       if (this.openMenu(at)) return;
@@ -1158,14 +1159,6 @@ export class BattleScene extends Phaser.Scene {
   private actStage(): boolean {
     const k = this.plan?.kind;
     return !!this.menuFrom && (k === 'attack' || k === 'cast' || k === 'throw');
-  }
-
-  /** The square a preview acts on: A with the cursor there confirms it. */
-  private planSquare(u: Unit, pl: Plan): Pos {
-    if (pl.kind === 'attack') return this.battle.unit(pl.target).pos;
-    if (pl.kind === 'cast' || pl.kind === 'throw' || pl.kind === 'door' || pl.kind === 'smash' || pl.kind === 'layOnHands') return pl.at;
-    if ('to' in pl) return pl.to;
-    return u.pos;
   }
 
   /**

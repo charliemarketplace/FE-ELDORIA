@@ -7,6 +7,7 @@ import { Battle, closeRange, enlargeRounds, largerDice } from '../src/rules/batt
 import { flanks, footprint, GridMap, key, spaceDistance, withinReach } from '../src/rules/grid';
 import { reachOf, spaceOf, UnitDef } from '../src/rules/units';
 import { castSpells } from '../src/rpg/character';
+import { planAt, planCommands, planTap } from '../src/game/tapPlan';
 import { ARENA_FOE_SQUARES, ARENA_HERO_SQUARES, TUTORIAL_ARENA } from '../src/rpg/tutorialArena';
 import { aooLines, at, brannoc, gorza, pell, rigged, tamsin } from './helpers';
 
@@ -130,6 +131,30 @@ describe('size: moving a big creature', () => {
     expect(['haterades', 'monsters', 'draw']).toContain(autoBattle(b));
     // Nobody ever shares a square with a big creature.
     for (const u of b.living()) for (const v of b.living()) if (u !== v) expect(b.unitAt(u.pos)).toBe(u);
+  });
+});
+
+describe('size: picking a big creature as the target (owner report, 2026-12-20)', () => {
+  const targets: Array<[string, UnitDef, number]> = [
+    ['Medium bear', monster(BLACK_BEAR, 't', 'Bear', 'T'), 1],
+    ['Large ogre', { ...ogre, id: 't', short: 'T' }, 4],
+    ['Huge giant crocodile', monster(GIANT_CROCODILE, 't', 'Giant Crocodile', 'T'), 9],
+  ];
+  it.each(targets)('a tap or A on any square of a %s plans and confirms the same longsword attack', (_, def, squares) => {
+    const b = rigged(OPEN9, [{ def: brannoc, pos: at(2, 3) }, { def, pos: at(3, 3) }]);
+    const u = b.unit('brannoc'), t = b.unit('t');
+    const space = footprint(t.pos, spaceOf(t));
+    expect(space).toHaveLength(squares);
+    const o = { mode: 'move' as const, weapon: 0, avoid: false };
+    const first = planTap(b, u, space[0], o)!;
+    expect(first).toMatchObject({ kind: 'attack', target: 't', weapon: 0 });
+    for (const p of space) {
+      expect(planTap(b, u, p, o), key(p)).toEqual(first);
+      expect(planAt(b, u, first, p), key(p)).toBe(true); // A there confirms, not the square menu
+    }
+    expect(planAt(b, u, first, at(0, 0))).toBe(false);
+    for (const c of planCommands(b, u, first, { avoid: false, full: false })) b.exec(c);
+    expect(b.log.some((l) => l.text.startsWith(`Brannoc ${brannoc.attacks[0].name} at T`))).toBe(true);
   });
 });
 
