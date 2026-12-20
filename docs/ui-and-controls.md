@@ -194,7 +194,9 @@ when the map is under 260 css px high. pad.css uses them to put the cross and A,
 
 - A Large or Huge creature's token is drawn 2 or 3 times as big, centred on its 2 x 2 or 3 x 3 space
   (`spaceCenter`, `tokenDepth`). Its red target fill and outline, the danger outline and the white target frame cover
-  the whole space (`spaceRect`). A tap on any square of its space picks it.
+  the whole space (`spaceRect`). A tap on any square of its space picks it, and A or Enter on any of its squares
+  confirms the attack (`planAt` in `tapPlan.ts`; before 2026-12-20 only the top-left square confirmed, so the pad
+  reopened the square menu instead).
 - The red edges of threatened squares follow its reach: an ogre's band is 2 squares wide.
 - An enlarged hero's move dots mark the top-left square of where its space would go; the previewed move shows the
   whole space it will fill. A tap on any of its own squares opens its own square menu.

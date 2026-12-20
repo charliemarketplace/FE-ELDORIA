@@ -115,6 +115,22 @@ function standing<T>(u: Unit, p: Pos, f: () => T): T {
   }
 }
 
+/**
+ * Is square `at` the square a preview acts on, so A (or Enter) there confirms it? For an attack or lay on hands, any
+ * square of the target's space counts: all 4 squares of a Large foe and all 9 of a Huge one (D-332). For a cast,
+ * a throw, a door or a smash, the aimed square; for a walk, where it ends.
+ */
+export function planAt(b: Battle, u: Unit, pl: Plan, at: Pos): boolean {
+  if (pl.kind === 'attack') return b.unitAt(at)?.id === pl.target;
+  if (pl.kind === 'layOnHands') {
+    const t = b.unitAt(pl.at);
+    return !!t && b.unitAt(at) === t;
+  }
+  if (pl.kind === 'cast' || pl.kind === 'throw' || pl.kind === 'door' || pl.kind === 'smash') return samePos(pl.at, at);
+  if ('to' in pl) return samePos(pl.to, at);
+  return b.unitAt(at) === u;
+}
+
 /** A cure spell: cast on an ally or the caster by touch (D-295). */
 export const isCure = (id: SpellId | undefined): boolean => !!id && !!CURES[id];
 
