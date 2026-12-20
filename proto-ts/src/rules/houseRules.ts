@@ -37,11 +37,13 @@ export const HOUSE_RULES: HouseRule[] = [
   },
   {
     id: 'HR-WEB',
-    title: 'Web movement in squares',
+    title: 'Web anchors and movement on the grid',
     rule:
-      'A web square costs 2 squares of movement to enter, like difficult terrain, and a creature in the web is entangled (half speed, SRD). A creature that enters a web square makes a Reflex save; on a failure it is stuck and stops. ' +
-      'A stuck creature breaks loose with a DC 20 Strength check as a full-round action.',
-    srd: 'SRD: each round of movement allows a Strength or Escape Artist check; the creature moves 5 ft. for each 5 points by which the check exceeds 10.',
+      'A web must hang from something solid: from the aimed square, look 20 ft. out in each of the eight directions (4 squares straight, 3 on a diagonal). The web forms only when two opposite directions each reach a wall, door, palisade, undergrowth (trees) or stone coffin. ' +
+      'A creature in the area when the web is cast makes a Reflex save: on a success it is entangled, on a failure it is also stuck. A creature that moves into web is entangled. ' +
+      'Moving into, inside or out of web takes one Strength or Escape Artist check a turn (the better one): 5 ft. through web for each full 5 points over 10; when that runs out the creature stops. A web square costs no extra squares and stops a 5-foot step. ' +
+      'A stuck creature breaks loose with a DC 20 Strength check or a DC 25 Escape Artist check as a full-round action.',
+    srd: 'SRD: the web must be anchored to two or more solid and diametrically opposed points or it collapses; the SRD gives no grid test for that. Movement checks are as the SRD says, one per round.',
   },
   {
     id: 'HR-WALL',
@@ -79,9 +81,9 @@ export const HOUSE_RULES: HouseRule[] = [
     title: 'Entangle at battle scale',
     rule:
       'Entangle covers a 20-foot radius, like Web, and grows on any square that can be walked on: every battle map is taken to have grass or brush. ' +
-      'A creature in the area that fails its Reflex save is held: it is entangled and cannot move until it breaks free with a DC 20 Strength check, a full-round action. ' +
+      'A creature in the area that fails its Reflex save is held: it is entangled and cannot move until it breaks free with a DC 20 Strength or DC 20 Escape Artist check, a full-round action. ' +
       'At the start of each round the plants try again to hold each creature in the area that is not held. Entering a square of plants costs 2 squares.',
-    srd: 'SRD: a 40-ft. radius, only where there are plants; a held creature can also escape with an Escape Artist check, and a creature that is not held moves at half speed.',
+    srd: 'SRD: a 40-ft. radius, only where there are plants, and a creature that is not held moves at half speed.',
   },
   {
     id: 'HR-BLESS',

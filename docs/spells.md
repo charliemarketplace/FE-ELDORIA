@@ -35,7 +35,7 @@ Heroes and foes cast spells in battle as a standard action. Arcane casters have 
 | Id | Name | Level, school | Range | Area | Effect |
 | --- | --- | --- | --- | --- | --- |
 | `grease` | Grease | 1, Conjuration | 30 ft. | 10-ft. square: the aimed square and the squares right, below and below-right (passable only) | Field `grease` for 3 rounds. Reflex save or prone. Difficult terrain (HR-GREASE). |
-| `web` | Web | 2, Conjuration | 130 ft. | 20-ft.-radius spread from the top-left corner of the aimed square (`spreadSquares`), passable squares in line of sight of that corner | Field `web` until it burns. Reflex save: entangled on a success, stuck on a failure (HR-WEB). Soft cover against ranged attacks. Burns (HR-FIRE). |
+| `web` | Web | 2, Conjuration | 130 ft. | 20-ft.-radius spread from the top-left corner of the aimed square (`spreadSquares`), passable squares in line of sight of that corner. Only where the web has two opposite anchors (`webAnchors`, HR-WEB) | Field `web` until it burns. Reflex save: entangled on a success, stuck on a failure. Moving through it: one Strength or Escape Artist check a turn, 5 ft. per 5 points over 10 (HR-WEB, D-337). Soft cover against ranged attacks. Burns (HR-FIRE). |
 | `magicMissile` | Magic Missile | 1, Evocation | 130 ft. | One foe | Two missiles of 1d4+1 force. No attack roll. Damage reduction does not apply. |
 | `cureLightWounds` | Cure Light Wounds | 1, Conjuration | Touch | The caster, or one ally or undead foe next to it (no cover) | Heals 1d8 + caster level (max +5), never above full hit points. On an undead: melee touch attack (base attack + Str) against touch AC, then that much positive energy damage, Will save for half. |
 | `cureModerateWounds` | Cure Moderate Wounds | 2, Conjuration | Touch | As Cure Light Wounds | Heals 2d8 + caster level (max +10). Undead as above. |
@@ -49,7 +49,7 @@ Range and area text live in `SPELLS` (battle.ts). Level, school and role live in
 
 1. `at` must be on the map, within `SPELLS[id].rangeFt` (`distanceFeet`), and in line of sight from the caster (walls and closed doors block).
 2. Magic Missile: `at` must hold a foe. The area is `[at]`.
-3. Grease, Web and Entangle: `at` must be passable. The area is as in the table above.
+3. Grease, Web and Entangle: `at` must be passable. The area is as in the table above. Web also needs `webAnchors(at)`: from `at`, 4 squares straight or 3 on a diagonal in each of the eight directions, two opposite directions must each reach an anchor (`isWebAnchor` in `terrain.ts`: walls, closed doors, palisades, undergrowth, stone coffins). Else it returns null (SRD: an unanchored web collapses).
 4. Cures: `at` is the caster's square, or a square next to it with no cover, holding a living ally or an undead foe. The area is `[at]`.
 5. Bless: `at` must be the caster's square. The area is the caster and each living ally within 50 ft. in line of sight.
 6. It returns `null` when the spell cannot go there.
@@ -70,12 +70,14 @@ Called from `exec` for `{ t: 'cast', spell, at, defensive? }`.
 
 ### Fields after the cast
 
-- `enterCost`: grease doubles the cost of a square; web and entangle make it at least 2 squares.
-- `hampered`: a square with grease or web stops a 5-foot step.
-- `enter` (each square a walker enters): grease, Reflex save or prone and stop; web, entangled, then Reflex save or stuck and stop.
+- `enterCost`: grease doubles the cost of a square; entangle makes it at least 2 squares. Web adds nothing.
+- `hampered`: a square with grease, plants or web stops a 5-foot step.
+- `enter` (each square a walker enters): grease, Reflex save or prone and stop; web, entangled.
+- `webStep` (D-337): before each step into, inside or out of web, the walker spends 5 ft. of `webFt`. The first such step in a turn rolls `escapeCheck`: one d20 plus the better of Strength (`strMod`, +1 enlarged, +2 raging) and Escape Artist (`escapeArtist`, else the Dex modifier, -2 entangled, -1 enlarged); `webFt` = 5 ft. per full 5 points over 10. At 0 the walker stops (status "Held by the web"). `webSpent` then closes routes into web and keeps a creature in web where it is for the rest of the turn.
+- Entangled (SRD): -2 attack, -2 AC, -2 Reflex, -2 more on ranged attacks, half speed. Casting while entangled: Concentration d20 + `concentration` vs DC 15 + spell level, or the spell is lost.
 - `startTurn`: a unit that starts its turn in grease and is not prone saves again or falls prone.
 - `startRound`: grease `rounds` go down by 1; at 0 the grease is gone. Fire burns web away; a burnt web frees the unit in it. `entangleRound`: the plants try to hold each unit in the area that is not held, then `rounds` go down by 1; at 0 the plants are gone and free the units they held.
-- `breakFree` in entangle: a success frees the unit (it is no longer entangled unless it stands in web).
+- `breakFree`: a full round; `escapeCheck` against DC 20 Strength or DC 25 Escape Artist in a web, DC 20 for both in Entangle's plants. A success frees the unit (it is no longer entangled unless it stands in web).
 - `softBlock`: web on the line gives soft cover against ranged attacks.
 - The save DC is `SpellKnown.dc`. `save` rolls d20 + the unit's save. A natural 1 fails; a natural 20 saves.
 
@@ -152,7 +154,7 @@ Called before weapons, in this order (D-302): turn undead, `heal`, `bless`, `cas
 
 `castSpell` in `src/rules/ai.ts`:
 
-1. For Web, then Entangle, then Grease: scan every map square. Keep the area that catches the most foes and no ally. Web needs 3 or more foes, Entangle and Grease 2 or more.
+1. For Web, then Entangle, then Grease: scan every map square. Keep the area that catches the most foes and no ally. A foe already stuck or in a web does not count (D-337). Web needs 3 or more foes, Entangle and Grease 2 or more.
 2. Else Magic Missile on the foe with the least hp in range.
 3. Before casting it takes a 5-foot step out of reach when it can (`stepOutOfReach`).
 4. It casts defensively when threatened and `defensiveCast(...).pct >= 50` (`castsDefensively`, D-229).
@@ -271,6 +273,7 @@ The example is a new spell id `newSpell`. Work from `proto-ts/`.
 | File | What it checks |
 | --- | --- |
 | `tests/rules.test.ts` | Grease (prone, double cost, save at DC, 3 rounds), Web (stuck, DC 20 Strength), Magic Missile (2 missiles, no roll), Concentration when hit (DC 10 + damage + level), casting defensively and Combat Casting (D-229). |
+| `tests/web.test.ts` | Web anchors (open ground, one side, corridor, diagonal trees, coffin and door), one check a turn through web, Escape Artist when better, breaking loose at DC 25, entangled Reflex, ranged and casting penalties (D-337). |
 | `tests/house-rules.test.ts` | HR-GREASE, HR-WEB, HR-FIRE (web burns), HR-REST (spent uses stay until a rest), HR-ENTANGLE, HR-BLESS. |
 | `tests/spell-rest.test.ts` | Spent uses carry to the next battle; a camp, a rest coin and the inn bring them back; Ilsabet's own Web scroll; bag scrolls stay used; the arena and the training fight are practice; save, old save and repair. |
 | `tests/spell-book.test.ts` | `knownSpells`, `spellDamage`, `autoStars`, stars and swaps, `heroActs` with a ring, `ringPlace`, tabs, sorts, school filter, summary chip, "All spells" in the foe menu, `cleanPrefs`. |
@@ -292,7 +295,7 @@ npx vitest run tests/spell-book.test.ts tests/rules.test.ts
 - Caster level is modeled only for divine spells (cure bonus, Entangle's duration). Grease lasts 3 rounds and Magic Missile fires 2 missiles for every arcane caster (caster level 3 values).
 - A cure cannot bring back a hero who is down: a downed unit leaves the battle (HR-DOWN).
 - Entangle grows on every passable square. The battle maps do not mark which squares have plants.
-- Spell resistance and spell immunity are not modeled. Breaking out of a web is a DC 20 Strength check (HR-WEB), not the SRD check against the spell's DC. Web stays until fire burns it.
+- Spell resistance and spell immunity are not modeled. Web stays until fire burns it (SRD: 10 minutes per level, longer than any battle). A flaming weapon cannot cut through it, and web gives soft cover (+4 against ranged attacks), not the SRD's cover and total cover.
 - `spellDamage` never sets `immune: true`, so the "0 immune" row value never shows. The "vs target" damage is the printed damage.
 - Spell Encyclopedia entries are `locked: 'on-unlock'`, but no code calls `unlock` with `spellEntryId`. They do not open when a hero casts.
 - Ilsabet's comment in `src/data/roster.ts` says "Combat Casting not used". D-229 made Combat Casting work.

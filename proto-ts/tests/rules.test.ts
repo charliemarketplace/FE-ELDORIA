@@ -609,7 +609,8 @@ describe('spells and alchemist\'s fire', () => {
   });
 
   it('given Web on a beetle, when the save fails, then it is stuck until a DC 20 Strength check', () => {
-    const map = ['.........', '.........', '.........', '.........', '.........', '.........', '.........'];
+    // Walls 2 squares north and south of the aimed square anchor the web (D-337).
+    const map = ['.........', '.........', '......#..', '.........', '.........', '.........', '......#..'];
     const b = rigged(map, [{ def: ilsabet, pos: at(0, 0) }, { def: beetle, pos: at(6, 4) }], [3, 19, 20]);
     b.exec({ t: 'cast', spell: 'web', at: at(6, 4) });
     const t = b.unit('b');

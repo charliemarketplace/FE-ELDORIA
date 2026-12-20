@@ -231,7 +231,8 @@ export const CONDITIONS: CodexEntry[] = [
     title: 'Entangled',
     summary: 'Caught in something sticky: half speed, -2 to hit, -4 Dexterity.',
     body: [
-      'An entangled creature moves at half speed, takes -2 on attack rolls and -4 to Dexterity (about -2 AC).',
+      'An entangled creature moves at half speed, takes -2 on attack rolls and -4 to Dexterity: about -2 AC, -2 on Reflex saves and -2 more on ranged attacks.',
+      'Casting a spell while entangled takes a Concentration check, DC 15 + the spell level, or the spell is lost.',
       'Web entangles. A creature caught fast in a web is stuck and cannot move at all until it breaks free.',
       'Entangle does the same with plants: a creature that fails its Reflex save is held until it breaks free.',
     ],
