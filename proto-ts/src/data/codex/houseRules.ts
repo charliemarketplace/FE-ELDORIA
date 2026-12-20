@@ -22,8 +22,8 @@ const EXTRA: Record<string, Pick<CodexEntry, 'summary' | 'keywords' | 'see' | 's
     srd: 'Spells: Grease',
   },
   'HR-WEB': {
-    summary: 'Web costs 2 squares to enter; a failed Reflex save sticks you; DC 20 Strength to break free.',
-    keywords: ['web squares', 'break free', 'stuck in a web'],
+    summary: 'A web needs anchors on two opposite sides; moving through it takes a Strength or Escape Artist check.',
+    keywords: ['web squares', 'break free', 'stuck in a web', 'web anchors', 'escape artist'],
     see: ['spell.web', 'condition.entangled', 'action.full-round'],
     srd: 'Spells: Web',
   },

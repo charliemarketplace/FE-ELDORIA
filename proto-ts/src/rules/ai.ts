@@ -184,7 +184,8 @@ function castSpell(b: Battle, u: Unit): boolean {
     for (const p of b.map.squares()) {
       const area = b.spellArea(u, id, p);
       if (!area) continue;
-      const hits = foes.filter((f) => area.some((q) => inSpace(f.pos, spaceOf(f), q))).length;
+      // A foe already in a web or held by plants counts for nothing: a second spell on it is wasted (D-337).
+      const hits = foes.filter((f) => !f.stuck && !b.fieldUnder(f).web && area.some((q) => inSpace(f.pos, spaceOf(f), q))).length;
       const allies = b.living(u.side).some((a) => area.some((q) => inSpace(a.pos, spaceOf(a), q)));
       if (allies || hits < (id === 'web' ? 3 : 2)) continue; // Entangle, like Grease, on 2 foes or more
       if (!best || hits > best.hits) best = { at: p, hits };

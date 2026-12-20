@@ -2608,7 +2608,10 @@ export class BattleScene extends Phaser.Scene {
       const f = pl.path.slice(1).map((p) => b.field(p));
       if (f.some((x) => x.fire)) warn.push('Path enters fire: 1d6 fire damage per square');
       if (f.some((x) => x.grease)) warn.push('Grease: Reflex save or fall prone and stop');
-      if (f.some((x) => x.web)) warn.push('Web: Reflex save or stuck');
+      if (f.some((x) => x.web) || b.field(u.pos).web) {
+        const m = b.escapeMods(u);
+        warn.push(`Web: Strength ${sgn(m.str)} or Escape Artist ${sgn(m.esc)}, d20. Each 5 points over 10 moves you 5 ft. through it this turn.`);
+      }
       if (pl.provokers.length) warn.push(`Provokes attacks of opportunity: ${names(pl.provokers)}`);
     } else if (pl?.kind === 'cast') {
       const s = SPELLS[pl.spell];
@@ -2632,6 +2635,11 @@ export class BattleScene extends Phaser.Scene {
         lines.push('+1 melee damage and bigger weapon dice; -1 AC, -1 on ranged attacks and Reflex saves.');
       } else if (pl.spell === 'bless') lines.push(`Blessed: ${hit.map((x) => x.short).join(', ')}. +1 to hit for the rest of the battle.`);
       else lines.push(`Caught: ${hit.length ? hit.map((x) => x.short).join(', ') : 'nobody yet'}`);
+      const anchors = pl.spell === 'web' ? b.webAnchors(pl.at) : null;
+      if (anchors) {
+        const names2 = anchors.map((p) => b.map.terrain(p).name.toLowerCase());
+        lines.push(`Strung between a ${names2[0]} and a ${names2[1]}. Reflex save or stuck; even free, moving through it takes a Strength or Escape Artist check.`);
+      }
       if (!cure && pl.spell !== 'bless' && pl.spell !== 'enlargePerson' && hit.some((x) => x.side === u.side)) warn.push('Your own allies are in the area');
       if (pl.approach) {
         lines.push(pl.approach.kind === 'step' ? 'First a 5-foot step into range (never provokes).' : `First move ${pl.approach.feet} ft. into range, the nearest square.`);
@@ -2689,8 +2697,10 @@ export class BattleScene extends Phaser.Scene {
       } else lines.push(`Standard action. Heals ${Math.min(pool, t.maxHp - t.hp)}: ${Math.max(0, t.hp)}/${t.maxHp} hp now.`);
       lines.push(`${pool} hp left in your pool today. Provokes no attacks of opportunity.`);
     } else if (pl?.kind === 'breakFree') {
-      title = u.entangled && b.field(u.pos).entangle && !b.field(u.pos).web ? 'Break free of the plants' : 'Break free of the web';
-      lines.push(`Full round. Strength check d20 ${sgn(u.strMod)} vs DC 20.`);
+      const plants = u.entangled && !!b.field(u.pos).entangle && !b.field(u.pos).web;
+      const m = b.escapeMods(u);
+      title = plants ? 'Break free of the plants' : 'Break free of the web';
+      lines.push(`Full round. Strength d20 ${sgn(m.str)} vs DC 20, or Escape Artist d20 ${sgn(m.esc)} vs DC ${plants ? 20 : 25}: the better one.`);
     } else if (this.mode === 'move') {
       title = b.canMove(u) || b.canStep(u) ? `${V} a white dot to move, or a red foe to attack` : `${V} a red foe to attack, or end the turn`;
       // The map key shows in round 1 only; after that the board speaks for itself and the panel stays quiet (D-256).
@@ -2712,6 +2722,7 @@ export class BattleScene extends Phaser.Scene {
       const sp = this.currentSpell(u) ?? 'grease';
       title = sp === 'magicMissile' ? `${V} a foe to cast Magic Missile` : `${V} where to cast ${SPELLS[sp].name}`;
       lines.push(`Yellow: in range and sight. A foe next to you counts. ${V} an open square to move first.`);
+      if (sp === 'web') lines.push('A web needs something solid on two opposite sides within 20 ft.: walls, doors, trees or stone coffins.');
     } else if (this.mode === 'throw') {
       title = `${V} a square within 50 ft. for the flask`;
       lines.push(`${V} an open square out of range to move first.`);

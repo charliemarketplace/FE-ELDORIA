@@ -241,18 +241,19 @@ export const CLIPS: ClipSpec[] = [
   {
     id: 'web',
     entries: ['spell.web', 'house.web', 'condition.entangled'],
-    rows: field(8, 4),
+    // Two trees, north and south of the aimed square, hold the web up (D-337).
+    rows: ['......T.', '........', '........', '......T.'],
     units: [{ def: ghoul('ghoul1', 'Ghoul A'), at: at(5, 1) }, { def: ghoul('ghoul2', 'Ghoul B'), at: at(6, 2) }, { def: hero('ilsabet'), at: at(0, 3) }],
     seed: 2,
-    intro: { note: 'Ilsabet reads a scroll of Web over the two ghouls.' },
+    intro: { note: 'Ilsabet reads a scroll of Web over the two ghouls, strung between two trees.' },
     script: [
       END, END,
       { t: 'cast', spell: 'web', at: at(6, 2) },
       END,
-      { note: 'Ghoul A is stuck. Breaking free takes its whole turn: Strength check, DC 20.' },
+      { note: 'Ghoul A is stuck. Breaking free takes its whole turn: Strength DC 20 or Escape Artist DC 25.' },
       { t: 'breakFree' },
     ],
-    outro: 'In the web: Reflex save or stuck. Entangled creatures move at half speed and take -2 to attack.',
+    outro: 'A web needs something solid on two opposite sides. In it: Reflex save or stuck. Even free, every 5 feet through it takes a Strength or Escape Artist check.',
     shows: (r) => r.events.some((e) => e.kind === 'status' && e.unit === 'ghoul1' && e.text === 'Stuck in web'),
   },
   {

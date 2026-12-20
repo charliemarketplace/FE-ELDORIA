@@ -9,7 +9,7 @@ import { DEFAULT_SEED, FightId, FIGHTS, newBattle } from '../src/scenario';
  * read the new log, and update the values here.
  */
 const GOLDEN: Record<FightId, { outcome: string; rounds: number; hash: string }> = {
-  ghouls: { outcome: 'haterades', rounds: 13, hash: 'ca1bcbcb' },
+  ghouls: { outcome: 'haterades', rounds: 9, hash: '14c1be2b' }, // D-337: SRD Web (anchors, Strength or Escape Artist to move through)
   mummy: { outcome: 'haterades', rounds: 8, hash: 'a7e11e7e' },
 };
 

@@ -257,6 +257,8 @@ export interface UnitDef {
   fullAttack?: Attack[];
   /** Concentration skill bonus, for casting when hurt. */
   concentration?: number;
+  /** Escape Artist skill bonus, for getting through a web (SRD Web). Left out: the Dex modifier (untrained). */
+  escapeArtist?: number;
   spells?: SpellKnown[];
   /** Flasks of alchemist's fire carried. */
   alchemistsFire?: number;
