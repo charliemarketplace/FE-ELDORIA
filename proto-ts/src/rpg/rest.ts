@@ -8,7 +8,7 @@
  * - The Lantern Inn (Eldoria Market): INN_FEE gp a hero. Full hit points, no roll.
  * - A rest coin (story flag rest_coins): full hit points, no roll, at any campfire or the inn.
  * Spells are prepared again in every case: each hero's spentSpells is cleared (restoreSpells). Spell uses spent in a
- * fight stay spent until then, also a premade hero's own scroll (Ilsabet's Web). Bag scrolls are used up for good.
+ * fight stay spent until then, also a premade hero's own scroll (Ilsabet's Melf's Acid Arrow). Bag scrolls are used up for good.
  * Daily class abilities (rage, smite evil, turn undead) are in the same record and come back the same way (D-297).
  */
 import { SPELLS } from '../rules/battle';
@@ -58,7 +58,7 @@ export function partySpells(party: Party): Array<{ name: string; spells: SpellCo
   return party.members.map((m) => ({ name: m.name, spells: spellsLeft(m) })).filter((x) => x.spells.length);
 }
 
-/** One caster's spells for the rest window: "Magic Missile 2 of 6, Web scroll 0 of 1". */
+/** One caster's spells for the rest window: "Magic Missile 2 of 6, Melf's Acid Arrow scroll 0 of 1". */
 export const spellCountText = (spells: SpellCount[]): string =>
   spells.map((x) => `${SPELLS[x.id].name}${x.scroll ? ' scroll' : ''} ${x.left} of ${x.max}`).join(', ');
 

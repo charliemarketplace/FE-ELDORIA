@@ -165,10 +165,10 @@ const stateFor = (members: Character[], gold: number): GameState =>
 describe('Scribe Scroll (D-309)', () => {
   it('SRD cost at the minimum caster level: half the base price in gold (rounded up), 1/25 in XP', () => {
     expect(scrollCost('grease')).toEqual({ casterLevel: 1, basePrice: 25, gold: 13, xp: 1 });
-    expect(scrollCost('web')).toEqual({ casterLevel: 3, basePrice: 150, gold: 75, xp: 6 });
+    expect(scrollCost('acidArrow')).toEqual({ casterLevel: 3, basePrice: 150, gold: 75, xp: 6 });
     // The base price is the shop price of the same scroll.
     expect(scrollCost('grease').basePrice).toBe(ITEMS.scrollGrease.price);
-    expect(scrollCost('web').basePrice).toBe(ITEMS.scrollWeb.price);
+    expect(scrollCost('acidArrow').basePrice).toBe(ITEMS.scrollAcidArrow.price);
   });
 
   it('a wizard scribes the battle spells it casts; the gold, XP and scroll move', () => {
@@ -177,7 +177,7 @@ describe('Scribe Scroll (D-309)', () => {
     const list = scribeChoices(st);
     expect(list.map((x) => [x.hero, x.spell, x.gold, x.xp, x.problem])).toEqual([
       ['Sorrel Vane', 'grease', 13, 1, null],
-      ['Sorrel Vane', 'web', 75, 6, null],
+      ['Sorrel Vane', 'acidArrow', 75, 6, null],
     ]);
     const lines = scribeScroll(st, w.id, 'grease');
     expect(lines).toEqual(['Sorrel scribes a Scroll of Grease (Scribe Scroll): 13 gp and 1 XP. It goes in the bag.']);
@@ -188,8 +188,8 @@ describe('Scribe Scroll (D-309)', () => {
 
   it('it refuses with a plain reason when gold or spare XP is short, and changes nothing', () => {
     const poor = stateFor([wizard(xpForLevel(3) + 10)], 50);
-    expect(scribeChoices(poor).find((x) => x.spell === 'web')!.problem).toBe('Needs 75 gp. The party has 50 gp.');
-    expect(() => scribeScroll(poor, poor.party.members[0].id, 'web')).toThrow('Needs 75 gp');
+    expect(scribeChoices(poor).find((x) => x.spell === 'acidArrow')!.problem).toBe('Needs 75 gp. The party has 50 gp.');
+    expect(() => scribeScroll(poor, poor.party.members[0].id, 'acidArrow')).toThrow('Needs 75 gp');
     expect(poor.story.flags.gold).toBe(50);
     // SRD: paying XP may not cost a level. A new level-3 hero has exactly 3000 XP.
     const fresh = stateFor([wizard()], 500);

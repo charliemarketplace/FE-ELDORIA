@@ -9,7 +9,8 @@ import { DEFAULT_SEED, FightId, FIGHTS, newBattle } from '../src/scenario';
  * read the new log, and update the values here.
  */
 const GOLDEN: Record<FightId, { outcome: string; rounds: number; hash: string }> = {
-  ghouls: { outcome: 'haterades', rounds: 9, hash: '14c1be2b' }, // D-337: SRD Web (anchors, Strength or Escape Artist to move through)
+  // D-338: Web left the game. Ilsabet's scroll is Melf's Acid Arrow; the ghouls are no longer held off by a web.
+  ghouls: { outcome: 'haterades', rounds: 4, hash: '46555e06' },
   mummy: { outcome: 'haterades', rounds: 8, hash: 'a7e11e7e' },
 };
 

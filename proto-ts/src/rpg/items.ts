@@ -131,7 +131,7 @@ const CONSUMABLES: ConsumableDef[] = [
   { kind: 'consumable', id: 'potionCureLight', name: 'Potion of Cure Light Wounds', price: 50, text: 'Heals 1d8+1 hit points. Drink it from the party screen.' },
   { kind: 'consumable', id: 'alchemistsFire', name: "Alchemist's Fire", price: 20, text: 'A flask of sticky fire. Throw it in battle: 1d6 fire, and 1d6 more the next round.' },
   { kind: 'consumable', id: 'scrollGrease', name: 'Scroll of Grease', price: 25, text: 'One Grease spell (DC 11) for a wizard, sorcerer or bard.' },
-  { kind: 'consumable', id: 'scrollWeb', name: 'Scroll of Web', price: 150, text: 'One Web spell (DC 13) for a wizard or sorcerer.' },
+  { kind: 'consumable', id: 'scrollAcidArrow', name: "Scroll of Melf's Acid Arrow", price: 150, text: "One Melf's Acid Arrow (caster level 3: 2d4 acid, then 2d4 the next round) for a wizard or sorcerer." },
 ];
 
 export const ITEMS: Record<string, ItemDef> = Object.fromEntries([...WEAPONS, ...ARMORS, ...SHIELDS, ...CONSUMABLES].map((i) => [i.id, i]));

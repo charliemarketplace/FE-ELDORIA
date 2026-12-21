@@ -7,7 +7,7 @@ import casters from '../data/haterades-l3-casters.json';
 import { HATERADES } from '../data/roster';
 import { parseCrit, parseDice } from '../rules/dice';
 import { Rng } from '../rules/rng';
-import { FAVORED_KINDS, type AbilityId, type Attack, type AttackMode, type ExportedNpc, type FavoredKind, type LayOnHandsAbility, type MusicAbility, type RageAbility, type SmiteAbility, type SpellId, type SpellKnown, type TurnAbility, type UnitDef } from '../rules/units';
+import { FAVORED_KINDS, RESERVE, SPELL_KIND, type ReserveId, type AbilityId, type Attack, type AttackMode, type ExportedNpc, type FavoredKind, type LayOnHandsAbility, type MusicAbility, type RageAbility, type SmiteAbility, type SpellId, type SpellKnown, type TurnAbility, type UnitDef } from '../rules/units';
 import { armor as armorDef, ITEMS, shield as shieldDef, smallDamage, STARTING_KITS, weapon as weaponDef, type ItemDef, type WeaponDef } from './items';
 import type { Session } from './session';
 import {
@@ -212,8 +212,16 @@ export function featProblem(c: Pick<Character, 'cls' | 'race' | 'level' | 'base'
   if (r.feat && !have.includes(r.feat)) return `${f.name} needs ${r.feat} first.`;
   if (r.bab && babFor(CLASSES[c.cls].bab, c.level) < r.bab) return `${f.name} needs base attack +${r.bab}.`;
   if (r.casterOnly && !CLASSES[c.cls].castingAbility) return `${f.name} is for spellcasters.`;
+  if (r.spellLevel || r.spellKind) {
+    // Reserve feats (D-339): the ability to cast spells of that level, and a battle spell of the feat's kind to hold.
+    const spells = castSpells(c.cls, c.level, racialScores(c));
+    if (r.spellLevel && !spells.some((s) => s.level >= r.spellLevel!)) return `${f.name} needs the ability to cast ${ordinal(r.spellLevel)}-level spells.`;
+    if (r.spellKind && !spells.some((s) => SPELL_KIND[s.id] === r.spellKind)) return `${f.name} needs ${/^[aeiou]/.test(r.spellKind) ? 'an' : 'a'} ${r.spellKind} spell you can cast.`;
+  }
   return null;
 }
+
+const ordinal = (n: number): string => (n === 1 ? '1st' : n === 2 ? '2nd' : n === 3 ? '3rd' : `${n}th`);
 
 // ------------------------------------------------------------------ the sheet
 
@@ -318,7 +326,7 @@ function slowArmor(c: Character): boolean {
  * - Wizards and sorcerers, 1st level: one Grease and the rest Magic Missile; with one slot, Magic Missile (D-047).
  *   With four slots or more, one of them is Enlarge Person, so Magic Missile keeps two (D-333).
  * - Clerics and paladins, 1st level: one Bless and the rest Cure Light Wounds; with one slot, Cure Light Wounds (D-295).
- * - A class with one spell at a level puts every slot of that level into it (bard Grease, Web, Cure Moderate Wounds,
+ * - A class with one spell at a level puts every slot of that level into it (bard Grease, wizard and sorcerer Melf's Acid Arrow, cleric Cure Moderate Wounds,
  *   ranger Entangle, ranger 2nd-level Cure Light Wounds).
  * A cleric's domain slot is one more slot of each level it can cast (DOMAIN_SLOT). Divine spells carry the caster level.
  */
@@ -329,14 +337,14 @@ export function castSpells(cls: ClassId, level: number, scores: Abilities): Spel
   if (!slots || !known || !def.castingAbility) return [];
   const score = scores[def.castingAbility];
   const mod = abilityMod(score);
-  const per = (sl: 1 | 2): number => {
-    const base = slots[sl][Math.min(level, 10) - 1];
+  const per = (sl: 1 | 2 | 3): number => {
+    const base = slots[sl]?.[Math.min(level, 10) - 1] ?? null;
     if (base === null || score < 10 + sl) return 0;
     return base + bonusSpells(mod, sl) + (DOMAIN_SLOT.includes(cls) ? 1 : 0);
   };
-  const divine = cls === 'cleric' || cls === 'paladin' || cls === 'ranger';
-  const make = (id: SpellKnown['id'], uses: number, sl: 1 | 2): SpellKnown => ({
-    id, uses, dc: id === 'magicMissile' ? 0 : 10 + sl + mod, level: sl, ...(divine || id === 'enlargePerson' ? { cl: casterLevel(cls, level) } : {}),
+  // Every spell carries its caster level: cure bonuses, durations and the damage dice of 3rd-level spells grow with it.
+  const make = (id: SpellKnown['id'], uses: number, sl: 1 | 2 | 3): SpellKnown => ({
+    id, uses, dc: id === 'magicMissile' ? 0 : 10 + sl + mod, level: sl, cl: casterLevel(cls, level),
   });
   const out: SpellKnown[] = [];
   const first = per(1);
@@ -351,8 +359,15 @@ export function castSpells(cls: ClassId, level: number, scores: Abilities): Spel
       out.push(make(main, first - 1, 1), make(extra, 1, 1));
     } else out.push(make(main, first, 1));
   }
-  const second = per(2);
-  if (second > 0 && known[2].length) out.push(make(known[2][0], second, 2));
+  for (const sl of [2, 3] as const) {
+    const n = per(sl);
+    const [main, extra] = known[sl] ?? [];
+    if (n <= 0 || !main) continue;
+    // Two spells at this level (Fireball and Lightning Bolt, Cure Serious Wounds and Searing Light): one slot for
+    // the second once there are two or more, the rest for the first (D-338).
+    if (extra && n >= 2) out.push(make(main, n - 1, sl), make(extra, 1, sl));
+    else out.push(make(main, n, sl));
+  }
   return out;
 }
 
@@ -995,7 +1010,7 @@ export function levelUp(c: Character, choices: LevelChoices): Character {
 
 export interface UnitGear {
   alchemistsFire?: number;
-  scrolls?: { grease?: number; web?: number };
+  scrolls?: { grease?: number; acidArrow?: number };
 }
 
 /**
@@ -1049,6 +1064,16 @@ export function spellsLeft(c: Character): SpellCount[] {
 export const spellsSpent = (c: Character): boolean =>
   spellsLeft(c).some((s) => s.left < s.max) || Object.keys(c.spentSpells ?? {}).some((k) => k.startsWith('ability:'));
 
+/** SRD evasion: rogues from 2nd level, rangers from 9th. */
+export const hasEvasion = (cls: ClassId, level: number): boolean => (cls === 'rogue' && level >= 2) || (cls === 'ranger' && level >= 9);
+
+/** The reserve feats a hero has, as battle spell entries (D-339). They never spend a use. */
+export function reserveSpells(feats: string[]): SpellKnown[] {
+  return (Object.keys(RESERVE) as ReserveId[])
+    .filter((id) => feats.includes(RESERVE[id].feat))
+    .map((id) => ({ id, uses: 1, dc: 0, level: 0, reserve: true }));
+}
+
 const toAttack = (a: SheetAttack, bonus = a.bonus): Attack => ({
   name: a.name, bonus, dice: parseDice(a.dice), dmgMod: a.dmgMod, crit: parseCrit(a.crit), mode: a.mode,
   rangeIncrement: a.rangeIncrement, crossbow: a.crossbow || undefined, twoHanded: a.twoHanded, dmgType: a.dmgType,
@@ -1064,15 +1089,16 @@ export function toUnitDef(c: Character, gear: UnitGear = {}, use: SpellUse = {})
   const hp = Math.max(1, c.hp);
   const scrolls: SpellKnown[] = [];
   if (gear.scrolls?.grease) scrolls.push({ id: 'grease', uses: gear.scrolls.grease, dc: 11, level: 1, scroll: true });
-  if (gear.scrolls?.web) scrolls.push({ id: 'web', uses: gear.scrolls.web, dc: 13, level: 2, scroll: true });
+  if (gear.scrolls?.acidArrow) scrolls.push({ id: 'acidArrow', uses: gear.scrolls.acidArrow, dc: 13, level: 2, cl: 3, scroll: true });
   if (c.premadeId) {
     const def = premadeDef(c.premadeId);
     if (def) {
       const own = ownSpells(c);
-      const spells = [...(use.practice ? own : takeSpent(own, c.spentSpells)), ...scrolls];
+      const spells = [...(use.practice ? own : takeSpent(own, c.spentSpells)), ...scrolls, ...reserveSpells([...def.feats])];
       const fire = (def.alchemistsFire ?? 0) + (gear.alchemistsFire ?? 0);
       return {
         ...def, hp: Math.min(hp, def.hp), maxHp: def.hp, spells: spells.length ? spells : undefined, alchemistsFire: fire || undefined,
+        evasion: hasEvasion(c.cls, c.level) || undefined,
         ...abilitiesLeft(classAbilities(c.cls, c.level, racialScores(c)), use.practice ? undefined : c.spentSpells),
         favoredEnemies: c.cls === 'ranger' ? favoredEnemies(c) : def.favoredEnemies,
       };
@@ -1084,7 +1110,8 @@ export function toUnitDef(c: Character, gear: UnitGear = {}, use: SpellUse = {})
   const melee = s.attacks.filter((a) => a.mode === 'melee');
   const main = melee[0];
   const own = s.spells.map((x) => ({ ...x }));
-  const spells = [...(use.practice ? own : takeSpent(own, c.spentSpells)), ...scrolls];
+  // Reserve feats (D-339) go after the bag scrolls: applyBattleResult reads own spells, then scrolls, by position.
+  const spells = [...(use.practice ? own : takeSpent(own, c.spentSpells)), ...scrolls, ...reserveSpells(feats)];
   const ranged = s.attacks.some((a) => a.mode === 'projectile');
   return {
     id: unitIdFor(c),
@@ -1114,6 +1141,7 @@ export function toUnitDef(c: Character, gear: UnitGear = {}, use: SpellUse = {})
     fullAttack: main && main.iterative.length > 1 ? main.iterative.map((b) => toAttack(main, b)) : undefined,
     concentration: s.skills.find((k) => k.id === 'concentration')!.total,
     escapeArtist: s.skills.find((k) => k.id === 'escapeArtist')?.total,
+    evasion: hasEvasion(c.cls, c.level) || undefined,
     spells: spells.length ? spells : undefined,
     alchemistsFire: gear.alchemistsFire || undefined,
     art: c.look.art,
@@ -1127,7 +1155,7 @@ const ARCANE: ClassId[] = ['wizard', 'sorcerer', 'bard'];
 
 /**
  * The whole party as battle units, sharing out the bag's consumables: alchemist's fire goes to the scout (or the
- * best Dex), Grease scrolls to the first arcane caster, Web scrolls to the first wizard or sorcerer.
+ * best Dex), Grease scrolls to the first arcane caster, Melf's Acid Arrow scrolls to the first wizard or sorcerer.
  */
 export function partyUnitDefs(party: Party, use: SpellUse = {}): UnitDef[] {
   const m = party.members;
@@ -1141,9 +1169,9 @@ export function partyUnitDefs(party: Party, use: SpellUse = {}): UnitDef[] {
   const grease = party.bag.scrollGrease ?? 0;
   const gi = m.findIndex((c) => ARCANE.includes(c.cls));
   if (grease > 0 && gi >= 0) gear[gi].scrolls = { ...gear[gi].scrolls, grease };
-  const web = party.bag.scrollWeb ?? 0;
+  const acid = party.bag.scrollAcidArrow ?? 0;
   const wi = m.findIndex((c) => c.cls === 'wizard' || c.cls === 'sorcerer');
-  if (web > 0 && wi >= 0) gear[wi].scrolls = { ...gear[wi].scrolls, web };
+  if (acid > 0 && wi >= 0) gear[wi].scrolls = { ...gear[wi].scrolls, acidArrow: acid };
   // Unit ids must be unique in a battle, even for a broken old save with two heroes of one id.
   const seen = new Set<string>();
   return m.map((c, i) => {
@@ -1264,7 +1292,7 @@ export function applyBattleResult(party: Party, units: BattleSurvivor[], use: Sp
   const premadeStart = party.members.map((c) => (c.premadeId ? premadeDef(c.premadeId) : undefined));
   let fireUsed = 0;
   let greaseUsed = 0;
-  let webUsed = 0;
+  let acidUsed = 0;
   party.members.forEach((c, i) => {
     const u = units.find((x) => x.id === start[i].id);
     if (!u) return;
@@ -1300,7 +1328,7 @@ export function applyBattleResult(party: Party, units: BattleSurvivor[], use: Sp
       if (!used) return;
       if (k >= ownCount) {
         if (s.id === 'grease') greaseUsed += used;
-        else if (s.id === 'web') webUsed += used;
+        else if (s.id === 'acidArrow') acidUsed += used;
       } else if (!use.practice) spent[spentKey(s)] = (spent[spentKey(s)] ?? 0) + used;
     });
     if (Object.keys(spent).length) c.spentSpells = spent;
@@ -1313,7 +1341,7 @@ export function applyBattleResult(party: Party, units: BattleSurvivor[], use: Sp
   };
   take('alchemistsFire', fireUsed);
   take('scrollGrease', greaseUsed);
-  take('scrollWeb', webUsed);
+  take('scrollAcidArrow', acidUsed);
 }
 
 /** Every spell use comes back (a campfire, a rest coin or the Lantern Inn, HR-REST). Mutates the party. */

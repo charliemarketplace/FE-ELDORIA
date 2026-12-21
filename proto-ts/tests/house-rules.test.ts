@@ -51,34 +51,6 @@ describe('house rules', () => {
     expect(b.field(u.pos).grease).toBeDefined();
   });
 
-  it('HR-WEB: a web needs anchors on two opposite sides, and moving through it is a Strength or Escape Artist check', () => {
-    // A wall 3 squares north and 3 south of (5,3): the web holds. With nothing to hang from, it cannot be cast.
-    const map = ['.....#.......', '.............', '.............', '.............', '.............', '.............', '.....#.......'];
-    const open = rigged(map.map((r) => r.replace('#', '.')), [{ def: ilsabet, pos: at(0, 0) }, { def: beetle, pos: at(12, 3) }]);
-    expect(open.spellArea(open.unit('ilsabet'), 'web', at(5, 3))).toBeNull();
-    const b = rigged(map, [{ def: ilsabet, pos: at(0, 0) }, { def: beetle, pos: at(12, 3) }]);
-    expect(b.webAnchors(at(5, 3))).toEqual([at(5, 0), at(5, 6)]);
-    b.exec({ t: 'cast', spell: 'web', at: at(5, 3) });
-    expect(b.enterCost(at(5, 3))).toBe(1); // no extra squares: the check decides how far
-    expect(b.hampered(at(5, 3))).toBe(true); // no 5-foot step into web
-    b.exec({ t: 'end' });
-    const t = b.unit('b');
-    const into = [...b.moveOptions(t).values()].find((o) => o.cost > 0 && b.field(o.path[o.path.length - 1]).web)!;
-    const from = { ...t.pos };
-    b.rng.d20 = () => 14; // Strength 14 + 0 = 14: no 5 points over 10, so the web holds it at the edge
-    b.exec({ t: 'move', to: into.path[into.path.length - 1] });
-    expect(b.field(t.pos).web).toBeUndefined();
-    expect(t.pos).not.toEqual(from);
-    expect(b.log.some((l) => l.text === 'B pushes through the web: Strength 14+0 = 14, 0 ft.')).toBe(true);
-    // A stuck creature breaks loose with DC 20 Strength (or DC 25 Escape Artist) as a full-round action.
-    t.stuck = true;
-    b.exec({ t: 'end' });
-    b.exec({ t: 'end' });
-    b.rng.d20 = () => 20;
-    b.exec({ t: 'breakFree' });
-    expect(t.stuck).toBe(false);
-  });
-
   it('HR-WALL: a palisade square has hardness 5, 30 hp and AC 3, and breaks into rubble', () => {
     expect(TERRAIN.woodwall.object).toEqual({ hp: 30, hardness: 5, ac: 3, breaksTo: 'rubble' });
     const b = rigged(['.w.'], [{ def: brannoc, pos: at(0, 0) }, { def: beetle, pos: at(2, 0) }], [3]);

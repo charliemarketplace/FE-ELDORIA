@@ -94,34 +94,34 @@ describe('spells between rests (HR-REST)', () => {
     expect(fordFight(state, 0, 3).startUses).toBe(fullMissiles());
   });
 
-  it("given Ilsabet read her own Web scroll, then it stays read until a rest, and the bag's Web scroll is used up for good", () => {
-    const st = game({ ...trainingParty(), bag: { scrollWeb: 1 } });
+  it("given Ilsabet read her own Melf's Acid Arrow scroll, then it stays read until a rest, and the bag's scroll is used up for good", () => {
+    const st = game({ ...trainingParty(), bag: { scrollAcidArrow: 1 } });
     holdBattle(st, 'gravewatch_ford');
     const b = startFieldBattle('gravewatch_ford', st.party, 'normal', 1);
     const ilsabet = heroUnit(b, 'ilsabet');
-    expect(usesOf(ilsabet, 'web', true)).toBe(2);
+    expect(usesOf(ilsabet, 'acidArrow', true)).toBe(2);
     // Battle.spell takes the first entry with a use left: her own scroll, then the bag's.
-    ilsabet.spells!.filter((s) => s.id === 'web').forEach((s) => { s.uses = 0; });
+    ilsabet.spells!.filter((s) => s.id === 'acidArrow').forEach((s) => { s.uses = 0; });
     win(b);
     const r = battleAftermath(st, story, world, 'gravewatch_ford', b.outcome(), b);
     const hero = r.state.party.members.find((m) => m.premadeId === 'ilsabet')!;
-    expect(hero.spentSpells).toEqual({ 'scroll:web': 1 });
-    expect(r.state.party.bag.scrollWeb ?? 0).toBe(0);
+    expect(hero.spentSpells).toEqual({ 'scroll:acidArrow': 1 });
+    expect(r.state.party.bag.scrollAcidArrow ?? 0).toBe(0);
     const next = partyUnitDefs(r.state.party).find((d) => d.id === 'ilsabet')!;
-    expect(usesOf(next, 'web', true)).toBe(0);
+    expect(usesOf(next, 'acidArrow', true)).toBe(0);
     campRest(r.state, () => 20);
-    expect(usesOf(partyUnitDefs(r.state.party).find((d) => d.id === 'ilsabet')!, 'web', true)).toBe(1);
-    expect(r.state.party.bag.scrollWeb ?? 0).toBe(0);
+    expect(usesOf(partyUnitDefs(r.state.party).find((d) => d.id === 'ilsabet')!, 'acidArrow', true)).toBe(1);
+    expect(r.state.party.bag.scrollAcidArrow ?? 0).toBe(0);
   });
 
-  it('given Ilsabet read only her own Web scroll, then the bag keeps its Web scroll', () => {
-    const party: Party = { ...trainingParty(), bag: { scrollWeb: 1 } };
+  it('given Ilsabet read only her own scroll, then the bag keeps its scroll', () => {
+    const party: Party = { ...trainingParty(), bag: { scrollAcidArrow: 1 } };
     const defs = partyUnitDefs(party);
     const units = defs.map((d) => ({ id: d.id, hp: d.hp, down: false, alchemistsFire: d.alchemistsFire, spells: d.spells?.map((s) => ({ ...s })) }));
-    units.find((u) => u.id === 'ilsabet')!.spells!.find((s) => s.id === 'web')!.uses = 0;
+    units.find((u) => u.id === 'ilsabet')!.spells!.find((s) => s.id === 'acidArrow')!.uses = 0;
     applyBattleResult(party, units);
-    expect(party.bag.scrollWeb).toBe(1);
-    expect(party.members.find((m) => m.premadeId === 'ilsabet')!.spentSpells).toEqual({ 'scroll:web': 1 });
+    expect(party.bag.scrollAcidArrow).toBe(1);
+    expect(party.members.find((m) => m.premadeId === 'ilsabet')!.spentSpells).toEqual({ 'scroll:acidArrow': 1 });
   });
 
   it('given only spells spent, then a rest is still worth taking and the result window says how to rest, once', () => {
@@ -195,7 +195,7 @@ describe('saves keep spent spell uses', () => {
       party: {
         bag: {},
         members: [
-          { look: { color: '#123456', shape: 'circle' }, spentSpells: { magicMissile: 2, 'scroll:web': 1, fireball: 3, grease: -1, web: 1.5, toString: 1 } },
+          { look: { color: '#123456', shape: 'circle' }, spentSpells: { magicMissile: 2, 'scroll:acidArrow': 1, fireball: 3, grease: -1, web: 1, lightningBolt: 1.5, toString: 1 } },
           { look: { color: '#123456', shape: 'circle' }, spentSpells: 'lots' },
           { look: { color: '#123456', shape: 'circle' }, spentSpells: { grease: 0 } },
         ],
@@ -203,7 +203,7 @@ describe('saves keep spent spell uses', () => {
     } as Record<string, unknown>;
     repair(raw);
     const members = (raw.party as { members: Array<Record<string, unknown>> }).members;
-    expect(members[0].spentSpells).toEqual({ magicMissile: 2, 'scroll:web': 1 });
+    expect(members[0].spentSpells).toEqual({ magicMissile: 2, 'scroll:acidArrow': 1, fireball: 3 });
     expect('spentSpells' in members[1]).toBe(false);
     expect('spentSpells' in members[2]).toBe(false);
   });

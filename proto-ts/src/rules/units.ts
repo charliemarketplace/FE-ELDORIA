@@ -32,7 +32,15 @@ export interface Attack {
   dmgType?: string;
 }
 
-export type SpellId = 'grease' | 'web' | 'magicMissile' | 'cureLightWounds' | 'cureModerateWounds' | 'bless' | 'entangle' | 'enlargePerson';
+export type SpellId =
+  | 'grease' | 'magicMissile' | 'cureLightWounds' | 'cureModerateWounds' | 'bless' | 'entangle' | 'enlargePerson' | 'acidArrow'
+  | 'fireball' | 'lightningBolt' | 'cureSeriousWounds' | 'searingLight'
+  // Reserve feats (D-339): each is a supernatural attack or touch, used as a standard action at will while the caster
+  // has an unspent spell of the matching kind. They sit in the spell list so the ring, book and aim work for them.
+  | ReserveId;
+
+/** Reserve feats (Complete Mage, Complete Champion; not SRD). Effects are written in the game's own words (D-339). */
+export type ReserveId = 'fieryBurst' | 'acidicSplatter' | 'stormBolt' | 'touchOfHealing';
 
 /**
  * SRD size categories the battle runs (D-332). Size changes the space a creature fills and its natural reach. The
@@ -63,6 +71,44 @@ export interface SpellKnown {
   scroll?: boolean;
   /** Caster level, for spells whose effect grows with it (cure bonus, Entangle's duration). Unset: 1. */
   cl?: number;
+  /** A reserve feat (D-339): never spends a use; it works while a matching spell has uses left. */
+  reserve?: boolean;
+}
+
+/** The energy or subschool of a spell that a reserve feat reads (SRD descriptors; healing is Conjuration (Healing)). */
+export type SpellKind = 'fire' | 'acid' | 'electricity' | 'healing';
+export const SPELL_KIND: Partial<Record<SpellId, SpellKind>> = {
+  acidArrow: 'acid', fireball: 'fire', lightningBolt: 'electricity',
+  cureLightWounds: 'healing', cureModerateWounds: 'healing', cureSeriousWounds: 'healing',
+};
+
+/** Reserve feats (D-339): the feat name, the kind of spell it needs unspent, and its effect per level of that spell. */
+export const RESERVE: Record<ReserveId, { feat: string; kind: SpellKind }> = {
+  fieryBurst: { feat: 'Fiery Burst', kind: 'fire' },
+  acidicSplatter: { feat: 'Acidic Splatter', kind: 'acid' },
+  stormBolt: { feat: 'Storm Bolt', kind: 'electricity' },
+  touchOfHealing: { feat: 'Touch of Healing', kind: 'healing' },
+};
+export const isReserve = (id: SpellId): id is ReserveId => id in RESERVE;
+
+/**
+ * A reserve feat's power: the level and save DC of the caster's highest unspent spell of the feat's kind (scrolls do
+ * not count: they are not spells the caster has ready). Level 0: the feat cannot be used now.
+ */
+export function reservePower(spells: SpellKnown[] | undefined, id: ReserveId): { level: number; dc: number } {
+  let best = { level: 0, dc: 0 };
+  for (const s of spells ?? []) {
+    if (s.reserve || s.scroll || s.uses <= 0 || SPELL_KIND[s.id] !== RESERVE[id].kind) continue;
+    if (s.level > best.level) best = { level: s.level, dc: s.dc };
+  }
+  return best;
+}
+
+/** Caster level for a spell: its own, +1 when the caster has the reserve feat of the spell's kind (D-339). */
+export function casterLevelOf(spells: SpellKnown[] | undefined, s: SpellKnown): number {
+  const kind = SPELL_KIND[s.id];
+  const bonusCl = kind && (spells ?? []).some((r) => r.reserve && isReserve(r.id) && RESERVE[r.id].kind === kind) ? 1 : 0;
+  return (s.cl ?? 1) + bonusCl;
 }
 
 /**
@@ -257,8 +303,10 @@ export interface UnitDef {
   fullAttack?: Attack[];
   /** Concentration skill bonus, for casting when hurt. */
   concentration?: number;
-  /** Escape Artist skill bonus, for getting through a web (SRD Web). Left out: the Dex modifier (untrained). */
+  /** Escape Artist skill bonus, for breaking free of Entangle's plants. Left out: the Dex modifier (untrained). */
   escapeArtist?: number;
+  /** SRD evasion (rogue 2, ranger 9): no damage on a successful Reflex save against a spell that allows half. */
+  evasion?: boolean;
   spells?: SpellKnown[];
   /** Flasks of alchemist's fire carried. */
   alchemistsFire?: number;
@@ -296,12 +344,14 @@ export interface Unit extends UnitDef {
   /** SRD: a creature is flat-footed until its first turn in the battle. No Dex to AC, no attacks of opportunity. */
   flatFooted: boolean;
   prone: boolean;
-  /** In a web square (SRD entangled: -2 attack, -4 Dex, half speed). */
+  /** Held by Entangle's plants (SRD entangled: -2 attack, -4 Dex, half speed). */
   entangled: boolean;
-  /** Failed the web save: cannot leave its square. */
+  /** Failed the save against Entangle's plants: cannot leave its square. */
   stuck: boolean;
   /** Alchemist's fire: takes 1d6 more fire damage at the start of its next turn. */
   burning: boolean;
+  /** Melf's Acid Arrow: rounds of 2d4 acid damage left, taken at the start of its turns. */
+  acidRounds: number;
   /** Attacks of opportunity made since its last turn began. */
   aooUsed: number;
   /** Ids of creatures whose despair it has already faced (SRD: immune for 24 hours after one save). */
@@ -358,6 +408,7 @@ export function makeUnit(def: UnitDef, pos: Pos): Unit {
     entangled: false,
     stuck: false,
     burning: false,
+    acidRounds: 0,
     aooUsed: 0,
     despairFaced: [],
     rageRounds: 0,

@@ -13,7 +13,7 @@
  */
 import type { SpellPrefs, SpellSort } from '../rpg/types';
 import { SPELLS } from '../rules/battle';
-import type { SpellId, Unit } from '../rules/units';
+import { isReserve, reservePower, type SpellId, type Unit } from '../rules/units';
 
 export const RING_CAP = 8;
 
@@ -35,18 +35,29 @@ export interface SpellInfo {
   role: Role;
   /** Damage spells: dice per hit and how many hits (Magic Missile: 2 missiles at caster level 3). */
   dmg?: { count: number; sides: number; mod: number; hits: number; kind: string };
+  /** The dice grow with the caster level or, for a reserve feat, with the level of the spell held (spellDamage). */
+  scales?: boolean;
 }
 
 /** SRD level and school of each battle spell. */
 export const SPELL_INFO: Record<SpellId, SpellInfo> = {
   grease: { level: 1, school: 'con', role: 'ctrl' },
-  web: { level: 2, school: 'con', role: 'ctrl' },
   magicMissile: { level: 1, school: 'evo', role: 'dmg', dmg: { count: 1, sides: 4, mod: 1, hits: 2, kind: 'force' } },
   cureLightWounds: { level: 1, school: 'con', role: 'heal' },
   cureModerateWounds: { level: 2, school: 'con', role: 'heal' },
   bless: { level: 1, school: 'enc', role: 'buff' },
   entangle: { level: 1, school: 'tra', role: 'ctrl' },
   enlargePerson: { level: 1, school: 'tra', role: 'buff' },
+  acidArrow: { level: 2, school: 'con', role: 'dmg', dmg: { count: 2, sides: 4, mod: 0, hits: 1, kind: 'acid' }, scales: true },
+  fireball: { level: 3, school: 'evo', role: 'dmg', dmg: { count: 1, sides: 6, mod: 0, hits: 1, kind: 'fire' }, scales: true },
+  lightningBolt: { level: 3, school: 'evo', role: 'dmg', dmg: { count: 1, sides: 6, mod: 0, hits: 1, kind: 'electricity' }, scales: true },
+  cureSeriousWounds: { level: 3, school: 'con', role: 'heal' },
+  searingLight: { level: 3, school: 'evo', role: 'dmg', dmg: { count: 1, sides: 8, mod: 0, hits: 1, kind: 'light' }, scales: true },
+  // Reserve feats (D-339): level 0 in the book (their own tab); the power is the level of the spell held.
+  fieryBurst: { level: 0, school: 'evo', role: 'dmg', dmg: { count: 1, sides: 6, mod: 0, hits: 1, kind: 'fire' }, scales: true },
+  acidicSplatter: { level: 0, school: 'con', role: 'dmg', dmg: { count: 1, sides: 6, mod: 0, hits: 1, kind: 'acid' }, scales: true },
+  stormBolt: { level: 0, school: 'evo', role: 'dmg', dmg: { count: 1, sides: 6, mod: 0, hits: 1, kind: 'electricity' }, scales: true },
+  touchOfHealing: { level: 0, school: 'con', role: 'heal' },
 };
 
 export const SORTS: SpellSort[] = ['damage', 'level', 'recent', 'name'];
@@ -59,9 +70,13 @@ export interface BookSpell {
   level: number;
   school: School;
   role: Role;
-  /** Uses left in this battle, spells and scrolls together. */
+  /** Uses left in this battle, spells and scrolls together. A reserve feat: 1 while it can be used, else 0. */
   uses: number;
   scroll: boolean;
+  /** Caster level of the spell (dice that grow with it). */
+  cl: number;
+  /** A reserve feat (D-339): the level of the spell it draws on now (0: none held). */
+  power?: number;
 }
 
 export interface Damage {
@@ -83,20 +98,36 @@ export function knownSpells(u: Pick<Unit, 'spells'>): BookSpell[] {
     if (!isSpell(s.id)) continue;
     const info = SPELL_INFO[s.id];
     const row = out.get(s.id);
-    if (row) {
+    if (isReserve(s.id)) {
+      const power = reservePower(u.spells, s.id).level;
+      out.set(s.id, { id: s.id, name: SPELLS[s.id].name, level: 0, school: info.school, role: info.role, uses: power ? 1 : 0, scroll: false, cl: 1, power });
+    } else if (row) {
       row.uses += s.uses;
       row.scroll = row.scroll && !!s.scroll;
-    } else out.set(s.id, { id: s.id, name: SPELLS[s.id].name, level: info.level, school: info.school, role: info.role, uses: s.uses, scroll: !!s.scroll });
+      row.cl = Math.max(row.cl, s.cl ?? 1);
+    } else out.set(s.id, { id: s.id, name: SPELLS[s.id].name, level: info.level, school: info.school, role: info.role, uses: s.uses, scroll: !!s.scroll, cl: s.cl ?? 1 });
   }
   return [...out.values()].sort((a, b) => a.level - b.level || a.name.localeCompare(b.name));
 }
 
+/** The dice of a spell that grows (D-338, D-339) at caster level cl, or for a reserve feat at power (spell level). */
+export function scaledDice(id: SpellId, cl: number, power = 0, t?: Pick<Unit, 'type'> | null): { count: number; sides: number; mod: number; hits: number } | null {
+  const d = SPELL_INFO[id].dmg;
+  if (!d) return null;
+  if (!SPELL_INFO[id].scales) return d;
+  if (isReserve(id)) return { count: Math.max(1, power), sides: 6, mod: 0, hits: 1 };
+  if (id === 'fireball' || id === 'lightningBolt') return { count: Math.min(10, cl), sides: 6, mod: 0, hits: 1 };
+  if (id === 'searingLight') return t?.type === 'undead' ? { count: Math.min(10, cl), sides: 6, mod: 0, hits: 1 } : { count: Math.max(1, Math.min(5, Math.floor(cl / 2))), sides: 8, mod: 0, hits: 1 };
+  // Melf's Acid Arrow: 2d4 now and 2d4 in each later round (1 per three caster levels, at most 6).
+  return { count: 2, sides: 4, mod: 0, hits: 1 + Math.min(6, Math.floor(cl / 3)) };
+}
+
 /**
  * Damage of one cast against target t (null: as printed). Magic Missile is force: damage reduction does not stop it.
- * null for a spell that does no damage.
+ * null for a spell that does no damage. cl and power: as scaledDice.
  */
-export function spellDamage(id: SpellId, t?: Pick<Unit, 'type'> | null): Damage | null {
-  const d = SPELL_INFO[id].dmg;
+export function spellDamage(id: SpellId, t?: Pick<Unit, 'type'> | null, cl = 1, power = 0): Damage | null {
+  const d = scaledDice(id, cl, power, t);
   if (!d) return null;
   const min = (d.count + d.mod) * d.hits;
   const max = (d.count * d.sides + d.mod) * d.hits;
@@ -112,7 +143,8 @@ export function autoStars(known: BookSpell[], recent: string[] = []): SpellId[] 
     if (id && out.length < RING_CAP && !out.includes(id)) out.push(id);
   };
   for (const id of recent.slice(0, 3)) if (known.some((s) => s.id === id)) add(id as SpellId);
-  const byDmg = known.filter((s) => s.role === 'dmg').sort((a, b) => (spellDamage(b.id)?.max ?? 0) - (spellDamage(a.id)?.max ?? 0));
+  const max = (s: BookSpell): number => spellDamage(s.id, null, s.cl, s.power)?.max ?? 0;
+  const byDmg = known.filter((s) => s.role === 'dmg').sort((a, b) => max(b) - max(a));
   add(byDmg[0]?.id);
   add([...known].reverse().find((s) => s.role === 'ctrl')?.id);
   add([...known].reverse().find((s) => s.role === 'heal' || s.role === 'buff')?.id);
@@ -165,7 +197,7 @@ export function bookTabs(known: BookSpell[]): BookTab[] {
   return ['star', 'all', ...[...new Set(known.map((s) => s.level))].sort((a, b) => a - b)];
 }
 
-export const tabLabel = (t: BookTab): string => (t === 'star' ? '★' : t === 'all' ? 'All' : `${t}`);
+export const tabLabel = (t: BookTab): string => (t === 'star' ? '★' : t === 'all' ? 'All' : t === 0 ? 'Reserve' : `${t}`);
 
 /** The saved tab, as a BookTab the caster still has (else ★). */
 export function tabOf(known: BookSpell[], p: SpellPrefs | undefined): BookTab {
@@ -195,7 +227,7 @@ export function bookRows(u: Pick<Unit, 'spells'>, p: SpellPrefs | undefined, tar
   const known = knownSpells(u);
   const ring = ringOf(u, p);
   const auto = autoRing(p);
-  const rows: BookRow[] = known.map((s) => ({ ...s, star: ring.includes(s.id) ? (auto ? 'auto' : 'mine') : null, dmg: spellDamage(s.id, target) }));
+  const rows: BookRow[] = known.map((s) => ({ ...s, star: ring.includes(s.id) ? (auto ? 'auto' : 'mine') : null, dmg: spellDamage(s.id, target, s.cl, s.power) }));
   let list = rows.filter((r) => (tab === 'star' ? r.star : tab === 'all' ? true : r.level === tab) && (!schools.length || schools.includes(r.school)));
   if (tab === 'star') return list.sort((a, b) => ring.indexOf(a.id) - ring.indexOf(b.id));
   const byLevel = (a: BookRow, b: BookRow): number => a.level - b.level || a.name.localeCompare(b.name);
@@ -223,6 +255,7 @@ export function rowValue(r: BookRow): { big: string; small: string } {
 export function rowMeta(r: BookRow): string {
   const school = SCHOOLS.find((s) => s.id === r.school)!.short;
   const dmg = r.dmg ? ` · ${r.dmg.min}–${r.dmg.max}` : '';
+  if (r.power !== undefined) return r.power ? `Reserve ${school}${dmg} · level ${r.power} spell held · at will` : 'Reserve · no matching spell left';
   return `L${r.level} ${school}${dmg} · ${r.uses} left${r.scroll ? ' (scroll)' : ''}`;
 }
 

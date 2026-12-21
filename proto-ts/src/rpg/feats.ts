@@ -85,9 +85,9 @@ export function readTrail(party: Party, battleId: string, foes: TrailFoe[]): Tra
 // ------------------------------------------------------------------ Scribe Scroll
 
 /** The battle spells that have a scroll item, with the SRD spell level (wizard list). */
-export const SCROLLS: Record<'grease' | 'web', { itemId: string; spellLevel: number; name: string }> = {
+export const SCROLLS: Record<'grease' | 'acidArrow', { itemId: string; spellLevel: number; name: string }> = {
   grease: { itemId: 'scrollGrease', spellLevel: 1, name: 'Grease' },
-  web: { itemId: 'scrollWeb', spellLevel: 2, name: 'Web' },
+  acidArrow: { itemId: 'scrollAcidArrow', spellLevel: 2, name: "Melf's Acid Arrow" },
 };
 export type ScrollSpell = keyof typeof SCROLLS;
 
@@ -95,7 +95,7 @@ export type ScrollSpell = keyof typeof SCROLLS;
 export const minCasterLevel = (spellLevel: number): number => Math.max(1, spellLevel * 2 - 1);
 
 /**
- * SRD scroll costs at the minimum caster level, which is the level of the shop's scrolls (Grease DC 11, Web DC 13).
+ * SRD scroll costs at the minimum caster level, which is the level of the shop's scrolls (Grease caster level 1, Melf's Acid Arrow caster level 3).
  * Base price = spell level x caster level x 25 gp. Scribing costs half the base price in raw materials (rounded up
  * to whole gold pieces: the game has no silver) and 1/25 of the base price in XP.
  */

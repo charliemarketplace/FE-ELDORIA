@@ -51,7 +51,10 @@ conditions (`condition.fatigued`, `condition.turned`) and four house rules (`hou
 `house.rage`, `house.turn`). The barbarian, cleric, paladin and ranger class entries say what each class does in
 battle now. Lay on hands, bardic music and favored enemy (D-322 to D-324) add `action.lay-on-hands`,
 `action.inspire-courage`, `rule.favored-enemy` and three house rules (`house.lay`, `house.music`, `house.favored`); the
-bard, paladin and ranger entries link to them.
+bard, paladin and ranger entries link to them. D-338 replaced `spell.web` and `house.web` with `spell.acid-arrow`
+and added `spell.fireball`, `spell.lightning-bolt`, `spell.searing-light` and `spell.cure-serious-wounds`. D-339 added
+one entry for each reserve feat (`spell.fiery-burst`, `spell.acidic-splatter`, `spell.storm-bolt`,
+`spell.touch-of-healing`). The `acid-arrow` fight clip took the place of the `web` clip.
 
 House rule entries come from `HOUSE_RULES`, so the rule text in the Encyclopedia and in the rules code is the same
 text (D-032). The entry adds "What the SRD does:" from the rule's `srd` field. A house rule without an `EXTRA` record

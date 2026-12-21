@@ -107,12 +107,14 @@ Every read goes through `upgrade(raw)`, in this order:
    - a `pendingBattle` that is not a string is dropped;
    - `campedSinceFight` or `restHintShown` that is not `true` is dropped;
    - missing tutorial fields get defaults, an unknown tutorial status becomes `done`;
+   - `scrollWeb` in the bag becomes `scrollAcidArrow`, added to any count already there (D-338: Web left the game);
    - bag items not in `ITEMS` (or with a count that is not a number) are dropped;
    - a hero colour that is not plain `#hex` becomes `#888888` (colours go into style attributes), an unknown shape
      becomes `circle`, an `art` slug with other characters than `a-z`, `0-9` and `-` is dropped;
    - a hero's `spellPicker` is cleaned with `cleanPrefs` or dropped (D-286);
    - a hero's `spentSpells` keeps only whole positive counts for known spell keys, or is dropped (D-292). No record
-     means full spells, so an old save loads with every spell ready.
+     means full spells, so an old save loads with every spell ready. A spent `web` key is no longer a known spell, so
+     it is dropped (D-338).
      Class ability keys (`ability:rage`, `ability:smite`, `ability:turnUndead`, `ability:music`) count up to 99;
      `ability:layOnHands` counts hit points, up to 999 (D-322, D-323);
    - a ranger's `favoredEnemies` keeps only known kinds (`FAVORED_KINDS`), each once, five at most, or is dropped

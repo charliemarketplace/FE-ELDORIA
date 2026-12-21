@@ -50,7 +50,8 @@ export interface UnitView {
 export interface FieldView {
   at: Pos;
   grease: boolean;
-  web: boolean;
+  /** Entangle's plants. */
+  plants: boolean;
   fire: boolean;
 }
 
@@ -182,7 +183,7 @@ function snapshot(b: Battle): FrameView {
     })),
     fields: [...b.fields.entries()].map(([k, f]) => {
       const [x, y] = k.split(',').map(Number);
-      return { at: { x, y }, grease: !!f.grease, web: !!f.web, fire: !!f.fire };
+      return { at: { x, y }, grease: !!f.grease, plants: !!f.entangle, fire: !!f.fire };
     }),
     cells: [...b.map.squares()].map((p) => b.map.terrainId(p)),
   };

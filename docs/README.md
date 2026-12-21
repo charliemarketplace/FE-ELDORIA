@@ -20,7 +20,7 @@ All docs were checked against `main` at commit 02b854f on 2026-12-15.
 | Doc | Covers |
 | --- | --- |
 | [combat.md](combat.md) | The d20 rules core: initiative and turns, actions, full attack, 5-ft step, withdraw, attacks of opportunity, flanking, sneak attack, crits, cover, concealment, conditions, doors, flasks, house rules, AI, forecasts, undo and seeded replay. |
-| [spells.md](spells.md) | Battle spells (Grease, Web, Magic Missile), how a spell resolves, uses between rests, Concentration, and the spell picker and spellbook. How to add a spell. |
+| [spells.md](spells.md) | Battle spells (Grease, Magic Missile, Melf's Acid Arrow, Fireball and the rest), reserve feats, how a spell resolves, uses between rests, Concentration, and the spell picker and spellbook. How to add a spell. |
 | [feats.md](feats.md) | The feat table, picks per level, prerequisites, battle effects of each feat, respec. How to add a feat. |
 | [classes-and-party.md](classes-and-party.md) | Races, classes, ability scores, levels and XP, the new-party screen and opening, the Haterades, items, shops, equip, rest and respec. How to add a class, race or item. |
 | [enemies.md](enemies.md) | Stat blocks, the bestiary, CR and the CR budget, Tutorial Arena waves, field and story fights, special monster rules. How to add an enemy. |

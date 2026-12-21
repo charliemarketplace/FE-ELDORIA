@@ -57,12 +57,12 @@ Combat is a turn-based fight on a square grid that follows the D&D 3.5e SRD rule
 | Withdraw | `{ t: 'withdraw', to, avoid? }` | `canWithdraw`, `withdrawOptions` | Full round. Up to 2 x speed. Leaving the start square provokes nothing. |
 | Attack (one) | `{ t: 'attack', target, weapon, full: false, power? }` | `canStandard`, `canAttack` | Uses `standard`. |
 | Full attack | `{ t: 'attack', ..., full: true }` | `canFullAttack` | Full round. A 5-foot step is still allowed. |
-| Cast | `{ t: 'cast', spell, at, defensive? }` | `canStandard`, `spellArea` | Uses `standard`. See [spells.md](spells.md). |
+| Cast | `{ t: 'cast', spell, at, defensive? }` | `canStandard`, `spellArea` | Uses `standard`. A reserve feat uses the same command: no attack of opportunity, no Concentration check, no use spent (`useReserve`, D-339). See [spells.md](spells.md). |
 | Throw a flask | `{ t: 'throw', at }` | `canThrow` | Uses `standard`. |
 | Open or close a door | `{ t: 'door', at }` | `doorAt` | One move action (`useMoveAction`). |
 | Smash an object | `{ t: 'smash', at, weapon }` | `smashable` | Uses `standard`. |
 | Stand up | `{ t: 'standUp' }` | unit is prone | One move action. Provokes. |
-| Break free of a web | `{ t: 'breakFree' }` | unit is stuck | Full round. The better of Strength (d20 + `strMod` vs DC 20) and Escape Artist (d20 + `escapeArtist`, or the Dex modifier, -2 while entangled, vs DC 25 in a web, DC 20 in Entangle's plants) (D-337). |
+| Break free of plants | `{ t: 'breakFree' }` | unit is stuck | Full round. The better of Strength (d20 + `strMod` vs DC 20) and Escape Artist (d20 + `escapeArtist`, or the Dex modifier, -2 while entangled, vs DC 20) (D-337). Only Entangle's plants hold a unit (D-338). |
 | End turn | `{ t: 'end' }` | none | Ends the turn. |
 
 - `routine(u, a, full, power)` gives the attacks of one action. A full attack with a melee weapon uses `UnitDef.fullAttack` (iterative attacks, or a ghoul's bite and two claws). Rapid Shot gives two projectile shots at -2. `fullAttackHelps` is true when the full attack gives more than one attack.
@@ -86,8 +86,8 @@ Combat is a turn-based fight on a square grid that follows the D&D 3.5e SRD rule
 
 - `reachable` (grid.ts) finds every square one move reaches. Diagonals cost 1, 2, 1, 2. Difficult terrain costs 2 (3 on a diagonal). No diagonal past the corner of an impassable square. Allies can be passed but not ended on. Foes block.
 - A big creature (`MoveRules.size`, D-332) moves as one block: every square of its space must be passable (`spaceFits`), a foe in any of them blocks, an ally in any of them can be passed but not ended on, and the cost to enter is the highest of the new space's squares. It provokes when it leaves a square a foe threatens, as anyone does. Its 5-foot step needs a space with no hampered square.
-- `Battle.enterCost` adds field effects: grease doubles the cost, Entangle's plants make it at least 2. Web adds no cost (D-337): `walkPath` asks `webStep` before each step into, inside or out of web. The first such step in a turn rolls one Strength or Escape Artist check (`escapeCheck`, the better bonus); the creature gets 5 ft. through web per full 5 points over 10 (`webFt`), then stops. Once the check leaves less than 5 ft. (`webSpent`), routes into web cost Infinity and a creature in web cannot move. Web squares are `hampered` (no 5-foot step) and count as hazards when the planner picks a route.
-- `walk` moves the unit one square at a time. On each square it leaves, each foe that threatens it gets one attack of opportunity (`provokersAt`). Each foe counts once per mover per turn (`moveAoo`). On each square it enters, `enter` applies fire, grease and web.
+- `Battle.enterCost` adds field effects: grease doubles the cost, Entangle's plants make it at least 2. A square is `hampered` (no 5-foot step) only when its enter cost is over 1. Fire squares count as hazards when the planner picks a route.
+- `walk` moves the unit one square at a time. On each square it leaves, each foe that threatens it gets one attack of opportunity (`provokersAt`). Each foe counts once per mover per turn (`moveAoo`). On each square it enters, `enter` applies fire, grease and Entangle's plants.
 - A unit that is paralyzed mid-walk, or stopped on an ally's square, goes back to the last free square (`settle`).
 - A player-drawn route (D-261) arrives as `move.path`. `pathReach` checks it with `walkPath` under the same rules.
 
@@ -112,7 +112,7 @@ Combat is a turn-based fight on a square grid that follows the D&D 3.5e SRD rule
 `resolve(u, target, a)` does one attack:
 
 1. `attackBonuses` lists attack modifiers: the weapon bonus, Power Attack (`-a.power`), flanking +2 (type `flanking`), camp support (type `morale`, best adjacent ally from `UnitDef.supports`), higher ground +1 (melee from a `high` square onto a lower one), +4 melee against a helpless (paralyzed) target, -4 melee while prone, -2 while entangled. Class magic (D-296 to D-298, D-323): smite evil (+ Cha bonus), Bless +1 (type `morale`), inspire courage +1 to +3 (type `morale`, so it does not add to Bless), rage +2 melee, fatigued -1, +2 against a turned undead that cowers. Ranged: -2 per full range increment, Point Blank Shot +1 within 30 ft., -4 into melee unless the attacker has Precise Shot.
-2. `acBonuses` lists the target's AC: full AC, or flat-footed AC, or helpless AC (AC - Dex - 5). Cover +4 (walls and closed doors, corner method). Soft cover +4 against ranged attacks (creatures or web on the line). Prone: -4 against melee, +4 against ranged. Entangled -2. Rage -2. Fatigued -1 (not when helpless or flat-footed).
+2. `acBonuses` lists the target's AC: full AC, or flat-footed AC, or helpless AC (AC - Dex - 5). Cover +4 (walls and closed doors, corner method). Soft cover +4 against ranged attacks (creatures on the line). Prone: -4 against melee, +4 against ranged. Entangled -2. Rage -2. Fatigued -1 (not when helpless or flat-footed).
 3. `stack` keeps only the best bonus of each type. Untyped, dodge and all penalties stack.
 4. Roll d20. A natural 20 hits. A natural 1 misses. Otherwise total >= AC hits.
 5. Concealment: if the target's square has `concealment` (undergrowth 20%), a hit rolls d100 and is lost on a roll <= the chance.
@@ -148,10 +148,11 @@ Conditions are fields on `Unit` (units.ts).
 | --- | --- | --- | --- |
 | Flat-footed | `flatFooted` | No Dex to AC (`flatFootedAc`), no AoO, sneak attack applies. | Its first turn starts. |
 | Prone | `prone` | -4 melee attack. AC -4 vs melee, +4 vs ranged. No ranged attack except a crossbow. No move or 5-foot step. | `standUp` (move action, provokes). |
-| Entangled | `entangled` | -2 attack, -2 AC, -2 Reflex, -2 more on ranged attacks, half speed; casting takes Concentration DC 15 + spell level (D-337). | Set from the web field each time the unit walks (`walk`). Cleared when the web burns. |
-| Stuck | `stuck` | Cannot move. | `breakFree` (DC 20 Strength or DC 25 Escape Artist, full round), the web burns, or the unit goes down. |
+| Entangled | `entangled` | -2 attack, -2 AC, -2 Reflex, -2 more on ranged attacks, half speed; casting takes Concentration DC 15 + spell level (D-337). | Set when Entangle's plants hold the unit (`grabbed`). Cleared when it breaks free or the plants run out. |
+| Stuck | `stuck` | Cannot move. | `breakFree` (DC 20 Strength or DC 20 Escape Artist, full round), the plants run out, or the unit goes down. |
 | Paralyzed (helpless) | `paralyzedRounds` | Cannot act. Threatens nothing. AC = AC - Dex - 5. +4 melee against it. Sneak attack applies. AI picks helpless targets first. | Goes down by 1 at the end of each of its turns. |
 | Burning | `burning` | Takes 1d6 fire at the start of its next turn. | After that damage. |
+| Acid | `acidRounds` | Melf's Acid Arrow: takes 2d4 acid at the start of each of its turns (D-338). | After `acidRounds` turns (1 per three caster levels, at most 6). |
 | Held by plants | `stuck` and `entangled` in an `entangle` field | As stuck. | `breakFree`, or the Entangle runs out (HR-ENTANGLE). |
 | Raging | `rageRounds` (and `rageHp`) | +4 Str, +4 Con (`rageHp` = 2 a level, added to hp and max hp), +2 Fort, +2 morale on Will, -2 AC. No spells, no turn undead. | At the start of its own turn when `rageRounds` reaches 0 (`endRage`, HR-RAGE). |
 | Fatigued | `fatigued` | -1 attack, -1 melee and thrown damage, -1 AC, -1 Reflex. Cannot rage. | The battle ends. |
@@ -181,8 +182,8 @@ Uses come from the sheet (`classAbilities` in `src/rpg/character.ts`): rage 1, 2
 
 - Doors: `door` command on a door square next to the unit. A closed door opens; an open door with nobody in it closes. One move action.
 - Smash: a melee attack roll against `object.ac`. Damage minus `hardness`. Hit points per square live in `Battle.objectHp`. At 0 the square turns into `object.breaksTo` (palisade to rubble, door to doorway). HR-WALL sets the palisade values.
-- Alchemist's fire (`throwFlask`, `ALCH_FIRE`): range 50 ft., line of sight. It provokes. Against a foe: a ranged touch attack. A direct hit deals 1d6 fire and sets `burning`. Splash: 1 fire damage to every other unit within 5 ft. A miss lands in the target square (HR-SPLASH). The square then ignites (`ignite`) if flammable or webbed.
-- Fire (`Field.fire`, HR-FIRE): a burning square burns 3 rounds (`FIRE_ROUNDS`). Web on ground that is not flammable burns 1 round. At each round start, each flammable orthogonal neighbour catches on d20 >= 15 (`FIRE_SPREAD_DC`); web next to fire always catches. Entering or starting a turn in fire: 1d6 (2d4 in burning web). Vulnerable to fire: +50%.
+- Alchemist's fire (`throwFlask`, `ALCH_FIRE`): range 50 ft., line of sight. It provokes. Against a foe: a ranged touch attack. A direct hit deals 1d6 fire and sets `burning`. Splash: 1 fire damage to every other unit within 5 ft. A miss lands in the target square (HR-SPLASH). The square then ignites (`ignite`) if flammable.
+- Fire (`Field.fire`, HR-FIRE): a burning square burns 3 rounds (`FIRE_ROUNDS`). At each round start, each flammable orthogonal neighbour catches on d20 >= 15 (`FIRE_SPREAD_DC`). Fireball and Lightning Bolt light each flammable square in their area (D-338). Entering or starting a turn in fire: 1d6. Vulnerable to fire: +50%.
 - Only "alchemist's fire" exists as a flask in battle. `UnitDef.alchemistsFire` counts flasks.
 
 ### House rules
@@ -194,7 +195,6 @@ Uses come from the sheet (`classAbilities` in `src/rpg/character.ts`): rage 1, 2
 | HR-DOWN | 0 hp or less is down and out of the fight. |
 | HR-FIRE | Spreading fire on the grid (3 rounds, 15+ to spread). |
 | HR-GREASE | Grease is difficult terrain; enter or start in it: Reflex save or prone and stop. No Balance checks. |
-| HR-WEB | Web needs anchors on two opposite sides within 20 ft.; one Strength or Escape Artist check a turn moves 5 ft. through web per 5 points over 10; a failed Reflex save at the cast means stuck; DC 20 Strength or DC 25 Escape Artist to break free. |
 | HR-WALL | Palisade per 5-ft. square: hardness 5, 30 hp, AC 3. |
 | HR-SPLASH | A missed flask lands in the target square; a flask lights a flammable square. |
 | HR-MUMMY | The crypt mummy is weaker on Normal and Story (D-262, mummy entry). |
@@ -214,11 +214,11 @@ The Encyclopedia makes one entry per house rule from the same text (D-032), in `
 `takeAiTurn(b)` plays the current unit with commands, deterministic for the same state and seed:
 
 1. Down, paralyzed, or the fight is over: `end`.
-2. Stuck: attack a foe in reach, else `breakFree`.
+2. Stuck (held by Entangle's plants): attack a foe in reach, else `breakFree`.
 3. Prone: `standUp`.
 4. A guard (`guardsWithin`, the mummy) at full hp with no foe within that many squares only attacks what is already in reach (`holdsGround`).
-5. Else, class magic first (D-302): rage when a foe is within one move; turn undead when it turns 2 undead or destroys 1 on an average check; `heal` an ally at half hp or less; `layOnHands` on itself or an adjacent ally at half hp or less, else on an adjacent undead the pool can destroy (D-322); `sing` while foes stand when the song reaches 2 or more allies (the bard counts) not yet inspired (D-323); `bless` when it reaches 3 allies. Then `castSpell` (not while singing) (Web on 3+ foes, Entangle or Grease on 2+ foes, with no ally in the area, else Magic Missile on the foe with the least hp), else `throwFire` (a foe with fire vulnerability or DR, with at most one ally next to it), else `fight`.
-6. `fight`: archers (`prefersRanged`) take a 5-foot step out of reach, then shoot. A unit next to a foe attacks (full attack when it helps). Else it moves next to a foe and attacks. It scores squares with `squareScore` (flanking +10, +20 with sneak attack; high ground +3; concealment +2; grease or web -15; -0.2 per foe hp) minus `pathPenalty` (8 per AoO, plus up to 30 more for a dangerous foe, 5 per fire square). Else it closes in with up to two moves toward the nearest foe (`approachField`, `closer`), or opens a door.
+5. Else, class magic first (D-302): rage when a foe is within one move; turn undead when it turns 2 undead or destroys 1 on an average check; `heal` an ally at half hp or less; `layOnHands` on itself or an adjacent ally at half hp or less, else on an adjacent undead the pool can destroy (D-322); `sing` while foes stand when the song reaches 2 or more allies (the bard counts) not yet inspired (D-323); `bless` when it reaches 3 allies. Then `castSpell` (not while singing) (Fireball or Lightning Bolt, then Entangle or Grease, on 2+ foes with no ally in the area; else a reserve feat; else Searing Light on an undead, Magic Missile or Melf's Acid Arrow on the foe with the least hp; D-338, D-339), else `throwFire` (a foe with fire vulnerability or DR, with at most one ally next to it), else `fight`.
+6. `fight`: archers (`prefersRanged`) take a 5-foot step out of reach, then shoot. A unit next to a foe attacks (full attack when it helps). Else it moves next to a foe and attacks. It scores squares with `squareScore` (flanking +10, +20 with sneak attack; high ground +3; concealment +2; grease -15; -0.2 per foe hp) minus `pathPenalty` (8 per AoO, plus up to 30 more for a dangerous foe, 5 per fire square). Else it closes in with up to two moves toward the nearest foe (`approachField`, `closer`), or opens a door.
 7. Every attack takes the Power Attack points with the best average damage (`bestPower`, D-228). A paladin smites an evil foe while a smite is left.
 8. A turned undead (`turnedRounds`) only runs (`flee`): up to two moves that each take it farther from `turnedBy`, by the route with the fewest attacks of opportunity.
 9. A caster casts defensively when threatened and the check keeps the spell at least half the time (`castsDefensively`, D-229).
@@ -267,7 +267,7 @@ The Encyclopedia makes one entry per house rule from the same text (D-032), in `
 
 - `Rng` is mulberry32. Same seed, same rolls, on every machine. The battle uses only `this.rng` for dice.
 - `Battle.replay(map, setup, seed, commands)` rebuilds the fight. `snapshot()` is stable text of the state: round, turn, rng state, each unit's position, hp, paralysis, down, prone, stuck, the fields, the map, and the log length. `hash()` is FNV-1a of that text.
-- `tests/golden.test.ts` plays `newBattle()` (seed 20261211, the ghouls fight at Gravewatch Ford) with `autoBattle` and expects `{ outcome: 'haterades', rounds: 9, hash: '14c1be2b' }`. Any change to rules, dice order, the AI, or the scenario units can move it.
+- `tests/golden.test.ts` plays `newBattle()` (seed 20261211, the ghouls fight at Gravewatch Ford) with `autoBattle` and expects `{ outcome: 'haterades', rounds: 4, hash: '46555e06' }` (D-338). Any change to rules, dice order, the AI, or the scenario units can move it.
 
 ## Data shape
 
@@ -364,6 +364,7 @@ export const GHOUL: Omit<UnitDef, 'id' | 'name' | 'short'> = {
 | `tests/house-rules.test.ts` | One test per house rule, plus the guard that every rule has a test. |
 | `tests/class-abilities.test.ts` | Lay on hands (pool, heal, self, reach, undead hit and miss, no AoO), inspire courage (uses, range, morale stacking with Bless, damage, song on, cast stops it, 5 rounds after, down stops it, fear saves), favored enemy (kinds, levels, choosing, damage and log), the records between battles, the square menu and the AI. |
 | `tests/class-magic.test.ts` | Rage (hp, to hit, damage, AC, end, fatigue), smite evil (evil and not evil, melee only), turn undead (turn, destroy, too strong, flee, cower, approach), alignments, the AI with class magic, the square menu and bar items. |
+| `tests/third-level.test.ts` | Fireball, Lightning Bolt, evasion, Searing Light, Cure Serious Wounds, the AI's Fireball (D-338); each reserve feat (D-339). |
 | `tests/golden.test.ts` | Seed 20261211 AI-vs-AI ghouls fight ends in the recorded outcome, rounds and hash. |
 | `tests/power-attack.test.ts` | Power Attack on the bar and in the forecast (D-274). |
 | `tests/danger.test.ts` | `dangerFrom`: one move plus one square, walls, downed and paralyzed foes. |
@@ -396,7 +397,7 @@ CI (`.github/workflows/proto-ts.yml`) runs the type check and unit tests on ever
 - Cover gives +4 AC only. The SRD +2 on Reflex saves from cover is not modeled.
 - Concealment comes only from the target's terrain. No total concealment, no darkness.
 - Entangled casters make no Concentration check to cast.
-- `snapshot()` leaves out `entangled`, `burning`, `flatFooted`, `aooUsed`, `objectHp` and the class magic fields (`rageRounds`, `fatigued`, `blessed`, `turnedRounds` and the rest), so the golden hash does not see them directly.
+- `snapshot()` leaves out `entangled`, `burning`, `acidRounds`, `flatFooted`, `aooUsed`, `objectHp` and the class magic fields (`rageRounds`, `fatigued`, `blessed`, `turnedRounds` and the rest), so the golden hash does not see them directly.
 - A turned undead never fights back, even when it is cornered (HR-TURN). Rebuke and command undead (evil clerics) are not modeled.
 - Rage and fatigue do not change a bow's damage; the sheet does not say which bows are composite. Weapon Finesse is not checked against the rage Str bonus.
 - Smite evil works only on the first attack of a full attack and does not combine with Power Attack on the action bar.
