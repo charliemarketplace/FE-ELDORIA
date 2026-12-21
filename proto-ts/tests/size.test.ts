@@ -9,7 +9,7 @@ import { reachOf, spaceOf, UnitDef } from '../src/rules/units';
 import { castSpells } from '../src/rpg/character';
 import { planAt, planCommands, planTap } from '../src/game/tapPlan';
 import { ARENA_FOE_SQUARES, ARENA_HERO_SQUARES, TUTORIAL_ARENA } from '../src/rpg/tutorialArena';
-import { aooLines, at, brannoc, gorza, pell, rigged, tamsin } from './helpers';
+import { aooLines, at, brannoc, gorza, ilsabet, pell, rigged, tamsin } from './helpers';
 
 // Creature size (D-332) and Enlarge Person (D-333).
 
@@ -155,6 +155,59 @@ describe('size: picking a big creature as the target (owner report, 2026-12-20)'
     expect(planAt(b, u, first, at(0, 0))).toBe(false);
     for (const c of planCommands(b, u, first, { avoid: false, full: false })) b.exec(c);
     expect(b.log.some((l) => l.text.startsWith(`Brannoc ${brannoc.attacks[0].name} at T`))).toBe(true);
+  });
+});
+
+describe('size: spells and lay on hands on a big creature (owner report, 2026-12-20)', () => {
+  const sizes: Array<[string, UnitDef['size'], number]> = [['Medium', undefined, 1], ['Large', 'large', 4], ['Huge', 'huge', 9]];
+  const cleric: UnitDef = {
+    ...brannoc, id: 'cleric', name: 'Cleric', short: 'Cl',
+    spells: [{ id: 'cureLightWounds', uses: 3, dc: 13, level: 1, cl: 1 }, { id: 'magicMissile', uses: 3, dc: 0, level: 1 }],
+    layOnHands: { uses: 10, level: 5, cha: 2 },
+  };
+
+  it.each(sizes)('Cure Light Wounds and lay on hands reach a %s ally from next to it, aimed at any of its squares', (_, size, squares) => {
+    const ally: UnitDef = { ...gorza, size };
+    const b = rigged(OPEN9, [{ def: cleric, pos: at(2, 4) }, { def: ally, pos: at(3, 3) }, { def: ogre, pos: at(8, 8) }]);
+    const u = b.unit('cleric'), g = b.unit('gorza');
+    g.hp = 1;
+    const space = footprint(g.pos, spaceOf(g));
+    expect(space).toHaveLength(squares);
+    const o = { mode: 'spell' as const, weapon: 0, avoid: false, spell: 'cureLightWounds' as const };
+    const first = planTap(b, u, space[0], o)!;
+    expect(first).toMatchObject({ kind: 'cast', spell: 'cureLightWounds', at: g.pos });
+    for (const p of space) {
+      expect(b.spellArea(u, 'cureLightWounds', p), key(p)).not.toBeNull();
+      expect(planTap(b, u, p, o), key(p)).toEqual(first);
+      expect(planAt(b, u, first, p), key(p)).toBe(true);
+      expect(b.canLayOnHands(u, p), key(p)).toBe(true);
+    }
+    b.exec({ t: 'cast', spell: 'cureLightWounds', at: space[space.length - 1] });
+    expect(g.hp).toBeGreaterThan(1);
+  });
+
+  it.each(sizes)('Magic Missile hits a %s foe aimed at any of its squares, in range to its nearest square', (_, size, squares) => {
+    const foe: UnitDef = { ...ogre, size };
+    const b = rigged(OPEN9, [{ def: cleric, pos: at(0, 0) }, { def: foe, pos: at(5, 5) }]);
+    const u = b.unit('cleric'), f = b.unit('o');
+    const space = footprint(f.pos, spaceOf(f));
+    expect(space).toHaveLength(squares);
+    for (const p of space) expect(b.spellArea(u, 'magicMissile', p), key(p)).not.toBeNull();
+    const hp = f.hp;
+    b.exec({ t: 'cast', spell: 'magicMissile', at: space[space.length - 1] });
+    expect(f.hp).toBeLessThan(hp);
+  });
+
+  it('an enlarged ally (4 squares) can be healed from any square next to its space', () => {
+    const wiz = { ...ilsabet, spells: [{ id: 'enlargePerson' as const, uses: 1, dc: 14, level: 1, cl: 1 }] };
+    const b = rigged(OPEN9, [{ def: wiz, pos: at(2, 2) }, { def: gorza, pos: at(4, 4) }, { def: cleric, pos: at(6, 4) }, { def: ogre, pos: at(0, 7) }]);
+    b.exec({ t: 'cast', spell: 'enlargePerson', at: at(4, 4) });
+    const g = b.unit('gorza');
+    expect(spaceOf(g)).toBe(2);
+    for (let i = 0; i < 6 && b.current().id !== 'cleric'; i++) b.exec({ t: 'end' });
+    g.hp = 1;
+    // The cleric stands next to the right side of Gorza's 2 x 2 space; every square of it can be picked.
+    for (const p of footprint(g.pos, 2)) expect(b.spellArea(b.unit('cleric'), 'cureLightWounds', p), key(p)).not.toBeNull();
   });
 });
 

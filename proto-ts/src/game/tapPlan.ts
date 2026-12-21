@@ -89,16 +89,31 @@ export function planTap(b: Battle, u: Unit, t: Pos, o: TapOptions): Plan | null 
 }
 
 /** A spell aimed at square t, or null when it cannot be cast there now. */
-function castPlan(b: Battle, u: Unit, t: Pos, spell: SpellId | undefined): Plan | null {
+function castPlan(b: Battle, u: Unit, t0: Pos, spell: SpellId | undefined): Plan | null {
+  const t = aimAt(b, spell, t0);
   const area = spell ? b.spellArea(u, spell, t) : null;
   // Enlarge Person takes the whole turn (D-333): only with the standard and move actions both unused.
   const can = spell === 'enlargePerson' ? b.canFullAttack(u) : b.canStandard(u);
   return spell && area && can ? { kind: 'cast', spell, at: t, area } : null;
 }
 
+/** Spells cast on a creature rather than on squares (D-332): any square of its space aims at the creature. */
+export const onCreature = (spell: SpellId | undefined): boolean =>
+  spell === 'magicMissile' || spell === 'enlargePerson' || spell === 'bless' || isCure(spell);
+
+/**
+ * The square a spell is aimed at: for a spell cast on a creature, the top-left square of the creature in square t, so
+ * a tap on any of its squares gives the same plan, and a second tap on another of them confirms it.
+ */
+function aimAt(b: Battle, spell: SpellId | undefined, t: Pos): Pos {
+  const there = onCreature(spell) ? b.unitAt(t) : undefined;
+  return there ? { ...there.pos } : t;
+}
+
 /** A spell at square t after the shortest walk that brings t into range and sight (D-272). */
-function castFrom(b: Battle, u: Unit, t: Pos, spell: SpellId | undefined, o: TapOptions): Plan | null {
+function castFrom(b: Battle, u: Unit, t0: Pos, spell: SpellId | undefined, o: TapOptions): Plan | null {
   if (!spell || spell === 'enlargePerson' || !b.canStandard(u)) return null;
+  const t = aimAt(b, spell, t0);
   const w = walksTo(b, u, o, (p) => !!standing(u, p, () => b.spellArea(u, spell, t)))[0];
   const area = w && standing(u, w.to, () => b.spellArea(u, spell, t));
   return w && area ? { kind: 'cast', spell, at: t, area, approach: w } : null;
@@ -117,12 +132,18 @@ function standing<T>(u: Unit, p: Pos, f: () => T): T {
 
 /**
  * Is square `at` the square a preview acts on, so A (or Enter) there confirms it? For an attack or lay on hands, any
- * square of the target's space counts: all 4 squares of a Large foe and all 9 of a Huge one (D-332). For a cast,
- * a throw, a door or a smash, the aimed square; for a walk, where it ends.
+ * square of the target's space counts: all 4 squares of a Large foe and all 9 of a Huge one (D-332). The same for a
+ * spell cast on a creature (a cure, Magic Missile, Enlarge Person, Bless on the caster). For an area spell, a throw, a
+ * door or a smash, the aimed square; for a walk, where it ends.
  */
 export function planAt(b: Battle, u: Unit, pl: Plan, at: Pos): boolean {
   if (pl.kind === 'attack') return b.unitAt(at)?.id === pl.target;
   if (pl.kind === 'layOnHands') {
+    const t = b.unitAt(pl.at);
+    return !!t && b.unitAt(at) === t;
+  }
+  if (pl.kind === 'cast' && onCreature(pl.spell)) {
+    // A spell on a creature: any square of its space (D-332).
     const t = b.unitAt(pl.at);
     return !!t && b.unitAt(at) === t;
   }
