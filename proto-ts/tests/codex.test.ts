@@ -79,7 +79,7 @@ describe('codex entries', () => {
       'rule.initiative', 'rule.flat-footed', 'action.move', 'action.standard', 'action.full-round', 'action.five-foot-step',
       'action.withdraw', 'action.full-attack', 'action.double-move', 'rule.aoo', 'rule.concentration', 'rule.cover',
       'condition.prone', 'condition.entangled', 'condition.helpless', 'condition.paralyzed', 'rule.doors',
-      'rule.breaking-objects', 'rule.hardness', 'spell.grease', 'spell.web', 'spell.magic-missile', 'item.alchemists-fire',
+      'rule.breaking-objects', 'rule.hardness', 'spell.grease', 'spell.acid-arrow', 'spell.magic-missile', 'item.alchemists-fire',
       'control.preview', 'control.zoom', 'control.undo', 'control.ui-mode', 'control.saving',
     ];
     for (const id of needed) expect(entry(id), id).toBeDefined();

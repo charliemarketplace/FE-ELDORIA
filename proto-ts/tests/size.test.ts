@@ -179,8 +179,8 @@ describe('Enlarge Person (D-333)', () => {
   it('a caster with four 1st-level slots knows it, and Magic Missile keeps two; with fewer, Magic Missile and Grease as before', () => {
     expect(sorcerer.spells?.map((s) => [s.id, s.uses])).toEqual([['magicMissile', 2], ['grease', 1], ['enlargePerson', 1]]);
     const int16 = { str: 10, dex: 14, con: 12, int: 16, wis: 10, cha: 10 };
-    expect(castSpells('wizard', 3, int16).map((s) => s.id)).toEqual(['magicMissile', 'grease', 'web']);
-    expect(castSpells('wizard', 4, int16).map((s) => [s.id, s.uses])).toEqual([['magicMissile', 2], ['grease', 1], ['enlargePerson', 1], ['web', 3]]);
+    expect(castSpells('wizard', 3, int16).map((s) => s.id)).toEqual(['magicMissile', 'grease', 'acidArrow']);
+    expect(castSpells('wizard', 4, int16).map((s) => [s.id, s.uses])).toEqual([['magicMissile', 2], ['grease', 1], ['enlargePerson', 1], ['acidArrow', 3]]);
     expect(castSpells('wizard', 4, int16).find((s) => s.id === 'enlargePerson')?.cl).toBe(4);
     expect(closeRange(1)).toBe(25);
     expect(closeRange(4)).toBe(35);

@@ -59,7 +59,7 @@ describe('a tap on the battle map', () => {
 });
 
 describe('spells and the action bar (D-257)', () => {
-  const opts = (mode: 'move' | 'spell', spell?: 'magicMissile' | 'web') => ({ mode, weapon: 0, avoid: false, spell });
+  const opts = (mode: 'move' | 'spell', spell?: 'magicMissile' | 'acidArrow') => ({ mode, weapon: 0, avoid: false, spell });
 
   it('given Magic Missile picked, when the player taps a foe next to the caster, then it casts at that foe', () => {
     const b = rigged(OPEN, [{ def: ilsabet, pos: at(0, 0) }, { def: beetle, pos: at(1, 0) }]);
@@ -84,7 +84,7 @@ describe('spells and the action bar (D-257)', () => {
     const caster = rigged(OPEN, [{ def: ilsabet, pos: at(0, 0) }, { def: beetle, pos: at(4, 4) }]);
     const u = caster.current();
     const acts = heroActs(caster, u);
-    expect(acts.filter((a) => a.kind === 'spell').map((a) => (a.kind === 'spell' ? a.id : ''))).toEqual(['magicMissile', 'web']);
+    expect(acts.filter((a) => a.kind === 'spell').map((a) => (a.kind === 'spell' ? a.id : ''))).toEqual(['magicMissile', 'acidArrow']);
     expect(nextAct(acts, acts[acts.length - 1])).toEqual(acts[0]);
     expect(nextAct(acts, acts[0], -1)).toEqual(acts[acts.length - 1]);
     expect(actLabel(u, { kind: 'spell', id: 'magicMissile' })).toMatch(/Magic Missile ×\d+ · 130 ft\. · 2 × 1d4\+1, never misses/);

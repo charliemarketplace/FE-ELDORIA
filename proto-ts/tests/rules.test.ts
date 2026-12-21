@@ -24,12 +24,12 @@ describe('seeded dice', () => {
 });
 
 describe('stats from the D&D repo', () => {
-  it('match the level-3 Haterades stat blocks, and give Tamsin Grease and Ilsabet Magic Missile and a scroll of Web', () => {
+  it("match the level-3 Haterades stat blocks, and give Tamsin Grease and Ilsabet Magic Missile and a scroll of Melf's Acid Arrow", () => {
     expect([brannoc.hp, brannoc.ac, brannoc.touchAc, brannoc.flatFootedAc, brannoc.speedFt, brannoc.attacks[0].bonus]).toEqual([25, 18, 11, 17, 20, 7]);
     expect(pell.sneakAttack).toEqual({ count: 2, sides: 6, mod: 0 });
     expect(wren.feats).toEqual(expect.arrayContaining(['Point Blank Shot', 'Precise Shot', 'Rapid Shot']));
     expect([tamsin.hp, tamsin.ac, tamsin.spells]).toEqual([13, 15, [{ id: 'grease', uses: 2, dc: 13, level: 1 }]]);
-    expect([ilsabet.hp, ilsabet.ac, ilsabet.spells?.map((s) => s.id)]).toEqual([10, 12, ['magicMissile', 'web']]);
+    expect([ilsabet.hp, ilsabet.ac, ilsabet.spells?.map((s) => s.id)]).toEqual([10, 12, ['magicMissile', 'acidArrow']]);
   });
 });
 
@@ -473,7 +473,7 @@ describe('casting defensively and Combat Casting (D-229)', () => {
       return b;
     };
     const kept = cast(5); // 5 + 7 Concentration + 4 Combat Casting = 16 vs DC 16
-    expect(['magicMissile', 'web'].map((id) => kept.defensiveCast(kept.unit('ilsabet'), id as 'web').dc)).toEqual([16, 17]); // spell level 1 and 2
+    expect(['magicMissile', 'acidArrow'].map((id) => kept.defensiveCast(kept.unit('ilsabet'), id as 'acidArrow').dc)).toEqual([16, 17]); // spell level 1 and 2
     expect(aooLines(kept)).toEqual([]);
     expect(kept.log.filter((l) => l.text.includes('force (Magic Missile)'))).toHaveLength(2);
     const plain = cast(5, { ...ilsabet, feats: ilsabet.feats.filter((f) => f !== 'Combat Casting') }); // 12 vs DC 16
@@ -608,22 +608,25 @@ describe('spells and alchemist\'s fire', () => {
     expect(b.fields.size).toBe(0);
   });
 
-  it('given Web on a beetle, when the save fails, then it is stuck until a DC 20 Strength check', () => {
-    // Walls 2 squares north and south of the aimed square anchor the web (D-337).
-    const map = ['.........', '.........', '......#..', '.........', '.........', '.........', '......#..'];
-    const b = rigged(map, [{ def: ilsabet, pos: at(0, 0) }, { def: beetle, pos: at(6, 4) }], [3, 19, 20]);
-    b.exec({ t: 'cast', spell: 'web', at: at(6, 4) });
-    const t = b.unit('b');
-    expect([t.stuck, t.entangled]).toEqual([true, true]);
+  it("given Melf's Acid Arrow on a ghoul, when the ranged touch hits, then 2d4 acid now and 2d4 at the start of its next turn (caster level 3)", () => {
+    const b = rigged(OPEN, [{ def: ilsabet, pos: at(0, 0) }, { def: ghoul, pos: at(4, 4) }], [19]);
+    b.exec({ t: 'cast', spell: 'acidArrow', at: at(4, 4) });
+    const t = b.unit('g');
+    expect(b.log.some((l) => l.text.includes("Melf's Acid Arrow (scroll)") || l.text.includes("casts Melf's Acid Arrow"))).toBe(true);
+    expect(b.log.some((l) => /touch AC \d+, hit/.test(l.text))).toBe(true);
+    expect(b.log.filter((l) => l.text.includes("acid (Melf's Acid Arrow)"))).toHaveLength(1);
+    expect(t.acidRounds).toBe(1);
     b.exec({ t: 'end' });
-    expect(b.current().id).toBe('b');
-    expect(b.moveOptions(t).size).toBe(0);
-    b.exec({ t: 'breakFree' });
-    expect(t.stuck).toBe(true);
-    b.exec({ t: 'end' });
-    b.exec({ t: 'end' });
-    b.exec({ t: 'breakFree' });
-    expect([t.stuck, t.entangled]).toEqual([false, true]);
+    expect(b.current().id).toBe('g');
+    expect(b.log.filter((l) => l.text.includes("acid (Melf's Acid Arrow)"))).toHaveLength(2);
+    expect(t.acidRounds).toBe(0);
+  });
+
+  it("given Melf's Acid Arrow, when the ranged touch misses, then no acid at all", () => {
+    const b = rigged(OPEN, [{ def: ilsabet, pos: at(0, 0) }, { def: ghoul, pos: at(4, 4) }], [1]);
+    b.exec({ t: 'cast', spell: 'acidArrow', at: at(4, 4) });
+    expect(b.log.some((l) => l.text.includes('acid'))).toBe(false);
+    expect(b.unit('g').acidRounds).toBe(0);
   });
 
   it('given Magic Missile, then two missiles hit without an attack roll', () => {

@@ -177,8 +177,8 @@ const engagedAt = (b: Battle, u: Unit, p: Pos): boolean => foesOf(b, u).some((f)
 
 /**
  * Area spells on a cluster of foes with no allies in it: Fireball or Lightning Bolt (2 foes or more), then Entangle or
- * Grease (2 or more). Then a free reserve feat (D-339), then one-foe spells: Searing Light on undead, Melf's Acid
- * Arrow, Magic Missile, each on the foe with the fewest hit points it reaches.
+ * Grease (2 or more). Then a free reserve feat (D-339), then one-foe spells: Searing Light on undead, Magic Missile
+ * (it never misses), Melf's Acid Arrow, each on the foe with the fewest hit points it reaches.
  */
 function castSpell(b: Battle, u: Unit): boolean {
   if (!b.canStandard(u) || !u.spells?.length) return false;
@@ -223,7 +223,7 @@ function castSpell(b: Battle, u: Unit): boolean {
       return true;
     }
   }
-  for (const id of ['searingLight', 'acidArrow', 'magicMissile'] as const) {
+  for (const id of ['searingLight', 'magicMissile', 'acidArrow'] as const) {
     if (!b.spell(u, id)) continue;
     stepOutOfReach(b, u);
     const t = weakest(id, (f) => id !== 'searingLight' || f.type === 'undead' || !b.spell(u, 'magicMissile'));

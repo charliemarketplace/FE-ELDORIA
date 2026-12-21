@@ -23,7 +23,7 @@ describe('items', () => {
     for (const id of ['dagger', 'shortSword', 'longsword', 'greatsword', 'greataxe', 'rapier', 'scimitar', 'lightMace', 'heavyMace', 'morningstar',
       'quarterstaff', 'spear', 'shortbow', 'longbow', 'lightCrossbow', 'sling', 'handaxe', 'padded', 'leather', 'studdedLeather', 'chainShirt',
       'hide', 'scaleMail', 'chainmail', 'breastplate', 'bandedMail', 'buckler', 'lightWoodenShield', 'heavySteelShield', 'potionCureLight',
-      'alchemistsFire', 'scrollGrease', 'scrollWeb']) {
+      'alchemistsFire', 'scrollGrease', 'scrollAcidArrow']) {
       expect(ITEMS[id], id).toBeDefined();
     }
     expect(item('longsword')).toMatchObject({ dmg: '1d8', crit: '19-20/x2', price: 15 });
@@ -74,7 +74,7 @@ describe('prices', () => {
 
   it('refuses items the shop does not stock', () => {
     const s = session();
-    expect(() => buy(s, 'scrollWeb', { id: 'x', name: 'Tiny stall', keeper: 'Nobody', stock: ['dagger'] })).toThrow(/does not sell/);
+    expect(() => buy(s, 'scrollAcidArrow', { id: 'x', name: 'Tiny stall', keeper: 'Nobody', stock: ['dagger'] })).toThrow(/does not sell/);
   });
 
   it('selling gives half and needs the item in the bag', () => {

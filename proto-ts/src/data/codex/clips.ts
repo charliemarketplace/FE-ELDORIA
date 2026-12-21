@@ -240,7 +240,7 @@ export const CLIPS: ClipSpec[] = [
   },
   {
     id: 'acid-arrow',
-    entries: ['spell.acid-arrow', 'rule.attack-roll'],
+    entries: ['spell.acid-arrow'],
     rows: field(8, 4),
     units: [{ def: ghoul('ghoul1', 'Ghoul A'), at: at(6, 1) }, { def: hero('ilsabet'), at: at(0, 3) }],
     seed: 2,
