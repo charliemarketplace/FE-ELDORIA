@@ -223,6 +223,11 @@ export const MAP_ACTIONS = [
   'wake_mummy',
   'spawn_ghoul_battalion',
   'end_trial_early',
+  // Act 2, the old fortress (src/rpg/fortress.ts, D-340).
+  'enter_by_supply_door',
+  'keep_alerted',
+  'whereza_joins',
+  'throw_scry_tag',
 ] as const;
 
 export interface StoryState {

@@ -1,0 +1,65 @@
+# Field map. Legend: . grass  = road  , floor  # wall  ~ water  T tree  H building  D door  B bridge  s shrub
+# Act 2, The Stolen Fortress (story/quests.yaml stolen_fortress, D-340). A goblin trail west off the north road ends
+# at the old fortress. The front gate (8,5) and the supply door in the north-west wall (3,2) are places you talk to;
+# each starts the yard fight (src/rpg/battles.ts fortress_yard). The supply door shows only after the dying goblin
+# on the road told the party about it. Once the yard is taken, the keep doors (8,5) start the inner keep fight.
+# The trail opens from the north road when the party holds rank D and has the job from Lyra.
+id: fortress_road
+title: "The Old Fortress"
+tiles:
+  - "TTTTTTTTTTTTTTTT"
+  - "T..############T"
+  - "T..DHHHHHHHHHH#T"
+  - "T.s#HHHHHHHHHH#T"
+  - "T..#HHHHHHHHHH#T"
+  - "T..#####D#####.T"
+  - "T......===.....T"
+  - "TT..s..===...s.T"
+  - "T......===.....T"
+  - "T..T...========="
+  - "T......===.....T"
+  - "TT.T...===...T.T"
+  - "T...s.......s..T"
+  - "TTTTTTTTTTTTTTTT"
+spawns:
+  - { id: from_north_road, x: 14, y: 9, facing: left }
+exits:
+  - { id: north_road, x: 15, y: 9, to: north_road, spawn: from_fortress_road }
+npcs:
+  - { id: dying_goblin, npc: dying_goblin, x: 11, y: 7, facing: left, when: { flag: fortress_yard, is: false } }
+  - { id: fortress_gate, npc: fortress_gate, x: 8, y: 5, facing: down, when: { flag: fortress_yard, is: false } }
+  - id: supply_door
+    npc: supply_door
+    x: 3
+    y: 2
+    facing: left
+    when: { all: [ { flag: supply_door, is: true }, { flag: fortress_yard, is: false } ] }
+  - { id: keep_door, npc: keep_door, x: 8, y: 5, facing: down, when: { flag: fortress_yard, is: true } }
+  # Whoseya waits by the camp once she is out of the cells, until the chief is dealt with.
+  - id: whoseya
+    npc: whoseya
+    x: 4
+    y: 11
+    facing: up
+    when: { all: [ { flag: whoseya, is: freed }, { flag: goblin_chief, is: none } ] }
+  # Whereza waits by the camp while the party fights, when he came along.
+  - id: lost_boy
+    npc: lost_boy
+    dialogue: whereza_camp
+    x: 6
+    y: 11
+    facing: up
+    when: { all: [ { flag: whereza, is: joined }, { flag: goblin_chief, is: none } ] }
+objects:
+  - id: camp
+    kind: camp
+    name: "Campfire"
+    label: true
+    x: 5
+    y: 10
+  - id: fortress_sign
+    kind: sign
+    name: "Old milestone"
+    x: 12
+    y: 10
+    text: "A worn milestone. The carving says KEEP OF THE WEST ROAD. Someone has scratched a goblin's face over it."

@@ -1,0 +1,15 @@
+# Dialogue tree. See the note at top of veras.yaml.
+# Act 2 (D-340): the supply door in the fortress's north-west wall. It shows once the dying goblin told the party about
+# it (story flag supply_door). Going in this way starts the yard fight in the storeroom, behind the goblins who are
+# watching the front gate (map action enter_by_supply_door, src/rpg/fortress.ts).
+id: supply_door
+npc: supply_door
+nodes:
+  - id: door
+    root: true
+    lines:
+      - "The door is low, and the wood is soft with damp. Nobody stands behind it."
+      - "From inside come goblin voices, all of them from the direction of the front gate."
+    options:
+      - { text: "Go in through the supply door.", effects: [ { set: { fortress_entry: supply } }, { battle: fortress_yard } ], end: true }
+      - { text: "Not yet.", end: true }

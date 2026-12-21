@@ -116,6 +116,8 @@ export const MAP_ACTION_NOTES: Readonly<Record<string, string>> = {
   bounty_closed: 'Round 5: the bounty on the second crocodile is closed. It still pays the floor XP.',
   wake_mummy: 'Stone grinds on stone. Something in a sarcophagus stirs.',
   spawn_ghoul_battalion: 'Behind Gate B, the ghoul battalion turns toward the noise.',
+  // The old fortress (D-340).
+  throw_scry_tag: 'The scry tag lands in the cracked ring and sinks into the stone. Its mark glows once and fades.',
 };
 
 /** The lines to show for map actions queued during a battle, in order, without repeats. */

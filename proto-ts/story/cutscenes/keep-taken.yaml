@@ -1,0 +1,25 @@
+# Act 2 (D-340): after the inner keep fight (story/maps/fortress-keep.yaml battle_won). Whoseya in the inner cells when
+# mother_clock is 2 or more, then the big choice (goblin_chief), then the clan hall (mamama_hall).
+id: keep_taken
+title: "The chief's hall"
+source: "Story review, Act 2 (the big choice: kill the chief and take the money, or take him alive)"
+location: old_fortress
+cast: [whoseya, lost_boy, goblin_chief]
+lines:
+  - stage: "The chief goes down at the foot of his dais. He lies on his side, bleeding, and still breathing."
+  - stage: "Behind the west door are two cells. Whoseya Mamama sits in the far one with her hands tied in front of her."
+    when: { flag: whoseya, is: missing }
+  - stage: "Whereza gets to the cell door first and pulls at the bars until you open it."
+    when: { all: [ { flag: whoseya, is: missing }, { flag: whereza, is: joined } ] }
+  - say: { who: whoseya, text: "Untie my hands first, please. Then I'll tell you what I know." }
+    when: { flag: whoseya, is: missing }
+  - say: { who: whoseya, text: "The ring in the yard wasn't here a month ago. The goblins came out of it the night it was set up, and then it cracked." }
+    when: { flag: whoseya, is: missing }
+  - do: [ { set: { whoseya: freed } } ]
+    when: { flag: whoseya, is: missing }
+  - choice: goblin_chief
+  - stage: "The money box is heavy. Most of the coins are Eldorian. A few are stamped with a horse's head."
+    when: { flag: goblin_chief, is: slain }
+  - stage: "You tie the chief's hands and pull him to his feet. He doesn't fight you."
+    when: { flag: goblin_chief, is: taken }
+  - do: [ { cutscene: mamama_hall } ]

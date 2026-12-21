@@ -1,0 +1,12 @@
+# Dialogue tree. See the note at top of veras.yaml.
+# Act 2 (D-340): the goblin chief speaks only in cutscenes (keep_taken, chief_questioned) and fights in the inner keep.
+# The world checker wants a tree for every NPC in the registry; no map places him.
+id: goblin_chief
+npc: goblin_chief
+nodes:
+  - id: bound
+    root: true
+    lines:
+      - "The chief stares at the floor and says nothing."
+    options:
+      - { text: "Leave him.", end: true }

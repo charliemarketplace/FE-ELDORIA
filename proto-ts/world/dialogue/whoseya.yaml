@@ -1,0 +1,14 @@
+# Dialogue tree. See the note at top of veras.yaml.
+# Act 2 (D-340): Whoseya Mamama by the camp on the fortress road, once she is out of the outer cells and before the
+# party deals with the chief (world/maps/fortress_road.yaml).
+id: whoseya
+npc: whoseya
+nodes:
+  - id: camp
+    root: true
+    lines:
+      - "I'll wait here by the fire. I've been in that cell for nine days, I can wait a little longer."
+      - "The chief sits on a dais at the north end of his hall. The ogre sleeps next to him most of the day. Don't wake it if you can help it."
+      - { text: "Whereza, stay with me.", when: { flag: whereza, is: joined } }
+    options:
+      - { text: "We'll be back.", end: true }

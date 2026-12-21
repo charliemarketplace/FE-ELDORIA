@@ -3,10 +3,15 @@
 flags:
   ford_cleared:      { type: bool, default: false, about: "The party won the fight at Gravewatch Ford. The road north is open." }
   north_road_chest:  { type: bool, default: false, about: "The party opened the chest by the North Road." }
-  end_shown:         { type: enum, values: [none, ford, crypt, trials], default: none, about: "The last end screen shown (src/rpg/ending.ts), so it shows once for the ford, once for the crypt and once for rank D." }
+  end_shown:         { type: enum, values: [none, ford, crypt, trials, fortress], default: none, about: "The last end screen shown (src/rpg/ending.ts), so it shows once for the ford, once for the crypt, once for rank D and once for the fortress." }
   # The Giant Owl Egg (story/quests.yaml giant_owl_egg; world/dialogue/hesper.yaml, owl_nest.yaml, owl_tamsin.yaml).
   owl_hen:     { type: enum, values: [asleep, alert, lured, slain], default: asleep, about: "The giant owl hen at the roost: asleep on her nest, awake and guarding it, lured off by bait, or killed. Hesper's bonus pays only if she is not slain." }
   owl_egg:     { type: enum, values: [none, carried, delivered], default: none, about: "The giant owl egg: still in the nest, carried by the party, or handed to Hesper." }
   owl_bait:    { type: bool, default: false, about: "The party carries the side of mutton Hesper sold them, to lure the hen off her nest." }
   owl_tamsin:  { type: enum, values: [none, split, party_first, tamsin_first], default: none, about: "Tamsin at the owl roost: agreed to split the bonus, lost the race up the cliff, or won it and woke the hen." }
   owl_ledge:   { type: enum, values: [unknown, found, missed], default: unknown, about: "The quiet mossy way up to the owl nest: not looked for yet, spotted (Spot check), or looked for and missed." }
+  # Act 2, the old fortress (D-340): set by Lyra, the dying goblin and the fortress doors (world/dialogue).
+  fortress_job:    { type: bool, default: false, about: "Lyra gave the party the rank C job for the old fortress, and a scry tag." }
+  dying_goblin:    { type: enum, values: [none, talked, left], default: none, about: "The dying goblin on the fortress road: the party gave him water and he talked, or the party left him." }
+  supply_door:     { type: bool, default: false, about: "The dying goblin told the party about the supply door in the fortress's north-west wall." }
+  fortress_entry:  { type: enum, values: [none, gate, supply], default: none, about: "How the party went into the fortress yard: by the front gate or the supply door." }

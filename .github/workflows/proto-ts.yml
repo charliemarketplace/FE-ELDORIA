@@ -177,6 +177,10 @@ jobs:
             run: |
               node scripts/browser-maps.mjs http://localhost:4173/ shots/maps
               node scripts/browser-big-map.mjs http://localhost:4173/ shots/big-map
+          - name: the old fortress (Act 2) on phone and desktop screens
+            slug: fortress
+            desktop: false
+            run: PRINT_SHOTS=1 node scripts/browser-fortress.mjs http://localhost:4173/ shots/fortress
           - name: walk by real input (phone)
             slug: walk-phone
             desktop: false

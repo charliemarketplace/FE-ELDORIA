@@ -14,6 +14,44 @@ nodes:
       ignore: { goto: ignored_now, standing: -1 }
       rush: { goto: rushed_now, standing: 1 }
 
+  # Act 2 (D-340): once the party has the fortress job, Whereza asks to come along (choice whereza_guest). He fights
+  # as a guest in the fortress (src/rpg/fortress.ts) and waits at the camp on the fortress road in between.
+  - id: home
+    root: true
+    when: { flag: whoseya, is: freed }
+    lines:
+      - "Mama's home. She's at the clan hall. She says you can come for dinner whenever you want."
+    options:
+      - { text: "We will.", end: true }
+
+  - id: stayed
+    root: true
+    when: { all: [ { flag: whereza, is: stayed }, { flag: whoseya, is: missing } ] }
+    lines:
+      - "I'm still here. I didn't follow you. You said not to."
+    options:
+      - { text: "We'll bring her back.", end: true }
+
+  - id: come_along
+    root: true
+    when: { all: [ { flag: fortress_job, is: true }, { flag: whereza, is: none }, { flag: lost_boy, in: [helped, rushed] } ] }
+    lines:
+      - "The guild lady gave you the job. I saw. Are you going to the fortress now? Are you getting Mama?"
+      - "I want to come. I can do magic. I don't have to say words or move my hands, it just goes. Mama showed me."
+      - "I can make the floor all slippery so they fall over. I can do the shiny darts too. They always hit."
+    choice: whereza_guest
+    after:
+      join: { goto: joined_now, standing: 1 }
+      stay: { goto: stayed_now }
+
+  - id: joined_now
+    lines:
+      - "I'll stay at the back. I'll do the darts on the biggest one."
+
+  - id: stayed_now
+    lines:
+      - "Oh. All right. I'll wait by the fountain again."
+
   - id: helped
     root: true
     when: { flag: lost_boy, is: helped }

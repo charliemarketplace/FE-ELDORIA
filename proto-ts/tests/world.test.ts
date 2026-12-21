@@ -21,7 +21,7 @@ const story = withWorldFlags(baseStory, world);
 const session = (mode: PartyMode = 'custom'): Session =>
   new Session(newGameState(story, { seed: 7, party: { mode, members: [], bag: {} } }), story);
 
-const MAPS = ['eldoria_market', 'north_road', 'gravewatch_approach', 'owl_roost'];
+const MAPS = ['eldoria_market', 'north_road', 'gravewatch_approach', 'owl_roost', 'fortress_road'];
 
 describe('world data', () => {
   it('has the three field maps and a registry', () => {
@@ -242,7 +242,8 @@ describe('the checker catches mistakes', () => {
     expect(broken((m) => { m.tiles[2] = 'T....?==.....T'; }).join('\n')).toMatch(/"\?", which is not in the legend/);
   });
   it('NPCs on walls, exits to nowhere, unreachable NPCs', () => {
-    expect(broken((m) => { m.npcs[0].x = 0; }).join('\n')).toMatch(/npc oswin: square 0,4 is not walkable/);
+    // Row 4 opens west onto the goblin trail (Act 2), so the wall test uses row 3.
+    expect(broken((m) => { m.npcs[0].x = 0; m.npcs[0].y = 3; }).join('\n')).toMatch(/npc oswin: square 0,3 is not walkable/);
     expect(broken((m) => { m.exits[0].to = 'atlantis'; }).join('\n')).toMatch(/unknown map "atlantis"/);
     expect(broken((m) => { m.exits[0].spawn = 'nope'; }).join('\n')).toMatch(/has no spawn "nope"/);
     expect(broken((m) => { m.tiles[10] = 'T~~~~~~~~~~~~T'; }).join('\n')).toMatch(/cannot be reached on foot/);

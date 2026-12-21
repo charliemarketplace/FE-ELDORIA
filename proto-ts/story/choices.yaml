@@ -147,7 +147,7 @@ choices:
           - add: { guild_standing: -2 }
           - quest: { stolen_fortress: active }
         short_term: "Lyra Keswick, the guild registrar, says rank F parties cannot take rank C quests. The party promises anyway. The journal keeps the promise until the guild lets you go."
-        long_term: "No days are lost before the fortress, so the mother is in the outer keep. The guild trusts the party less, and the fight is at rank C difficulty. Saldana does not hold the promise against the party."
+        long_term: "No days are lost before the fortress, so the mother is in the outer keep. The guild trusts the party less, and still sends it to the fortress only at rank D. Saldana does not hold the promise against the party."
 
   - id: sponsorship
     title: "Alco Holic's sponsorship"
@@ -336,3 +336,45 @@ choices:
           - set: { crypt_door: later }
         short_term: "The party stays on the riverbank. The crypt door stays open, so you can come back to it."
         long_term: "This is the end of the story so far. You can keep exploring and face the crypt later."
+
+  # ---- Act 2, The Stolen Fortress (D-340) ----
+  - id: whereza_guest
+    title: "Whereza asks to come"
+    source: "Story review, Act 2 (Whereza joins as a guest unit); campaign registry (Whereza casts silent, still spells)"
+    when: { flag: whereza, is: none }
+    prompt: "Whereza wants to come with you to the old fortress and help get his mother out."
+    options:
+      - id: join
+        text: "Bring him along."
+        effects:
+          - set: { whereza: joined }
+        short_term: "Whereza fights beside the party in the yard and the inner keep as a guest unit: a 6th-level sorcerer with few hit points. He gains no XP and does not join the party."
+        long_term: "He waits at the camp on the fortress road between the fights."
+      - id: stay
+        text: "Tell him to wait in the market."
+        effects:
+          - set: { whereza: stayed }
+        short_term: "The party goes to the fortress without him."
+        long_term: "Whereza waits by the fountain."
+
+  - id: goblin_chief
+    title: "The goblin chief"
+    source: "Diary 2026-12-13 (the chief holds the fortress money); story review, Act 2 (the big choice)"
+    when: { flag: goblin_chief, is: none }
+    prompt: "The goblin chief lies on the floor of his hall, still breathing. His money box is under the dais."
+    options:
+      - id: slay
+        text: "Kill him and take his money."
+        effects:
+          - set: { goblin_chief: slain }
+          - add: { gold: 300 }
+        short_term: "The party takes the chief's box: 300 gp."
+        long_term: "Nobody can ask him where the monster gate came from."
+      - id: take
+        text: "Bind him and take him to Saldana alive."
+        effects:
+          - set: { goblin_chief: taken }
+          - add: { gold: 100 }
+          - cutscene: chief_questioned
+        short_term: "The money box goes back to the guild with the chief. The guild pays the party 100 gp for bringing him in alive."
+        long_term: "Under a zone of truth, the chief tells Saldana where the monster gate came from. He can stand as a witness later."

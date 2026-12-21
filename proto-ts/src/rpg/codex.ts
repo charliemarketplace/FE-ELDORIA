@@ -199,6 +199,10 @@ const NPC_PLACES: Record<string, string> = {
   forge_cellar: 'place.theodogre-forge',
   crypt_door: 'place.gravewatch-crypt',
   owl_nest: 'place.owl-roost',
+  // The old fortress (Act 2, D-340): its gates are places you talk to.
+  fortress_gate: 'place.old-fortress',
+  supply_door: 'place.old-fortress',
+  keep_door: 'place.old-fortress',
 };
 /** Story cast id (alco_holic) to entry id (person.alco-holic). A spot you talk to (forge_cellar) gives its place entry. */
 export const npcEntryId = (npc: string): string => NPC_PLACES[npc] ?? `person.${slug(npc)}`;
@@ -210,6 +214,9 @@ const PLACE_ALIASES: Record<string, string> = {
   market_duel: 'market',
   // The field map around the ford.
   gravewatch_approach: 'gravewatch-ford',
+  // The field map and the story location of the old fortress (Act 2, D-340).
+  fortress_road: 'old-fortress',
+  old_fortress: 'old-fortress',
 };
 /** Story location or world map id (guild_hall, shopping_district) to entry id (place.guild-hall, place.market). */
 export const placeEntryId = (place: string): string => `place.${slug(PLACE_ALIASES[place] ?? place)}`;

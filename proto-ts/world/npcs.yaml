@@ -98,3 +98,41 @@ npcs:
     home: owl_roost
     bio: "A nest of sticks and bones on a cliff ledge east of the north road. A giant owl hen sleeps on it by day."
     codex: place.owl-roost
+  # Act 2, The Stolen Fortress (story/quests.yaml stolen_fortress, D-340). Whoseya wears the beast-keeper's figure:
+  # Hesper never leaves the market. The gates and the supply door are places you talk to, like the crypt door.
+  - id: whoseya
+    name: Whoseya Mamama
+    look: { color: "#e8c55a", shape: circle, sprite: npc-hesper }
+    home: fortress_road
+    bio: "Whoseya Mamama, Whereza's mother. A woman of the Mamama clan with long yellow hair. The goblins hold her in the old fortress."
+    codex: person.whoseya
+  - id: dying_goblin
+    name: "Dying goblin"
+    look: { color: "#6b8e3a", shape: circle, sprite: goblin }
+    home: fortress_road
+    bio: "A goblin lies by the road with a crossbow bolt in his side. His own band left him there."
+    codex: person.dying-goblin
+  - id: goblin_chief
+    name: "Goblin chief"
+    look: { color: "#7a5a2a", shape: square, sprite: bugbear }
+    home: fortress_road
+    bio: "A bugbear who leads the goblins in the old fortress. He keeps the band's money."
+    codex: person.goblin-chief
+  - id: fortress_gate
+    name: "Fortress gate"
+    look: { color: "#6a5a4a", shape: square, sprite: crypt-door }
+    home: fortress_road
+    bio: "The front gate of the old fortress, barred from inside. Goblin palisades fill the gaps in its walls."
+    codex: place.old-fortress
+  - id: supply_door
+    name: "Supply door"
+    look: { color: "#6a5a4a", shape: square, sprite: crypt-door }
+    home: fortress_road
+    bio: "A low door in the north-west wall of the old fortress, half hidden by brush. Carts once came in this way."
+    codex: place.old-fortress
+  - id: keep_door
+    name: "Keep doors"
+    look: { color: "#6a5a4a", shape: square, sprite: crypt-door }
+    home: fortress_road
+    bio: "The double doors of the inner keep, across the fortress yard. The goblin chief is inside."
+    codex: place.old-fortress

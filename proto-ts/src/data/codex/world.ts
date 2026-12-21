@@ -384,7 +384,40 @@ export const PEOPLE_ENTRIES: CodexEntry[] = [
       'He has no coins. He has his mother\'s gold pocketwatch, and every merchant in the market honors it.',
     ],
     keywords: ['lost boy', 'Whereza', 'Mamama'],
-    see: ['place.market'],
+    see: ['place.market', 'person.whoseya'],
+  }),
+  // Act 2, The Stolen Fortress (D-340).
+  person({
+    id: 'person.whoseya',
+    title: 'Whoseya Mamama',
+    summary: "Whereza's mother, of the Mamama clan. The goblins in the old fortress hold her.",
+    body: [
+      'A tall woman with long yellow hair. She went to the old fortress and did not come back. The goblin chief keeps her in his cells.',
+      'The Mamama clan keeps the town\'s oldest records in its hall.',
+    ],
+    keywords: ['Whoseya', "Whereza's mother", 'the mother'],
+    see: ['person.lost-boy', 'place.old-fortress', 'place.mamama-hall'],
+  }),
+  person({
+    id: 'person.dying-goblin',
+    title: 'The dying goblin',
+    summary: 'A goblin left by the road to the old fortress with a crossbow bolt in his side.',
+    body: [
+      'His chief shot him for taking two coins from the money box. Give him water and he talks about the fortress.',
+    ],
+    keywords: ['dying goblin'],
+    see: ['place.old-fortress', 'monster.goblin'],
+  }),
+  person({
+    id: 'person.goblin-chief',
+    title: 'The goblin chief',
+    summary: 'A bugbear who leads the goblin band in the old fortress.',
+    body: [
+      'He holds the inner keep and keeps the band\'s money in a box under his dais. An ogre he pays in meat guards him.',
+      'After the fight, the party decides whether to kill him and take the money, or take him to Saldana alive.',
+    ],
+    keywords: ['goblin chief', 'the chief'],
+    see: ['place.old-fortress', 'monster.bugbear', 'monster.ogre'],
   }),
   person({
     id: 'person.lyra',
@@ -544,5 +577,29 @@ export const PLACE_ENTRIES: CodexEntry[] = [
     ],
     keywords: ['roost', 'owl roost', 'the cliff'],
     see: ['monster.giant-owl', 'person.hesper'],
+  }),
+  // Act 2, The Stolen Fortress (D-340).
+  place({
+    id: 'place.old-fortress',
+    title: 'The Old Fortress',
+    summary: 'The old keep on the West Road, taken by a goblin band. Act 2 of the story.',
+    body: [
+      'A goblin trail runs west off the north road, past the hills, to an old stone keep. The goblins put up a wooden palisade in the gaps of its walls.',
+      'There are two ways into the yard: the front gate, which the goblins watch, and a supply door in the north-west wall. In the yard stands a cracked ring of black stone.',
+      'The inner keep is across the yard. The goblin chief holds it with his guards and an ogre.',
+    ],
+    keywords: ['fortress', 'old fortress', 'the keep', 'West Road', 'goblin fortress'],
+    see: ['person.whoseya', 'person.goblin-chief', 'person.dying-goblin', 'monster.goblin', 'monster.ogre'],
+  }),
+  place({
+    id: 'place.mamama-hall',
+    title: 'The Mamama Clan Hall',
+    summary: 'The old hall of the Mamama clan, two streets from the fountain.',
+    body: [
+      'The Mamama clan helped found the town that became Eldoria. Their hall is an old building with low beams, and its shelves hold the clan\'s records in wooden boxes.',
+      'The records go back to the first pacts the town signed with the farms and villages around it.',
+    ],
+    keywords: ['clan hall', 'Mamama hall'],
+    see: ['person.whoseya', 'person.lost-boy'],
   }),
 ];

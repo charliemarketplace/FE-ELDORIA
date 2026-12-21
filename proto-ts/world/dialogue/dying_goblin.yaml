@@ -1,0 +1,48 @@
+# Dialogue tree. See the note at top of veras.yaml.
+# Act 2 (D-340): a goblin left to die on the road to the old fortress (world/maps/fortress_road.yaml). Give him water
+# and he tells the party about the supply door in the north-west wall (story flag supply_door), and where the boy's
+# mother is held (outer cells, or the inner keep when mother_clock is 2 or more).
+id: dying_goblin
+npc: dying_goblin
+nodes:
+  - id: talked
+    root: true
+    when: { flag: dying_goblin, is: talked }
+    lines:
+      - "The goblin has his eyes shut. He's still breathing, slow and wet."
+    options:
+      - { text: "Leave him.", end: true }
+
+  - id: left
+    root: true
+    when: { flag: dying_goblin, is: left }
+    lines:
+      - "The goblin doesn't look up."
+    options:
+      - { text: "Leave him.", end: true }
+
+  - id: first
+    root: true
+    lines:
+      - "A goblin sits against a stone by the road with a crossbow bolt in his side. He watches your boots, then your faces."
+      - "Water. You got water?"
+    options:
+      - { text: "Give him water.", effects: [ { set: { dying_goblin: talked } } ], goto: water }
+      - { text: "Leave him.", effects: [ { set: { dying_goblin: left } } ], end: true }
+
+  - id: water
+    lines:
+      - "He drinks most of it and spills the rest down his chin."
+      - "Chief shot me. I took two coins out of the box. Two. He's got the whole box in the keep, all the money, and he shot me for two."
+      - "There's a door in the wall, round the back, the north-west corner. It's for the supply carts. Nobody watches it. They all watch the front gate."
+    options:
+      - { text: "Did you see a woman with yellow hair?", goto: woman }
+      - { text: "We'll find the door.", effects: [ { set: { supply_door: true } } ], end: true }
+
+  - id: woman
+    lines:
+      - { text: "The tall one. She's in the cells by the yard, past the platform. Chief says she's worth more than the box.", when: { flag: mother_clock, lte: 1 } }
+      - { text: "The tall one. Chief had her moved into the keep, two days back. He says she's worth more than the box.", when: { flag: mother_clock, gte: 2 } }
+      - "Go in by the cart door. You kill him for me."
+    options:
+      - { text: "We'll find the door.", effects: [ { set: { supply_door: true } } ], end: true }

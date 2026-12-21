@@ -30,11 +30,13 @@ export function openEnd(host: Host, session: Session, opts: EndOpts): () => void
   });
   win.classList.add('end-win');
   body.append(
-    h('p.end-kicker', {}, opts.key === 'trials' ? 'Thank you for playing' : 'The story so far'),
+    h('p.end-kicker', {}, opts.key === 'fortress' ? 'Thank you for playing' : opts.key === 'trials' ? 'The end of Act 1' : 'The story so far'),
     h('h3.end-title', { 'data-testid': 'end-title' }, sum.title),
-    h('p', {}, opts.key === 'trials'
+    h('p', {}, opts.key === 'fortress'
       ? 'This is the end of the story so far. Here is what your party did:'
-      : 'Here is what your party did so far. The guild trials are next: talk to Lyra Keswick by the guild door in the market.'),
+      : opts.key === 'trials'
+        ? 'Here is what your party did in Act 1. Act 2 is next: Lyra Keswick, by the guild door, has a rank C job for the old fortress.'
+        : 'Here is what your party did so far. The guild trials are next: talk to Lyra Keswick by the guild door in the market.'),
     h('ul.end-lines', { 'data-testid': 'end-summary' }, ...sum.lines.map((l) => h('li', {}, l))),
     h(
       'table.end-heroes',

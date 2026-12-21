@@ -15,6 +15,7 @@ export const MAP_LAYOUT: Record<string, { x: number; y: number }> = {
   gravewatch_approach: { x: 1, y: 0 },
   north_road: { x: 1, y: 1 },
   owl_roost: { x: 2, y: 1 },
+  fortress_road: { x: 0, y: 1 },
   eldoria_market: { x: 1, y: 2 },
 };
 
@@ -79,6 +80,14 @@ function sitesAt(map: string, flags: GameState['story']['flags']): MapSite[] {
     const taken = egg === 'carried' || egg === 'delivered';
     const status = taken ? `Egg taken, hen ${OWL_HEN_AFTER[hen] ?? hen}` : OWL_HEN_BEFORE[hen] ?? 'The nest';
     out.push({ id: 'nest', label: 'Owl nest', status, done: taken });
+  }
+  if (map === 'fortress_road') {
+    const yard = flags.fortress_yard === true;
+    out.push({ id: 'yard', label: 'Fortress yard', status: yard ? 'Taken' : 'Goblins hold it', done: yard });
+    if (yard) {
+      const keep = flags.goblin_chief !== undefined && flags.goblin_chief !== 'none';
+      out.push({ id: 'keep', label: 'Inner keep', status: keep ? 'Taken' : 'The chief is inside', done: keep });
+    }
   }
   return out;
 }

@@ -452,7 +452,7 @@ const BY_ART: Record<string, string> = {
 };
 
 /** Battle units by id, then by race. */
-const BY_ID: Record<string, string> = { theodogre: 'npc-theodogre' };
+const BY_ID: Record<string, string> = { theodogre: 'npc-theodogre', whereza: 'npc-lost-boy' };
 const BY_RACE: Record<string, string> = {
   Ghoul: 'ghoul', Mummy: 'mummy', 'Giant Fire Beetle': 'fire-beetle', 'Giant Owl': 'giant-owl',
   Kobold: 'kobold', Goblin: 'goblin', Skeleton: 'skeleton', Hobgoblin: 'hobgoblin', Orc: 'orc', Wolf: 'wolf', Gnoll: 'gnoll',

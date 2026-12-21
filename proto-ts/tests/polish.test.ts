@@ -95,7 +95,7 @@ describe('main quest after the end screen', () => {
     s.update((st) => endReached(s.story, st, 'trials'));
     const line = questLine(q, s.state);
     expect(line.status).toBe('done');
-    expect(line.goal).toMatch(/end of the story so far/);
+    expect(line.goal).toMatch(/rank C job for the old fortress/);
     expect(mainQuests(story, s.state).map((x) => x.id)).toEqual([q.id]);
     expect(endScreenDue(s.state.story.flags)).toBeNull();
     expect(endSummary(s.state).title).toBe('Rank D');

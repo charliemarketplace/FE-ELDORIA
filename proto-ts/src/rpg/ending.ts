@@ -5,7 +5,8 @@
  * The story after Gravewatch Ford: the crypt door opens (cutscene crypt_door). The party faces the mummy now, or leaves
  * it for later. A "story so far" screen comes once when the crypt is left for later, and once more if the party wins
  * the crypt after all. Then the guild trials (floors 1 to 5 of the Sanctioned Depths, src/rpg/trials.ts) go on.
- * The end of this build is rank D, from floor 5: that end screen marks the main story done (D-325).
+ * Rank D, from floor 5, ends Act 1: that end screen marks the main story done (D-325). Act 2, the old fortress
+ * (src/rpg/fortress.ts), ends in the Mamama clan hall with rank C: that end screen is the end of this build (D-340).
  */
 import { apply } from '../story/engine';
 import type { Story, Value } from '../story/types';
@@ -13,8 +14,11 @@ import { canLevelUp } from './character';
 import { campOf, pairKey, rankFor, shortName, type SupportRank } from './camp';
 import type { GameState } from './types';
 
-/** Which end the screen marks: the ford cleared (crypt left for later), the crypt cleared too, or rank D from the trials. */
-export type EndKey = 'ford' | 'crypt' | 'trials';
+/**
+ * Which end the screen marks: the ford cleared (crypt left for later), the crypt cleared too, rank D from the trials
+ * (the end of Act 1), or the old fortress taken back (the end of Act 2, mamama_counsel).
+ */
+export type EndKey = 'ford' | 'crypt' | 'trials' | 'fortress';
 
 /** True once the party holds rank D or higher (floor 5 of the trials sets it). */
 export const reachedRankD = (flags: Record<string, Value>): boolean => ['D', 'C', 'B', 'A', 'S'].includes(String(flags.guild_rank ?? 'F'));
@@ -28,7 +32,8 @@ export const CODE_CUTSCENES: readonly string[] = [CRYPT_CUTSCENE];
 /** The end screen that is due now, or null. Reads guild_rank, ford_cleared, crypt_door, crypt_cleared and end_shown. */
 export function endScreenDue(flags: Record<string, Value>): EndKey | null {
   const shown = flags.end_shown ?? 'none';
-  if (reachedRankD(flags)) return shown === 'trials' ? null : 'trials';
+  if (flags.mamama_counsel === true) return shown === 'fortress' ? null : 'fortress';
+  if (reachedRankD(flags)) return shown === 'trials' || shown === 'fortress' ? null : 'trials';
   if (flags.crypt_cleared === true) return shown === 'crypt' ? null : 'crypt';
   if (flags.ford_cleared === true && flags.crypt_door === 'later') return shown === 'none' ? 'ford' : null;
   return null;
@@ -121,23 +126,37 @@ export function endSummary(state: GameState): EndSummary {
     rushed: 'You promised the lost boy to go to the fortress at once. The guild has not let you go yet.',
     not_met: 'You never spoke with the lost boy in the market.',
   };
-  if (boy[String(f.lost_boy)]) lines.push(boy[String(f.lost_boy)]);
+  if (f.whoseya !== 'freed' && boy[String(f.lost_boy)]) lines.push(boy[String(f.lost_boy)]);
   if (f.ford_cleared === true) lines.push('You cleared the ghouls from Gravewatch Ford.');
   if (f.crypt_cleared === true) lines.push('You put the mummy in the Gravewatch crypt to rest.');
   else if (f.crypt_door === 'later') lines.push('You left the crypt across the ford for later. It is still open.');
   const owl = owlLine(state);
   if (owl) lines.push(owl);
   const floors = Number(f.trials_done ?? 0);
-  if (reachedRankD(f)) lines.push('You cleared all five floors of the Sanctioned Depths. The party holds rank D.');
+  if (reachedRankD(f)) lines.push('You cleared all five floors of the Sanctioned Depths and reached rank D.');
   else if (floors > 0) lines.push(`You cleared ${floors} of the 5 trial floors of the Sanctioned Depths.`);
+  lines.push(...fortressLines(f));
   const pair = closestPair(state);
   if (pair) lines.push(`${pair.a} and ${pair.b} grew closest at camp: support ${pair.rank}.`);
   return {
-    title: reachedRankD(f) ? 'Rank D' : f.crypt_cleared === true ? 'The dead of Gravewatch rest' : 'Gravewatch Ford is clear',
+    title: f.mamama_counsel === true ? 'Rank C' : reachedRankD(f) ? 'Rank D' : f.crypt_cleared === true ? 'The dead of Gravewatch rest' : 'Gravewatch Ford is clear',
     lines,
     heroes: state.party.members.map((m) => ({ name: m.name, level: m.level, xp: m.xp, levelUp: canLevelUp(m) })),
     gold: Number(f.gold ?? 0),
   };
+}
+
+/** Act 2, the old fortress, in a few lines: empty until the party took the yard. */
+export function fortressLines(f: Record<string, Value>): string[] {
+  if (f.fortress_yard !== true) return [];
+  const out: string[] = [];
+  out.push(f.fortress_entry === 'supply' ? 'You went into the old fortress by the supply door the dying goblin told you about, and took the yard.' : 'You broke in through the front gate of the old fortress and took the yard.');
+  if (Number(f.scry_tags ?? 0) > 0) out.push('You threw the guild\'s scry tag into the cracked monster gate in the yard.');
+  if (f.whereza === 'joined') out.push('Whereza Mamama fought beside you.');
+  if (f.goblin_chief === 'slain') out.push('You killed the goblin chief and took his money.');
+  else if (f.goblin_chief === 'taken') out.push('You took the goblin chief to Saldana alive. He said the monster gate came from a port across the Equestrian border.');
+  if (f.whoseya === 'freed') out.push(f.mamama_counsel === true ? 'You brought Whoseya Mamama home to the clan hall, and the party holds rank C.' : 'You freed Whoseya Mamama.');
+  return out;
 }
 
 /**

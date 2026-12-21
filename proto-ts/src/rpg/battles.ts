@@ -24,6 +24,8 @@ import type { GameState, Party, Settings } from './types';
 import type { UnitDef } from '../rules/units';
 import { fire } from '../story/engine';
 import { isTrial, TrialBattle, trialResultLines, type TrialRules, trialStartLines } from './trials';
+import { FORTRESS_YARD, FORTRESS_KEEP, YARD_MONSTER_GATE, YARD_CELLS, KEEP_CELLS } from '../data/fortress';
+import { fortressFoes, fortressHeroSquares, fortressResultLines, fortressStartLines, isFortress, wherezaDef } from './fortress';
 
 export interface FieldBattle {
   id: string;
@@ -111,6 +113,17 @@ export const FIELD_BATTLES: Record<string, FieldBattle> = {
   sandstorm_crypt: {
     id: 'sandstorm_crypt', title: 'Trial floor 5: Sandstorm Crypt', winHeadline: 'Floor 5 is clear.', xpEach: 0, gold: 0, storyMap: 'sandstorm_crypt',
     zones: { true_exit: SANDSTORM_EXIT, wrong_gate: SANDSTORM_WRONG_GATE, sarcophagus: SANDSTORM_SARCOPHAGUS_ZONE },
+  },
+  // Act 2, The Stolen Fortress (src/rpg/fortress.ts, D-340): the yard, then the inner keep. Started from the gate, the
+  // supply door and the keep doors on world/maps/fortress_road.yaml. XP by hand like the crypt: the pair takes a
+  // level-5 party most of the way to level 6. The chief's money is paid by the goblin_chief choice, not here.
+  fortress_yard: {
+    id: 'fortress_yard', title: 'Fortress Yard', winHeadline: 'The yard is taken.', xpEach: 1500, gold: 90, storyMap: 'fortress_yard',
+    foundWhere: 'in the goblins\' bedding', zones: { monster_gate: YARD_MONSTER_GATE, outer_cells: YARD_CELLS },
+  },
+  fortress_keep: {
+    id: 'fortress_keep', title: 'Inner Keep', winHeadline: 'The inner keep is taken.', xpEach: 2000, gold: 0, storyMap: 'fortress_keep',
+    zones: { inner_cells: KEEP_CELLS },
   },
 };
 
@@ -262,6 +275,7 @@ export function trialRules(battleId: string): TrialRules {
 /** The foes of a field battle. The mummy waits on the dais of its crypt (src/data/maps.ts GRAVEWATCH_CRYPT). */
 export function foesFor(battleId: string, partySize: number, difficulty: Settings['difficulty'], mapActions: readonly string[] = []): typeof FORD_FOES {
   if (isTrial(battleId)) return trialFoes(battleId, partySize, difficulty, mapActions);
+  if (isFortress(battleId)) return fortressFoes(battleId, partySize, difficulty, mapActions);
   if (battleId === 'gravewatch_crypt') return [{ def: cryptMummy(partySize, difficulty), pos: CRYPT_MUMMY_SQUARE }];
   // Training: the three beetles on the far side of the shallows.
   if (battleId === 'training') return FORD_FOES.filter((f) => f.def.race === FIRE_BEETLE.race).map((f, i) => ({ ...f, pos: SHALLOWS_FOE_SQUARES[i] }));
@@ -286,6 +300,8 @@ const TRIAL_MAPS: Record<string, GridMap> = {
 /** The map a field battle is fought on (the duel and the owl roost build their own in src/rpg/arenas.ts). */
 export function mapFor(battleId: string): GridMap {
   if (battleId === 'gravewatch_crypt') return GRAVEWATCH_CRYPT;
+  if (battleId === 'fortress_yard') return FORTRESS_YARD;
+  if (battleId === 'fortress_keep') return FORTRESS_KEEP;
   const floor = TRIAL_MAPS[battleId];
   if (floor) return floor;
   if (battleId === 'training') return FORD_SHALLOWS;
@@ -293,7 +309,8 @@ export function mapFor(battleId: string): GridMap {
 }
 
 /** Where the party starts on a field battle's map, best first. */
-function heroSquaresFor(battleId: string): Pos[] {
+function heroSquaresFor(battleId: string, mapActions: readonly string[] = []): Pos[] {
+  if (isFortress(battleId)) return fortressHeroSquares(battleId, mapActions);
   if (battleId === 'gravewatch_crypt') return CRYPT_HERO_SQUARES;
   if (battleId === 'storm_cavern') return STORM_HERO_SQUARES;
   if (battleId === 'fungal_mire') return MIRE_HERO_SQUARES;
@@ -311,8 +328,10 @@ export function battleSetup(battleId: string, party: Party, difficulty: Settings
   // The training fight is practice with a borrowed party: full spells, nothing counted (HR-REST).
   const heroes = partyUnitDefs(party, { practice: battleId === 'training' }).filter((_, i) => party.members[i].hp > 0);
   if (!heroes.length) throw new Error('every hero is down: rest at a camp first');
-  const squares = heroSquaresFor(battleId);
-  const setup: Setup[] = heroes.slice(0, squares.length).map((def, i) => ({ def, pos: squares[i] }));
+  const squares = heroSquaresFor(battleId, mapActions);
+  // A guest (Whereza in the fortress) takes the first square after the heroes.
+  const guests = isFortress(battleId) && mapActions.includes('whereza_joins') ? [wherezaDef()] : [];
+  const setup: Setup[] = [...heroes, ...guests].slice(0, squares.length).map((def, i) => ({ def, pos: squares[i] }));
   for (const f of foesFor(battleId, party.members.length, difficulty, mapActions)) setup.push(f);
   return setup;
 }
@@ -330,6 +349,11 @@ export function startFieldBattle(
   if (isTrial(battleId)) {
     const b = new TrialBattle(mapFor(battleId), withSupports(battleSetup(battleId, party, difficulty, opts.mapActions), opts.supports), seed, trialRules(battleId));
     for (const line of trialStartLines(battleId, opts.mapActions)) b.say(line);
+    return b;
+  }
+  if (isFortress(battleId)) {
+    const b = new Battle(mapFor(battleId), withSupports(battleSetup(battleId, party, difficulty, opts.mapActions), opts.supports), seed);
+    for (const line of fortressStartLines(battleId, opts.mapActions)) b.say(line);
     return b;
   }
   return new Battle(mapFor(battleId), withSupports(battleSetup(battleId, party, difficulty), opts.supports), seed);
@@ -354,6 +378,10 @@ export function battleResultLines(battleId: string, b: Battle, won: boolean): st
   if (b instanceof DuelBattle) return [...duelResultLines(b, won), ...(won ? [xpLine] : [])];
   if (battleId === 'training') return [...(won ? [] : def.lostLines ?? []), ...TRAINING_DONE];
   if (battleId === 'owl_roost') return won ? [xpLine, ...OWL_WON] : [...(def.lostLines ?? FORD_LOST)];
+  if (isFortress(battleId)) {
+    const found = def.gold ? [`The party finds ${def.gold} gp ${def.foundWhere}.`] : [];
+    return won ? [xpLine, ...found, ...fortressResultLines(battleId, true)] : fortressResultLines(battleId, false);
+  }
   return won
     ? [xpLine, `The party finds ${def.gold} gp ${def.foundWhere ?? 'on the riverbank'}.`]
     : [...(def.lostLines ?? FORD_LOST)];
