@@ -121,7 +121,7 @@ export function spellEffect(id: SpellId, cl: number): string {
     case 'grease':
       return `${s.area}, foes may fall`;
     case 'web':
-      return `${s.area}, foes stick`;
+      return `${s.area} between walls or trees, foes stick`;
     case 'cureLightWounds':
       return `heal 1d8${sgn(Math.min(5, cl))}, you or an ally next to you`;
     case 'cureModerateWounds':

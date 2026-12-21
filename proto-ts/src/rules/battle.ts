@@ -5,6 +5,7 @@ import {
   spaceDistance, spaceFits, spacesOverlap, spacesTouch, spreadSquares, walkPath, withinReach, flanks,
 } from './grid';
 import { Rng } from './rng';
+import { isWebAnchor } from './terrain';
 import {
   aooLimit, Attack, drAgainst, drText, favoredBonus, hasMelee, immuneToCrits, isEvil, makeUnit, reachOf, Side, SIZE_NAME, spaceOf, SpellId, SpellKnown,
   squaresOf, Unit, UnitDef,
@@ -209,6 +210,8 @@ export class Battle {
   round = 1;
   turnIndex = 0;
   budget: Budget = { standard: true, move: true, moved: false, stepped: false, fullRound: false };
+  /** SRD Web (D-337): feet the current creature may still move through web this turn; null before its first check. */
+  private webFt: number | null = null;
   /** History length when the current turn began. Undo cannot go further back. */
   turnStart = 0;
   /** Foes that already took a movement attack of opportunity on the current creature this turn. */
@@ -456,20 +459,48 @@ export class Battle {
     return (p) => !inSpace(a, an, p) && !inSpace(b, bn, p) && (!!this.unitAt(p) || !!this.field(p).web);
   }
 
-  /** Squares of movement to enter p, with grease (HR-GREASE) and web (HR-WEB). */
+  /**
+   * Squares of movement to enter p, with grease (HR-GREASE) and Entangle's plants (HR-ENTANGLE). Web costs no extra
+   * squares: how far a creature gets through it is a Strength or Escape Artist check (SRD Web, D-337).
+   */
   enterCost(p: Pos): number {
     const t = this.map.terrain(p);
     if (!t.passable) return Infinity;
     const f = this.field(p);
     let c = t.cost;
     if (f.grease) c *= 2;
-    if (f.web || f.entangle) c = Math.max(c, 2);
+    if (f.entangle) c = Math.max(c, 2);
     return c;
   }
 
-  /** Hampered squares (difficult terrain, grease, web) stop a 5-foot step (SRD). */
+  /** Hampered squares (difficult terrain, grease, plants, web) stop a 5-foot step (SRD). */
   hampered(p: Pos): boolean {
-    return this.enterCost(p) > 1;
+    return this.enterCost(p) > 1 || !!this.field(p).web;
+  }
+
+  /**
+   * HR-WEB-ANCHOR (D-337). SRD Web: "The web must be anchored to two or more solid and diametrically opposed points
+   * or else the web collapses." From the aimed square, look 20 ft. out in each of the eight directions; the web
+   * holds when two opposite directions each reach an anchor. Returns the two anchors, or null.
+   */
+  webAnchors(at: Pos): [Pos, Pos] | null {
+    for (const [dx, dy] of [[0, -1], [1, -1], [1, 0], [1, 1]] as const) {
+      const a = this.anchorAlong(at, dx, dy);
+      const b = a && this.anchorAlong(at, -dx, -dy);
+      if (a && b) return [a, b];
+    }
+    return null;
+  }
+
+  /** The first anchor within 20 ft. of `at` in one direction: 4 squares straight, 3 on a diagonal (5, 10, 5 ft.). */
+  private anchorAlong(at: Pos, dx: number, dy: number): Pos | null {
+    const n = dx && dy ? 3 : 4;
+    for (let i = 1; i <= n; i++) {
+      const p = { x: at.x + dx * i, y: at.y + dy * i };
+      if (!this.map.inBounds(p)) return null;
+      if (isWebAnchor(this.map.terrain(p))) return p;
+    }
+    return null;
   }
 
   /** Does u threaten square p? SRD: a creature with a melee weapon threatens the squares next to it. */
@@ -526,6 +557,7 @@ export class Battle {
   /** avoid: keep the route that provokes the fewest attacks of opportunity; otherwise the shortest route (the player sees the warning and decides). */
   private moveRules(u: Unit, exemptStart = false, avoid = false) {
     const n = spaceOf(u);
+    const spent = this.webSpent(u);
     const one = (p: Pos) => {
       const o = this.unitAt(p);
       if (!o || o.id === u.id) return null;
@@ -544,9 +576,13 @@ export class Battle {
         }
         return res;
       },
-      enterCost: (p: Pos) => (n === 1 ? this.enterCost(p) : Math.max(...footprint(p, n).map((q) => (this.map.inBounds(q) ? this.enterCost(q) : Infinity)))),
+      enterCost: (p: Pos) => {
+        const c = n === 1 ? this.enterCost(p) : Math.max(...footprint(p, n).map((q) => (this.map.inBounds(q) ? this.enterCost(q) : Infinity)));
+        return spent && this.fieldUnder(u, p).web ? Infinity : c;
+      },
       provokers: (p: Pos) => this.provokersAt(u, p),
-      hazard: (p: Pos) => (footprint(p, n).some((q) => this.map.inBounds(q) && this.field(q).fire) ? 1 : 0),
+      // Fire hurts; web may hold the walker at its edge (SRD Web, D-337). Routes that avoid both are kept first.
+      hazard: (p: Pos) => (footprint(p, n).some((q) => this.map.inBounds(q) && (this.field(q).fire || this.field(q).web)) ? 1 : 0),
       exemptStart,
       size: n,
     };
@@ -567,7 +603,13 @@ export class Battle {
   /** A move action that moves is possible: the move action, or the standard action used as a move. */
   canMove(u: Unit): boolean {
     const b = this.budget;
-    return this.able(u) && !u.stuck && !u.prone && !b.stepped && !b.fullRound && (b.move || b.standard) && this.speedSquares(u) > 0;
+    return this.able(u) && !u.stuck && !u.prone && !b.stepped && !b.fullRound && (b.move || b.standard) && this.speedSquares(u) > 0
+      && !(this.webSpent(u) && this.fieldUnder(u).web);
+  }
+
+  /** This turn's web check is made and leaves less than 5 ft.: the web holds u where it is (SRD Web, D-337). */
+  webSpent(u: Unit): boolean {
+    return u.id === this.current().id && this.webFt !== null && this.webFt < 5;
   }
 
   /** Squares one move action reaches (the start square included, at cost 0). */
@@ -850,7 +892,8 @@ export class Battle {
     if (id === 'grease') {
       return [at, { x: at.x + 1, y: at.y }, { x: at.x, y: at.y + 1 }, { x: at.x + 1, y: at.y + 1 }].filter((p) => this.map.passable(p));
     }
-    // Web: a 20-ft.-radius spread from the corner of the chosen square, on open ground only.
+    // Web: a 20-ft.-radius spread from the corner of the chosen square, on open ground only, held by two anchors.
+    if (id === 'web' && !this.webAnchors(at)) return null;
     return spreadSquares(this.map, at, 20).filter((p) => this.map.passable(p) && lineOfSight(this.map, at, p, this.solid));
   }
 
@@ -987,15 +1030,16 @@ export class Battle {
         if (!u.stuck) throw new Error(`${u.short} is not stuck`);
         if (!this.canFullAttack(u)) throw new Error(`${u.short} needs a full round to break loose`);
         Object.assign(this.budget, { standard: false, move: false, fullRound: true });
-        const roll = this.rng.d20();
-        const str = u.strMod + (u.enlarged ? 1 : 0);
-        const res = roll + str;
-        const ok = res >= 20;
+        // SRD: DC 20 Strength, or Escape Artist DC 25 for a web and DC 20 for Entangle's plants.
+        const under = this.fieldUnder(u);
+        const plants = !!under.entangle && !under.web;
+        const c = this.escapeCheck(u, 20, plants ? 20 : 25);
+        const ok = c.res >= c.dc;
         if (ok) {
           u.stuck = false;
-          u.entangled = !!this.fieldUnder(u).web; // out of Entangle's plants; a web still entangles (D-296)
+          u.entangled = !!under.web; // out of Entangle's plants; a web still entangles (D-296)
         }
-        this.say(`${u.short} Strength check ${roll}${sgn(str)} = ${res} vs DC 20: ${ok ? 'breaks loose' : 'still stuck'}`);
+        this.say(`${u.short} ${c.label} check ${c.roll}${sgn(c.bonus)} = ${c.res} vs DC ${c.dc}: ${ok ? 'breaks loose' : 'still stuck'}`);
         this.emit({ kind: 'status', unit: u.id, text: ok ? 'Breaks loose' : 'Still stuck' });
         break;
       }
@@ -1046,6 +1090,11 @@ export class Battle {
   private walkPath(u: Unit, path: Pos[], noAoo: boolean, exemptStart: boolean): void {
     let lastFree = 0;
     for (let i = 0; i + 1 < path.length; i++) {
+      // SRD Web (D-337): each 5 ft. into, inside or out of a web comes out of this turn's Strength or Escape Artist check.
+      if ((this.fieldUnder(u, path[i]).web || this.fieldUnder(u, path[i + 1]).web) && !this.webStep(u)) {
+        this.settle(u, path[lastFree]);
+        break;
+      }
       if (!noAoo && !(exemptStart && i === 0)) {
         for (const id of this.provokersAt(u, path[i])) {
           const e = this.unit(id);
@@ -1074,6 +1123,47 @@ export class Battle {
     u.entangled = !!under.web || (u.stuck && !!under.entangle);
   }
 
+  /**
+   * SRD Web: "Each round devoted to moving allows the creature to make a new Strength check or Escape Artist check.
+   * The creature moves 5 feet for each full 5 points by which the check result exceeds 10." One check a turn, the
+   * first time the creature moves through web; then each square through web spends 5 ft. of it.
+   */
+  private webStep(u: Unit): boolean {
+    if (this.webFt === null) {
+      const c = this.escapeCheck(u, 10, 10);
+      this.webFt = Math.max(0, Math.floor((c.res - 10) / 5)) * 5;
+      this.say(`${u.short} pushes through the web: ${c.label} ${c.roll}${sgn(c.bonus)} = ${c.res}, ${this.webFt} ft.`);
+    }
+    if (this.webFt < 5) {
+      u.entangled = true;
+      this.say(`${u.short} cannot get any further through the web this turn`);
+      this.emit({ kind: 'status', unit: u.id, text: 'Held by the web' });
+      return false;
+    }
+    this.webFt -= 5;
+    return true;
+  }
+
+  /**
+   * A Strength check or an Escape Artist check, whichever has the better chance (SRD Web, Entangle): one d20 roll.
+   * Escape Artist is the hero's skill, or the Dex modifier untrained, -2 while entangled (-4 Dex).
+   */
+  private escapeCheck(u: Unit, strDc: number, escapeDc: number): { label: string; roll: number; bonus: number; res: number; dc: number } {
+    const { str, esc } = this.escapeMods(u);
+    const useEsc = esc - escapeDc > str - strDc;
+    const roll = this.rng.d20();
+    const bonusV = useEsc ? esc : str;
+    return { label: useEsc ? 'Escape Artist' : 'Strength', roll, bonus: bonusV, res: roll + bonusV, dc: useEsc ? escapeDc : strDc };
+  }
+
+  /** Strength check and Escape Artist bonuses for getting out of a web or plants (Enlarge Person, rage, entangled). */
+  escapeMods(u: Unit): { str: number; esc: number } {
+    return {
+      str: u.strMod + (u.enlarged ? 1 : 0) + (u.rageRounds ? 2 : 0),
+      esc: (u.escapeArtist ?? u.dexMod) - (u.entangled ? 2 : 0) - (u.enlarged ? 1 : 0),
+    };
+  }
+
   /** A creature stopped on an ally's square moves back to the last free square it passed (SRD: no shared squares). */
   private settle(u: Unit, back: Pos): void {
     if (!this.units.some((o) => o !== u && !o.down && spacesOverlap(o.pos, spaceOf(o), u.pos, spaceOf(u)))) return;
@@ -1093,14 +1183,8 @@ export class Battle {
       this.emit({ kind: 'status', unit: u.id, text: 'Falls prone' });
       return false;
     }
-    if (f.web) {
-      u.entangled = true;
-      if (!this.save(u, 'ref', f.web.dc, 'web')) {
-        u.stuck = true;
-        this.emit({ kind: 'status', unit: u.id, text: 'Stuck in web' });
-        return false;
-      }
-    }
+    // SRD Web: a creature that moves into the web is entangled; how far it gets is the check in webStep.
+    if (f.web) u.entangled = true;
     if (f.entangle && !u.stuck && !this.grabbed(u, f.entangle.dc)) return false;
     return true;
   }
@@ -1121,7 +1205,8 @@ export class Battle {
    */
   private saveExtra(u: Unit, kind: 'ref' | 'fort' | 'will', fear: boolean): number {
     if (kind === 'fort') return u.rageRounds ? 2 : 0;
-    if (kind === 'ref') return (u.fatigued ? -1 : 0) + (u.enlarged ? -1 : 0); // Enlarge Person: -2 Dex
+    // Enlarge Person: -2 Dex. SRD entangled: -4 Dex (D-337).
+    if (kind === 'ref') return (u.fatigued ? -1 : 0) + (u.enlarged ? -1 : 0) + (u.entangled ? -2 : 0);
     return Math.max(u.rageRounds ? 2 : 0, fear && u.blessed ? 1 : 0, fear ? u.courage : 0);
   }
 
@@ -1205,6 +1290,7 @@ export class Battle {
     if (melee && target.paralyzedRounds > 0) mods.push(bonus('Helpless target', 4));
     if (melee && u.prone) mods.push(bonus('Prone', -4));
     if (u.entangled) mods.push(bonus('Entangled', -2));
+    if (u.entangled && !melee) mods.push(bonus('Entangled (-4 Dex)', -2)); // SRD entangled: -4 Dex (D-337)
     // Class magic (D-296 to D-298). None of these is set on a unit that does not use them.
     if (a.smite) mods.push(bonus('Smite evil', a.smite.hit));
     if (u.blessed) mods.push(bonus('Bless', 1, 'morale'));
@@ -1401,6 +1487,18 @@ export class Battle {
     s.uses -= 1;
     const name = SPELLS[id].name + (s.scroll ? ' (scroll)' : '');
     this.say(`${u.short} casts ${name}`);
+    if (u.entangled) {
+      // SRD entangled: "must make a Concentration check (DC 15 + the spell's level) or lose the spell" (D-337).
+      const roll = this.rng.d20();
+      const conc = u.concentration ?? 0;
+      const dc = 15 + s.level;
+      const ok = roll + conc >= dc;
+      this.say(`${u.short} casts while entangled: Concentration ${roll}${sgn(conc)} = ${roll + conc} vs DC ${dc}: ${ok ? 'keeps the spell' : 'the spell is lost'}`);
+      if (!ok) {
+        this.emit({ kind: 'spell', unit: u.id, spell: id, squares: [], lost: true });
+        return;
+      }
+    }
     if (defensive && this.provokersHere(u).length) {
       // SRD casting defensively: no attacks of opportunity; fail the Concentration check and the spell is lost.
       const d = this.defensiveCast(u, id);
@@ -1476,8 +1574,10 @@ export class Battle {
       } else if (id === 'entangle') {
         if (!t.stuck) this.grabbed(t, s.dc);
       } else {
+        // SRD Web: a save leaves the creature entangled but free to move (with checks); a failure holds it fast.
+        const ok = this.save(t, 'ref', s.dc, 'web');
         t.entangled = true;
-        if (!this.save(t, 'ref', s.dc, 'web')) {
+        if (!ok) {
           t.stuck = true;
           this.emit({ kind: 'status', unit: t.id, text: 'Stuck in web' });
         } else this.emit({ kind: 'status', unit: t.id, text: 'Entangled' });
@@ -1803,6 +1903,7 @@ export class Battle {
 
   private startTurn(): void {
     this.budget = { standard: true, move: true, moved: false, stepped: false, fullRound: false };
+    this.webFt = null;
     this.turnStart = this.history.length;
     this.moveAoo.clear();
     const u = this.current();

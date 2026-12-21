@@ -23,9 +23,9 @@ export const SPELL_ENTRIES: CodexEntry[] = [
     title: 'Web',
     summary: '2nd-level spell. A mass of sticky strands that entangles everyone in a 20-foot radius.',
     body: [
-      'Range 130 feet. Web fills a 20-foot-radius spread with sticky strands. It must be anchored, so it only forms on open ground.',
-      'Creatures in the area make a Reflex save. On a failure they are stuck fast. Even on a success they are entangled while they stay in the web.',
-      'Moving into web costs 2 squares per square. The strands give soft cover to creatures behind them. Fire burns a web away in one round and hurts whoever is caught in it.',
+      'Range 130 feet. Web fills a 20-foot-radius spread with sticky strands. The strands must hang from something solid on two opposite sides: walls, doors, trees or stone coffins within 20 feet. On open ground the web collapses, so it cannot be cast there.',
+      'Creatures in the area make a Reflex save. On a failure they are stuck fast until they break loose (DC 20 Strength or DC 25 Escape Artist, a full round). Even on a success they are entangled while they stay in the web.',
+      'Moving through web is a Strength or Escape Artist check each turn: 5 feet for each full 5 points over 10. A low roll leaves a creature at the edge. The strands give soft cover to creatures behind them. Fire burns a web away in one round and hurts whoever is caught in it.',
     ],
     keywords: ['web spell', 'webs', 'sticky strands', 'webbed'],
     see: ['house.web', 'condition.entangled', 'house.fire', 'rule.saving-throw'],
@@ -87,7 +87,7 @@ export const SPELL_ENTRIES: CodexEntry[] = [
     summary: '1st-level ranger spell. Plants grab creatures in a 20-foot radius and hold them fast.',
     body: [
       'Range 400 feet. Plants in a 20-foot-radius spread twist around every creature in the area, friend or foe.',
-      'Each creature in the area makes a Reflex save. On a failure the plants hold it: it is entangled and cannot move until it breaks free (DC 20 Strength, a full-round action). The plants try again each round.',
+      'Each creature in the area makes a Reflex save. On a failure the plants hold it: it is entangled and cannot move until it breaks free (DC 20 Strength or DC 20 Escape Artist, a full-round action). The plants try again each round.',
       'Moving through the plants costs 2 squares per square. The spell lasts 1 minute (10 rounds) per caster level.',
     ],
     keywords: ['entangle spell', 'grasping plants', 'vines', 'held by plants'],

@@ -1113,6 +1113,7 @@ export function toUnitDef(c: Character, gear: UnitGear = {}, use: SpellUse = {})
     attacks: s.attacks.map((a) => toAttack(a)),
     fullAttack: main && main.iterative.length > 1 ? main.iterative.map((b) => toAttack(main, b)) : undefined,
     concentration: s.skills.find((k) => k.id === 'concentration')!.total,
+    escapeArtist: s.skills.find((k) => k.id === 'escapeArtist')?.total,
     spells: spells.length ? spells : undefined,
     alchemistsFire: gear.alchemistsFire || undefined,
     art: c.look.art,

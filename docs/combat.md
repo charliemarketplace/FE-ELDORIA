@@ -62,7 +62,7 @@ Combat is a turn-based fight on a square grid that follows the D&D 3.5e SRD rule
 | Open or close a door | `{ t: 'door', at }` | `doorAt` | One move action (`useMoveAction`). |
 | Smash an object | `{ t: 'smash', at, weapon }` | `smashable` | Uses `standard`. |
 | Stand up | `{ t: 'standUp' }` | unit is prone | One move action. Provokes. |
-| Break free of a web | `{ t: 'breakFree' }` | unit is stuck | Full round. Strength check d20 + `strMod` vs DC 20. |
+| Break free of a web | `{ t: 'breakFree' }` | unit is stuck | Full round. The better of Strength (d20 + `strMod` vs DC 20) and Escape Artist (d20 + `escapeArtist`, or the Dex modifier, -2 while entangled, vs DC 25 in a web, DC 20 in Entangle's plants) (D-337). |
 | End turn | `{ t: 'end' }` | none | Ends the turn. |
 
 - `routine(u, a, full, power)` gives the attacks of one action. A full attack with a melee weapon uses `UnitDef.fullAttack` (iterative attacks, or a ghoul's bite and two claws). Rapid Shot gives two projectile shots at -2. `fullAttackHelps` is true when the full attack gives more than one attack.
@@ -86,7 +86,7 @@ Combat is a turn-based fight on a square grid that follows the D&D 3.5e SRD rule
 
 - `reachable` (grid.ts) finds every square one move reaches. Diagonals cost 1, 2, 1, 2. Difficult terrain costs 2 (3 on a diagonal). No diagonal past the corner of an impassable square. Allies can be passed but not ended on. Foes block.
 - A big creature (`MoveRules.size`, D-332) moves as one block: every square of its space must be passable (`spaceFits`), a foe in any of them blocks, an ally in any of them can be passed but not ended on, and the cost to enter is the highest of the new space's squares. It provokes when it leaves a square a foe threatens, as anyone does. Its 5-foot step needs a space with no hampered square.
-- `Battle.enterCost` adds field effects: grease doubles the cost, web makes it at least 2.
+- `Battle.enterCost` adds field effects: grease doubles the cost, Entangle's plants make it at least 2. Web adds no cost (D-337): `walkPath` asks `webStep` before each step into, inside or out of web. The first such step in a turn rolls one Strength or Escape Artist check (`escapeCheck`, the better bonus); the creature gets 5 ft. through web per full 5 points over 10 (`webFt`), then stops. Once the check leaves less than 5 ft. (`webSpent`), routes into web cost Infinity and a creature in web cannot move. Web squares are `hampered` (no 5-foot step) and count as hazards when the planner picks a route.
 - `walk` moves the unit one square at a time. On each square it leaves, each foe that threatens it gets one attack of opportunity (`provokersAt`). Each foe counts once per mover per turn (`moveAoo`). On each square it enters, `enter` applies fire, grease and web.
 - A unit that is paralyzed mid-walk, or stopped on an ally's square, goes back to the last free square (`settle`).
 - A player-drawn route (D-261) arrives as `move.path`. `pathReach` checks it with `walkPath` under the same rules.
@@ -148,8 +148,8 @@ Conditions are fields on `Unit` (units.ts).
 | --- | --- | --- | --- |
 | Flat-footed | `flatFooted` | No Dex to AC (`flatFootedAc`), no AoO, sneak attack applies. | Its first turn starts. |
 | Prone | `prone` | -4 melee attack. AC -4 vs melee, +4 vs ranged. No ranged attack except a crossbow. No move or 5-foot step. | `standUp` (move action, provokes). |
-| Entangled | `entangled` | -2 attack, -2 AC, half speed. | Set from the web field each time the unit walks (`walk`). Cleared when the web burns. |
-| Stuck | `stuck` | Cannot move. | `breakFree` (DC 20 Strength, full round), the web burns, or the unit goes down. |
+| Entangled | `entangled` | -2 attack, -2 AC, -2 Reflex, -2 more on ranged attacks, half speed; casting takes Concentration DC 15 + spell level (D-337). | Set from the web field each time the unit walks (`walk`). Cleared when the web burns. |
+| Stuck | `stuck` | Cannot move. | `breakFree` (DC 20 Strength or DC 25 Escape Artist, full round), the web burns, or the unit goes down. |
 | Paralyzed (helpless) | `paralyzedRounds` | Cannot act. Threatens nothing. AC = AC - Dex - 5. +4 melee against it. Sneak attack applies. AI picks helpless targets first. | Goes down by 1 at the end of each of its turns. |
 | Burning | `burning` | Takes 1d6 fire at the start of its next turn. | After that damage. |
 | Held by plants | `stuck` and `entangled` in an `entangle` field | As stuck. | `breakFree`, or the Entangle runs out (HR-ENTANGLE). |
@@ -194,7 +194,7 @@ Uses come from the sheet (`classAbilities` in `src/rpg/character.ts`): rage 1, 2
 | HR-DOWN | 0 hp or less is down and out of the fight. |
 | HR-FIRE | Spreading fire on the grid (3 rounds, 15+ to spread). |
 | HR-GREASE | Grease is difficult terrain; enter or start in it: Reflex save or prone and stop. No Balance checks. |
-| HR-WEB | Web costs 2 squares; a failed Reflex save means stuck; DC 20 Strength to break free. |
+| HR-WEB | Web needs anchors on two opposite sides within 20 ft.; one Strength or Escape Artist check a turn moves 5 ft. through web per 5 points over 10; a failed Reflex save at the cast means stuck; DC 20 Strength or DC 25 Escape Artist to break free. |
 | HR-WALL | Palisade per 5-ft. square: hardness 5, 30 hp, AC 3. |
 | HR-SPLASH | A missed flask lands in the target square; a flask lights a flammable square. |
 | HR-MUMMY | The crypt mummy is weaker on Normal and Story (D-262, mummy entry). |
@@ -267,7 +267,7 @@ The Encyclopedia makes one entry per house rule from the same text (D-032), in `
 
 - `Rng` is mulberry32. Same seed, same rolls, on every machine. The battle uses only `this.rng` for dice.
 - `Battle.replay(map, setup, seed, commands)` rebuilds the fight. `snapshot()` is stable text of the state: round, turn, rng state, each unit's position, hp, paralysis, down, prone, stuck, the fields, the map, and the log length. `hash()` is FNV-1a of that text.
-- `tests/golden.test.ts` plays `newBattle()` (seed 20261211, the ghouls fight at Gravewatch Ford) with `autoBattle` and expects `{ outcome: 'haterades', rounds: 13, hash: 'ca1bcbcb' }`. Any change to rules, dice order, the AI, or the scenario units can move it.
+- `tests/golden.test.ts` plays `newBattle()` (seed 20261211, the ghouls fight at Gravewatch Ford) with `autoBattle` and expects `{ outcome: 'haterades', rounds: 9, hash: '14c1be2b' }`. Any change to rules, dice order, the AI, or the scenario units can move it.
 
 ## Data shape
 
