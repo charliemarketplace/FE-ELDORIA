@@ -13,16 +13,16 @@ const caster = (spells: SpellKnown[]) => ({ spells });
 const sorc = caster([
   { id: 'magicMissile', uses: 3, dc: 0, level: 1 },
   { id: 'grease', uses: 2, dc: 13, level: 1 },
-  { id: 'web', uses: 1, dc: 13, level: 2, scroll: true },
+  { id: 'acidArrow', uses: 1, dc: 13, level: 2, cl: 3, scroll: true },
 ]);
 
 describe('the spells a caster knows', () => {
   it('one row per spell, by level then name; a scroll adds its uses', () => {
     const u = caster([...sorc.spells, { id: 'magicMissile', uses: 1, dc: 0, level: 1, scroll: true }]);
     const k = knownSpells(u);
-    expect(k.map((s) => s.id)).toEqual(['grease', 'magicMissile', 'web']);
+    expect(k.map((s) => s.id)).toEqual(['grease', 'magicMissile', 'acidArrow']);
     expect(k.find((s) => s.id === 'magicMissile')).toMatchObject({ uses: 4, scroll: false, school: 'evo', role: 'dmg' });
-    expect(k.find((s) => s.id === 'web')).toMatchObject({ scroll: true, level: 2 });
+    expect(k.find((s) => s.id === 'acidArrow')).toMatchObject({ scroll: true, level: 2 });
   });
 
   it('Magic Missile: two missiles of 1d4+1, 4 to 10; Grease does no damage', () => {
@@ -34,13 +34,13 @@ describe('the spells a caster knows', () => {
 
 describe('the starred ring on L and R', () => {
   it('8 or fewer spells: all of them are starred to start, so L and R reach every spell as before', () => {
-    expect(ringOf(sorc, undefined)).toEqual(['grease', 'magicMissile', 'web']);
+    expect(ringOf(sorc, undefined)).toEqual(['grease', 'magicMissile', 'acidArrow']);
   });
 
   it('more than 8: the starter set is recent casts, the best damage spell, the highest control spell, then the rest, capped at 8', () => {
     // Only three battle spells exist today; fake ids stand in for a big book (no damage, so no damage lookup).
-    const fake = Array.from({ length: 9 }, (_, i) => ({ id: `f${i}` as SpellId, name: `f${i}`, level: 1 + (i % 3), school: 'con' as const, role: (i === 4 ? 'ctrl' : 'util') as 'ctrl' | 'util', uses: 1, scroll: false }));
-    const mm = { id: 'magicMissile' as SpellId, name: 'Magic Missile', level: 1, school: 'evo' as const, role: 'dmg' as const, uses: 2, scroll: false };
+    const fake = Array.from({ length: 9 }, (_, i) => ({ id: `f${i}` as SpellId, name: `f${i}`, level: 1 + (i % 3), school: 'con' as const, role: (i === 4 ? 'ctrl' : 'util') as 'ctrl' | 'util', uses: 1, scroll: false, cl: 1 }));
+    const mm = { id: 'magicMissile' as SpellId, name: 'Magic Missile', level: 1, school: 'evo' as const, role: 'dmg' as const, uses: 2, scroll: false, cl: 1 };
     const got = autoStars([...fake, mm], ['f8']);
     expect(got).toHaveLength(RING_CAP);
     expect(got.slice(0, 3)).toEqual(['f8', 'magicMissile', 'f4']);
@@ -49,26 +49,26 @@ describe('the starred ring on L and R', () => {
   it('starring and unstarring makes the ring the player\'s own; a gone spell drops off', () => {
     const off = toggleStar(sorc, undefined, 'grease');
     expect(off.full).toBeFalsy();
-    expect(off.prefs.stars).toEqual(['magicMissile', 'web']);
-    expect(ringOf(sorc, off.prefs)).toEqual(['magicMissile', 'web']);
+    expect(off.prefs.stars).toEqual(['magicMissile', 'acidArrow']);
+    expect(ringOf(sorc, off.prefs)).toEqual(['magicMissile', 'acidArrow']);
     const on = toggleStar(sorc, off.prefs, 'grease');
-    expect(on.prefs.stars).toEqual(['magicMissile', 'web', 'grease']);
-    expect(ringOf(caster([{ id: 'web', uses: 1, dc: 13, level: 2 }]), on.prefs)).toEqual(['web']);
+    expect(on.prefs.stars).toEqual(['magicMissile', 'acidArrow', 'grease']);
+    expect(ringOf(caster([{ id: 'acidArrow', uses: 1, dc: 13, level: 2 }]), on.prefs)).toEqual(['acidArrow']);
     expect(ringOf(sorc, { stars: [] })).toEqual([]);
   });
 
   it('swap: the new star takes the dropped star\'s place on the ring', () => {
-    expect(swapStar(sorc, { stars: ['magicMissile', 'web'] }, 'web', 'grease').stars).toEqual(['magicMissile', 'grease']);
-    expect(swapStar(sorc, { stars: ['magicMissile', 'web'] }, 'magicMissile', 'web').stars).toEqual(['web']);
+    expect(swapStar(sorc, { stars: ['magicMissile', 'acidArrow'] }, 'acidArrow', 'grease').stars).toEqual(['magicMissile', 'grease']);
+    expect(swapStar(sorc, { stars: ['magicMissile', 'acidArrow'] }, 'magicMissile', 'acidArrow').stars).toEqual(['acidArrow']);
   });
 
   it('heroActs with a ring: spells in ring order, a spell with no uses left skipped, weapons first as before', () => {
     const b = rigged(Array(9).fill('.........'), [{ def: ilsabet, pos: at(1, 4) }, { def: beetle, pos: at(5, 4) }]);
     const u = b.current();
     const plain = heroActs(b, u).filter((a) => a.kind === 'spell').map((a) => (a as { id: string }).id);
-    expect(plain).toEqual(expect.arrayContaining(['magicMissile', 'web']));
-    const ring = heroActs(b, u, ['web', 'magicMissile']).filter((a) => a.kind === 'spell').map((a) => (a as { id: string }).id);
-    expect(ring).toEqual(['web', 'magicMissile']);
+    expect(plain).toEqual(expect.arrayContaining(['magicMissile', 'acidArrow']));
+    const ring = heroActs(b, u, ['acidArrow', 'magicMissile']).filter((a) => a.kind === 'spell').map((a) => (a as { id: string }).id);
+    expect(ring).toEqual(['acidArrow', 'magicMissile']);
     const one = heroActs(b, u, ['magicMissile']).filter((a) => a.kind === 'spell').map((a) => (a as { id: string }).id);
     expect(one).toEqual(['magicMissile']);
     expect(heroActs(b, u, ['magicMissile'])[0].kind).toBe('weapon');
@@ -92,23 +92,24 @@ describe('the spellbook list', () => {
 
   it('max damage against the target first, then the spells that do no damage by level', () => {
     const rows = bookRows(sorc, undefined, beetle, 'all', 'damage', []);
-    expect(rows.map((r) => r.id)).toEqual(['magicMissile', 'grease', 'web']);
-    expect(rowValue(rows[0])).toEqual({ big: '10', small: 'vs target' });
-    expect(rowValue(rows[1])).toEqual({ big: '—', small: 'Ctrl' });
-    expect(rowValue(bookRows(sorc, undefined, null, 'all', 'damage', [])[0])).toEqual({ big: '10', small: 'max' });
-    expect(rowMeta(rows[0])).toBe('L1 Evo · 4–10 · 3 left');
-    expect(rowMeta(rows[2])).toBe('L2 Con · 1 left (scroll)');
+    // Melf's Acid Arrow at caster level 3: 2d4 now and 2d4 the next round (4-16) beats Magic Missile's 4-10.
+    expect(rows.map((r) => r.id)).toEqual(['acidArrow', 'magicMissile', 'grease']);
+    expect(rowValue(rows[1])).toEqual({ big: '10', small: 'vs target' });
+    expect(rowValue(rows[2])).toEqual({ big: '—', small: 'Ctrl' });
+    expect(rowValue(bookRows(sorc, undefined, null, 'all', 'damage', [])[1])).toEqual({ big: '10', small: 'max' });
+    expect(rowMeta(rows[1])).toBe('L1 Evo · 4–10 · 3 left');
+    expect(rowMeta(rows[0])).toBe('L2 Con · 4–16 · 1 left (scroll)');
   });
 
   it('level tab, school filter, name and recent sorts; the starred tab keeps ring order', () => {
     expect(bookRows(sorc, undefined, null, 1, 'name', []).map((r) => r.id)).toEqual(['grease', 'magicMissile']);
-    expect(bookRows(sorc, undefined, null, 'all', 'level', ['con']).map((r) => r.id)).toEqual(['grease', 'web']);
-    const p = noteCast(noteCast(undefined, 'web'), 'grease');
-    expect(p.recent).toEqual(['grease', 'web']);
-    expect(bookRows(sorc, p, null, 'all', 'recent', []).map((r) => r.id)).toEqual(['grease', 'web', 'magicMissile']);
-    const mine = { stars: ['web', 'grease'] };
+    expect(bookRows(sorc, undefined, null, 'all', 'level', ['con']).map((r) => r.id)).toEqual(['grease', 'acidArrow']);
+    const p = noteCast(noteCast(undefined, 'acidArrow'), 'grease');
+    expect(p.recent).toEqual(['grease', 'acidArrow']);
+    expect(bookRows(sorc, p, null, 'all', 'recent', []).map((r) => r.id)).toEqual(['grease', 'acidArrow', 'magicMissile']);
+    const mine = { stars: ['acidArrow', 'grease'] };
     const star = bookRows(sorc, mine, null, 'star', 'name', []);
-    expect(star.map((r) => [r.id, r.star])).toEqual([['web', 'mine'], ['grease', 'mine']]);
+    expect(star.map((r) => [r.id, r.star])).toEqual([['acidArrow', 'mine'], ['grease', 'mine']]);
     expect(bookRows(sorc, undefined, null, 'star', 'name', []).every((r) => r.star === 'auto')).toBe(true);
   });
 
@@ -125,7 +126,7 @@ describe('the square menu reaches the book', () => {
   it('a foe: All spells shows only when a castable spell is off the ring', () => {
     const b = rigged(Array(9).fill('.........'), [{ def: ilsabet, pos: at(1, 4) }, { def: beetle, pos: at(5, 4) }]);
     const u = b.current();
-    expect(squareMenu(b, u, at(5, 4), { ...opts, ring: ['magicMissile', 'web'] }, sword).map((i) => i.id)).not.toContain('book');
+    expect(squareMenu(b, u, at(5, 4), { ...opts, ring: ['magicMissile', 'acidArrow'] }, sword).map((i) => i.id)).not.toContain('book');
     const items = squareMenu(b, u, at(5, 4), { ...opts, ring: ['magicMissile'] }, sword);
     expect(items.find((i) => i.id === 'book')).toMatchObject({ label: 'All spells (2)', sub: '1 not on L and R' });
   });
@@ -142,8 +143,8 @@ describe('spell picker prefs in a save', () => {
   it('cleanPrefs keeps what the game knows and drops the rest', () => {
     expect(cleanPrefs(undefined)).toBeUndefined();
     expect(cleanPrefs('x')).toBeUndefined();
-    expect(cleanPrefs({ stars: ['web', 'nope', 'web', 3], schools: ['evo', 'zzz'], sort: 'bogus', tab: '2', recent: ['grease', 'x'] }))
-      .toEqual({ stars: ['web'], schools: ['evo'], tab: '2', recent: ['grease'] });
+    expect(cleanPrefs({ stars: ['acidArrow', 'nope', 'acidArrow', 3], schools: ['evo', 'zzz'], sort: 'bogus', tab: '2', recent: ['grease', 'x'] }))
+      .toEqual({ stars: ['acidArrow'], schools: ['evo'], tab: '2', recent: ['grease'] });
     expect(cleanPrefs({ stars: [] })).toEqual({ stars: [] });
     expect(cleanPrefs({ sort: 'zzz' })).toBeUndefined();
   });

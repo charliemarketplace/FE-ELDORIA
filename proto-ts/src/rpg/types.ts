@@ -66,7 +66,7 @@ export interface Character {
   favoredEnemies?: FavoredKind[];
   /**
    * Spell uses spent since the last rest (HR-REST), by spell id, or scroll:<id> for a premade hero's own scroll
-   * (Ilsabet's Web), or ability:<id> for rage, smite evil, turn undead, bardic music and lay on hands (abilityKey,
+   * (Ilsabet's Melf's Acid Arrow), or ability:<id> for rage, smite evil, turn undead, bardic music and lay on hands (abilityKey,
    * D-297, D-298, D-322, D-323; lay on hands counts hit points). Absent in older saves, and after a rest: absent means every spell is ready.
    */
   spentSpells?: Record<string, number>;

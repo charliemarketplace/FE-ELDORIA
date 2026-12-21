@@ -28,7 +28,7 @@ export const VERAS_STALL: Shop = {
     'greatsword', 'greataxe', 'sling', 'javelin', 'lightCrossbow', 'heavyCrossbow', 'shortbow', 'longbow',
     'padded', 'leather', 'studdedLeather', 'chainShirt', 'hide', 'scaleMail', 'chainmail', 'breastplate', 'bandedMail',
     'buckler', 'lightWoodenShield', 'lightSteelShield', 'heavyWoodenShield', 'heavySteelShield',
-    'potionCureLight', 'alchemistsFire', 'scrollGrease', 'scrollWeb',
+    'potionCureLight', 'alchemistsFire', 'scrollGrease', 'scrollAcidArrow',
   ],
   discountFlag: 'veras_relation',
 };

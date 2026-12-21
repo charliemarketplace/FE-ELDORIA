@@ -1,6 +1,6 @@
 import { Battle, CURES, turningStep } from './battle';
 import { DIRS, flanks, footprint, inSpace, key, Pos, Reach, spaceDistance, spaceFits, spacesTouch, withinReach } from './grid';
-import { Attack, isEvil, reachOf, spaceOf, SpellId, Unit } from './units';
+import { Attack, casterLevelOf, isEvil, reachOf, spaceOf, SpellId, Unit } from './units';
 
 /** SRD distance in squares between the nearest squares of two creatures; u stands on `at` (D-332). */
 const gapTo = (u: Unit, at: Pos, f: Unit): number => spaceDistance(at, spaceOf(u), f.pos, spaceOf(f));
@@ -21,7 +21,7 @@ export function takeAiTurn(b: Battle): void {
     return;
   }
   if (u.stuck) {
-    // Stuck in a web: attack a foe in reach, else try to break loose.
+    // Held by Entangle's plants: attack a foe in reach, else try to break loose.
     const melee = u.attacks.findIndex((a) => a.mode === 'melee');
     const t = melee >= 0 ? pickTarget(b, u, foesOf(b, u).filter((f) => b.canAttack(u, f, u.attacks[melee])), u.attacks[melee]) : undefined;
     if (t) attack(b, u, t, melee, b.fullAttackHelps(u, u.attacks[melee]));
@@ -87,13 +87,14 @@ function turnUndead(b: Battle, u: Unit): boolean {
  */
 function heal(b: Battle, u: Unit): boolean {
   if (!b.canStandard(u) || u.rageRounds) return false;
-  const ready = (['cureModerateWounds', 'cureLightWounds'] as const).filter((id) => b.spell(u, id));
+  const ready = (['cureSeriousWounds', 'cureModerateWounds', 'cureLightWounds'] as const).filter((id) => b.spell(u, id));
   if (!ready.length) return false;
   const hurt = b.living(u.side).filter((a) => a.hp * 2 <= a.maxHp).sort((x, y) => x.hp / x.maxHp - y.hp / y.maxHp || x.id.localeCompare(y.id));
   for (const a of hurt) {
     const avg = (id: SpellId): number => {
       const c = CURES[id]!;
-      return (c.count * (c.sides + 1)) / 2 + Math.min(c.cap, b.spell(u, id)?.cl ?? 1);
+      const s = b.spell(u, id);
+      return (c.count * (c.sides + 1)) / 2 + Math.min(c.cap, s ? casterLevelOf(u.spells, s) : 1);
     };
     const id = ready.find((x) => a.maxHp - a.hp >= avg(x)) ?? ready[ready.length - 1];
     if (!b.spellArea(u, id, a.pos) && b.budget.move && b.canMove(u)) {
@@ -174,20 +175,26 @@ function attackInReach(b: Battle, u: Unit): void {
 /** In melee at p: u can reach a foe from p, or a foe's reach covers u's space at p (D-332: next to it, for 1-square creatures). */
 const engagedAt = (b: Battle, u: Unit, p: Pos): boolean => foesOf(b, u).some((f) => b.engaged(u, f, p));
 
-/** Ilsabet and Tamsin: Web or Grease on a cluster of foes with no allies in it, else Magic Missile. */
+/**
+ * Area spells on a cluster of foes with no allies in it: Fireball or Lightning Bolt (2 foes or more), then Entangle or
+ * Grease (2 or more). Then a free reserve feat (D-339), then one-foe spells: Searing Light on undead, Magic Missile
+ * (it never misses), Melf's Acid Arrow, each on the foe with the fewest hit points it reaches.
+ */
 function castSpell(b: Battle, u: Unit): boolean {
   if (!b.canStandard(u) || !u.spells?.length) return false;
   const foes = foesOf(b, u);
-  for (const id of ['web', 'entangle', 'grease'] as const) {
+  const inArea = (area: Pos[], t: Unit): boolean => area.some((q) => inSpace(t.pos, spaceOf(t), q));
+  for (const id of ['fireball', 'lightningBolt', 'entangle', 'grease'] as const) {
     if (!b.spell(u, id)) continue;
+    const blast = id === 'fireball' || id === 'lightningBolt';
     let best: { at: Pos; hits: number } | null = null;
     for (const p of b.map.squares()) {
       const area = b.spellArea(u, id, p);
       if (!area) continue;
-      // A foe already in a web or held by plants counts for nothing: a second spell on it is wasted (D-337).
-      const hits = foes.filter((f) => !f.stuck && !b.fieldUnder(f).web && area.some((q) => inSpace(f.pos, spaceOf(f), q))).length;
-      const allies = b.living(u.side).some((a) => area.some((q) => inSpace(a.pos, spaceOf(a), q)));
-      if (allies || hits < (id === 'web' ? 3 : 2)) continue; // Entangle, like Grease, on 2 foes or more
+      // A foe already held by plants counts for nothing for Entangle or Grease: a second spell on it is wasted.
+      const hits = foes.filter((f) => (blast || !f.stuck) && inArea(area, f)).length;
+      const allies = b.living(u.side).some((a) => inArea(area, a));
+      if (allies || hits < 2) continue;
       if (!best || hits > best.hits) best = { at: p, hits };
     }
     if (best) {
@@ -197,11 +204,31 @@ function castSpell(b: Battle, u: Unit): boolean {
       return true;
     }
   }
-  if (b.spell(u, 'magicMissile')) {
-    stepOutOfReach(b, u);
-    const t = [...foes].sort((x, y) => x.hp - y.hp || x.id.localeCompare(y.id)).find((f) => b.spellArea(u, 'magicMissile', f.pos));
+  const weakest = (id: SpellId, ok: (f: Unit) => boolean = () => true): Unit | undefined =>
+    [...foes].sort((x, y) => x.hp - y.hp || x.id.localeCompare(y.id)).find((f) => ok(f) && b.spellArea(u, id, f.pos));
+  // Reserve feats provoke nothing and keep the spell: no step needed first.
+  for (const id of ['stormBolt', 'acidicSplatter'] as const) {
+    if (!b.spell(u, id)) continue;
+    const t = weakest(id);
     if (t) {
-      b.exec({ t: 'cast', spell: 'magicMissile', at: t.pos, defensive: castsDefensively(b, u, 'magicMissile') });
+      b.exec({ t: 'cast', spell: id, at: t.pos });
+      return true;
+    }
+  }
+  if (b.spell(u, 'fieryBurst')) {
+    for (const p of b.map.squares()) {
+      const area = b.spellArea(u, 'fieryBurst', p);
+      if (!area || b.living(u.side).some((a) => inArea(area, a)) || !foes.some((f) => inArea(area, f))) continue;
+      b.exec({ t: 'cast', spell: 'fieryBurst', at: p });
+      return true;
+    }
+  }
+  for (const id of ['searingLight', 'magicMissile', 'acidArrow'] as const) {
+    if (!b.spell(u, id)) continue;
+    stepOutOfReach(b, u);
+    const t = weakest(id, (f) => id !== 'searingLight' || f.type === 'undead' || !b.spell(u, 'magicMissile'));
+    if (t) {
+      b.exec({ t: 'cast', spell: id, at: t.pos, defensive: castsDefensively(b, u, id) });
       return true;
     }
   }
@@ -369,7 +396,7 @@ function closer(b: Battle, u: Unit): Pos | null {
     if (o.cost === 0) continue;
     const p = o.path[o.path.length - 1];
     if (!(far(p) < now)) continue;
-    const sticky = b.field(p).web || b.field(p).grease ? 3 : 0;
+    const sticky = b.field(p).grease ? 3 : 0;
     const score = far(p) + pathPenalty(b, u, o) * 0.25 + sticky;
     if (!best || score < best.score || (score === best.score && key(p) < key(best.pos))) best = { pos: p, score };
   }
@@ -415,7 +442,7 @@ function squareScore(b: Battle, u: Unit, p: Pos, f: Unit): number {
   if (flank) s += u.sneakAttack ? 20 : 10;
   if (b.map.terrain(p).high) s += 3;
   if (b.map.terrain(p).concealment) s += 2;
-  if (b.field(p).grease || b.field(p).web) s -= 15;
+  if (b.field(p).grease) s -= 15;
   s -= f.hp * 0.2; // finish off the weakest
   return s;
 }

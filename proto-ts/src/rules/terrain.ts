@@ -86,14 +86,6 @@ export const TERRAIN: Record<TerrainId, Terrain> = {
   sand: T({ id: 'sand', name: 'Sandbar', passable: true, cost: 1 }),
 };
 
-/**
- * HR-WEB-ANCHOR (D-337): what a web can hang from. SRD Web needs "two or more solid and diametrically opposed points":
- * walls, closed doors and palisades, the trees of an undergrowth square, and stone coffins.
- */
-export function isWebAnchor(t: Terrain): boolean {
-  return t.blocksSight || t.id === 'forest' || t.id === 'coffin';
-}
-
 /** One character per square in a map's text layout. */
 export const LEGEND: Record<string, TerrainId> = {
   '.': 'grass',

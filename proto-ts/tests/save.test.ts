@@ -296,10 +296,10 @@ describe('repair and checks on hand-edited saves', () => {
     const plain = upgrade(raw(() => {}));
     expect(plain.party.members[0]).not.toHaveProperty('spellPicker');
     const s = upgrade(raw((x) => {
-      x.party.members[0].spellPicker = { stars: ['web', 'notASpell'], sort: 'level', schools: ['evo', 'x'] };
+      x.party.members[0].spellPicker = { stars: ['fireball', 'notASpell'], sort: 'level', schools: ['evo', 'x'] };
       x.party.members[1].spellPicker = 'junk';
     }));
-    expect(s.party.members[0].spellPicker).toEqual({ stars: ['web'], sort: 'level', schools: ['evo'] });
+    expect(s.party.members[0].spellPicker).toEqual({ stars: ['fireball'], sort: 'level', schools: ['evo'] });
     expect(s.party.members[1]).not.toHaveProperty('spellPicker');
   });
   it('replaces a hero colour that is not plain hex and drops unknown bag items', () => {

@@ -45,10 +45,11 @@ describe('balance: trial floors 1 to 4 (D-325)', () => {
 });
 
 describe('balance: trial floor 5, the Sandstorm Crypt (D-325)', () => {
-  it('given the level-4 party on Normal, then it wins some fights by force and loses fewer than half', () => {
+  it('given the level-4 party on Normal, then it wins some fights by force and loses at most half', () => {
+    // D-338: without Web the wizard holds no crowd back, so fewer fights end in a draw: more wins and more losses.
     const r = results('sandstorm_crypt', 4, 'normal');
     expect(r.won).toBeGreaterThanOrEqual(5);
-    expect(r.lost).toBeLessThanOrEqual(9);
+    expect(r.lost).toBeLessThanOrEqual(10);
   }, 60_000);
 
   it('given Story, then the level-3 party usually wins it by force', () => {

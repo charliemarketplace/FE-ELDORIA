@@ -336,6 +336,12 @@ export function repair(s: Record<string, unknown>): void {
   }
   const party = s.party;
   if (isObj(party)) {
+    // Web left the game (D-338): scrolls of Web in an older bag become scrolls of Melf's Acid Arrow, at the same price.
+    if (isObj(party.bag) && typeof party.bag.scrollWeb === 'number') {
+      const bag = party.bag as Record<string, unknown>;
+      bag.scrollAcidArrow = (typeof bag.scrollAcidArrow === 'number' ? bag.scrollAcidArrow : 0) + (bag.scrollWeb as number);
+      delete bag.scrollWeb;
+    }
     if (isObj(party.bag)) for (const id of Object.keys(party.bag)) if (!ITEMS[id] || typeof party.bag[id] !== 'number') delete party.bag[id];
     if (Array.isArray(party.members)) {
       for (const m of party.members) {

@@ -181,29 +181,29 @@ describe('class features in battle', () => {
     expect(toUnitDef({ ...r3, level: 5 }).sneakAttack).toEqual({ count: 3, sides: 6, mod: 0 });
   });
 
-  it('wizard 1 has Magic Missile; wizard 3 adds Web; sorcerer gets Web at 4 (SRD)', () => {
+  it("wizard 1 has Magic Missile; wizard 3 adds Melf's Acid Arrow; sorcerer gets it at 4 (SRD)", () => {
     const base = { ...TEN, int: 16, cha: 16 };
     const w1 = toUnitDef(newCharacter({ name: 'W', race: 'human', cls: 'wizard', level: 1, base, method: 'pointBuy' }));
     expect(w1.spells?.map((s) => s.id)).toContain('magicMissile');
-    expect(w1.spells?.some((s) => s.id === 'web')).toBe(false);
+    expect(w1.spells?.some((s) => s.id === 'acidArrow')).toBe(false);
     const w3 = toUnitDef(newCharacter({ name: 'W', race: 'human', cls: 'wizard', level: 3, base, method: 'pointBuy' }));
-    const web = w3.spells!.find((s) => s.id === 'web')!;
-    expect(web.level).toBe(2);
-    expect(web.dc).toBe(10 + 2 + 3);
+    const acid = w3.spells!.find((s) => s.id === 'acidArrow')!;
+    expect(acid.level).toBe(2);
+    expect(acid.dc).toBe(10 + 2 + 3);
     // Wizard 3: 2 first-level slots + 1 bonus (Int 16) = 3, split Grease 1 and Magic Missile 2.
     const total1 = w3.spells!.filter((s) => s.level === 1).reduce((n, s) => n + s.uses, 0);
     expect(total1).toBe(3);
     const s3 = toUnitDef(newCharacter({ name: 'S', race: 'human', cls: 'sorcerer', level: 3, base, method: 'pointBuy' }));
-    expect(s3.spells?.some((s) => s.id === 'web')).toBe(false);
+    expect(s3.spells?.some((s) => s.id === 'acidArrow')).toBe(false);
     const s4 = toUnitDef(newCharacter({ name: 'S', race: 'human', cls: 'sorcerer', level: 4, base, method: 'pointBuy' }));
-    expect(s4.spells?.some((s) => s.id === 'web')).toBe(true);
+    expect(s4.spells?.some((s) => s.id === 'acidArrow')).toBe(true);
   });
 
   it('bard casts Grease from level 2; a cleric with Wis 11 casts Bless and Cure Light Wounds (D-295)', () => {
     const b1 = toUnitDef(newCharacter({ name: 'B', race: 'human', cls: 'bard', level: 1, base: { ...TEN, cha: 14 }, method: 'pointBuy' }));
     expect(b1.spells ?? []).toEqual([]);
     const b3 = toUnitDef(newCharacter({ name: 'B', race: 'human', cls: 'bard', level: 3, base: { ...TEN, cha: 14 }, method: 'pointBuy' }));
-    expect(b3.spells).toEqual([{ id: 'grease', uses: 2, dc: 13, level: 1 }]);
+    expect(b3.spells).toEqual([{ id: 'grease', uses: 2, dc: 13, level: 1, cl: 3 }]);
     const cl = newCharacter({ name: 'C', race: 'human', cls: 'cleric', level: 3, base: { ...TEN, wis: 11 }, method: 'pointBuy' });
     // 2 slots + the domain slot at 3rd level; Wis 11 gives no bonus spell and no 2nd-level spell (needs Wis 12).
     expect(toUnitDef(cl).spells).toEqual([
@@ -224,10 +224,10 @@ describe('class features in battle', () => {
   it('rangers gain Rapid Shot at 2; party flasks go to one hero', () => {
     const r = toUnitDef(newCharacter({ name: 'R', race: 'human', cls: 'ranger', level: 2, base: TEN, method: 'pointBuy' }));
     expect(r.feats).toContain('Rapid Shot');
-    const party = { mode: 'custom' as const, members: suggestedParty(), bag: { alchemistsFire: 3, scrollWeb: 1 } };
+    const party = { mode: 'custom' as const, members: suggestedParty(), bag: { alchemistsFire: 3, scrollAcidArrow: 1 } };
     const defs = partyUnitDefs(party);
     expect(defs.reduce((n, d) => n + (d.alchemistsFire ?? 0), 0)).toBe(3);
-    expect(defs.some((d) => d.spells?.some((s) => s.scroll && s.id === 'web'))).toBe(true);
+    expect(defs.some((d) => d.spells?.some((s) => s.scroll && s.id === 'acidArrow'))).toBe(true);
   });
 });
 
@@ -309,7 +309,7 @@ describe('levels', () => {
 
 describe('after a battle', () => {
   it('copies HP back and takes used flasks and scrolls from the bag', () => {
-    const party = { mode: 'custom' as const, members: suggestedParty(), bag: { alchemistsFire: 3, scrollWeb: 1, potionCureLight: 1 } };
+    const party = { mode: 'custom' as const, members: suggestedParty(), bag: { alchemistsFire: 3, scrollAcidArrow: 1, potionCureLight: 1 } };
     const defs = partyUnitDefs(party);
     const units = defs.map((d) => ({ id: d.id, hp: d.hp, down: false, alchemistsFire: d.alchemistsFire, spells: d.spells?.map((x) => ({ ...x })) }));
     units[0].hp = 4;
@@ -318,7 +318,7 @@ describe('after a battle', () => {
     const nim = units.find((u) => u.id === 'hero-nim-ashbrook')!;
     nim.alchemistsFire = 1; // threw 2
     const sorrel = units.find((u) => u.id === 'hero-sorrel-vane')!;
-    sorrel.spells!.find((x) => x.scroll)!.uses = 0; // read the Web scroll
+    sorrel.spells!.find((x) => x.scroll)!.uses = 0; // read the Melf's Acid Arrow scroll
     applyBattleResult(party, units);
     expect(party.members[0].hp).toBe(4);
     expect(party.members[2].hp).toBe(0);

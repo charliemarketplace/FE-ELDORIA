@@ -12,7 +12,7 @@ const EXTRA: Record<string, Pick<CodexEntry, 'summary' | 'keywords' | 'see' | 's
   'HR-FIRE': {
     summary: 'Fire burns 3 rounds, may spread to flammable squares next to it on 15+, and burns whoever steps in.',
     keywords: ['fire', 'burning', 'burning square', 'fire spreads', 'flammable', 'blaze'],
-    see: ['item.alchemists-fire', 'terrain.undergrowth', 'terrain.bridge', 'spell.web'],
+    see: ['item.alchemists-fire', 'terrain.undergrowth', 'terrain.bridge', 'spell.fireball'],
     srd: 'Wilderness: forest fires',
   },
   'HR-GREASE': {
@@ -20,12 +20,6 @@ const EXTRA: Record<string, Pick<CodexEntry, 'summary' | 'keywords' | 'see' | 's
     keywords: ['grease squares', 'slip', 'Balance check'],
     see: ['spell.grease', 'condition.prone'],
     srd: 'Spells: Grease',
-  },
-  'HR-WEB': {
-    summary: 'A web needs anchors on two opposite sides; moving through it takes a Strength or Escape Artist check.',
-    keywords: ['web squares', 'break free', 'stuck in a web', 'web anchors', 'escape artist'],
-    see: ['spell.web', 'condition.entangled', 'action.full-round'],
-    srd: 'Spells: Web',
   },
   'HR-WALL': {
     summary: 'Each 5-foot palisade square has hardness 5, 30 hit points and AC 3, and breaks into rubble.',
@@ -54,7 +48,7 @@ const EXTRA: Record<string, Pick<CodexEntry, 'summary' | 'keywords' | 'see' | 's
   'HR-ENTANGLE': {
     summary: 'Entangle fills a 20-foot radius on any open square; plants hold creatures that fail a Reflex save, and try again each round.',
     keywords: ['entangle squares', 'held by plants', 'plants'],
-    see: ['spell.entangle', 'condition.entangled', 'house.web'],
+    see: ['spell.entangle', 'condition.entangled', 'action.full-round'],
     srd: 'Spells: Entangle',
   },
   'HR-BLESS': {

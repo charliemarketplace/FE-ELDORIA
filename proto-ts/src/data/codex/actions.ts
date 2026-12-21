@@ -47,13 +47,13 @@ export const ACTIONS: CodexEntry[] = [
   action({
     id: 'action.full-round',
     title: 'Full-round action',
-    summary: 'An action that uses your whole turn: full attack, withdraw, or breaking out of a web.',
+    summary: 'An action that uses your whole turn: full attack, withdraw, or breaking free of grasping plants.',
     body: [
       'A full-round action takes both your move action and your standard action. You can still take a 5-foot step before or after a full attack.',
-      'Full attack, withdraw and breaking free of a web are full-round actions.',
+      'Full attack, withdraw and breaking free of Entangle\'s plants are full-round actions.',
     ],
     keywords: ['full round', 'whole turn'],
-    see: ['action.full-attack', 'action.withdraw', 'house.web'],
+    see: ['action.full-attack', 'action.withdraw', 'house.entangle'],
     srd: 'Combat: full-round actions',
   }),
   action({
@@ -100,7 +100,7 @@ export const ACTIONS: CodexEntry[] = [
     body: [
       'Once per turn, if you do not otherwise move, you can step one square. A 5-foot step never provokes an attack of opportunity.',
       'You can step before or after a full attack or a spell. It is the safe way for a caster to slip away from a foe and cast.',
-      'You cannot step into or out of difficult terrain, grease or web.',
+      'You cannot step into or out of difficult terrain, grease or grasping plants.',
       'In battle, tap a square one step away (it has a cyan edge). Tap a foe one step out of reach and the game steps up to it, then attacks.',
     ],
     keywords: ['5 foot step', 'five-foot step', '5-ft step', '5-ft. step', 'step'],
@@ -129,7 +129,7 @@ export const ACTIONS: CodexEntry[] = [
       'Take a 5-foot step away first when you can.',
     ],
     keywords: ['cast', 'casting', 'spellcasting', 'spell'],
-    see: ['rule.concentration', 'rule.aoo', 'spell.grease', 'spell.web', 'spell.magic-missile', 'spell.cure-light-wounds', 'spell.bless', 'spell.entangle', 'house.rest'],
+    see: ['rule.concentration', 'rule.aoo', 'spell.grease', 'spell.acid-arrow', 'spell.magic-missile', 'spell.cure-light-wounds', 'spell.bless', 'spell.entangle', 'house.rest'],
     srd: 'Magic: casting spells',
   }),
   action({
@@ -233,11 +233,10 @@ export const CONDITIONS: CodexEntry[] = [
     body: [
       'An entangled creature moves at half speed, takes -2 on attack rolls and -4 to Dexterity: about -2 AC, -2 on Reflex saves and -2 more on ranged attacks.',
       'Casting a spell while entangled takes a Concentration check, DC 15 + the spell level, or the spell is lost.',
-      'Web entangles. A creature caught fast in a web is stuck and cannot move at all until it breaks free.',
       'Entangle does the same with plants: a creature that fails its Reflex save is held until it breaks free.',
     ],
     keywords: ['stuck', 'tangled'],
-    see: ['spell.web', 'house.web', 'spell.entangle'],
+    see: ['spell.entangle', 'house.entangle'],
     srd: 'Conditions: entangled',
   }),
   condition({

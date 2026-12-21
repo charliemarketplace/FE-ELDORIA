@@ -154,7 +154,7 @@ export const RULES: CodexEntry[] = [
     title: 'Difficult terrain',
     summary: 'Each square of difficult terrain costs double movement (a diagonal costs 3).',
     body: [
-      'Undergrowth, rubble, hills, grave mounds, grease and web are difficult terrain. Moving into such a square costs 2 squares of movement, or 3 on a diagonal.',
+      'Undergrowth, rubble, hills, grave mounds, grease and grasping plants are difficult terrain. Moving into such a square costs 2 squares of movement, or 3 on a diagonal.',
       'You cannot take a 5-foot step into or out of difficult terrain, and you cannot run through it.',
     ],
     keywords: ['rough terrain', 'double cost', 'half speed'],
@@ -271,11 +271,11 @@ export const RULES: CodexEntry[] = [
     title: 'Saving throw',
     summary: 'A d20 roll to resist a spell, poison or trap: Fortitude, Reflex or Will.',
     body: [
-      'Fortitude resists poison, disease and paralysis. Reflex dodges areas like grease, web and fire. Will resists mind magic.',
+      'Fortitude resists poison, disease and paralysis. Reflex dodges areas like grease, fireballs and lightning. Will resists mind magic.',
       'Roll d20 + the save bonus against the effect\'s DC. Meet or beat it to avoid the effect or lessen it.',
     ],
     keywords: ['saving throws', 'Fortitude', 'Reflex', 'Will save', 'Fort save', 'Reflex save'],
-    see: ['rule.d20', 'condition.paralyzed', 'spell.grease', 'spell.web'],
+    see: ['rule.d20', 'condition.paralyzed', 'spell.grease', 'spell.fireball'],
     srd: 'Combat: saving throws',
   }),
   rule({
@@ -362,7 +362,7 @@ export const RULES: CodexEntry[] = [
       'Every entry that is a house rule carries a "House rule" tag and says what the SRD does instead.',
     ],
     keywords: ['house rule', 'System Reference Document'],
-    see: ['house.down', 'house.fire', 'house.grease', 'house.web', 'house.wall', 'house.splash', 'house.mummy', 'house.rest'],
+    see: ['house.down', 'house.fire', 'house.grease', 'house.entangle', 'house.wall', 'house.splash', 'house.mummy', 'house.rest'],
     srd: 'System Reference Document',
   }),
   rule({

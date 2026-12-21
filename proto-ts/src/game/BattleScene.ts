@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { takeAiTurn } from '../rules/ai';
 import { AttackResult, Battle, BattleEvent, closeRange, Command, CURES, enlargeRounds, Outcome, SPELLS } from '../rules/battle';
 import { distanceFeet, key, lineOfSight, Pos, Reach, samePos } from '../rules/grid';
-import { Attack, drText, FAVORED_SHORT, favoredBonus, immuneToCrits, isEvil, reachOf, SIZE_NAME, spaceOf, SpellId, Unit } from '../rules/units';
+import { Attack, casterLevelOf, drText, FAVORED_SHORT, favoredBonus, immuneToCrits, isEvil, isReserve, reachOf, RESERVE, reservePower, SIZE_NAME, SPELL_KIND, spaceOf, SpellId, Unit } from '../rules/units';
 import { preloadTiles, TilePainter, type TileSlot } from './tiles';
 import { LEGEND } from '../rules/terrain';
 import { addPaintedMap, CHANGED_TILE_DEPTH, preloadPaintedMap } from './paintedMap';
@@ -765,11 +765,6 @@ export class BattleScene extends Phaser.Scene {
         g.lineStyle(2, 0x8a6d1f, 0.6);
         for (let d = 8; d < TILE * 2; d += 12) g.lineBetween(X + Math.max(0, d - TILE), Y + Math.min(TILE, d), X + Math.min(TILE, d), Y + Math.max(0, d - TILE));
       }
-      if (f.web) {
-        g.lineStyle(1.5, 0xf5f5f5, 0.75);
-        g.lineBetween(X, Y, X + TILE, Y + TILE).lineBetween(X + TILE, Y, X, Y + TILE).lineBetween(X + TILE / 2, Y, X + TILE / 2, Y + TILE).lineBetween(X, Y + TILE / 2, X + TILE, Y + TILE / 2);
-        g.strokeCircle(X + TILE / 2, Y + TILE / 2, 9).strokeCircle(X + TILE / 2, Y + TILE / 2, 18);
-      }
       if (f.entangle) {
         // Entangle (D-303): green plants, a few curling stems in each square.
         g.fillStyle(0x3f7d20, 0.35).fillRect(X, Y, TILE, TILE);
@@ -873,7 +868,7 @@ export class BattleScene extends Phaser.Scene {
           this.spaceRect(g, f, 2, () => g.lineStyle(3, 0xff6b5b, 1));
         }
         // A cure (D-303): allies it can heal, the hero too, in green; an outline when a walk comes first.
-        if (this.mode === 'spell' && spell && (CURES[spell] || spell === 'enlargePerson')) {
+        if (this.mode === 'spell' && spell && (CURES[spell] || spell === 'enlargePerson' || spell === 'touchOfHealing')) {
           for (const a of b.living(u.side)) {
             const ap = this.planFor(u, a.pos);
             if (ap?.kind !== 'cast') continue;
@@ -1530,13 +1525,15 @@ export class BattleScene extends Phaser.Scene {
     const u = hero!;
     const now = cur!;
     const r = ringPlace(acts, now);
-    const name = (a: Act | null): string => (a ? actParts(u, a).name.replace(/ ×\d+$/, '') : '');
+    const name = (a: Act | null): string => (a ? actParts(u, a).name.replace(/ ×\d+$| · at will$/, '') : '');
     const p = actParts(u, now);
     let meta = '';
     if (now.kind === 'spell') {
       const info = SPELL_INFO[now.id];
       const left = knownSpells(u).find((s) => s.id === now.id)?.uses ?? 0;
-      meta = `L${info.level} ${SCHOOLS.find((x) => x.id === info.school)!.short} · ${'●'.repeat(Math.min(left, 8))} ${left} left`;
+      meta = isReserve(now.id)
+        ? `Reserve · level ${reservePower(u.spells, now.id).level} spell held · at will`
+        : `L${info.level} ${SCHOOLS.find((x) => x.id === info.school)!.short} · ${'●'.repeat(Math.min(left, 8))} ${left} left`;
     } else meta = `${p.reach} · ${p.effect}`;
     const place = r.place > 0 ? `${r.place}/${r.count}` : 'off ring';
     const el = this.ringEl ?? h('div.b-ring', { 'data-testid': 'ring-row' });
@@ -2318,7 +2315,7 @@ export class BattleScene extends Phaser.Scene {
     if (shown.flatFooted) st.push('Flat-footed');
     if (shown.paralyzedRounds > 0) st.push(`Paralyzed ${shown.paralyzedRounds} rd`);
     if (shown.prone) st.push('Prone');
-    if (shown.stuck) st.push(this.battle.field(shown.pos).entangle && !this.battle.field(shown.pos).web ? 'Held by plants' : 'Stuck in web');
+    if (shown.stuck) st.push('Held by plants');
     else if (shown.entangled) st.push('Entangled');
     // Class magic (D-303): rage, fatigue, Bless, turned undead, and what the hero has left today.
     if (shown.rageRounds > 0) st.push(`Raging ${shown.rageRounds} rd`);
@@ -2608,10 +2605,6 @@ export class BattleScene extends Phaser.Scene {
       const f = pl.path.slice(1).map((p) => b.field(p));
       if (f.some((x) => x.fire)) warn.push('Path enters fire: 1d6 fire damage per square');
       if (f.some((x) => x.grease)) warn.push('Grease: Reflex save or fall prone and stop');
-      if (f.some((x) => x.web) || b.field(u.pos).web) {
-        const m = b.escapeMods(u);
-        warn.push(`Web: Strength ${sgn(m.str)} or Escape Artist ${sgn(m.esc)}, d20. Each 5 points over 10 moves you 5 ft. through it this turn.`);
-      }
       if (pl.provokers.length) warn.push(`Provokes attacks of opportunity: ${names(pl.provokers)}`);
     } else if (pl?.kind === 'cast') {
       const s = SPELLS[pl.spell];
@@ -2619,10 +2612,31 @@ export class BattleScene extends Phaser.Scene {
       const hit = pl.area.map((p) => b.unitAt(p)).filter((x): x is Unit => !!x);
       const cure = CURES[pl.spell];
       const target = b.unitAt(pl.at);
+      const known = b.spell(u, pl.spell);
+      const clNow = known ? casterLevelOf(u.spells, known) : 1;
+      const held = isReserve(pl.spell) ? reservePower(u.spells, pl.spell) : null;
       if (pl.spell === 'magicMissile') lines.push('2 missiles, 1d4+1 force each, no attack roll');
-      else if (cure && target) {
+      else if (pl.spell === 'acidArrow' && target) {
+        const more = Math.min(6, Math.floor(clNow / 3));
+        lines.push(`Ranged touch attack. Hit: 2d4 acid now, then 2d4 at the start of ${target.short}'s next ${more === 1 ? 'turn' : `${more} turns`}.`);
+      } else if (pl.spell === 'searingLight' && target) {
+        const d = target.type === 'undead' ? `${Math.min(10, clNow)}d6 (undead)` : `${Math.max(1, Math.min(5, Math.floor(clNow / 2)))}d8`;
+        lines.push(`Ranged touch attack. Hit: ${d} damage.`);
+      } else if (pl.spell === 'fireball' || pl.spell === 'lightningBolt') {
+        lines.push(`${Math.min(10, clNow)}d6 ${pl.spell === 'fireball' ? 'fire' : 'electricity'} to each creature in the area, Reflex save (DC ${known?.dc}) for half. Caught: ${hit.length ? [...new Set(hit)].map((x) => x.short).join(', ') : 'nobody yet'}.`);
+        if (pl.area.some((p) => b.map.terrain(p).flammable)) warn.push('Undergrowth and wood in the area will catch fire');
+      } else if (held && pl.spell === 'touchOfHealing' && target) {
+        const gain = Math.max(0, Math.min(held.level, Math.floor(target.maxHp / 2) - target.hp));
+        title = `${s.name} → ${target === u ? 'yourself' : target.short}`;
+        lines.push(`Heals ${gain} (${held.level} for your level ${held.level} healing spell, not above half hit points). The spell stays ready.`);
+      } else if (held && pl.spell === 'acidicSplatter' && target) {
+        lines.push(`Ranged touch attack. Hit: ${held.level}d6 acid. Your level ${held.level} acid spell stays ready.`);
+      } else if (held && (pl.spell === 'stormBolt' || pl.spell === 'fieryBurst')) {
+        const kind = pl.spell === 'stormBolt' ? 'electricity' : 'fire';
+        lines.push(`${held.level}d6 ${kind}, Reflex save (DC ${held.dc}) for half. Your level ${held.level} ${kind} spell stays ready. Caught: ${hit.length ? [...new Set(hit)].map((x) => x.short).join(', ') : 'nobody yet'}.`);
+      } else if (cure && target) {
         // A cure (D-303): who it heals and by how much, or the touch attack on an undead foe.
-        const cl = b.spell(u, pl.spell)?.cl ?? 1;
+        const cl = clNow;
         const dice = `${cure.count}d${cure.sides}+${Math.min(cure.cap, cl)}`;
         title = `${s.name} → ${target === u ? 'yourself' : target.short}`;
         if (target.type === 'undead') lines.push(`Melee touch attack. Hit: ${dice} positive energy damage, Will save (DC ${b.spell(u, pl.spell)?.dc}) for half.`);
@@ -2635,17 +2649,13 @@ export class BattleScene extends Phaser.Scene {
         lines.push('+1 melee damage and bigger weapon dice; -1 AC, -1 on ranged attacks and Reflex saves.');
       } else if (pl.spell === 'bless') lines.push(`Blessed: ${hit.map((x) => x.short).join(', ')}. +1 to hit for the rest of the battle.`);
       else lines.push(`Caught: ${hit.length ? hit.map((x) => x.short).join(', ') : 'nobody yet'}`);
-      const anchors = pl.spell === 'web' ? b.webAnchors(pl.at) : null;
-      if (anchors) {
-        const names2 = anchors.map((p) => b.map.terrain(p).name.toLowerCase());
-        lines.push(`Strung between a ${names2[0]} and a ${names2[1]}. Reflex save or stuck; even free, moving through it takes a Strength or Escape Artist check.`);
-      }
-      if (!cure && pl.spell !== 'bless' && pl.spell !== 'enlargePerson' && hit.some((x) => x.side === u.side)) warn.push('Your own allies are in the area');
+      if (!cure && pl.spell !== 'bless' && pl.spell !== 'enlargePerson' && pl.spell !== 'touchOfHealing' && hit.some((x) => x.side === u.side)) warn.push('Your own allies are in the area');
       if (pl.approach) {
         lines.push(pl.approach.kind === 'step' ? 'First a 5-foot step into range (never provokes).' : `First move ${pl.approach.feet} ft. into range, the nearest square.`);
         if (pl.approach.provokers.length) warn.push(`The walk provokes attacks of opportunity: ${names(pl.approach.provokers)}`);
       }
-      const pv = this.fromSquare(u, pl, () => b.provokersHere(u));
+      const pv = held ? [] : this.fromSquare(u, pl, () => b.provokersHere(u));
+      if (held) lines.push('Reserve feat: a standard action that provokes no attacks of opportunity.');
       if (pv.length && this.avoid) {
         const d = b.defensiveCast(u, pl.spell);
         lines.push(`Cast defensively: Concentration ${sgn(d.bonus)}${d.feat ? ' (Combat Casting +4)' : ''} vs DC ${d.dc}, ${d.pct}% to keep the spell`);
@@ -2697,10 +2707,9 @@ export class BattleScene extends Phaser.Scene {
       } else lines.push(`Standard action. Heals ${Math.min(pool, t.maxHp - t.hp)}: ${Math.max(0, t.hp)}/${t.maxHp} hp now.`);
       lines.push(`${pool} hp left in your pool today. Provokes no attacks of opportunity.`);
     } else if (pl?.kind === 'breakFree') {
-      const plants = u.entangled && !!b.field(u.pos).entangle && !b.field(u.pos).web;
       const m = b.escapeMods(u);
-      title = plants ? 'Break free of the plants' : 'Break free of the web';
-      lines.push(`Full round. Strength d20 ${sgn(m.str)} vs DC 20, or Escape Artist d20 ${sgn(m.esc)} vs DC ${plants ? 20 : 25}: the better one.`);
+      title = 'Break free of the plants';
+      lines.push(`Full round. Strength d20 ${sgn(m.str)} vs DC 20, or Escape Artist d20 ${sgn(m.esc)} vs DC 20: the better one.`);
     } else if (this.mode === 'move') {
       title = b.canMove(u) || b.canStep(u) ? `${V} a white dot to move, or a red foe to attack` : `${V} a red foe to attack, or end the turn`;
       // The map key shows in round 1 only; after that the board speaks for itself and the panel stays quiet (D-256).
@@ -2720,9 +2729,9 @@ export class BattleScene extends Phaser.Scene {
       title = `${V} a purple square to withdraw (whole turn)`;
     } else if (this.mode === 'spell') {
       const sp = this.currentSpell(u) ?? 'grease';
-      title = sp === 'magicMissile' ? `${V} a foe to cast Magic Missile` : `${V} where to cast ${SPELLS[sp].name}`;
+      title = sp === 'magicMissile' ? `${V} a foe to cast Magic Missile` : `${V} where to ${isReserve(sp) ? 'use' : 'cast'} ${SPELLS[sp].name}`;
       lines.push(`Yellow: in range and sight. A foe next to you counts. ${V} an open square to move first.`);
-      if (sp === 'web') lines.push('A web needs something solid on two opposite sides within 20 ft.: walls, doors, trees or stone coffins.');
+      if (sp === 'lightningBolt') lines.push('The bolt runs 120 ft. from you through the square you pick, until a wall stops it.');
     } else if (this.mode === 'throw') {
       title = `${V} a square within 50 ft. for the flask`;
       lines.push(`${V} an open square out of range to move first.`);
@@ -2877,7 +2886,7 @@ export class BattleScene extends Phaser.Scene {
     if (ter.high) bits.push('+1 melee from higher ground');
     const f = b.field(t);
     if (f.grease) bits.push('grease');
-    if (f.web) bits.push('web');
+    if (f.entangle) bits.push('grasping plants');
     if (f.fire) bits.push(`fire (${f.fire.rounds} rd)`);
     const hero = this.hero();
     const thr = hero ? b.threatened(hero.side).get(key(t)) : undefined;
@@ -3659,7 +3668,10 @@ export class BattleScene extends Phaser.Scene {
           const t = this.tokens.get(e.unit)!;
           this.floater(t.c.x, t.c.y - 24, e.lost ? 'Spell lost' : SPELLS[e.spell].name, e.lost ? FL.bad : FL.gold, 15);
           const g = this.add.graphics().setDepth(45);
-          for (const p of e.squares) g.fillStyle(0xfff3b0, 0.6).fillRect(p.x * TILE, p.y * TILE, TILE, TILE);
+          // Fire orange, lightning pale blue, acid green, the rest pale gold (D-338, D-339).
+          const kind = SPELL_KIND[e.spell] ?? (isReserve(e.spell) ? RESERVE[e.spell].kind : undefined);
+          const tint = kind === 'fire' ? 0xff8a3d : kind === 'electricity' ? 0xa8dcff : kind === 'acid' ? 0x9be564 : 0xfff3b0;
+          for (const p of e.squares) g.fillStyle(tint, 0.6).fillRect(p.x * TILE, p.y * TILE, TILE, TILE);
           this.tweens.add({ targets: g, alpha: 0, duration: 600, onComplete: () => g.destroy() });
           await this.wait(350);
           break;
