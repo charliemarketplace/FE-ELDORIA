@@ -191,3 +191,32 @@ describe('Web leaves older saves cleanly (D-338)', () => {
     expect(party.members[0].spentSpells).toEqual({ grease: 1 });
   });
 });
+
+describe('reserve feats on the action bar', () => {
+  it('a reserve feat is on the bar only while a spell of its kind has a use left', async () => {
+    const { heroActs } = await import('../src/game/actionBar');
+    const burst = reserveSpells(['Fiery Burst'])[0];
+    const b = rigged(OPEN6, [{ def: wiz([{ ...fireball, uses: 0 }, { id: 'magicMissile', uses: 2, dc: 0, level: 1 }, burst]), pos: at(0, 0) }, { def: ghoulAt('g1'), pos: at(4, 4) }]);
+    const ids = (ring?: Array<'fieryBurst' | 'magicMissile'>) => heroActs(b, b.current(), ring).filter((a) => a.kind === 'spell').map((a) => (a.kind === 'spell' ? a.id : ''));
+    expect(ids()).toEqual(['magicMissile']);
+    expect(ids(['fieryBurst', 'magicMissile'])).toEqual(['magicMissile']);
+    b.current().spells![0].uses = 1;
+    expect(ids(['fieryBurst', 'magicMissile'])).toEqual(['fieryBurst', 'magicMissile']);
+  });
+});
+
+describe('a level-5 party from an older save (D-338, D-339)', () => {
+  it('casts 3rd-level spells after a reload with no level-up, and can take a reserve feat at the shrine', async () => {
+    const { previewRespec } = await import('../src/rpg/respec');
+    const { validBuild } = await import('../src/rpg/character');
+    const base = { str: 8, dex: 13, con: 14, int: 16, wis: 10, cha: 10 };
+    const w5 = newCharacter({ name: 'W', race: 'human', cls: 'wizard', level: 5, base, method: 'pointBuy' });
+    // An older save has the hero's class, level and scores, and no record of spells: they come from the class table.
+    const old = JSON.parse(JSON.stringify(w5));
+    expect(toUnitDef(old).spells!.filter((s) => s.level === 3).map((s) => s.id)).toEqual(['fireball', 'lightningBolt']);
+    const { hero } = previewRespec(old, { race: 'human', cls: 'wizard', base, increases: ['int'], feats: [...old.feats.slice(0, -1), 'Fiery Burst'] });
+    expect(hero.feats).toContain('Fiery Burst');
+    expect(validBuild(hero)).toEqual([]);
+    expect(toUnitDef(hero).spells!.some((s) => s.id === 'fieryBurst' && s.reserve)).toBe(true);
+  });
+});

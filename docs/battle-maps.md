@@ -97,8 +97,8 @@ Terrain on main at commit 02b854f:
 - Allies can be passed but not ended on. Enemies block.
 - Of the legal paths to a square, the default (`prefer: 'safe'`) keeps the one with the fewest attacks of
   opportunity, then the fewest hazard squares (such as fire), then the lowest cost. `prefer: 'short'` keeps the cheapest.
-- `Battle.enterCost(p)` adds spell effects to the terrain cost: grease doubles the cost (HR-GREASE), web makes
-  it at least 2 (HR-WEB).
+- `Battle.enterCost(p)` adds spell effects to the terrain cost: grease doubles the cost (HR-GREASE), Entangle's
+  plants make it at least 2 (HR-ENTANGLE).
 - `Battle.hampered(p)` is true when the enter cost is over 1. A 5-foot step cannot go into such a square.
 - `walkPath` checks one route that the player drew square by square (D-261), with the same rules.
 
@@ -108,7 +108,7 @@ Terrain on main at commit 02b854f:
   it. Units and undergrowth do not block it.
 - `hasCover(map, a, b, blocks, melee)` uses the SRD corner rule for ranged attacks. For adjacent melee, cover
   exists only across the corner of a blocking square. Cover is +4 AC (`Battle.acBonuses`). Against ranged
-  attacks, other creatures and web also give +4 soft cover (`softBlock`).
+  attacks, other creatures also give +4 soft cover (`softBlock`).
 - `spreadSquares(map, origin, radiusFeet)` gives the squares of a radius spread from the top-left corner of
   `origin`.
 
@@ -123,7 +123,8 @@ Terrain on main at commit 02b854f:
   A palisade breaks to `rubble`.
 - Fire: `Battle.ignite(p)` lights a `flammable` square for `FIRE_ROUNDS` = 3 rounds. At the start of each round a
   fire tries to spread to each orthogonal flammable square: a d20 roll of `FIRE_SPREAD_DC` = 15 or more lights
-  it. When a fire ends, the square becomes its `burnsTo` terrain and the scene redraws the square.
+  it. When a fire ends, the square becomes its `burnsTo` terrain and the scene redraws the square. Alchemist's fire,
+  Fireball and Lightning Bolt call `ignite` on the squares they hit (D-338).
 - Each terrain change emits the event `{ kind: 'terrain', at }`. `BattleScene` redraws that square.
 
 ### Deploy squares and foe placement
@@ -201,7 +202,7 @@ name (`preloadPaintedMap(this, 'battle', map.name)`). `BattleScene.create` then:
    `CHANGED_TILE_DEPTH` (0.6), above the painting (D-266).
 6. Draws the grid lines at depth 1, with 16 % black over a painting and 7 % without (D-267).
 
-Depths: tiles 0, painting `PAINT_DEPTH` 0.5, changed tiles 0.6, grid 1, fields (grease, web, fire) 2, move and
+Depths: tiles 0, painting `PAINT_DEPTH` 0.5, changed tiles 0.6, grid 1, fields (grease, plants, fire) 2, move and
 range overlays 3, unit tokens 10 plus the row, route plan 40, cursor 41.
 
 ### Tile picking
@@ -430,7 +431,7 @@ Arena. `scripts/tile-shots.mjs` takes screenshots of the ford and the market (no
 ## Related
 
 - [combat.md](combat.md): attacks, cover, concealment and higher ground in the attack roll.
-- [spells.md](spells.md): grease, web and area spells on the grid.
+- [spells.md](spells.md): grease, Entangle, Fireball, Lightning Bolt and other area spells on the grid.
 - [enemies.md](enemies.md): foe stat blocks and `guardsWithin`.
 - [field-map.md](field-map.md): the walkable field, its triggers that start battles.
 - [art-pipeline.md](art-pipeline.md): tiles, the painted layer, Muse.

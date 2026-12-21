@@ -24,7 +24,7 @@ export const HOUSE_RULES: HouseRule[] = [
     title: 'Spreading fire',
     rule:
       'A burning square burns for 3 rounds, then turns to its burnt terrain (undergrowth to burnt ground, a wooden bridge to a charred bridge, which is difficult terrain). ' +
-      'At the start of each round, each flammable square next to a burning one (not diagonal) catches fire on a d20 roll of 15 or higher.' +
+      'At the start of each round, each flammable square next to a burning one (not diagonal) catches fire on a d20 roll of 15 or higher. ' +
       'A creature takes 1d6 fire damage when it enters a burning square and when it starts its turn in one.',
     srd: 'SRD forest fires work at the scale of miles and minutes. The SRD has no rule for fire on a 5-ft. grid.',
   },

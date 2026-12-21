@@ -833,7 +833,8 @@ export class Battle {
   /** Squares a spell would cover when aimed at p, or null when it cannot be cast there. */
   spellArea(u: Unit, id: SpellId, at: Pos): Pos[] | null {
     if (!this.map.inBounds(at)) return null;
-    const cl = this.spell(u, id)?.cl ?? 1;
+    const known = this.spell(u, id);
+    const cl = known ? casterLevelOf(u.spells, known) : 1;
     const range = id === 'enlargePerson' ? closeRange(cl) : id === 'searingLight' ? mediumRange(cl) : SPELLS[id].rangeFt;
     const oneFoe = id === 'magicMissile' || id === 'acidArrow' || id === 'searingLight' || id === 'acidicSplatter' || id === 'stormBolt';
     if (oneFoe || CURES[id] || id === 'enlargePerson' || id === 'touchOfHealing') {

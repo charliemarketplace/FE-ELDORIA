@@ -70,7 +70,7 @@ The switch between the default run and the balance run is the `test` block in `v
 
 `tests/golden.test.ts` plays each fight in `FIGHTS` (seed `DEFAULT_SEED` = 20261211 in `src/scenario.ts`) with
 `autoBattle()` and compares `{ outcome, rounds, hash(b.snapshot()) }` with its row in `GOLDEN`. Today the ghouls are
-`{ outcome: 'haterades', rounds: 9, hash: '14c1be2b' }` and the mummy `{ outcome: 'haterades', rounds: 8, hash: 'a7e11e7e' }`.
+`{ outcome: 'haterades', rounds: 4, hash: '46555e06' }` and the mummy `{ outcome: 'haterades', rounds: 8, hash: 'a7e11e7e' }`.
 A new fight needs a row: the test fails when one is missing. A rule change that moves a roll changes the hash. If the
 change is on purpose, run `npx vite-node scripts/simulate.ts`, read the log, update `GOLDEN` in the same pull
 request and say why.

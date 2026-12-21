@@ -211,7 +211,7 @@ HP 18, 26 or 34. Attacks -2 on Story, +1 on Hard. She has `guardsWithin: 3`: she
 Every unit on side `monsters` is played by `takeAiTurn` in `ai.ts`. In order:
 
 1. A down or paralyzed unit ends its turn. A turned undead runs from the one who turned it and ends its turn (D-298).
-2. A unit stuck in a web or held by plants attacks a foe in reach, else tries to break free.
+2. A unit held by Entangle's plants attacks a foe in reach, else tries to break free.
 3. A prone unit stands up.
 4. A unit for which `holdsGround` is true (see `guardsWithin`) only attacks in reach.
 5. Else it casts a spell (`spells`), else throws alchemist's fire (`alchemistsFire`) at a foe that is vulnerable to

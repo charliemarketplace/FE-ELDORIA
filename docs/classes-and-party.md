@@ -70,14 +70,14 @@ text) and `keyAbilities` (used for suggested scores).
 | Class | Hit die | BAB | Good saves | Skill points | Battle features the code runs |
 | --- | --- | --- | --- | --- | --- |
 | Barbarian | d12 | good | Fort | 4 | +10 ft speed unless in heavy armor. Uncanny dodge from 2. Rage 1, 2, 3 a day at 1, 4, 8 (D-297). |
-| Bard | d6 | average | Ref, Will | 6 | Grease from level 2 (Cha). Bardic music level times a day: inspire courage +1, +2 at 8, +3 at 14 (D-323, HR-MUSIC). |
-| Cleric | d8 | average | Fort, Will | 2 | Cure Light Wounds and Bless, Cure Moderate Wounds from 3, a Healing domain slot (Wis, D-295). Turn undead 3 + Cha a day (D-298). |
+| Bard | d6 | average | Ref, Will | 6 | Grease from level 2 (Cha). Cure Serious Wounds from 8, or from 7 with Cha 16 (D-338). Bardic music level times a day: inspire courage +1, +2 at 8, +3 at 14 (D-323, HR-MUSIC). |
+| Cleric | d8 | average | Fort, Will | 2 | Cure Light Wounds and Bless, Cure Moderate Wounds from 3, Cure Serious Wounds and Searing Light from 5 (D-338), a Healing domain slot (Wis, D-295). Turn undead 3 + Cha a day (D-298). |
 | Fighter | d10 | good | Fort | 2 | Bonus combat feats at 1, 2, 4, 6, 8, 10. |
 | Paladin | d10 | good | Fort | 2 | Cha bonus on all saves from 2 (divine grace). Smite evil 1, 2, 3 a day at 1, 5, 10. Lay on hands from 2: level x Cha bonus hit points a day (D-322). Turn undead from 4 as a cleric of level - 3. Cure Light Wounds and Bless from 4 with Wis 12 (D-295, D-298). |
-| Ranger | d8 | good | Fort, Ref | 6 | Track at 1 (reads the foes' trail before a field battle), Rapid Shot at 2, Endurance at 3 (`AUTO_FEATS`; see [feats.md](feats.md)). Entangle from 4 with Wis 12, Cure Light Wounds (2nd level) from 8 with Wis 14 (D-296). Favored enemy: +2 weapon damage against one kind of foe, a second at 5 and a third at 10; the first gets +2 more at 5 and 10 (D-324, HR-FAVORED). |
-| Rogue | d6 | average | Ref | 8 | Sneak attack ceil(level / 2) d6. Uncanny dodge from 4. |
-| Sorcerer | d4 | poor | Will | 2 | Magic Missile and Grease, Web from 4 (Cha). |
-| Wizard | d4 | poor | Will | 2 | Magic Missile and Grease, Web from 3 (Int). Scribe Scroll at 1 (writes Grease and Web scrolls at a rest point). Bonus feats at 5 and 10. |
+| Ranger | d8 | good | Fort, Ref | 6 | Track at 1 (reads the foes' trail before a field battle), Rapid Shot at 2, Endurance at 3 (`AUTO_FEATS`; see [feats.md](feats.md)). Entangle from 4 with Wis 12, Cure Light Wounds (2nd level) from 8 with Wis 14 (D-296). Evasion from 9 (D-338). Favored enemy: +2 weapon damage against one kind of foe, a second at 5 and a third at 10; the first gets +2 more at 5 and 10 (D-324, HR-FAVORED). |
+| Rogue | d6 | average | Ref | 8 | Sneak attack ceil(level / 2) d6. Evasion from 2: no damage on a successful Reflex save against Fireball, Lightning Bolt, Fiery Burst and Storm Bolt (`hasEvasion`, D-338). Uncanny dodge from 4. |
+| Sorcerer | d4 | poor | Will | 2 | Magic Missile and Grease, Melf's Acid Arrow from 4, Fireball and Lightning Bolt from 6 (Cha, D-338). |
+| Wizard | d4 | poor | Will | 2 | Magic Missile and Grease, Melf's Acid Arrow from 3, Fireball and Lightning Bolt from 5 (Int, D-338). Scribe Scroll at 1 (writes Grease and Melf's Acid Arrow scrolls at a rest point). Bonus feats at 5 and 10. |
 
 Bardic music runs only inspire courage in battle; the bard's other songs are text. A paladin or
 ranger below 4th level, or with Wis below 12, gets a note that says when its first spell comes (`Sheet.notes`). Spells
@@ -143,7 +143,9 @@ Rules in `derive` and its helpers:
 - Spells (`castSpells`): `SPELL_SLOTS` by class and level, plus `bonusSpells` from the casting ability, plus the
   cleric's domain slot. A score below 10 + spell level gives no spells of that level. With two or more 1st-level
   slots, wizards and sorcerers get one Grease and the rest Magic Missile (D-047), and clerics and paladins one Bless
-  and the rest Cure Light Wounds (D-295). Divine spells carry the caster level (`cl`).
+  and the rest Cure Light Wounds (D-295). At 2nd and 3rd level, with two spells and two or more slots, the second
+  spell gets one slot and the first the rest: Fireball and Lightning Bolt, Cure Serious Wounds and Searing Light
+  (D-338). Every spell carries the caster level (`cl`).
 
 For a premade hero, `premadeOverride` replaces HP, AC, saves, initiative, speed, attacks, spells and feats with the
 numbers of its stat block, so the sheet matches the battle (D-049).
@@ -296,12 +298,13 @@ private `PREMADE_LOOK` table. A premade hero:
 `partyUnitDefs(party)` returns one `UnitDef` for each hero, on side `haterades` (D-007). `toUnitDef` builds a custom
 hero's unit from `derive`. Its HP is the current HP (at least 1) and `maxHp` is the sheet maximum (D-011). Unit ids
 start with `HERO_ID_PREFIX` = `hero-` so a hero never shares an id with a foe (D-104). Bag consumables are shared out:
-alchemist's fire to the scout (else the best Dex), Grease scrolls to the first wizard, sorcerer or bard, Web scrolls
-to the first wizard or sorcerer.
+alchemist's fire to the scout (else the best Dex), Grease scrolls to the first wizard, sorcerer or bard, Melf's Acid
+Arrow scrolls to the first wizard or sorcerer. `toUnitDef` adds the hero's reserve feats after the bag scrolls
+(`reserveSpells`, D-339) and sets `evasion` from `hasEvasion` (D-338).
 
 After a fight, `applyBattleResult(party, units, use)` copies HP back (a downed hero keeps 0), takes used flasks and
 scrolls out of the bag, and adds the hero's own spell uses cast to `Character.spentSpells` (D-292). Premade heroes'
-own built-in flasks refill each fight and never drain the bag. A premade hero's own scroll (Ilsabet's Web) is one of
+own built-in flasks refill each fight and never drain the bag. A premade hero's own scroll (Ilsabet's Melf's Acid Arrow) is one of
 the hero's own spells: it comes back only with a rest. A practice fight (`use.practice`: the Tutorial Arena and the
 training fight) starts with full spells and counts no own spell use. Class abilities used (rage, smite evil, turn undead, bardic music, and the hit points of lay on hands) count under `ability:<id>` keys in the same record (D-297, D-322, D-323), and a barbarian still raging at the end loses the rage hit points, but not below 1 (HR-RAGE).
 
@@ -313,7 +316,7 @@ training fight) starts with full spells and counts no own spell use. Class abili
   `crit`, `mode`, `range`, `price`, `dmgType`, `finesse`, `strDamage`, `crossbow`.
 - 9 armors (`ArmorDef`): `armor` light, medium or heavy, `ac`, `maxDex`, `checkPenalty`, `spellFailure`.
 - 5 shields (`ShieldDef`).
-- 4 consumables (`ConsumableDef`): `potionCureLight`, `alchemistsFire`, `scrollGrease`, `scrollWeb`.
+- 4 consumables (`ConsumableDef`): `potionCureLight`, `alchemistsFire`, `scrollGrease`, `scrollAcidArrow` (D-338).
 
 `Character.equipment` has four slots: `weapon`, `ranged`, `armor`, `shield`. `slotFor` in `shop.ts` maps an item to
 its slot. A weapon with `hand: 'ranged'` (javelin too) goes in `ranged`.
@@ -507,6 +510,7 @@ Run from `proto-ts/`: `npx vitest run` (all unit tests) or one file, for example
 | `tests/shop.test.ts`, `tests/shop-equip.test.ts` | Items, starting kits, prices, discount, buy, sell, equip rules, `equipChanges`, `undoBuy`, potions. |
 | `tests/rest.test.ts` | Inn, rest coin, camp Heal check, one camp between fights, the rest hint, repair of rest marks. |
 | `tests/class-magic.test.ts` | `castSpells` for cleric, paladin and ranger, `classAbilities`, a used turn undead stays spent until a rest and the save keeps it. |
+| `tests/third-level.test.ts` | 3rd-level slots for wizard, sorcerer, cleric and bard, evasion (D-338); reserve feat prerequisites and the reserve entries `toUnitDef` adds (D-339). |
 | `tests/respec.test.ts` | Respec price, preview, gear to the bag, premade to custom, level-4 increases, `atShrine`. |
 | `tests/aftermath.test.ts` | XP for every hero after a win, the level-up line, XP for one level after the duel and the ford. |
 | `tests/codex.test.ts` | Every class and race has an Encyclopedia entry. |

@@ -242,7 +242,7 @@ not open for a plain move. A again moves.
 | Windows (dom.ts) | Escape closes the top non-modal window. Tab moves focus. Enter or Space presses the focused button. |
 | Talks and cutscenes | Enter or Space goes on. Number keys 1 to 9 pick an answer. Escape closes a talk. |
 | Battle (`BattleScene.onKey()`, `cursorKey()`) | Arrows or WASD move the cursor. Enter, Space or Z is A. Esc, X or Backspace is B. Tab and Shift+Tab turn the action. Q is L and E is R (Shift goes back). B opens the spellbook. |
-| Spellbook (`bookKey()`) | Arrows or WASD move. Enter, Space or Z picks. Esc, X, Backspace or B goes back. Q, E, Tab and Shift+Tab step the level tabs. F stars. G filters by school. O sorts. |
+| Spellbook (`bookKey()`) | Arrows or WASD move. Enter, Space or Z picks. Esc, X, Backspace or B goes back. Q, E, Tab and Shift+Tab step the level tabs. A caster with a reserve feat has a Reserve tab before the 1st-level tab (D-339). F stars. G filters by school. O sorts. |
 
 A key reaches the battle only when no `.scrim` or `.dlg` is open and focus is not in a text box.
 

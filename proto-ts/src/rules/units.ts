@@ -304,9 +304,9 @@ export interface UnitDef {
   /** Concentration skill bonus, for casting when hurt. */
   concentration?: number;
   /** Escape Artist skill bonus, for breaking free of Entangle's plants. Left out: the Dex modifier (untrained). */
+  escapeArtist?: number;
   /** SRD evasion (rogue 2, ranger 9): no damage on a successful Reflex save against a spell that allows half. */
   evasion?: boolean;
-  escapeArtist?: number;
   spells?: SpellKnown[];
   /** Flasks of alchemist's fire carried. */
   alchemistsFire?: number;
@@ -344,9 +344,9 @@ export interface Unit extends UnitDef {
   /** SRD: a creature is flat-footed until its first turn in the battle. No Dex to AC, no attacks of opportunity. */
   flatFooted: boolean;
   prone: boolean;
-  /** In a web square (SRD entangled: -2 attack, -4 Dex, half speed). */
+  /** Held by Entangle's plants (SRD entangled: -2 attack, -4 Dex, half speed). */
   entangled: boolean;
-  /** Failed the web save: cannot leave its square. */
+  /** Failed the save against Entangle's plants: cannot leave its square. */
   stuck: boolean;
   /** Alchemist's fire: takes 1d6 more fire damage at the start of its next turn. */
   burning: boolean;

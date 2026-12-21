@@ -216,7 +216,7 @@ export function featProblem(c: Pick<Character, 'cls' | 'race' | 'level' | 'base'
     // Reserve feats (D-339): the ability to cast spells of that level, and a battle spell of the feat's kind to hold.
     const spells = castSpells(c.cls, c.level, racialScores(c));
     if (r.spellLevel && !spells.some((s) => s.level >= r.spellLevel!)) return `${f.name} needs the ability to cast ${ordinal(r.spellLevel)}-level spells.`;
-    if (r.spellKind && !spells.some((s) => SPELL_KIND[s.id] === r.spellKind)) return `${f.name} needs a ${r.spellKind} spell you can cast.`;
+    if (r.spellKind && !spells.some((s) => SPELL_KIND[s.id] === r.spellKind)) return `${f.name} needs ${/^[aeiou]/.test(r.spellKind) ? 'an' : 'a'} ${r.spellKind} spell you can cast.`;
   }
   return null;
 }
@@ -326,7 +326,7 @@ function slowArmor(c: Character): boolean {
  * - Wizards and sorcerers, 1st level: one Grease and the rest Magic Missile; with one slot, Magic Missile (D-047).
  *   With four slots or more, one of them is Enlarge Person, so Magic Missile keeps two (D-333).
  * - Clerics and paladins, 1st level: one Bless and the rest Cure Light Wounds; with one slot, Cure Light Wounds (D-295).
- * - A class with one spell at a level puts every slot of that level into it (bard Grease, Melf's Acid Arrow, Cure Moderate Wounds,
+ * - A class with one spell at a level puts every slot of that level into it (bard Grease, wizard and sorcerer Melf's Acid Arrow, cleric Cure Moderate Wounds,
  *   ranger Entangle, ranger 2nd-level Cure Light Wounds).
  * A cleric's domain slot is one more slot of each level it can cast (DOMAIN_SLOT). Divine spells carry the caster level.
  */

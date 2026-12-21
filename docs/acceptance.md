@@ -63,7 +63,7 @@ Test files are in `proto-ts/tests/`. Commands are in [testing.md](testing.md).
 
 | # | Default | Status | Check |
 | --- | --- | --- | --- |
-| 24 | D: terrain, cover, high ground, objects that change, spells that change terrain | Covered | `rules.test.ts` and `map.test.ts`: cover, high ground, doors, breakable palisade, fire that spreads and burns carpet and straw, Grease, Web and Entangle fields. |
+| 24 | D: terrain, cover, high ground, objects that change, spells that change terrain | Covered | `rules.test.ts` and `map.test.ts`: cover, high ground, doors, breakable palisade, fire that spreads and burns carpet and straw, Grease and Entangle fields. `third-level.test.ts`: Fireball sets undergrowth on fire (D-338). |
 | 25 | D: at least two win paths per map, proved by a bot | Not built | Every fight is won by defeating all foes (`Battle.outcome`). Quests have other paths: the owl egg by lure or fight (`owl-egg.test.ts`), the market dispute by witness or duel (`choice-effects.yaml`). |
 | 26 | C: scenario tests, no illegal moves over many seeds, enemy turn under 2 s | Added | `ai.balance.test.ts`: 40 seeds of every fight and field battle play to the end with each creature on its own passable squares (every square of a big creature's space) at every turn and no turn over 2 s. Scenario tests: `class-magic.test.ts`, `mummy.test.ts`, `danger.test.ts`. |
 

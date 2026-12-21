@@ -1,13 +1,13 @@
 # Feats
 
-Feats are SRD 3.5e feats that a hero picks at levels 1, 3, 6 and 9, plus fighter bonus feats and class feats. The list lives in one table in `src/rpg/srd.ts`. The character code checks prerequisites and fills empty picks. Some feats change the hero sheet (AC, saves, hit points, attack bonus). Other feats change the battle rules in `src/rules/battle.ts` and `src/rules/units.ts`. Three class feats work out of battle: Track, Endurance and Scribe Scroll (`src/rpg/feats.ts`, `partySkills`). Every check uses the feat name as a plain string, so the name in `FEATS` or `CLASS_FEATS` must match the name in the rules code exactly.
+Feats are SRD 3.5e feats that a hero picks at levels 1, 3, 6 and 9, plus fighter bonus feats and class feats. The list lives in one table in `src/rpg/srd.ts`. The character code checks prerequisites and fills empty picks. Some feats change the hero sheet (AC, saves, hit points, attack bonus). Other feats change the battle rules in `src/rules/battle.ts` and `src/rules/units.ts`. Three class feats work out of battle: Track, Endurance and Scribe Scroll (`src/rpg/feats.ts`, `partySkills`). Four reserve feats (D-339) come from Complete Mage and Complete Champion, not the SRD: in battle they are extra spell entries that never spend a use. Every check uses the feat name as a plain string, so the name in `FEATS` or `CLASS_FEATS` must match the name in the rules code exactly.
 
 ## Files
 
 | Path | What |
 |---|---|
 | [../proto-ts/src/rpg/srd.ts](../proto-ts/src/rpg/srd.ts) | `FeatDef`, `FEATS` (the feats a hero can pick), `AUTO_FEATS` (class feats given for free), `CLASS_FEATS` (text of the class feats not in `FEATS`) |
-| [../proto-ts/src/rpg/character.ts](../proto-ts/src/rpg/character.ts) | `featPicks`, `autoFeats`, `featBase`, `featDef`, `featText`, `focusWeapons`, `featChoices`, `featProblem`, `allFeats`, `derive` (sheet effects), `FEAT_PRIORITY`, `autoFeatPicks`, `validBuild`, `featsAtLevel`, `featSlotsAtLevel`, `levelUp`, `toUnitDef`, `partySkills` (story check names `tracking` and `endurance`) |
+| [../proto-ts/src/rpg/character.ts](../proto-ts/src/rpg/character.ts) | `featPicks`, `autoFeats`, `featBase`, `featDef`, `featText`, `focusWeapons`, `featChoices`, `featProblem`, `allFeats`, `derive` (sheet effects), `FEAT_PRIORITY`, `autoFeatPicks`, `validBuild`, `featsAtLevel`, `featSlotsAtLevel`, `levelUp`, `toUnitDef`, `reserveSpells` (reserve feats as battle spell entries, D-339), `partySkills` (story check names `tracking` and `endurance`) |
 | [../proto-ts/src/rpg/feats.ts](../proto-ts/src/rpg/feats.ts) | Track: `TRAILS`, `TRACK_DC`, `readTrail`, `foeList`. Scribe Scroll: `SCROLLS`, `minCasterLevel`, `scrollCost`, `scribeChoices`, `scribeScroll` |
 | [../proto-ts/src/rpg/battles.ts](../proto-ts/src/rpg/battles.ts) | `openFieldBattle` puts the Track line in the battle log and the game log |
 | [../proto-ts/src/ui/restView.ts](../proto-ts/src/ui/restView.ts) | "Scribe a scroll" in the rest window (`rest-scribe`, buttons `rest-scribe-<hero id>-<spell>`) |
@@ -18,10 +18,10 @@ Feats are SRD 3.5e feats that a hero picks at levels 1, 3, 6 and 9, plus fighter
 | [../proto-ts/src/ui/prologueView.ts](../proto-ts/src/ui/prologueView.ts) | Opening level 1 to 3: one `featPicker` per feat slot (`level-<hero>-feat-<level>-<slot>`) |
 | [../proto-ts/src/ui/creatorView.ts](../proto-ts/src/ui/creatorView.ts) | Hero creator and respec: feat buttons (`creator-feat-<slug>`) and "Pick feats for me" (`creator-auto-feats`) |
 | [../proto-ts/src/ui/respecView.ts](../proto-ts/src/ui/respecView.ts) | The shrine window; opens the creator for a rebuild |
-| [../proto-ts/src/rules/units.ts](../proto-ts/src/rules/units.ts) | `aooLimit` (Combat Reflexes); `fromExport` adds Rapid Shot to a premade Ranger 2+ |
-| [../proto-ts/src/rules/battle.ts](../proto-ts/src/rules/battle.ts) | Battle feat checks: Rapid Shot in `routine`, `powerAttackMax`, `bestPower`, `flatDamage`, `attackBonuses`, `defensiveCast`, Cleave in `resolve`, Combat Reflexes in `canAoo` |
+| [../proto-ts/src/rules/units.ts](../proto-ts/src/rules/units.ts) | `aooLimit` (Combat Reflexes); `fromExport` adds Rapid Shot to a premade Ranger 2+; reserve feats: `ReserveId`, `SpellKind`, `SPELL_KIND`, `RESERVE`, `isReserve`, `reservePower`, `casterLevelOf` (D-339) |
+| [../proto-ts/src/rules/battle.ts](../proto-ts/src/rules/battle.ts) | Battle feat checks: Rapid Shot in `routine`, `powerAttackMax`, `bestPower`, `flatDamage`, `attackBonuses`, `defensiveCast`, Cleave in `resolve`, Combat Reflexes in `canAoo`; reserve feats in `spell`, `spellArea`, `useReserve` (D-339) |
 | [../proto-ts/src/game/actionBar.ts](../proto-ts/src/game/actionBar.ts) | Power Attack variant of a weapon act; `powerPoints` |
-| [../proto-ts/src/rules/ai.ts](../proto-ts/src/rules/ai.ts) | Foes pick Power Attack points with `bestPower` |
+| [../proto-ts/src/rules/ai.ts](../proto-ts/src/rules/ai.ts) | Foes pick Power Attack points with `bestPower`; `castSpell` uses Storm Bolt, Acidic Splatter and Fiery Burst (D-339) |
 | [../proto-ts/src/data/codex/actions.ts](../proto-ts/src/data/codex/actions.ts) | Codex entry `action.power-attack` |
 | [../proto-ts/world/dialogue/owl_nest.yaml](../proto-ts/world/dialogue/owl_nest.yaml) | Spot check at the owl nest, where Alertness helps (D-231) |
 
@@ -47,8 +47,12 @@ Feats are SRD 3.5e feats that a hero picks at levels 1, 3, 6 and 9, plus fighter
 | Lightning Reflexes | general | none | +2 Reflex | `derive` |
 | Iron Will | general | none | +2 Will | `derive` |
 | Alertness | general | none | +2 Listen and Spot | `derive` skills; Spot check at the owl nest (D-231) |
+| Fiery Burst | general, reserve | Casts 2nd-level spells; casts a fire spell (Fireball) | While a fire spell has a use left: standard action, 5-ft.-radius burst within 30 ft., 1d6 fire per level of that spell, Reflex half. +1 caster level on fire spells (D-339) | `featProblem` (`req.spellLevel`, `req.spellKind`); `reserveSpells`; `Battle.useReserve`; `casterLevelOf` |
+| Acidic Splatter | general, reserve | Casts 2nd-level spells; casts an acid spell (Melf's Acid Arrow) | While an acid spell has a use left: standard action, ranged touch attack on one foe within 30 ft., 1d6 acid per level of that spell. +1 caster level on acid spells (D-339) | As Fiery Burst |
+| Storm Bolt | general, reserve | Casts 2nd-level spells; casts an electricity spell (Lightning Bolt) | While an electricity spell has a use left: standard action, one foe within 30 ft., 1d6 electricity per level of that spell, Reflex half. +1 caster level on electricity spells (D-339) | As Fiery Burst |
+| Touch of Healing | general, reserve | Casts 2nd-level spells; casts a healing spell (a Cure spell) | While a healing spell has a use left: standard action, the caster or an adjacent ally heals 1 hit point per level of that spell, not above half its full hit points. +1 caster level on healing spells (D-339) | As Fiery Burst |
 
-"combat" means `FeatDef.combat` is true. Only combat feats fill a fighter bonus slot. `FeatDef.inBattle` is true for every feat that changes the battle rules (all but Alertness); the feat picker shows "In battle" or "Out of battle" on each row (D-308).
+"combat" means `FeatDef.combat` is true. Only combat feats fill a fighter bonus slot. `FeatDef.inBattle` is true for every feat that changes the battle rules (all but Alertness); the feat picker shows "In battle" or "Out of battle" on each row (D-308). "reserve" marks the reserve feats (D-339). They have no `combat` flag. Their `text` is the game's own summary of the rule, because Complete Mage and Complete Champion are not open content.
 
 Class feats that are not in `FEATS` (a hero cannot pick them; `featProblem` calls them unknown). `CLASS_FEATS` holds their text:
 
@@ -56,7 +60,7 @@ Class feats that are not in `FEATS` (a hero cannot pick them; `featProblem` call
 |---|---|---|---|
 | Track | Ranger 1 | Before a field battle with a trail, the hero with Track and the best Survival reads it and the battle log names the foes and their count. Story checks named `tracking` use that Survival (D-307). | `readTrail` in feats.ts, `openFieldBattle`, `partySkills` |
 | Endurance | Ranger 3 | +4 on Con checks for long effort. Story checks named `endurance` roll d20 + the best Con bonus in the party, +4 for a hero with Endurance (D-307). | `partySkills` |
-| Scribe Scroll | Wizard 1 | At a campfire or the inn, write a Grease or Web scroll the hero can cast, for half the shop price in gold and 1/25 of it in XP (D-309). | `scribeChoices`, `scribeScroll` in feats.ts; `openRest` |
+| Scribe Scroll | Wizard 1 | At a campfire or the inn, write a Grease or Melf's Acid Arrow scroll the hero can cast, for half the shop price in gold and 1/25 of it in XP (D-309). | `scribeChoices`, `scribeScroll` in feats.ts; `openRest` |
 
 ### Feat picks
 
@@ -81,6 +85,8 @@ Class feats that are not in `FEATS` (a hero cannot pick them; `featProblem` call
 4. The hero has `req.feat` in `have`.
 5. The base attack bonus at the current level meets `req.bab`.
 6. The class has a casting ability when `req.casterOnly` is set.
+7. `req.spellLevel` (reserve feats, D-339): `castSpells` for the hero's class, level and scores gives a spell of that level or higher. The reason reads "Fiery Burst needs the ability to cast 2nd-level spells."
+8. `req.spellKind` (reserve feats, D-339): `castSpells` gives a spell whose `SPELL_KIND` is that kind. The reason reads "Fiery Burst needs a fire spell you can cast."
 
 Prerequisites use the hero's current level, not the level when the feat was taken (D-051). `validBuild` also checks the feat count and that fighter bonus picks are combat feats: the hero may have at most `featPicks(c).general` non-combat feats. `levelUp` checks the same rule on the new picks, so a legal level-up never gives a build that `validBuild` rejects (D-306).
 
@@ -113,6 +119,7 @@ The shrine is the Stillwater Font on map `eldoria_market` (D-042). `respec(sessi
 | Rapid Shot | `routine` adds one projectile shot at -2 and puts -2 on every shot of the full attack. |
 | Combat Reflexes | `aooLimit` is 1 + Dex bonus. A flat-footed unit with Combat Reflexes can make attacks of opportunity (`canAoo`, SRD, D-308); a flat-footed unit without it makes none. |
 | Combat Casting | With Avoid AoO on, a caster next to a foe casts defensively: Concentration against DC 15 + spell level. `defensiveCast` adds +4 and the log says "(Combat Casting +4)" (D-229). |
+| Reserve feats | `toUnitDef` adds one `SpellKnown` per reserve feat, after the bag scrolls: `{ id, uses: 1, dc: 0, level: 0, reserve: true }` (`reserveSpells`). `Battle.spell` returns it only while `reservePower` finds an unspent spell of its kind that is not a scroll. The power is that spell's level, and the save DC is that spell's DC. The `cast` command goes to `useReserve`: a standard action with no attack of opportunity and no Concentration check, and no use is spent. `casterLevelOf` adds +1 caster level to spells of the feat's kind. Details in [spells.md](spells.md), "Reserve feats" (D-339). |
 
 ### Feats out of battle
 
@@ -126,7 +133,7 @@ On a miss: "Wren looks for a trail ... but cannot read it." `partySkills` also g
 
 **Endurance** (D-307). `partySkills` gives story checks the name `endurance`: the best Con modifier in the party, +4 for a hero with Endurance (SRD: +4 on Con checks for running, forced marches and holding breath). Story choices (`story/choices.yaml`) can roll `check: { skill: endurance, dc: ... }`. Field dialogue checks must name a skill in `SKILLS`, so they cannot use it.
 
-**Scribe Scroll** (D-309). A hero with the feat (`allFeats`, so every wizard) can write a scroll of each battle spell that `derive(c).spells` lists with uses (not a scroll) and that has a scroll item: Grease (`scrollGrease`) and Web (`scrollWeb`). `scrollCost` follows the SRD: base price = spell level x caster level x 25 gp at the minimum caster level (1 for Grease, 3 for Web), which is the shop price. Scribing costs half the base price in gold, rounded up (13 gp, 75 gp), and 1/25 of it in XP (1 XP, 6 XP). The SRD forbids XP spending that costs a level, so a hero needs that much XP above the XP of their level: a new level-3 hero with exactly 3000 XP must win a fight first. `scribeScroll(state, heroId, spell)` takes the gold and XP and adds the scroll to the bag, or throws with the reason. The rest window shows one button per hero and spell, with the reason under a button it cannot use. Scribing does not rest the party and has no limit per night: gold and XP are the limit. The SRD's one day of work is not tracked.
+**Scribe Scroll** (D-309). A hero with the feat (`allFeats`, so every wizard) can write a scroll of each battle spell that `derive(c).spells` lists with uses (not a scroll) and that has a scroll item: Grease (`scrollGrease`) and Melf's Acid Arrow (`scrollAcidArrow`, D-338). `scrollCost` follows the SRD: base price = spell level x caster level x 25 gp at the minimum caster level (1 for Grease, 3 for Melf's Acid Arrow), which is the shop price. Scribing costs half the base price in gold, rounded up (13 gp, 75 gp), and 1/25 of it in XP (1 XP, 6 XP). The SRD forbids XP spending that costs a level, so a hero needs that much XP above the XP of their level: a new level-3 hero with exactly 3000 XP must win a fight first. `scribeScroll(state, heroId, spell)` takes the gold and XP and adds the scroll to the bag, or throws with the reason. The rest window shows one button per hero and spell, with the reason under a button it cannot use. Scribing does not rest the party and has no limit per night: gold and XP are the limit. The SRD's one day of work is not tracked.
 
 ## Data shape
 
@@ -138,7 +145,7 @@ export interface FeatDef {
   text: string;
   /** Counts as a fighter bonus feat. */
   combat?: boolean;
-  req?: { ability?: Ability; min?: number; feat?: string; bab?: number; casterOnly?: boolean };
+  req?: { ability?: Ability; min?: number; feat?: string; bab?: number; casterOnly?: boolean; spellLevel?: number; spellKind?: SpellKind };
   /** Weapon Focus and the like: one per weapon, written "Weapon Focus (longsword)". */
   perWeapon?: boolean;
   /** Changes the battle rules (attacks, AC, saves, hit points): the feat list marks these "In battle". */
@@ -162,7 +169,7 @@ A hero stores feats as names in `Character.feats`, for example `['Weapon Focus (
    - Battle effect: read `u.feats.includes('<Name>')` in `src/rules/battle.ts` (attack bonuses in `attackBonuses`, damage in `flatDamage`, attacks in `routine`) or in `src/rules/units.ts`. Log the effect with `say` so the battle log names the feat.
    - Field effect: read it where the skill or check is made, as Alertness does for Spot (D-231), or in `src/rpg/feats.ts` (Track, Scribe Scroll).
 3. If a class should get it for free, add it to `AUTO_FEATS`. If the automatic picker should take it, add it to `FEAT_PRIORITY` for each class that wants it.
-4. If the feat adds a choice in battle (like Power Attack), add the act to `heroActs` in `src/game/actionBar.ts` and teach `src/rules/ai.ts` to use it.
+4. If the feat adds a choice in battle (like Power Attack), add the act to `heroActs` in `src/game/actionBar.ts` and teach `src/rules/ai.ts` to use it. A new reserve feat (D-339): set `req: { spellLevel, spellKind }`, add its id to `ReserveId` and `RESERVE` in `src/rules/units.ts` (the feat name must match `FeatDef.name`), give its spells a `SPELL_KIND`, add its effect to `Battle.useReserve`, and follow [spells.md](spells.md), "How to add a new spell", for `SPELLS`, `spellArea`, `SPELL_INFO` (level 0), `spellEffect` and the Encyclopedia entry.
 5. Add a test that fails when the feat breaks: a row in "each feat changes the number it should, by the SRD amount" in `tests/character.test.ts` for a sheet feat, or a battle test in `tests/rules.test.ts` (D-230).
 6. Add a decision row in `docs/decisions.md` for any rule choice that differs from the SRD.
 7. Run `npx tsc --noEmit` and `npx vitest run`.
@@ -176,6 +183,7 @@ A hero stores feats as names in `Character.feats`, for example `['Weapon Focus (
 | `tests/power-attack.test.ts` | The action bar and forecast for Power Attack (D-274) |
 | `tests/respec.test.ts` | Rebuild cost, point-buy check, premade to custom build |
 | `tests/prologue.test.ts` | Default squad feats (D-282) |
+| `tests/third-level.test.ts` | Each reserve feat in battle, a scroll does not power a reserve feat, the +1 caster level, the `spellLevel` and `spellKind` prerequisites, the reserve entries in `toUnitDef` (D-339) |
 | `tests/feat-gaps.test.ts` | Feat slots at level up and the fighter bonus slot rule (D-306); Weapon Focus choices and its +1 (D-305); feat text and `inBattle`; Track trail reading and the `tracking` check; the `endurance` check (D-307); Scribe Scroll cost, choices and refusals (D-309); Combat Reflexes when flat-footed (D-308) |
 
 Commands, from `proto-ts/`:
@@ -191,7 +199,9 @@ Browser scripts in the CI smoke job (`.github/workflows/proto-ts.yml`): `scripts
 
 - No story choice rolls an `endurance` or `tracking` check yet, so Endurance has no effect in play until one does. Endurance's SRD right to sleep in medium armor does nothing: the game has no fatigue from sleeping in armor.
 - Track reads only the Gravewatch Ford trail (`TRAILS`). An undo in that battle rebuilds it from its setup, so the battle log loses the Track line (the game log keeps it).
-- Scribe Scroll has no limit per night, and the SRD's day of work is not tracked. Only Grease and Web have scroll items.
+- Scribe Scroll has no limit per night, and the SRD's day of work is not tracked. Only Grease and Melf's Acid Arrow have scroll items.
+- `FEAT_PRIORITY` lists no reserve feat, so "Pick for me" never takes one. The player picks it.
+- A reserve feat needs a battle spell of its kind. Fiery Burst needs Fireball (wizard 5, sorcerer 6). Storm Bolt needs Lightning Bolt, which `castSpells` gives only with two or more 3rd-level slots. Only the battle spells in `SPELL_KIND` count.
 - The creator lists Weapon Focus only for the equipped weapons; the level-up picker also lists bag weapons.
 - Premade heroes keep feats from their export, some of which are not in `FEATS` (for example "Spell Focus (enchantment)"). They have no effect. Save loading checks only that `feats` is an array.
 - Bestiary feats such as Weapon Focus (bite) are text; the bonus is already in the attack.

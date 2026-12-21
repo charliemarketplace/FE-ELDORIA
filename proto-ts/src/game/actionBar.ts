@@ -26,9 +26,10 @@ export function heroActs(b: Battle, u: Unit, ring?: SpellId[]): Act[] {
     if (b.powerAttackMax(u, a) > 0) out.push({ kind: 'weapon', index, power: true });
     if (b.canSmite(u, a)) out.push({ kind: 'weapon', index, power: false, smite: true });
   });
+  // A reserve feat (D-339) is ready only while a spell of its kind has a use left (Battle.spell checks both).
   if (ring) {
-    for (const id of ring) if ((u.spells ?? []).some((s) => s.id === id && s.uses > 0)) out.push({ kind: 'spell', id });
-  } else for (const s of u.spells ?? []) if (s.uses > 0) out.push({ kind: 'spell', id: s.id });
+    for (const id of ring) if (b.spell(u, id)) out.push({ kind: 'spell', id });
+  } else for (const s of u.spells ?? []) if (s.uses > 0 && (!s.reserve || b.spell(u, s.id))) out.push({ kind: 'spell', id: s.id });
   if ((u.alchemistsFire ?? 0) > 0) out.push({ kind: 'flask' });
   return out;
 }
