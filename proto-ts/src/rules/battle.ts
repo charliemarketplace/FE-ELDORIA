@@ -735,7 +735,9 @@ export class Battle {
   canLayOnHands(u: Unit, at?: Pos): boolean {
     if (!this.canStandard(u)) return false;
     const ts = this.layTargets(u);
-    return at ? ts.some((t) => samePos(t.pos, at)) : ts.length > 0;
+    // Any square of the creature's space picks it (D-332).
+    const there = at && this.unitAt(at);
+    return at ? !!there && ts.includes(there) : ts.length > 0;
   }
 
   /** Bardic music: a use left, the standard action, not singing already, not raging (SRD inspire courage, D-323). */
@@ -855,8 +857,15 @@ export class Battle {
   spellArea(u: Unit, id: SpellId, at: Pos): Pos[] | null {
     if (!this.map.inBounds(at)) return null;
     const range = id === 'enlargePerson' ? closeRange(this.spell(u, id)?.cl ?? 1) : SPELLS[id].rangeFt;
-    const src = this.originFor(u, at);
-    if (distanceFeet(src, at) > range || !lineOfSight(this.map, src, at, this.solid)) return null;
+    if (id === 'magicMissile' || CURES[id] || id === 'enlargePerson') {
+      // A spell aimed at a creature (D-332): any square of its space picks it, and range and line of effect count to
+      // the creature (its nearest square), not to the square tapped. A cure reaches all 4 squares of an enlarged ally.
+      const t = this.unitAt(at);
+      if (!t || (t !== u && (this.distFt(u, t) > range || !this.losBetween(squaresOf(u), squaresOf(t))))) return null;
+    } else {
+      const src = this.originFor(u, at);
+      if (distanceFeet(src, at) > range || !lineOfSight(this.map, src, at, this.solid)) return null;
+    }
     if (id === 'magicMissile') {
       const t = this.unitAt(at);
       return t && t.side !== u.side ? [at] : null;
@@ -869,7 +878,7 @@ export class Battle {
     }
     if (id === 'bless') {
       // SRD: a 50-ft. burst centred on the caster; it reaches the caster and every ally in line of effect.
-      if (!samePos(at, u.pos)) return null;
+      if (this.unitAt(at) !== u) return null; // any square of the caster's own space
       return [u.pos, ...this.living(u.side).filter((a) => a !== u && this.distFt(u, a) <= 50 && this.losBetween(squaresOf(u), squaresOf(a))).map((a) => a.pos)];
     }
     if (id === 'enlargePerson') {
