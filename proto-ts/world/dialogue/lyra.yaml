@@ -2,7 +2,8 @@
 # Lyra Keswick, the guild registrar, by the guild door in the market. Lyra turns away a party that promised the lost
 # boy a rank C rescue (story/choices.yaml lost_boy, option rush). Once Gravewatch Ford is clear, she runs the guild
 # trials: Alco Holic's sponsorship, the free evening, then the five floors of the Sanctioned Depths, one at a time
-# (field battles storm_cavern to sandstorm_crypt, src/rpg/battles.ts; D-325). Root nodes are tried in order.
+# (field battles storm_cavern to sandstorm_crypt, src/rpg/battles.ts; D-325). With rank D she gives the rank C job
+# for the old fortress (Act 2, D-340). Root nodes are tried in order.
 id: lyra
 npc: lyra
 nodes:
@@ -16,15 +17,39 @@ nodes:
     options:
       - { text: "We promised.", end: true }
 
+  # Act 2 (D-340): with rank D, Lyra gives the rank C job for the old fortress and a scry tag (fortress_job). A party
+  # that rushed for the boy already has the quest active, so the job node reads fortress_job, not the quest.
+  - id: rank_c
+    root: true
+    when: { flag: guild_rank, in: [C, B, A, S] }
+    lines:
+      - "The West Road keep is back in guild hands, and the job's paid. Cards, please. That's rank C."
+      - "Nothing on the rank B board is open to you yet. When something is, it'll be on this desk."
+    options:
+      - { text: "Thank you.", end: true }
+
+  - id: fortress_going
+    root: true
+    when: { all: [ { flag: guild_rank, in: [D, C, B, A, S] }, { flag: fortress_job, is: true } ] }
+    lines:
+      - "The fortress job is on your cards. Take the goblin trail west off the north road, past the hills."
+      - { text: "If you find a monster gate in there, throw the scry tag into it. The guild wants to know where it leads.", when: { flag: scry_tags, is: 0 } }
+      - "Come back when the keep is clear."
+    options:
+      - { text: "We're going.", end: true }
+
   - id: rank_d
     root: true
     when: { flag: guild_rank, in: [D, C, B, A, S] }
     lines:
       - "Rank D. Hold your card still. There. All five floors in one go, the whole hall was talking about it."
-      - "You can take jobs off the rank C board now. Somebody has to take the old fortress back from the goblins."
-      - "That job isn't posted yet. Come back when it is."
+      - "You can take jobs off the rank C board now. This one came in this morning. Goblins took the old keep on the West Road last month, and the garrison there never sent word. Take it back."
+      - { text: "That's where the Mamama boy's mother went, isn't it. If she's in there, bring her out.", when: { flag: lost_boy, in: [helped, rushed] } }
+      - "The guild wants to know how that many goblins got past the border posts. If you find a monster gate, throw this into it."
+      - "She puts a scry tag on the desk: a lead disc on a cord, with a mark cut into it."
     options:
-      - { text: "We'll be ready.", end: true }
+      - { text: "We'll take the job.", effects: [ { set: { fortress_job: true } }, { quest: { stolen_fortress: active } } ], end: true }
+      - { text: "Not yet.", end: true }
 
   - id: sponsor
     root: true

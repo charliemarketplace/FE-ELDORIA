@@ -1,0 +1,16 @@
+# Act 2 (D-340): the goblin chief taken alive (choice goblin_chief, option take). Saldana questions him under a zone of
+# truth. He knows only that the monster gate came from a port across the Equestrian border (story review, Act 2).
+id: chief_questioned
+title: "The chief before Saldana"
+source: "Story review, Act 2 (alive, he says where the gate came from: a port across the Equestrian border)"
+location: guild_hall
+cast: [saldana, goblin_chief]
+lines:
+  - stage: "In the Guild Hall, the goblin chief stands in a circle of pale light with his hands tied."
+  - say: { who: saldana, text: "Where did the stone ring in your yard come from?" }
+  - say: { who: goblin_chief, text: "Two men brought it on a cart and set it up in the yard. They paid us to guard it and keep people off the road." }
+  - say: { who: saldana, text: "Where did the cart come from?" }
+  - say: { who: goblin_chief, text: "From a port across the Equestrian border. That's what the driver said. I never saw it." }
+  - say: { who: saldana, text: "Who were the two men?" }
+  - say: { who: goblin_chief, text: "I don't know. They didn't give names. They paid in silver and left the same night." }
+  - say: { who: saldana, text: "The guild will hold him. He will answer the same questions again when he is asked." }

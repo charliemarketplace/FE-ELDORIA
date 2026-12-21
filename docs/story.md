@@ -192,7 +192,9 @@ A flag to set on a win goes in a `battle_won` trigger or in the field trigger's 
    the `crypt_door` cutscene. It plays only on `gravewatch_approach` (`CRYPT_MAP`, D-163). On other maps there is no beat.
 2. Else `endScreenDue(flags)` decides. The `ford` screen is due once when `crypt_door` is `later`. The `crypt` screen
    is due once when `crypt_cleared` is true. The `trials` screen is due once when `guild_rank` is D or higher (floor 5
-   of the trials sets it), and it comes before the crypt scene check. `end_shown` remembers which screen showed.
+   of the trials sets it), and it comes before the crypt scene check. It ends Act 1. The `fortress` screen is due once
+   when `mamama_counsel` is true (the clan hall scene at the end of Act 2 sets it), and it comes first. It is the end
+   of this build (D-342). `end_shown` remembers which screen showed.
 3. `openEnd` calls `endReached`, which sets `end_shown`. Only the `trials` screen sets every main quest to `done`
    through a quest effect, so `on_done` runs (D-187). The `ford` and `crypt` screens are "story so far" stops: they
    point to Lyra, and the main quest stays active (D-325).
@@ -236,13 +238,14 @@ The checkers and the story tests cover this content, but no path in the game rea
 
 | Content | Why it is not reachable |
 | --- | --- |
-| Quests `hellforge`, `pact_in_the_steel`, `stolen_fortress`, `the_admirer`, `rivals_no_more`, `bad_blood` | `later: true`. `stolen_fortress` is Act 2. |
+| Quests `hellforge`, `pact_in_the_steel`, `the_admirer`, `rivals_no_more`, `bad_blood` | `later: true`. |
 | Map actions `show_next_arc`, `cure_paralysis_party`, `show_enemy_intent`, `mephits_hold_position`, `end_trial_early` | The trial floors queue them, but no code reads them. The mephits hold their ground through `guardsWithin`, and a hero on the exit ends a floor through `TrialBattle`, so the fight plays as the action says. |
 
-The trial floors are in play since D-325 (lore fixes: D-326): see "The guild trials" below. The quests in play are `main_story`,
-`theodogre_forge`, `giant_owl_egg` and `return_to_saldana`. The choices in play are `market_dispute`, `duel_terms`,
-`axe_sale`, `lost_boy`, `saldana_job`, `crypt_door`, `sponsorship`, `evening_before_trials`, `second_croc`,
-`crypt_strategy` and `warn_haterades`.
+The trial floors are in play since D-325 (lore fixes: D-326): see "The guild trials" below. Act 2 is in play since
+D-340: see "Act 2: The Stolen Fortress" below. The quests in play are `main_story`, `theodogre_forge`, `giant_owl_egg`,
+`return_to_saldana` and `stolen_fortress`. The choices in play are `market_dispute`, `duel_terms`, `axe_sale`,
+`lost_boy`, `saldana_job`, `crypt_door`, `sponsorship`, `evening_before_trials`, `second_croc`, `crypt_strategy`,
+`warn_haterades`, `whereza_guest` and `goblin_chief`.
 
 ### The guild trials (D-325)
 
@@ -265,6 +268,27 @@ and keeps the total paid in `GameState.storyXpPaid`. Floor 5 sets `guild_rank: D
 The Admirer: the purple figure is Saldana's agent. The story hints it (the purple ink on the fee slip, a figure in a
 purple-trimmed cloak at the True Exit) and never says it. See the writers' comment on `the_admirer` in
 `story/quests.yaml`.
+
+### Act 2: The Stolen Fortress (D-340)
+
+With rank D, Lyra Keswick (`world/dialogue/lyra.yaml`, node `rank_d`) gives the rank C job for the old fortress and a
+scry tag: field flag `fortress_job`, quest `stolen_fortress` active. A party that rushed for the boy at rank F already
+has the quest active; its first goal sends it to the trials, and the trail stays shut until rank D.
+
+| Step | Where | What it reads and sets |
+| --- | --- | --- |
+| Whereza asks to come | `world/dialogue/lost_boy.yaml` node `come_along`, choice `whereza_guest` | Only when `lost_boy` is `helped` or `rushed`. `whereza: joined` puts him in both fights as a guest (D-341). |
+| The goblin trail | `world/maps/north_road.yaml`, object `fortress_trail` on the west exit | Blocks the exit until `guild_rank` is D or higher and `fortress_job` is true. |
+| The dying goblin | `world/dialogue/dying_goblin.yaml` on `world/maps/fortress_road.yaml` | Water: `dying_goblin: talked`, `supply_door: true`, and where Whoseya is (`mother_clock`). |
+| The way in | `fortress_gate.yaml`, `supply_door.yaml` | `fortress_entry: gate` or `supply`, then the battle `fortress_yard`. |
+| The yard | story map `fortress_yard` | `enter_by_supply_door`, `whereza_joins` at the start. A hero on the cracked ring: `scry_tags` +1 and `throw_scry_tag`. Won: `fortress_yard: true`, cutscene `fortress_yard_taken`. |
+| The cells | cutscene `fortress_yard_taken` | The scry tag if nobody threw it. `mother_clock` 1 or less: `whoseya: freed`. `lost_boy` ignored: the party searches every cell. |
+| The keep | `keep_door.yaml`, story map `fortress_keep` | `keep_alerted` when `lost_boy` is `ignored`. Won: cutscene `keep_taken`. |
+| The chief | cutscene `keep_taken`, choice `goblin_chief` | `whoseya: freed` if she was in the keep. `slay`: 300 gp. `take`: 100 gp and cutscene `chief_questioned`. Then `mamama_hall`. |
+| The clan hall | cutscene `mamama_hall` | `mamama_counsel: true`, `guild_rank: C`, `stolen_fortress: done`. The `fortress` end screen follows. |
+
+The maps, foes and the guest are in `src/data/fortress.ts` and `src/rpg/fortress.ts`; see
+[battle-maps.md](battle-maps.md). Reveal plan clues 7 (the watch) and 9 ("Later") are in `mamama_hall`.
 
 ## Data shape
 

@@ -1,0 +1,37 @@
+# Act 2 (D-340): after the yard fight (story/maps/fortress-yard.yaml battle_won). The cracked monster gate, the scry tag
+# if no hero threw it during the fight, and the outer cells. Whoseya is in the outer cells unless mother_clock is 2 or
+# more: then the goblins moved her into the inner keep. A party that never helped the boy (lost_boy ignored) does not
+# know her by sight and searches every cell, and the keep hears it (map action keep_alerted in the keep fight).
+id: fortress_yard_taken
+title: "The cracked ring"
+source: "Story review, Act 2 (the lesser monster gate, the first scry tag); reveal plan (Whoseya is held where a gate stands)"
+location: old_fortress
+cast: [whoseya, lost_boy]
+lines:
+  - stage: "The last goblin in the yard goes down. The wind carries the smoke off over the palisade."
+  - stage: "The black stone ring is colder than the air around it. A crack runs through it from one side to the other. Frost grows along the crack, melts, and grows again."
+  - stage: "You throw the scry tag into the ring. The lead disc sinks into the stone. Its mark glows once and goes dark."
+    when: { flag: scry_tags, is: 0 }
+  - do: [ { add: { scry_tags: 1 } } ]
+    when: { flag: scry_tags, is: 0 }
+  - stage: "Behind the door in the north-east corner are three cells. A tall woman with long yellow hair sits in the second one. You know her from the boy's words before she says anything."
+    when: { all: [ { flag: mother_clock, lte: 1 }, { flag: lost_boy, in: [helped, rushed] } ] }
+  - stage: "Behind the door in the north-east corner are three cells. You don't know who you're looking for, so you open every one. The locks are stiff. A tall woman with long yellow hair sits in the last cell."
+    when: { all: [ { flag: mother_clock, lte: 1 }, { flag: lost_boy, is: ignored } ] }
+  - stage: "Behind the door in the north-east corner are three cells. A trader and two farmers sit in them. One of the farmers says the goblins took a woman with yellow hair out of the end cell two days ago and carried her into the keep."
+    when: { flag: mother_clock, gte: 2 }
+  - stage: "You search the storerooms and the stables too, room by room. Across the yard, behind the keep doors, goblins start shouting."
+    when: { flag: lost_boy, is: ignored }
+  - stage: "Whereza runs across the yard and holds on to her. He doesn't let go."
+    when: { all: [ { flag: mother_clock, lte: 1 }, { flag: whereza, is: joined } ] }
+  - say: { who: lost_boy, text: "Mama. I brought them. I did the darts, and the slippery floor, and nobody hit me." }
+    when: { all: [ { flag: mother_clock, lte: 1 }, { flag: whereza, is: joined } ] }
+  - say: { who: whoseya, text: "You're from the guild. I'm Whoseya Mamama. Thank you for coming in after me." }
+    when: { flag: mother_clock, lte: 1 }
+  - say: { who: whoseya, text: "The chief is still in the keep, with a dozen of his band and an ogre he pays in meat. He keeps all the money in there too." }
+    when: { flag: mother_clock, lte: 1 }
+  - say: { who: whoseya, text: "That ring wasn't here a month ago. The goblins came out of it the night it was set up, and then it cracked." }
+    when: { flag: mother_clock, lte: 1 }
+  - do: [ { set: { whoseya: freed } } ]
+    when: { flag: mother_clock, lte: 1 }
+  - stage: "Across the yard, the doors of the inner keep are shut."

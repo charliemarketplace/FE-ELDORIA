@@ -1,0 +1,24 @@
+# Dialogue tree. See the note at top of veras.yaml.
+# Act 2 (D-340): the doors of the inner keep, across the taken yard. They start the keep fight (src/rpg/fortress.ts).
+# When the party searched every cell first (lost_boy ignored), the keep heard and got ready (map action keep_alerted).
+id: keep_door
+npc: keep_door
+nodes:
+  - id: quiet
+    root: true
+    when: { flag: goblin_chief, not: none }
+    lines:
+      - "The keep doors stand open. Inside, the goblins' tables lie on their sides, and nobody is left."
+    options:
+      - { text: "Leave.", end: true }
+
+  - id: doors
+    root: true
+    lines:
+      - "Across the yard, the doors of the inner keep are shut."
+      - { text: "Behind them, something heavy breathes, slow and deep.", when: { flag: lost_boy, not: ignored } }
+      - { text: "Behind them, goblins shout and drag furniture across the floor. They know you're here.", when: { flag: lost_boy, is: ignored } }
+      - { text: "The captives said the goblins took Whoseya in there two days ago.", when: { flag: whoseya, is: missing } }
+    options:
+      - { text: "Open the doors and go in.", effects: [ { battle: fortress_keep } ], end: true }
+      - { text: "Not yet. We need to rest first.", end: true }

@@ -88,7 +88,7 @@ quests:
         text: "You are part way down the Sanctioned Depths. Talk to Lyra Keswick by the guild door to go down to the next floor."
       - id: rank_d
         when: { flag: guild_rank, in: [D, C, B, A, S] }
-        text: "The party passed the trials and holds rank D. Lyra Keswick has the rank C quest for the old fortress: that is Act 2, The Stolen Fortress, and it is not in this build yet. This is the end of the story so far."
+        text: "The party passed the trials and holds rank D. Lyra Keswick, by the guild door, has the rank C job for the old fortress: Act 2, The Stolen Fortress."
     branches:
       - "duel_result is won: You won the honor duel. Theodogre's axe is yours, and so is Saldana's blessing."
       - "duel_result is lost: You lost the honor duel, but the truth about Theodogre's forge is out."
@@ -129,19 +129,41 @@ quests:
       - "saldana_favor is 2 or more: Saldana appears as a witness and the court route needs no skill check."
 
   - id: stolen_fortress
-    later: true   # not in this build yet: the journal never offers it (src/story/types.ts Quest.later)
     title: "Act 2: The Stolen Fortress"
-    source: "Diary 2026-11-08 (rank C quest: take the fortress back from a goblin horde); story review, Act 2 (D-326)"
+    source: "Diary 2026-11-08 (rank C quest: take the fortress back from a goblin horde); diary 2026-12-13 (the supply entrance, the chief's money); story review, Act 2 (D-326, D-340)"
+    # Played through world/dialogue/lyra.yaml (the job), lost_boy.yaml (Whereza asks to come), world/maps/fortress_road.yaml
+    # (the dying goblin, the gate, the supply door, the keep doors), the field battles fortress_yard and fortress_keep
+    # (src/rpg/fortress.ts) and the cutscenes fortress_yard_taken, keep_taken, chief_questioned and mamama_hall.
     unlock_when:
       all:
         - { flag: lost_boy, not: not_met }
         - any: [ { flag: guild_rank, in: [D, C, B, A, S] }, { flag: lost_boy, is: rushed } ]
-    summary: "Act 2 of the story. With rank D, Lyra Keswick gives the party the guild's rank C quest: take the old fortress back from a goblin horde and find the boy's mother. Whereza comes along as a guest. Something cracked the monster gate under the fortress."
+    summary: "Act 2 of the story. With rank D, Lyra Keswick gives the party the guild's rank C job: take the old keep on the West Road back from a goblin band and find the boy's mother, Whoseya Mamama. Whereza can come along as a guest. A cracked monster gate stands in the fortress yard."
+    goals:
+      - id: rank_f
+        text: "The guild won't send a rank F party to the old fortress. Clear the five trial floors to reach rank D, then talk to Lyra Keswick by the guild door."
+      - id: get_job
+        when: { flag: guild_rank, in: [D, C, B, A, S] }
+        text: "Lyra Keswick, by the guild door, has the rank C job for the old fortress."
+      - id: to_fortress
+        when: { flag: fortress_job, is: true }
+        text: "Take the goblin trail west off the north road to the old fortress. Get into the yard by the front gate, or find another way in."
+      - id: keep_mother
+        when: { all: [ { flag: fortress_yard, is: true }, { flag: whoseya, is: missing } ] }
+        text: "The yard is taken. The goblins moved Whoseya into the inner keep. Go through the keep doors across the yard."
+      - id: keep_chief
+        when: { all: [ { flag: fortress_yard, is: true }, { flag: whoseya, is: freed } ] }
+        text: "The yard is taken and Whoseya is free. The goblin chief is still in the inner keep, across the yard."
+      - id: done
+        when: { quest: stolen_fortress, is: done }
+        text: "The old fortress is back in guild hands, and Whoseya is home. The party holds rank C."
     branches:
       - "lost_boy is helped: the party knows her by sight and finds her at once."
-      - "lost_boy is ignored: the party must search every cell, one per round, while goblin reinforcements arrive."
-      - "mother_clock is 2 or more: the goblins moved her to the inner keep. The fight needs a second map."
-      - "lost_boy is rushed: the fight is at rank C difficulty for a rank F party."
+      - "lost_boy is rushed: the party knows her by sight and finds her at once. The guild still wants rank D first."
+      - "lost_boy is ignored: the party must search every cell, and the inner keep hears it and gets ready: two more hobgoblins, and the ogre is awake."
+      - "mother_clock is 2 or more: the goblins moved her to the inner keep. She is freed after the second fight."
+      - "goblin_chief is slain: the party took the chief's money, 300 gp."
+      - "goblin_chief is taken: the chief told Saldana that the monster gate came from a port across the Equestrian border."
 
   - id: the_admirer
     later: true   # not in this build yet: the journal never offers it (src/story/types.ts Quest.later)

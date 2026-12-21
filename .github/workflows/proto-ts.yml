@@ -177,6 +177,19 @@ jobs:
             run: |
               node scripts/browser-maps.mjs http://localhost:4173/ shots/maps
               node scripts/browser-big-map.mjs http://localhost:4173/ shots/big-map
+          # The old fortress (Act 2) plays about 3 minutes a screen, so its five screens run in three jobs.
+          - name: the old fortress (Act 2) on phone portrait
+            slug: fortress-portrait
+            desktop: false
+            run: FORTRESS_SCREENS=p390x844,p360x640 PRINT_SHOTS=1 node scripts/browser-fortress.mjs http://localhost:4173/ shots/fortress
+          - name: the old fortress (Act 2) on phone landscape
+            slug: fortress-landscape
+            desktop: false
+            run: FORTRESS_SCREENS=l844x390,l667x375 PRINT_SHOTS=1 node scripts/browser-fortress.mjs http://localhost:4173/ shots/fortress
+          - name: the old fortress (Act 2) on desktop
+            slug: fortress-desktop
+            desktop: false
+            run: FORTRESS_SCREENS=desktop PRINT_SHOTS=1 node scripts/browser-fortress.mjs http://localhost:4173/ shots/fortress
           - name: walk by real input (phone)
             slug: walk-phone
             desktop: false

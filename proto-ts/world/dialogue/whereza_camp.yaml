@@ -1,0 +1,22 @@
+# Dialogue tree. See the note at top of veras.yaml.
+# Act 2 (D-340): Whereza Mamama by the camp on the fortress road, when he came along (story flag whereza joined).
+# He fights beside the party in the yard and the keep (src/rpg/fortress.ts), and waits here in between.
+id: whereza_camp
+npc: lost_boy
+nodes:
+  - id: after_yard
+    root: true
+    when: { flag: fortress_yard, is: true }
+    lines:
+      - "Mama's in the keep, isn't she. The man in the cell said so."
+      - "I've still got darts left. I'm not tired."
+    options:
+      - { text: "Stay close to us in there.", end: true }
+
+  - id: waiting
+    root: true
+    lines:
+      - "I'm staying by the fire like you said. I'm not scared of goblins."
+      - "When we go in, I'll do the darts on the biggest one. I don't have to say anything, so they won't hear me."
+    options:
+      - { text: "Stay behind us.", end: true }

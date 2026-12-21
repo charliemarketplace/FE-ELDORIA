@@ -1,0 +1,56 @@
+id: fortress_yard
+title: "The Old Fortress: the yard"
+source: "Diary 2026-11-08 and 2026-12-13 (rank C quest, the supply entrance); story review, Act 2 (D-326, D-340)"
+art_ref: "none yet: drawn from the tile atlas (src/data/fortress.ts FORTRESS_YARD)"
+size: [20, 16]
+weather: "Grey daylight. A cold wind over the palisade."
+features:
+  - id: palisade
+    terrain: woodwall
+    behaviour: "The goblins' wooden palisade. It blocks sight and can be broken."
+  - id: front_gate
+    terrain: door
+    behaviour: "The front gate, shut. A unit next to it opens it as a move action."
+  - id: supply_door
+    terrain: door
+    behaviour: "The storeroom in the north-west corner, with the supply door to the outside. The party starts here when it came in this way."
+  - id: platform
+    terrain: hill
+    behaviour: "The watch platform by the east wall. Higher ground for the goblins on it."
+  - id: monster_gate
+    terrain: dais
+    behaviour: "A lesser monster gate: a ring of black stone, cracked and cold. A hero who steps onto it throws the guild's scry tag into it."
+  - id: outer_cells
+    terrain: floor
+    behaviour: "The outer keep's cells, behind a door in the north-east corner."
+foes:
+  - { id: goblin, count: "up to 10", notes: "Three throw javelins from the platform." }
+  - { id: hobgoblin, count: "up to 3", notes: "Sergeants." }
+  - { id: worg, count: "1 or 2", notes: "Kept by the front gate." }
+objectives:
+  win: ["Defeat every foe in the yard."]
+  bonus: ["Throw the scry tag into the monster gate."]
+triggers:
+  - id: supply_way
+    on: battle_start
+    when: { flag: fortress_entry, is: supply }
+    do:
+      - map: enter_by_supply_door
+  - id: whereza_comes
+    on: battle_start
+    when: { flag: whereza, is: joined }
+    do:
+      - map: whereza_joins
+  - id: scry_tag
+    on: unit_enters_zone
+    target: monster_gate
+    once: true
+    when: { flag: scry_tags, is: 0 }
+    do:
+      - add: { scry_tags: 1 }
+      - map: throw_scry_tag
+  - id: yard_won
+    on: battle_won
+    do:
+      - set: { fortress_yard: true }
+      - cutscene: fortress_yard_taken

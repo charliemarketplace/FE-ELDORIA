@@ -1,0 +1,14 @@
+# Dialogue tree. See the note at top of veras.yaml.
+# Act 2 (D-340): the front gate of the old fortress (world/maps/fortress_road.yaml). Breaking in starts the yard fight
+# with the party on the road south of the palisade (src/rpg/fortress.ts).
+id: fortress_gate
+npc: fortress_gate
+nodes:
+  - id: gate
+    root: true
+    lines:
+      - "The gate is shut and barred from inside. Through a gap in the boards you can see goblins in the yard, and a wooden platform by the east wall with more of them on it."
+      - { text: "The dying goblin said nobody watches the supply door in the north-west wall.", when: { flag: supply_door, is: true } }
+    options:
+      - { text: "Break in through the front gate.", effects: [ { set: { fortress_entry: gate } }, { battle: fortress_yard } ], end: true }
+      - { text: "Not yet.", end: true }

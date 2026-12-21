@@ -39,6 +39,14 @@ flags:
   lost_boy:        { type: enum, values: [not_met, helped, ignored, rushed], default: not_met, about: "What the party did for the boy whose mother is missing." }
   mother_clock:    { type: int, default: 0, about: "Days the party spends on other business. The game reads it when The Stolen Fortress starts: 2 or more means the goblins moved the boy's mother into the inner keep." }
 
+  # Act 2, The Stolen Fortress (D-340)
+  whereza:         { type: enum, values: [none, joined, stayed], default: none, about: "Whereza Mamama, the lost boy, asked to come to the fortress: he fights beside the party as a guest, or he stayed in the market." }
+  fortress_yard:   { type: bool, default: false, about: "The party took the fortress yard." }
+  whoseya:         { type: enum, values: [missing, freed], default: missing, about: "Whoseya Mamama, the boy's mother: still held by the goblins, or freed." }
+  goblin_chief:    { type: enum, values: [none, slain, taken], default: none, about: "What the party did with the goblin chief: killed him and took his money, or took him to Saldana alive." }
+  scry_tags:       { type: int, default: 0, about: "Scry tags the party threw into monster gates. Each lets Eldoria trace a gate back to its port." }
+  mamama_counsel:  { type: bool, default: false, about: "Whoseya told the party, in the Mamama clan hall, how the first town made pacts with its neighbors." }
+
   # Sponsorship and the trials
   sponsor:         { type: enum, values: [none, alco_eye, alco_quiet, declined], default: none, about: "The party's sponsorship deal with Alco Holic." }
   arcane_eye:      { type: bool, default: false, about: "The Arcane Eye broadcasts the party's fights. Fans call in with hints, gifts and bounties." }

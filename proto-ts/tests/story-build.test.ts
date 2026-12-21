@@ -11,7 +11,7 @@ import { COST_PER_LEVEL } from '../src/rpg/respec';
 import { newGameState, Session } from '../src/rpg/session';
 import { premadeParty, startingBag, suggestedParty } from '../src/rpg/character';
 import type { Party, PartyMode } from '../src/rpg/types';
-import { apply, choose, promptFor, sceneLines, sceneSpeakers } from '../src/story/engine';
+import { apply, choose, currentGoal, promptFor, sceneLines, sceneSpeakers } from '../src/story/engine';
 import { buildStory } from '../src/story/load';
 import type { Effect } from '../src/story/types';
 import { DialogueRun, startDialogue } from '../src/world/dialogue';
@@ -164,6 +164,7 @@ describe('2a: the forge search', () => {
 });
 
 describe('2b and 2d: quests with no content are labelled, not left active', () => {
+  // Act 2 is in the game now (D-340): the promise files The Stolen Fortress as active, and its goal says rank D comes first.
   it('the lost boy rush option says what the party does, its outcome says the journal keeps the promise, and the journal files it there', () => {
     const s = session();
     const run = startDialogue(world, story, s.state, 'lost_boy', 'eldoria_market', actions(s));
@@ -172,8 +173,8 @@ describe('2b and 2d: quests with no content are labelled, not left active', () =
     expect(rush.choice?.shortTerm).toMatch(/journal keeps the promise/i);
     run.choose(rush.index);
     const g = questsByStatus(story, s.state);
-    expect(g.active.map((q) => q.id)).not.toContain('stolen_fortress');
-    expect(g.later.map((q) => q.id)).toContain('stolen_fortress');
+    expect(g.active.map((q) => q.id)).toContain('stolen_fortress');
+    expect(currentGoal(story.quests.find((q) => q.id === 'stolen_fortress')!, s.state.story)?.text).toMatch(/rank F party/);
   });
 
   it('the Giant Owl Egg does not show as available with no way to start it', () => {

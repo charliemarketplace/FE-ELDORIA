@@ -39,7 +39,8 @@ npcs:
   # either way. If the party let him walk free, he stays at his stall.
   - { id: theodogre, npc: theodogre, x: 4, y: 7, facing: right, when: { flag: duel_result, is: none } }
   - { id: saldana, npc: saldana, x: 5, y: 4, facing: down }
-  - { id: lost_boy, npc: lost_boy, x: 7, y: 10, facing: down }
+  # While he is out at the old fortress with the party (Act 2, whereza joined), Whereza is not here.
+  - { id: lost_boy, npc: lost_boy, x: 7, y: 10, facing: down, when: { none: [ { all: [ { flag: whereza, is: joined }, { flag: whoseya, is: missing } ] } ] } }
   # The guild registrar, by the guild door.
   - { id: lyra, npc: lyra, x: 3, y: 4, facing: down }
   # While she waits for the party at the owl roost (owl_roost.yaml), Tamsin is not here too.

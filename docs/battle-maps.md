@@ -337,6 +337,30 @@ starts a new game with the suggested party and starts `training` and `gravewatch
 `window.__eldoria.battle`. It checks each fight opens on its own map, that `training` is won through
 `window.__eldoria.finishBattle()`, and that the page logs no errors. It saves a screenshot of each map.
 
+## The old fortress (Act 2, D-340)
+
+`src/data/fortress.ts` holds two maps, built only from terrain that is already in `LEGEND`. `src/rpg/fortress.ts`
+picks the foes, the start squares and the guest. `battles.ts` reads them through `isFortress`.
+
+| Battle id | Map | Hero squares | Foes |
+| --- | --- | --- | --- |
+| `fortress_yard` | `FORTRESS_YARD` (20 x 16) | `YARD_GATE_HERO_SQUARES` on the road south of the gate, or `YARD_SUPPLY_HERO_SQUARES` in the north-west storeroom with the map action `enter_by_supply_door` | Up to 2 bugbears, 3 hobgoblins, 2 worgs and 10 goblins (3 on the watch platform). By the supply door each one holds its place (`guardsWithin` 4, worgs 6). |
+| `fortress_keep` | `FORTRESS_KEEP` (16 x 12) | `KEEP_HERO_SQUARES` at the double doors | The chief (an SRD bugbear with 27 hit points, scaled to the party by `chiefHp`), an ogre (Large, 2 x 2, reach 10 ft.), a bugbear and hobgoblin guards, up to 5 goblins. The ogre sleeps (`guardsWithin` 3) and the chief waits (5) unless `keep_alerted`, which also adds 2 hobgoblins. |
+
+Yard layout: a palisade (`w`) round the yard with a closed double gate in the south; the storeroom (supply door on
+the west edge, inner door to the yard) in the north-west; the outer cells behind a door in the north-east; a watch
+platform (`^`) by the east wall; and the cracked monster gate, a 2 x 2 ring of `_` (higher ground) inside fallen
+stone, west of the middle. The ring is the zone `monster_gate`.
+
+Keep layout: two rows of pillars down the hall, a rotted carpet down the middle, three 2-square gaps into the
+north room (wide enough for the ogre), the chief's dais in the north room, cells to the west and a store room to the
+east.
+
+With the map action `whereza_joins`, Whereza Mamama (`wherezaDef`, a 6th-level sorcerer) takes the first start square
+after the heroes. He is not a party member: `applyBattleResult` keeps nothing of his (D-341).
+
+`scripts/browser-fortress.mjs` plays Act 2 on five screens (CI jobs `fortress-portrait`, `fortress-landscape` and `fortress-desktop`; screenshots printed to the log).
+
 ## How to add a new battle map
 
 1. Write the rows. Use only characters in `LEGEND` (`src/rules/terrain.ts`). Make every row the same length.

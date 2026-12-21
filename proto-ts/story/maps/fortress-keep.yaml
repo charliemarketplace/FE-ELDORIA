@@ -1,0 +1,43 @@
+id: fortress_keep
+title: "The Old Fortress: the inner keep"
+source: "Diary 2026-12-13 (the chief and his money); story review, Act 2 (D-326, D-340)"
+art_ref: "none yet: drawn from the tile atlas (src/data/fortress.ts FORTRESS_KEEP)"
+size: [16, 12]
+weather: "Dim. Smoke from a fire pit hangs under the roof."
+features:
+  - id: pillars
+    terrain: wall
+    behaviour: "Two rows of stone pillars down the hall. They block sight."
+  - id: dais
+    terrain: dais
+    behaviour: "The chief's dais in the north room. Higher ground."
+  - id: carpet
+    terrain: carpet
+    behaviour: "A rotted carpet down the middle of the hall. It burns."
+  - id: inner_cells
+    terrain: floor
+    behaviour: "The inner keep's cells, behind the west door."
+foes:
+  - { id: goblin_chief, count: "1", notes: "A bugbear. He keeps the band's money." }
+  - { id: ogre, count: "1", notes: "Large: 2 x 2 squares, reach 10 feet. Asleep by the dais unless the keep was alerted." }
+  - { id: bugbear, count: "1" }
+  - { id: hobgoblin, count: "up to 4", notes: "Two more when the keep was alerted." }
+  - { id: goblin, count: "up to 5" }
+objectives:
+  win: ["Defeat the goblin chief and his guards."]
+triggers:
+  # The party searched every cell in the yard for the boy's mother (lost_boy ignored): the keep heard and got ready.
+  - id: keep_ready
+    on: battle_start
+    when: { flag: lost_boy, is: ignored }
+    do:
+      - map: keep_alerted
+  - id: whereza_comes
+    on: battle_start
+    when: { flag: whereza, is: joined }
+    do:
+      - map: whereza_joins
+  - id: keep_won
+    on: battle_won
+    do:
+      - cutscene: keep_taken

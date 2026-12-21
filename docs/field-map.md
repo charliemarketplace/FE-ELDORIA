@@ -12,7 +12,7 @@ All paths below are relative to `proto-ts/` unless they start with `../`.
 
 | Path | What it holds |
 | --- | --- |
-| [../proto-ts/world/maps/*.yaml](../proto-ts/world/maps) | One field map each: `eldoria_market`, `north_road`, `gravewatch_approach`, `owl_roost`. |
+| [../proto-ts/world/maps/*.yaml](../proto-ts/world/maps) | One field map each: `eldoria_market`, `north_road`, `gravewatch_approach`, `owl_roost`, `fortress_road` (Act 2, D-340). |
 | [../proto-ts/world/npcs.yaml](../proto-ts/world/npcs.yaml) | The NPC registry: name, look, home map, bio, Encyclopedia id. Memory follows the id from map to map. |
 | [../proto-ts/world/dialogue/*.yaml](../proto-ts/world/dialogue) | One dialogue tree each. See [cutscenes-and-dialogue.md](cutscenes-and-dialogue.md). |
 | [../proto-ts/world/flags.yaml](../proto-ts/world/flags.yaml) | Story flags that only the field uses (`ford_cleared`, `north_road_chest`, `end_shown`, `owl_*`). |
