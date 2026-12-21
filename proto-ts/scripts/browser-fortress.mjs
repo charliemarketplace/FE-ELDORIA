@@ -6,6 +6,7 @@
 // odd ones), plays the clan hall and sees the Rank C end screen.
 // Checks: each fight opens on its own map with Whereza on the party side and the ogre in the keep, the flags move as
 // the story says, the end screen reads Rank C, and no page errors.
+// FORTRESS_SCREENS=p390x844,desktop runs only those screens (CI splits the five over three jobs: about 3 minutes each).
 // PRINT_SHOTS=1 also prints each screenshot to the log as JPEG base64 lines ("SHOT <name> <i>/<n> <data>").
 // Usage: node scripts/browser-fortress.mjs <url> <outdir>   (CHROMIUM_PATH optional, as in the other scripts)
 import { chromium } from 'playwright';
@@ -23,10 +24,12 @@ const SCREENS = [
   { name: 'desktop', viewport: { width: 1280, height: 800 }, phone: false },
 ];
 
+const only = process.env.FORTRESS_SCREENS ? process.env.FORTRESS_SCREENS.split(',') : null;
 const report = [];
 let failed = false;
 
 for (const [si, screen] of SCREENS.entries()) {
+  if (only && !only.includes(screen.name)) continue;
   const ctx = await browser.newContext({ viewport: screen.viewport, isMobile: screen.phone, hasTouch: screen.phone, deviceScaleFactor: 2 });
   await prepareContext(ctx);
   const page = await ctx.newPage();

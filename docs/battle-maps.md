@@ -358,7 +358,7 @@ east.
 With the map action `whereza_joins`, Whereza Mamama (`wherezaDef`, a 6th-level sorcerer) takes the first start square
 after the heroes. He is not a party member: `applyBattleResult` keeps nothing of his (D-341).
 
-`scripts/browser-fortress.mjs` plays Act 2 on five screens (CI job `fortress`, screenshots printed to the log).
+`scripts/browser-fortress.mjs` plays Act 2 on five screens (CI jobs `fortress-portrait`, `fortress-landscape` and `fortress-desktop`; screenshots printed to the log).
 
 ## How to add a new battle map
 

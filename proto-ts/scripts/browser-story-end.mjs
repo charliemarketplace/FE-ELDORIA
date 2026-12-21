@@ -87,12 +87,15 @@ for (const sz of [{ name: 'phone', w: 390, h: 844, mobile: true, later: false },
     if (!/first rebuild of each hero is free/i.test(all) || !/50 gold for each level/.test(all)) throw new Error('Oriel said: ' + all);
     await closeDialogue();
   });
-  await step('lost boy rush is offered; journal files it', async () => {
+  await step('lost boy rush is offered; journal lists the fortress quest', async () => {
     await ev('window.__eldoria.talk("lost_boy")'); await see('dialogue'); await toOptions();
     const txt = await page.locator('[data-testid="dialogue-options"]').last().innerText(); await shot('05a-lost-boy');
     if (!/Promise to find her today/i.test(txt)) throw new Error('no rush option: ' + txt);
     await say('Promise to find her today'); await closeDialogue();
-    await ev('window.__eldoria.menu()'); await tap('menu-journal'); await see('journal-later'); await page.waitForTimeout(300); await shot('05-journal-later');
+    // Act 2 is in the game (D-340): the promise files The Stolen Fortress as active, with the goal to reach rank D first.
+    await ev('window.__eldoria.menu()'); await tap('menu-journal'); await see('journal-active'); await see('quest-goal-stolen_fortress'); await page.waitForTimeout(300); await shot('05-journal-active');
+    const goal = await page.locator('[data-testid="quest-goal-stolen_fortress"]').innerText();
+    if (!/rank F party/.test(goal)) throw new Error('fortress goal: ' + goal);
     while (await page.locator('.win-close').count()) await page.locator('.win-close').last().click();
   });
   await step('Saldana job opens the south gate', async () => {

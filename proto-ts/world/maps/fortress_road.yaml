@@ -1,4 +1,5 @@
 # Field map. Legend: . grass  = road  , floor  # wall  ~ water  T tree  H building  D door  B bridge  s shrub
+# The fortress itself is solid stone wall on the field: the yard and the keep are battle maps (src/data/fortress.ts).
 # Act 2, The Stolen Fortress (story/quests.yaml stolen_fortress, D-340). A goblin trail west off the north road ends
 # at the old fortress. The front gate (8,5) and the supply door in the north-west wall (3,2) are places you talk to;
 # each starts the yard fight (src/rpg/battles.ts fortress_yard). The supply door shows only after the dying goblin
@@ -9,9 +10,9 @@ title: "The Old Fortress"
 tiles:
   - "TTTTTTTTTTTTTTTT"
   - "T..############T"
-  - "T..DHHHHHHHHHH#T"
-  - "T.s#HHHHHHHHHH#T"
-  - "T..#HHHHHHHHHH#T"
+  - "T..D###########T"
+  - "T.s############T"
+  - "T..############T"
   - "T..#####D#####.T"
   - "T......===.....T"
   - "TT..s..===...s.T"
