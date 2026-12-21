@@ -51,8 +51,8 @@ function tile(id: TerrainId, x: number, y: number): string {
 const FIELD_ART = {
   grease: (x: number, y: number): string =>
     `<rect x="${x * T + 1}" y="${y * T + 1}" width="14" height="14" rx="3" fill="#e2c84a" opacity=".6"/><rect x="${x * T + 4}" y="${y * T + 4}" width="4" height="2" fill="#fff6c8" opacity=".9"/>`,
-  web: (x: number, y: number): string =>
-    `<path d="M${x * T} ${y * T}l16 16M${x * T + 16} ${y * T}l-16 16M${x * T + 8} ${y * T}v16M${x * T} ${y * T + 8}h16" stroke="#fff" stroke-width=".7" opacity=".9"/>`,
+  plants: (x: number, y: number): string =>
+    `<path d="M${x * T + 3} ${y * T + 15}q2 -8 -1 -12M${x * T + 8} ${y * T + 15}q-2 -9 2 -13M${x * T + 13} ${y * T + 15}q1 -7 -2 -11" stroke="#5fae4a" stroke-width="1.4" fill="none" opacity=".9"/>`,
   fire: (x: number, y: number): string => {
     const r = (rx: number, ry: number, w: number, hh: number, fill: string): string => `<rect x="${x * T + rx}" y="${y * T + ry}" width="${w}" height="${hh}" fill="${fill}"/>`;
     return r(2, 8, 12, 7, '#e8402a') + r(4, 4, 8, 9, '#ff8a1e') + r(6, 2, 4, 9, '#ffd23a') + r(7, 1, 2, 3, '#fff2a0');
@@ -106,7 +106,7 @@ export function clipPlayer(spec: ClipSpec, title: string): HTMLElement {
     const fields = JSON.stringify(f.fields);
     if (fields !== fieldsDrawn) {
       fieldsDrawn = fields;
-      gFields.innerHTML = f.fields.map((fl) => (fl.grease ? FIELD_ART.grease(fl.at.x, fl.at.y) : '') + (fl.web ? FIELD_ART.web(fl.at.x, fl.at.y) : '')
+      gFields.innerHTML = f.fields.map((fl) => (fl.grease ? FIELD_ART.grease(fl.at.x, fl.at.y) : '') + (fl.plants ? FIELD_ART.plants(fl.at.x, fl.at.y) : '')
         + (fl.fire ? FIELD_ART.fire(fl.at.x, fl.at.y) : '')).join('');
     }
   };
@@ -158,22 +158,22 @@ export function clipPlayer(spec: ClipSpec, title: string): HTMLElement {
     }
   };
 
-  const unitEls = new Map<string, { g: SVGElement; img: SVGElement; bar: SVGElement; zz: SVGElement; web: SVGElement }>();
+  const unitEls = new Map<string, { g: SVGElement; img: SVGElement; bar: SVGElement; zz: SVGElement; held: SVGElement }>();
   const ensureUnit = (u: UnitView): void => {
     if (unitEls.has(u.id)) return;
     const g = svg('g', { class: `clip-unit ${u.side}`, 'data-unit': u.id });
     const img = svg('image', { href: spriteSvg(u.figure), x: 0, y: -1, width: T, height: T });
     const bar = svg('rect', { x: 2, y: 15, width: 12, height: 1.6, fill: '#3ac24a' });
     const zz = svg('text', { x: 12, y: 3.5, 'font-size': 4.5, fill: '#2452a8', class: 'clip-text', visibility: 'hidden' }, 'zz');
-    const web = svg('path', { d: 'M1 1l14 14M15 1L1 15M8 0v16', stroke: '#fff', 'stroke-width': 0.6, visibility: 'hidden' });
+    const held = svg('path', { d: 'M1 1l14 14M15 1L1 15M8 0v16', stroke: '#fff', 'stroke-width': 0.6, visibility: 'hidden' });
     g.append(
       svg('ellipse', { cx: 8, cy: 14, rx: 6, ry: 2, fill: u.side === 'haterades' ? '#2f6fd6' : '#d6302f', 'fill-opacity': 0.5 }),
       img,
       svg('rect', { x: 2, y: 15, width: 12, height: 1.6, fill: '#2b2b40' }),
-      bar, zz, web,
+      bar, zz, held,
     );
     gUnits.append(g);
-    unitEls.set(u.id, { g, img, bar, zz, web });
+    unitEls.set(u.id, { g, img, bar, zz, held });
   };
 
   const drawUnits = (f: FrameView, pos: (u: UnitView) => [number, number]): void => {
@@ -188,7 +188,7 @@ export function clipPlayer(spec: ClipSpec, title: string): HTMLElement {
       el.bar.setAttribute('width', (12 * frac).toFixed(2));
       el.bar.setAttribute('fill', frac > 0.5 ? '#3ac24a' : frac > 0.25 ? '#e8a23a' : '#e8323c');
       el.zz.setAttribute('visibility', u.paralyzed && !u.down ? 'visible' : 'hidden');
-      el.web.setAttribute('visibility', u.stuck && !u.down ? 'visible' : 'hidden');
+      el.held.setAttribute('visibility', u.stuck && !u.down ? 'visible' : 'hidden');
     }
   };
 

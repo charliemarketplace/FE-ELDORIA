@@ -132,7 +132,7 @@ export function planAt(b: Battle, u: Unit, pl: Plan, at: Pos): boolean {
 }
 
 /** A cure spell: cast on an ally or the caster by touch (D-295). */
-export const isCure = (id: SpellId | undefined): boolean => !!id && !!CURES[id];
+export const isCure = (id: SpellId | undefined): boolean => !!id && (!!CURES[id] || id === 'touchOfHealing');
 
 const readyMissile = (u: Unit): SpellId | undefined => (u.spells?.some((s) => s.id === 'magicMissile' && s.uses > 0) ? 'magicMissile' : undefined);
 

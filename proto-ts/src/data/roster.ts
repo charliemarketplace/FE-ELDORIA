@@ -12,7 +12,7 @@ const byName = (name: string): ExportedNpc => {
 
 /**
  * Seven of the eight level-3 Haterades. Spells are cut down to the ones the prototype runs:
- * Tamsin has Grease (bard 1st level, 2 uses), Ilsabet has Magic Missile and one scroll of Web.
+ * Tamsin has Grease (bard 1st level, 2 uses), Ilsabet has Magic Missile and one scroll of Melf's Acid Arrow.
  * Pell carries 2 flasks of alchemist's fire (prototype gear).
  */
 export const HATERADES: UnitDef[] = [
@@ -23,10 +23,10 @@ export const HATERADES: UnitDef[] = [
   fromExport(byName('Brother Durgan Ashfall'), { art: 'durgan-ashfall' }),
   // Bard 3, Cha 15: save DC 10 + 1 + 2 = 13. Concentration: 6 ranks + Con 1.
   fromExport(byName('Tamsin Reyl'), { art: 'tamsin-reyl', concentration: 7, spells: [{ id: 'grease', uses: 2, dc: 13, level: 1 }] }),
-  // Sorcerer 3: Magic Missile 6/day; Web from a scroll (caster level 3, DC 13). Concentration 6 + Con 1, Combat Casting not used.
+  // Sorcerer 3: Magic Missile 6/day; Melf's Acid Arrow from a scroll (caster level 3; Web until D-338). Concentration 6 + Con 1, Combat Casting not used.
   fromExport(byName('Ilsabet Marrow'), {
     art: 'ilsabet-marrow', prefersRanged: true, concentration: 7,
-    spells: [{ id: 'magicMissile', uses: 6, dc: 0, level: 1 }, { id: 'web', uses: 1, dc: 13, level: 2, scroll: true }],
+    spells: [{ id: 'magicMissile', uses: 6, dc: 0, level: 1 }, { id: 'acidArrow', uses: 1, dc: 13, level: 2, cl: 3, scroll: true }],
   }),
 ];
 

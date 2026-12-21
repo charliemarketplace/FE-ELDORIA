@@ -324,7 +324,7 @@ export const ARENA_ALCHEMIST: Shop = {
   id: 'arena_alchemist',
   name: 'Arena Alchemist',
   keeper: 'Pim the arena alchemist',
-  stock: ['potionCureLight', 'alchemistsFire', 'scrollGrease', 'scrollWeb'],
+  stock: ['potionCureLight', 'alchemistsFire', 'scrollGrease', 'scrollAcidArrow'],
 };
 
 export const ARENA_MERCHANTS: Shop[] = [ARENA_SMITH, ARENA_ALCHEMIST];

@@ -7,8 +7,8 @@
  * - Each spell with uses left (Magic Missile hits any foe in range and sight, the one next to the caster too).
  * - Alchemist's fire, while the hero carries a flask.
  */
-import { closeRange, SPELLS, type Battle } from '../rules/battle';
-import type { Attack, SpellId, Unit } from '../rules/units';
+import { closeRange, mediumRange, SPELLS, type Battle } from '../rules/battle';
+import { casterLevelOf, isReserve, reservePower, type Attack, type SpellId, type Unit } from '../rules/units';
 
 export type Act =
   | { kind: 'weapon'; index: number; power: boolean; smite?: boolean }
@@ -106,22 +106,44 @@ export function actParts(u: Unit, act: Act): { icon: string; name: string; reach
     const s = SPELLS[act.id];
     const known = u.spells?.find((x) => x.id === act.id);
     const uses = known?.uses ?? 0;
-    const reach = act.id === 'bless' ? 'you' : act.id.startsWith('cure') ? 'touch' : act.id === 'enlargePerson' ? `${closeRange(known?.cl ?? 1)} ft.` : `${s.rangeFt} ft.`;
-    return { icon: '✦', name: `${s.name} ×${uses}`, reach, effect: spellEffect(act.id, known?.cl ?? 1) };
+    const cl = known ? casterLevelOf(u.spells, known) : 1;
+    const reach = act.id === 'bless' ? 'you' : act.id.startsWith('cure') || act.id === 'touchOfHealing' ? 'touch'
+      : act.id === 'enlargePerson' ? `${closeRange(cl)} ft.` : act.id === 'searingLight' ? `${mediumRange(cl)} ft.` : `${s.rangeFt} ft.`;
+    if (isReserve(act.id)) return { icon: '✧', name: `${s.name} · at will`, reach, effect: spellEffect(act.id, cl, reservePower(u.spells, act.id).level) };
+    return { icon: '✦', name: `${s.name} ×${uses}`, reach, effect: spellEffect(act.id, cl) };
   }
   return { icon: '♨', name: `Fire flask ×${u.alchemistsFire ?? 0}`, reach: '50 ft.', effect: '1d6 fire, splash 1' };
 }
 
-/** What a spell does, in a few words, for the bar and the spellbook (D-303). cl: the caster level. */
-export function spellEffect(id: SpellId, cl: number): string {
+/**
+ * What a spell does, in a few words, for the bar and the spellbook (D-303). cl: the caster level. power: for a reserve
+ * feat, the level of the spell it draws on (D-339).
+ */
+export function spellEffect(id: SpellId, cl: number, power = 0): string {
   const s = SPELLS[id];
   switch (id) {
     case 'magicMissile':
       return '2 × 1d4+1, never misses';
     case 'grease':
       return `${s.area}, foes may fall`;
-    case 'web':
-      return `${s.area} between walls or trees, foes stick`;
+    case 'acidArrow':
+      return `ranged touch, 2d4 acid, then 2d4 for ${Math.min(6, Math.floor(cl / 3))} more round${Math.min(6, Math.floor(cl / 3)) === 1 ? '' : 's'}`;
+    case 'fireball':
+      return `${s.area}, ${Math.min(10, cl)}d6 fire, Reflex half; hits allies too`;
+    case 'lightningBolt':
+      return `${s.area} from you, ${Math.min(10, cl)}d6 electricity, Reflex half; hits allies too`;
+    case 'cureSeriousWounds':
+      return `heal 3d8${sgn(Math.min(15, cl))}, you or an ally next to you`;
+    case 'searingLight':
+      return `ray, ${Math.max(1, Math.min(5, Math.floor(cl / 2)))}d8 (undead ${Math.min(10, cl)}d6)`;
+    case 'fieryBurst':
+      return `${s.area} within 30 ft., ${power}d6 fire, Reflex half; no AoO`;
+    case 'acidicSplatter':
+      return `ranged touch within 30 ft., ${power}d6 acid; no AoO`;
+    case 'stormBolt':
+      return `one foe within 30 ft., ${power}d6 electricity, Reflex half; no AoO`;
+    case 'touchOfHealing':
+      return `heal ${power}, you or an ally next to you, up to half hit points; no AoO`;
     case 'cureLightWounds':
       return `heal 1d8${sgn(Math.min(5, cl))}, you or an ally next to you`;
     case 'cureModerateWounds':

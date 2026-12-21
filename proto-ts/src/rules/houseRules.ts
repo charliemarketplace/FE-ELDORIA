@@ -24,8 +24,8 @@ export const HOUSE_RULES: HouseRule[] = [
     title: 'Spreading fire',
     rule:
       'A burning square burns for 3 rounds, then turns to its burnt terrain (undergrowth to burnt ground, a wooden bridge to a charred bridge, which is difficult terrain). ' +
-      'At the start of each round, each flammable square next to a burning one (not diagonal) catches fire on a d20 roll of 15 or higher. Web next to fire always catches. ' +
-      'A creature takes 1d6 fire damage when it enters a burning square and when it starts its turn in one (2d4 in burning web, as the SRD says).',
+      'At the start of each round, each flammable square next to a burning one (not diagonal) catches fire on a d20 roll of 15 or higher.' +
+      'A creature takes 1d6 fire damage when it enters a burning square and when it starts its turn in one.',
     srd: 'SRD forest fires work at the scale of miles and minutes. The SRD has no rule for fire on a 5-ft. grid.',
   },
   {
@@ -34,16 +34,6 @@ export const HOUSE_RULES: HouseRule[] = [
     rule:
       'Grease squares are difficult terrain (half speed). A creature that enters a grease square, or starts its turn in one, makes a Reflex save or falls prone and stops.',
     srd: 'SRD: a DC 10 Balance check to move at half speed; failure means no move, failure by 5 means a fall.',
-  },
-  {
-    id: 'HR-WEB',
-    title: 'Web anchors and movement on the grid',
-    rule:
-      'A web must hang from something solid: from the aimed square, look 20 ft. out in each of the eight directions (4 squares straight, 3 on a diagonal). The web forms only when two opposite directions each reach a wall, door, palisade, undergrowth (trees) or stone coffin. ' +
-      'A creature in the area when the web is cast makes a Reflex save: on a success it is entangled, on a failure it is also stuck. A creature that moves into web is entangled. ' +
-      'Moving into, inside or out of web takes one Strength or Escape Artist check a turn (the better one): 5 ft. through web for each full 5 points over 10; when that runs out the creature stops. A web square costs no extra squares and stops a 5-foot step. ' +
-      'A stuck creature breaks loose with a DC 20 Strength check or a DC 25 Escape Artist check as a full-round action.',
-    srd: 'SRD: the web must be anchored to two or more solid and diametrically opposed points or it collapses; the SRD gives no grid test for that. Movement checks are as the SRD says, one per round.',
   },
   {
     id: 'HR-WALL',
@@ -80,7 +70,7 @@ export const HOUSE_RULES: HouseRule[] = [
     id: 'HR-ENTANGLE',
     title: 'Entangle at battle scale',
     rule:
-      'Entangle covers a 20-foot radius, like Web, and grows on any square that can be walked on: every battle map is taken to have grass or brush. ' +
+      'Entangle covers a 20-foot radius, like Fireball, and grows on any square that can be walked on: every battle map is taken to have grass or brush. ' +
       'A creature in the area that fails its Reflex save is held: it is entangled and cannot move until it breaks free with a DC 20 Strength or DC 20 Escape Artist check, a full-round action. ' +
       'At the start of each round the plants try again to hold each creature in the area that is not held. Entering a square of plants costs 2 squares.',
     srd: 'SRD: a 40-ft. radius, only where there are plants, and a creature that is not held moves at half speed.',

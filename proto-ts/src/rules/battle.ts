@@ -5,9 +5,8 @@ import {
   spaceDistance, spaceFits, spacesOverlap, spacesTouch, spreadSquares, walkPath, withinReach, flanks,
 } from './grid';
 import { Rng } from './rng';
-import { isWebAnchor } from './terrain';
 import {
-  aooLimit, Attack, drAgainst, drText, favoredBonus, hasMelee, immuneToCrits, isEvil, makeUnit, reachOf, Side, SIZE_NAME, spaceOf, SpellId, SpellKnown,
+  aooLimit, Attack, casterLevelOf, drAgainst, isReserve, ReserveId, reservePower, drText, favoredBonus, hasMelee, immuneToCrits, isEvil, makeUnit, reachOf, Side, SIZE_NAME, spaceOf, SpellId, SpellKnown,
   squaresOf, Unit, UnitDef,
 } from './units';
 
@@ -51,7 +50,6 @@ export interface Budget {
 
 export interface Field {
   grease?: { rounds: number; dc: number };
-  web?: { dc: number };
   fire?: { rounds: number };
   /** Entangle (D-296): grasping plants for `rounds` more rounds. */
   entangle?: { rounds: number; dc: number };
@@ -133,16 +131,31 @@ export interface Forecast {
 
 export const SPELLS: Record<SpellId, { name: string; rangeFt: number; area: string }> = {
   grease: { name: 'Grease', rangeFt: 30, area: '10-ft. square' },
-  web: { name: 'Web', rangeFt: 130, area: '20-ft.-radius spread' },
   magicMissile: { name: 'Magic Missile', rangeFt: 130, area: 'one creature, 2 missiles' },
   cureLightWounds: { name: 'Cure Light Wounds', rangeFt: 5, area: 'one creature touched' },
   cureModerateWounds: { name: 'Cure Moderate Wounds', rangeFt: 5, area: 'one creature touched' },
   bless: { name: 'Bless', rangeFt: 50, area: 'you and allies within 50 ft.' },
-  // SRD: long range (400 ft. + 40 ft. a level) and a 40-ft.-radius spread; cut to Web's 20-ft. spread for these maps (D-296).
+  // SRD: long range (400 ft. + 40 ft. a level) and a 40-ft.-radius spread; cut to a 20-ft. spread for these maps (D-296).
   entangle: { name: 'Entangle', rangeFt: 400, area: '20-ft.-radius spread' },
   // SRD: close range (25 ft. + 5 ft. per 2 caster levels; closeRange), one humanoid; casting time 1 round (D-333).
   enlargePerson: { name: 'Enlarge Person', rangeFt: 25, area: 'one humanoid ally' },
+  // SRD long range (400 ft. + 40 ft. a level), cut to 400 ft. as Entangle. Ranged touch attack (D-338).
+  acidArrow: { name: "Melf's Acid Arrow", rangeFt: 400, area: 'one creature, ranged touch' },
+  // SRD long range, cut to 400 ft. (D-338).
+  fireball: { name: 'Fireball', rangeFt: 400, area: '20-ft.-radius spread' },
+  lightningBolt: { name: 'Lightning Bolt', rangeFt: 120, area: '120-ft. line' },
+  cureSeriousWounds: { name: 'Cure Serious Wounds', rangeFt: 5, area: 'one creature touched' },
+  // SRD medium range: 100 ft. + 10 ft. a level (mediumRange).
+  searingLight: { name: 'Searing Light', rangeFt: 100, area: 'one creature, ray' },
+  // Reserve feats (D-339): supernatural, no attack of opportunity.
+  fieryBurst: { name: 'Fiery Burst', rangeFt: 30, area: '5-ft.-radius burst' },
+  acidicSplatter: { name: 'Acidic Splatter', rangeFt: 30, area: 'one creature, ranged touch' },
+  stormBolt: { name: 'Storm Bolt', rangeFt: 30, area: 'one creature' },
+  touchOfHealing: { name: 'Touch of Healing', rangeFt: 5, area: 'one creature touched' },
 };
+
+/** SRD medium range in feet: 100 ft. + 10 ft. a caster level. */
+export const mediumRange = (cl: number): number => 100 + 10 * Math.max(1, cl);
 
 /** SRD close range in feet: 25 ft. + 5 ft. per 2 caster levels. */
 export const closeRange = (cl: number): number => 25 + 5 * Math.floor(Math.max(1, cl) / 2);
@@ -168,6 +181,7 @@ export function largerDice(d: DiceExpr): DiceExpr {
 export const CURES: Partial<Record<SpellId, { count: number; sides: number; cap: number }>> = {
   cureLightWounds: { count: 1, sides: 8, cap: 5 },
   cureModerateWounds: { count: 2, sides: 8, cap: 10 },
+  cureSeriousWounds: { count: 3, sides: 8, cap: 15 },
 };
 
 /** SRD turn undead: rounds a turned undead flees. */
@@ -210,8 +224,6 @@ export class Battle {
   round = 1;
   turnIndex = 0;
   budget: Budget = { standard: true, move: true, moved: false, stepped: false, fullRound: false };
-  /** SRD Web (D-337): feet the current creature may still move through web this turn; null before its first check. */
-  private webFt: number | null = null;
   /** History length when the current turn began. Undo cannot go further back. */
   turnStart = 0;
   /** Foes that already took a movement attack of opportunity on the current creature this turn. */
@@ -413,13 +425,12 @@ export class Battle {
       const f = this.field(q);
       out.fire ??= f.fire;
       out.grease ??= f.grease;
-      out.web ??= f.web;
       out.entangle ??= f.entangle;
     }
     return out;
   }
 
-  /** Is any square of a space of n squares hampered (difficult terrain, grease, web)? */
+  /** Is any square of a space of n squares hampered (difficult terrain, grease, plants)? */
   private hamperedSpace(p: Pos, n: number): boolean {
     return n === 1 ? this.hampered(p) : footprint(p, n).some((q) => this.hampered(q));
   }
@@ -445,7 +456,7 @@ export class Battle {
   }
 
   private setField(p: Pos, f: Field): void {
-    if (!f.grease && !f.web && !f.fire && !f.entangle) this.fields.delete(key(p));
+    if (!f.grease && !f.fire && !f.entangle) this.fields.delete(key(p));
     else this.fields.set(key(p), f);
   }
 
@@ -454,15 +465,12 @@ export class Battle {
   /** Squares that block line of effect: walls and closed doors. */
   private solid = (p: Pos): boolean => this.map.blocksSight(p);
 
-  /** Soft cover against ranged attacks: other creatures, and web (SRD Web). */
+  /** Soft cover against ranged attacks: other creatures. */
   private softBlock(a: Pos, b: Pos, an = 1, bn = 1): (p: Pos) => boolean {
-    return (p) => !inSpace(a, an, p) && !inSpace(b, bn, p) && (!!this.unitAt(p) || !!this.field(p).web);
+    return (p) => !inSpace(a, an, p) && !inSpace(b, bn, p) && !!this.unitAt(p);
   }
 
-  /**
-   * Squares of movement to enter p, with grease (HR-GREASE) and Entangle's plants (HR-ENTANGLE). Web costs no extra
-   * squares: how far a creature gets through it is a Strength or Escape Artist check (SRD Web, D-337).
-   */
+  /** Squares of movement to enter p, with grease (HR-GREASE) and Entangle's plants (HR-ENTANGLE). */
   enterCost(p: Pos): number {
     const t = this.map.terrain(p);
     if (!t.passable) return Infinity;
@@ -473,34 +481,9 @@ export class Battle {
     return c;
   }
 
-  /** Hampered squares (difficult terrain, grease, plants, web) stop a 5-foot step (SRD). */
+  /** Hampered squares (difficult terrain, grease, plants) stop a 5-foot step (SRD). */
   hampered(p: Pos): boolean {
-    return this.enterCost(p) > 1 || !!this.field(p).web;
-  }
-
-  /**
-   * HR-WEB-ANCHOR (D-337). SRD Web: "The web must be anchored to two or more solid and diametrically opposed points
-   * or else the web collapses." From the aimed square, look 20 ft. out in each of the eight directions; the web
-   * holds when two opposite directions each reach an anchor. Returns the two anchors, or null.
-   */
-  webAnchors(at: Pos): [Pos, Pos] | null {
-    for (const [dx, dy] of [[0, -1], [1, -1], [1, 0], [1, 1]] as const) {
-      const a = this.anchorAlong(at, dx, dy);
-      const b = a && this.anchorAlong(at, -dx, -dy);
-      if (a && b) return [a, b];
-    }
-    return null;
-  }
-
-  /** The first anchor within 20 ft. of `at` in one direction: 4 squares straight, 3 on a diagonal (5, 10, 5 ft.). */
-  private anchorAlong(at: Pos, dx: number, dy: number): Pos | null {
-    const n = dx && dy ? 3 : 4;
-    for (let i = 1; i <= n; i++) {
-      const p = { x: at.x + dx * i, y: at.y + dy * i };
-      if (!this.map.inBounds(p)) return null;
-      if (isWebAnchor(this.map.terrain(p))) return p;
-    }
-    return null;
+    return this.enterCost(p) > 1;
   }
 
   /** Does u threaten square p? SRD: a creature with a melee weapon threatens the squares next to it. */
@@ -557,7 +540,6 @@ export class Battle {
   /** avoid: keep the route that provokes the fewest attacks of opportunity; otherwise the shortest route (the player sees the warning and decides). */
   private moveRules(u: Unit, exemptStart = false, avoid = false) {
     const n = spaceOf(u);
-    const spent = this.webSpent(u);
     const one = (p: Pos) => {
       const o = this.unitAt(p);
       if (!o || o.id === u.id) return null;
@@ -577,12 +559,11 @@ export class Battle {
         return res;
       },
       enterCost: (p: Pos) => {
-        const c = n === 1 ? this.enterCost(p) : Math.max(...footprint(p, n).map((q) => (this.map.inBounds(q) ? this.enterCost(q) : Infinity)));
-        return spent && this.fieldUnder(u, p).web ? Infinity : c;
+        return n === 1 ? this.enterCost(p) : Math.max(...footprint(p, n).map((q) => (this.map.inBounds(q) ? this.enterCost(q) : Infinity)));
       },
       provokers: (p: Pos) => this.provokersAt(u, p),
-      // Fire hurts; web may hold the walker at its edge (SRD Web, D-337). Routes that avoid both are kept first.
-      hazard: (p: Pos) => (footprint(p, n).some((q) => this.map.inBounds(q) && (this.field(q).fire || this.field(q).web)) ? 1 : 0),
+      // Fire hurts. Routes that avoid it are kept first.
+      hazard: (p: Pos) => (footprint(p, n).some((q) => this.map.inBounds(q) && this.field(q).fire) ? 1 : 0),
       exemptStart,
       size: n,
     };
@@ -603,13 +584,7 @@ export class Battle {
   /** A move action that moves is possible: the move action, or the standard action used as a move. */
   canMove(u: Unit): boolean {
     const b = this.budget;
-    return this.able(u) && !u.stuck && !u.prone && !b.stepped && !b.fullRound && (b.move || b.standard) && this.speedSquares(u) > 0
-      && !(this.webSpent(u) && this.fieldUnder(u).web);
-  }
-
-  /** This turn's web check is made and leaves less than 5 ft.: the web holds u where it is (SRD Web, D-337). */
-  webSpent(u: Unit): boolean {
-    return u.id === this.current().id && this.webFt !== null && this.webFt < 5;
+    return this.able(u) && !u.stuck && !u.prone && !b.stepped && !b.fullRound && (b.move || b.standard) && this.speedSquares(u) > 0;
   }
 
   /** Squares one move action reaches (the start square included, at cost 0). */
@@ -848,18 +823,32 @@ export class Battle {
   }
 
   spell(u: Unit, id: SpellId): SpellKnown | undefined {
-    return u.spells?.find((s) => s.id === id && s.uses > 0);
+    const s = u.spells?.find((x) => x.id === id && x.uses > 0);
+    if (s && isReserve(id) && !reservePower(u.spells, id).level) return undefined;
+    return s;
   }
 
   /** Squares a spell would cover when aimed at p, or null when it cannot be cast there. */
   spellArea(u: Unit, id: SpellId, at: Pos): Pos[] | null {
     if (!this.map.inBounds(at)) return null;
-    const range = id === 'enlargePerson' ? closeRange(this.spell(u, id)?.cl ?? 1) : SPELLS[id].rangeFt;
+    const cl = this.spell(u, id)?.cl ?? 1;
+    const range = id === 'enlargePerson' ? closeRange(cl) : id === 'searingLight' ? mediumRange(cl) : SPELLS[id].rangeFt;
     const src = this.originFor(u, at);
     if (distanceFeet(src, at) > range || !lineOfSight(this.map, src, at, this.solid)) return null;
-    if (id === 'magicMissile') {
+    if (id === 'magicMissile' || id === 'acidArrow' || id === 'searingLight' || id === 'acidicSplatter' || id === 'stormBolt') {
       const t = this.unitAt(at);
       return t && t.side !== u.side ? [at] : null;
+    }
+    if (id === 'touchOfHealing') {
+      // Touch of Healing (D-339): the caster or an ally next to it, below half its hit points (the cap of the feat).
+      const t = this.unitAt(at);
+      if (!t || t.side !== u.side || t.type === 'undead' || t.hp >= Math.floor(t.maxHp / 2)) return null;
+      if (t !== u && (!this.touching(u, t) || this.coverFrom(u.pos, spaceOf(u), t, this.solid, true))) return null;
+      return [at];
+    }
+    if (id === 'lightningBolt') {
+      const line = this.boltLine(u, at);
+      return line.length ? line : null;
     }
     if (CURES[id]) {
       // SRD touch: the caster or a creature next to it. An ally to heal, or an undead foe to hurt (D-295).
@@ -883,9 +872,28 @@ export class Battle {
     if (id === 'grease') {
       return [at, { x: at.x + 1, y: at.y }, { x: at.x, y: at.y + 1 }, { x: at.x + 1, y: at.y + 1 }].filter((p) => this.map.passable(p));
     }
-    // Web: a 20-ft.-radius spread from the corner of the chosen square, on open ground only, held by two anchors.
-    if (id === 'web' && !this.webAnchors(at)) return null;
-    return spreadSquares(this.map, at, 20).filter((p) => this.map.passable(p) && lineOfSight(this.map, at, p, this.solid));
+    // Entangle, Fireball: a 20-ft.-radius spread from the corner of the chosen square. Fiery Burst: a 5-ft. burst.
+    return spreadSquares(this.map, at, id === 'fieryBurst' ? 5 : 20).filter((p) => this.map.passable(p) && lineOfSight(this.map, at, p, this.solid));
+  }
+
+  /**
+   * SRD Lightning Bolt: a 120-ft. line from the caster toward the aimed square. It stops at the first wall or closed
+   * door. The squares are those the line's centre passes through (sampled every tenth of a square).
+   */
+  boltLine(u: Unit, at: Pos): Pos[] {
+    const n = spaceOf(u);
+    const cx = u.pos.x + n / 2, cy = u.pos.y + n / 2;
+    const dx = at.x + 0.5 - cx, dy = at.y + 0.5 - cy;
+    const len = Math.hypot(dx, dy);
+    if (len < 0.5 || inSpace(u.pos, n, at)) return [];
+    const out: Pos[] = [];
+    for (let d = 0.1; d < 30; d += 0.1) {
+      const p = { x: Math.floor(cx + (dx / len) * d), y: Math.floor(cy + (dy / len) * d) };
+      if (inSpace(u.pos, n, p)) continue;
+      if (!this.map.inBounds(p) || this.solid(p) || distanceFeet(this.originFor(u, p), p) > 120) break;
+      if (!out.some((q) => samePos(q, p))) out.push(p);
+    }
+    return out;
   }
 
   canThrow(u: Unit, at: Pos): boolean {
@@ -1021,14 +1029,12 @@ export class Battle {
         if (!u.stuck) throw new Error(`${u.short} is not stuck`);
         if (!this.canFullAttack(u)) throw new Error(`${u.short} needs a full round to break loose`);
         Object.assign(this.budget, { standard: false, move: false, fullRound: true });
-        // SRD: DC 20 Strength, or Escape Artist DC 25 for a web and DC 20 for Entangle's plants.
-        const under = this.fieldUnder(u);
-        const plants = !!under.entangle && !under.web;
-        const c = this.escapeCheck(u, 20, plants ? 20 : 25);
+        // SRD Entangle: DC 20 Strength or Escape Artist.
+        const c = this.escapeCheck(u, 20, 20);
         const ok = c.res >= c.dc;
         if (ok) {
           u.stuck = false;
-          u.entangled = !!under.web; // out of Entangle's plants; a web still entangles (D-296)
+          u.entangled = false;
         }
         this.say(`${u.short} ${c.label} check ${c.roll}${sgn(c.bonus)} = ${c.res} vs DC ${c.dc}: ${ok ? 'breaks loose' : 'still stuck'}`);
         this.emit({ kind: 'status', unit: u.id, text: ok ? 'Breaks loose' : 'Still stuck' });
@@ -1081,11 +1087,6 @@ export class Battle {
   private walkPath(u: Unit, path: Pos[], noAoo: boolean, exemptStart: boolean): void {
     let lastFree = 0;
     for (let i = 0; i + 1 < path.length; i++) {
-      // SRD Web (D-337): each 5 ft. into, inside or out of a web comes out of this turn's Strength or Escape Artist check.
-      if ((this.fieldUnder(u, path[i]).web || this.fieldUnder(u, path[i + 1]).web) && !this.webStep(u)) {
-        this.settle(u, path[lastFree]);
-        break;
-      }
       if (!noAoo && !(exemptStart && i === 0)) {
         for (const id of this.provokersAt(u, path[i])) {
           const e = this.unit(id);
@@ -1105,38 +1106,16 @@ export class Battle {
       const shared = this.units.some((o) => o !== u && !o.down && spacesOverlap(o.pos, spaceOf(o), u.pos, spaceOf(u)));
       if (!shared) lastFree = i + 1;
       if (!this.enter(u)) {
-        // Stopped on an ally's square (grease or web): it ends in the last free square it passed (SRD: no shared squares).
+        // Stopped on an ally's square (grease or plants): it ends in the last free square it passed (SRD: no shared squares).
         if (!u.down) this.settle(u, path[lastFree]);
         break;
       }
     }
-    const under = this.fieldUnder(u);
-    u.entangled = !!under.web || (u.stuck && !!under.entangle);
+    u.entangled = u.stuck && !!this.fieldUnder(u).entangle;
   }
 
   /**
-   * SRD Web: "Each round devoted to moving allows the creature to make a new Strength check or Escape Artist check.
-   * The creature moves 5 feet for each full 5 points by which the check result exceeds 10." One check a turn, the
-   * first time the creature moves through web; then each square through web spends 5 ft. of it.
-   */
-  private webStep(u: Unit): boolean {
-    if (this.webFt === null) {
-      const c = this.escapeCheck(u, 10, 10);
-      this.webFt = Math.max(0, Math.floor((c.res - 10) / 5)) * 5;
-      this.say(`${u.short} pushes through the web: ${c.label} ${c.roll}${sgn(c.bonus)} = ${c.res}, ${this.webFt} ft.`);
-    }
-    if (this.webFt < 5) {
-      u.entangled = true;
-      this.say(`${u.short} cannot get any further through the web this turn`);
-      this.emit({ kind: 'status', unit: u.id, text: 'Held by the web' });
-      return false;
-    }
-    this.webFt -= 5;
-    return true;
-  }
-
-  /**
-   * A Strength check or an Escape Artist check, whichever has the better chance (SRD Web, Entangle): one d20 roll.
+   * A Strength check or an Escape Artist check, whichever has the better chance (SRD Entangle): one d20 roll.
    * Escape Artist is the hero's skill, or the Dex modifier untrained, -2 while entangled (-4 Dex).
    */
   private escapeCheck(u: Unit, strDc: number, escapeDc: number): { label: string; roll: number; bonus: number; res: number; dc: number } {
@@ -1147,7 +1126,7 @@ export class Battle {
     return { label: useEsc ? 'Escape Artist' : 'Strength', roll, bonus: bonusV, res: roll + bonusV, dc: useEsc ? escapeDc : strDc };
   }
 
-  /** Strength check and Escape Artist bonuses for getting out of a web or plants (Enlarge Person, rage, entangled). */
+  /** Strength check and Escape Artist bonuses for getting out of Entangle's plants (Enlarge Person, rage, entangled). */
   escapeMods(u: Unit): { str: number; esc: number } {
     return {
       str: u.strMod + (u.enlarged ? 1 : 0) + (u.rageRounds ? 2 : 0),
@@ -1166,7 +1145,7 @@ export class Battle {
   private enter(u: Unit): boolean {
     const f = this.fieldUnder(u);
     if (f.fire) {
-      this.hurt(u, f.web ? { count: 2, sides: 4, mod: 0 } : { count: 1, sides: 6, mod: 0 }, 'fire');
+      this.hurt(u, { count: 1, sides: 6, mod: 0 }, 'fire');
       if (u.down) return false;
     }
     if (f.grease && !this.save(u, 'ref', f.grease.dc, 'grease')) {
@@ -1174,8 +1153,6 @@ export class Battle {
       this.emit({ kind: 'status', unit: u.id, text: 'Falls prone' });
       return false;
     }
-    // SRD Web: a creature that moves into the web is entangled; how far it gets is the check in webStep.
-    if (f.web) u.entangled = true;
     if (f.entangle && !u.stuck && !this.grabbed(u, f.entangle.dc)) return false;
     return true;
   }
@@ -1212,8 +1189,11 @@ export class Battle {
   }
 
   private hurt(u: Unit, dice: DiceExpr, cause: string): number {
-    const r = rollDice(this.rng, dice);
-    const base = Math.max(1, r.total);
+    return this.harm(u, Math.max(1, rollDice(this.rng, dice).total), cause);
+  }
+
+  /** Apply rolled damage (fire vulnerability included; damage reduction never applies here). */
+  private harm(u: Unit, base: number, cause: string): number {
     // SRD vulnerability to fire: half again as much (+50%) fire damage.
     const vulnerable = !!u.vulnerableToFire && cause.startsWith('fire');
     const dmg = vulnerable ? Math.floor(base * 1.5) : base;
@@ -1462,6 +1442,10 @@ export class Battle {
   private cast(u: Unit, id: SpellId, at: Pos, defensive = false): void {
     const s = this.spell(u, id);
     if (!s) throw new Error(`${u.short} cannot cast ${SPELLS[id].name}`);
+    if (isReserve(id)) {
+      this.useReserve(u, id, at);
+      return;
+    }
     if (u.rageRounds) throw new Error(`${u.short} cannot cast in a rage`);
     const area = this.spellArea(u, id, at);
     if (!area) throw new Error(`${SPELLS[id].name} cannot reach ${key(at)}`);
@@ -1542,11 +1526,39 @@ export class Battle {
       this.enlarge(u, s, this.unitAt(at)!);
       return;
     }
+    const cl = casterLevelOf(u.spells, s);
+    if (id === 'acidArrow' || id === 'searingLight') {
+      const t = this.unitAt(at);
+      if (!t) return;
+      this.emit({ kind: 'spell', unit: u.id, spell: id, squares: [at], lost: false });
+      if (!this.rangedTouch(u, t, SPELLS[id].name)) return;
+      if (id === 'acidArrow') {
+        // SRD: 2d4 acid now, and 2d4 more in each of 1 round per three caster levels (at most 6) after.
+        this.hurt(t, { count: 2, sides: 4, mod: 0 }, "acid (Melf's Acid Arrow)");
+        const more = Math.min(6, Math.floor(cl / 3));
+        if (!t.down && more > t.acidRounds) t.acidRounds = more;
+      } else {
+        // SRD: 1d8 per two caster levels (max 5d8); undead 1d6 per caster level (max 10d6). The game has no constructs.
+        const dice = t.type === 'undead' ? { count: Math.min(10, cl), sides: 6, mod: 0 }
+          : { count: Math.max(1, Math.min(5, Math.floor(cl / 2))), sides: 8, mod: 0 };
+        this.hurt(t, dice, 'light (Searing Light)');
+      }
+      return;
+    }
+    if (id === 'fireball' || id === 'lightningBolt') {
+      // SRD: 1d6 per caster level (max 10d6) to every creature in the area, Reflex half. It sets fire to combustibles.
+      this.emit({ kind: 'spell', unit: u.id, spell: id, squares: area, lost: false });
+      const dice = { count: Math.min(10, cl), sides: 6, mod: 0 };
+      const kind = id === 'fireball' ? 'fire' : 'electricity';
+      for (const t of this.unitsIn(area, id === 'lightningBolt' ? u : undefined)) this.blast(t, dice, s.dc, `${kind} (${SPELLS[id].name})`, SPELLS[id].name);
+      for (const p of area) this.ignite(p);
+      this.emit({ kind: 'fields' });
+      return;
+    }
     for (const p of area) {
       const f = { ...this.field(p) };
       if (id === 'grease') f.grease = { rounds: 3, dc: s.dc }; // 1 round per caster level
-      else if (id === 'entangle') f.entangle = { rounds: 10 * (s.cl ?? 1), dc: s.dc }; // 1 minute per caster level
-      else f.web = { dc: s.dc };
+      else f.entangle = { rounds: 10 * cl, dc: s.dc }; // 1 minute per caster level
       this.setField(p, f);
     }
     this.emit({ kind: 'spell', unit: u.id, spell: id, squares: area, lost: false });
@@ -1562,22 +1574,78 @@ export class Battle {
           t.prone = true;
           this.emit({ kind: 'status', unit: t.id, text: 'Falls prone' });
         }
-      } else if (id === 'entangle') {
-        if (!t.stuck) this.grabbed(t, s.dc);
-      } else {
-        // SRD Web: a save leaves the creature entangled but free to move (with checks); a failure holds it fast.
-        const ok = this.save(t, 'ref', s.dc, 'web');
-        t.entangled = true;
-        if (!ok) {
-          t.stuck = true;
-          this.emit({ kind: 'status', unit: t.id, text: 'Stuck in web' });
-        } else this.emit({ kind: 'status', unit: t.id, text: 'Entangled' });
-      }
+      } else if (!t.stuck) this.grabbed(t, s.dc);
     }
   }
 
+  /** Living creatures with any square in the area, once each, in turn order (not `skip`). */
+  private unitsIn(area: Pos[], skip?: Unit): Unit[] {
+    return this.order.map((id) => this.unit(id))
+      .filter((t) => !t.down && t !== skip && area.some((p) => inSpace(t.pos, spaceOf(t), p)));
+  }
+
   /**
-   * SRD Cure Light and Cure Moderate Wounds (D-295): a living creature heals the dice + caster level (capped). An
+   * SRD ray or ranged touch spell: d20 + base attack + Dex vs touch AC, with the ranged attack changes (into melee,
+   * Point Blank Shot). No range penalty: the spell's range is its own.
+   */
+  private rangedTouch(u: Unit, t: Unit, name: string): boolean {
+    const att: Attack = { name: `${name} (ranged touch)`, bonus: (u.bab ?? 0) + u.dexMod, dice: { count: 0, sides: 1, mod: 0 }, dmgMod: 0, crit: { threat: 21, mult: 1 }, mode: 'projectile', rangeIncrement: 1000 };
+    const mods = stack(this.attackBonuses(u, t, att));
+    const acMods = stack(this.acBonuses(t, att, u.pos, true, spaceOf(u)));
+    const nat = this.rng.d20();
+    const hit = nat === 20 || (nat !== 1 && nat + total(mods) >= total(acMods));
+    this.say(`${u.short} aims ${name} at ${t.short}: d20 ${nat} ${sgn(total(mods))} = ${nat + total(mods)} vs touch AC ${total(acMods)}, ${hit ? 'hit' : 'miss'}`);
+    if (!hit) this.emit({ kind: 'status', unit: t.id, text: 'Missed' });
+    return hit;
+  }
+
+  /** Energy damage with a Reflex save for half (Fireball, Lightning Bolt, Fiery Burst, Storm Bolt). SRD evasion: none on a save. */
+  private blast(t: Unit, dice: DiceExpr, dc: number, cause: string, what: string): void {
+    const r = rollDice(this.rng, dice);
+    const saved = this.save(t, 'ref', dc, what);
+    if (saved && t.evasion) {
+      this.say(`${t.short} takes no damage (evasion)`);
+      this.emit({ kind: 'status', unit: t.id, text: 'Evasion' });
+      return;
+    }
+    this.harm(t, Math.max(1, saved ? Math.floor(r.total / 2) : r.total), cause);
+  }
+
+  /**
+   * Reserve feats (D-339): a supernatural ability, a standard action that provokes no attack of opportunity and needs
+   * no Concentration check. Its power is the level of the caster's highest unspent spell of the feat's kind, and the
+   * spell stays unspent.
+   */
+  private useReserve(u: Unit, id: ReserveId, at: Pos): void {
+    const area = this.spellArea(u, id, at);
+    if (!area) throw new Error(`${SPELLS[id].name} cannot reach ${key(at)}`);
+    if (!this.canStandard(u)) throw new Error(`${u.short} has no standard action left`);
+    this.budget.standard = false;
+    const { level, dc } = reservePower(u.spells, id);
+    const name = SPELLS[id].name;
+    this.say(`${u.short} uses ${name} (from a level ${level} spell held ready)`);
+    this.emit({ kind: 'spell', unit: u.id, spell: id, squares: area, lost: false });
+    const t = this.unitAt(at);
+    if (id === 'touchOfHealing') {
+      if (!t) return;
+      const gain = Math.max(0, Math.min(level, Math.floor(t.maxHp / 2) - t.hp));
+      t.hp += gain;
+      this.say(`${t.short} heals ${gain} (${name}: ${level} for a level ${level} spell, not above half hit points) to ${t.hp}/${t.maxHp}`);
+      this.emit({ kind: 'heal', unit: t.id, amount: gain });
+      return;
+    }
+    const dice = { count: level, sides: 6, mod: 0 };
+    if (id === 'fieryBurst') {
+      for (const x of this.unitsIn(area)) this.blast(x, dice, dc, `fire (${name})`, name);
+      return;
+    }
+    if (!t) return;
+    if (id === 'stormBolt') this.blast(t, dice, dc, `electricity (${name})`, name);
+    else if (this.rangedTouch(u, t, name)) this.hurt(t, dice, `acid (${name})`);
+  }
+
+  /**
+   * SRD Cure Light, Moderate and Serious Wounds (D-295): a living creature heals the dice + caster level (capped). An
    * undead foe takes that much positive energy damage instead: a melee touch attack, then a Will save for half.
    */
   private cure(u: Unit, s: SpellKnown, at: Pos): void {
@@ -1586,7 +1654,7 @@ export class Battle {
     if (!t) return;
     const name = SPELLS[s.id].name;
     this.emit({ kind: 'spell', unit: u.id, spell: s.id, squares: [at], lost: false });
-    const dice = { count: c.count, sides: c.sides, mod: Math.min(c.cap, s.cl ?? 1) };
+    const dice = { count: c.count, sides: c.sides, mod: Math.min(c.cap, casterLevelOf(u.spells, s)) };
     if (t.type !== 'undead') {
       const r = rollDice(this.rng, dice);
       const gain = Math.max(0, Math.min(r.total, t.maxHp - t.hp));
@@ -1851,11 +1919,11 @@ export class Battle {
     this.emit({ kind: 'fields' });
   }
 
-  /** HR-SPLASH and HR-FIRE: a flammable square or web catches fire. */
+  /** HR-SPLASH and HR-FIRE: a flammable square catches fire. */
   ignite(p: Pos): boolean {
     const f = { ...this.field(p) };
-    if (f.fire || (!this.map.terrain(p).flammable && !f.web)) return false;
-    f.fire = { rounds: this.map.terrain(p).flammable ? FIRE_ROUNDS : 1 };
+    if (f.fire || !this.map.terrain(p).flammable) return false;
+    f.fire = { rounds: FIRE_ROUNDS };
     this.setField(p, f);
     this.say(`Fire at ${key(p)}`);
     return true;
@@ -1894,7 +1962,6 @@ export class Battle {
 
   private startTurn(): void {
     this.budget = { standard: true, move: true, moved: false, stepped: false, fullRound: false };
-    this.webFt = null;
     this.turnStart = this.history.length;
     this.moveAoo.clear();
     const u = this.current();
@@ -1917,12 +1984,16 @@ export class Battle {
       u.burning = false;
       this.hurt(u, ALCH_FIRE.dice, 'fire (burning)');
     }
+    if (u.acidRounds > 0 && !u.down) {
+      u.acidRounds -= 1;
+      this.hurt(u, { count: 2, sides: 4, mod: 0 }, "acid (Melf's Acid Arrow)");
+    }
     if (u.enlarged) {
       u.enlarged.rounds -= 1;
       if (u.enlarged.rounds <= 0) this.shrink(u);
     }
     const f = this.fieldUnder(u);
-    if (!u.down && f.fire) this.hurt(u, f.web ? { count: 2, sides: 4, mod: 0 } : { count: 1, sides: 6, mod: 0 }, 'fire');
+    if (!u.down && f.fire) this.hurt(u, { count: 1, sides: 6, mod: 0 }, 'fire');
     if (!u.down && f.grease && !u.prone && !this.save(u, 'ref', f.grease.dc, 'grease')) {
       u.prone = true;
       this.emit({ kind: 'status', unit: u.id, text: 'Falls prone' });
@@ -1970,8 +2041,7 @@ export class Battle {
         if (!this.map.inBounds(n) || lit.some((q) => samePos(q, n))) continue;
         const f = this.field(n);
         if (f.fire) continue;
-        if (f.web) lit.push(n);
-        else if (this.map.terrain(n).flammable) {
+        if (this.map.terrain(n).flammable) {
           const roll = this.rng.d20();
           if (roll >= FIRE_SPREAD_DC) lit.push(n);
         }
@@ -1984,14 +2054,6 @@ export class Battle {
         f.fire = fire;
       } else {
         delete f.fire;
-        if (f.web) {
-          delete f.web; // the web burns away
-          const t = this.unitAt(p);
-          if (t) {
-            t.stuck = false;
-            t.entangled = false;
-          }
-        }
         const to = this.map.terrain(p).burnsTo;
         if (to) {
           this.map.setTerrain(p, to);
@@ -2033,7 +2095,7 @@ export class Battle {
       else {
         delete f.entangle;
         const t = this.unitAt(p);
-        if (t && !f.web) {
+        if (t) {
           t.stuck = false;
           t.entangled = false;
         }

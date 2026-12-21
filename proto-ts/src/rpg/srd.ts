@@ -3,7 +3,7 @@
  * Rules text is the SRD's (open content), retold in plain words. Pure data: no DOM, no Phaser.
  * Only what the game uses is here; the rest is noted as text so the sheet can show it.
  */
-import type { SpellId } from '../rules/units';
+import type { SpellId, SpellKind } from '../rules/units';
 import type { Ability, Abilities, ClassId, RaceId } from './types';
 
 export type Size = 'Medium' | 'Small';
@@ -141,7 +141,7 @@ export const CLASSES: Record<ClassId, ClassDef> = {
     armor: ['light'], shields: true, weaponGroup: 'simple', extraWeapons: ['longsword', 'rapier', 'shortSword', 'shortbow'], castingAbility: 'cha',
     features: {
       1: ['Bardic music: level times a day; in battle, inspire courage gives allies +1 on attack and damage (other songs not in battles yet)', 'Bardic knowledge', 'Spells: only 0-level at 1st level'],
-      2: ['First 1st-level spells: Grease'], 3: ['Inspire competence'], 6: ['Suggestion'], 8: ['Inspire courage +2'], 9: ['Inspire greatness'],
+      2: ['First 1st-level spells: Grease'], 3: ['Inspire competence'], 6: ['Suggestion'], 8: ['Inspire courage +2', '3rd-level spells: Cure Serious Wounds (Cha 16 gives one at 7th)'], 9: ['Inspire greatness'],
     },
     keyAbilities: ['cha', 'dex', 'con'],
     summary: 'A singer and storyteller who knows a little of everything and casts arcane spells through music.',
@@ -152,7 +152,7 @@ export const CLASSES: Record<ClassId, ClassDef> = {
     classSkills: ['concentration', 'diplomacy', 'heal', 'knowledgeArcana', 'knowledgeHistory', 'knowledgeReligion', 'knowledgePlanes', 'spellcraft'],
     armor: ['light', 'medium', 'heavy'], shields: true, weaponGroup: 'simple', extraWeapons: [], castingAbility: 'wis',
     features: {
-      ...PRIEST_FEATURES, 1: [...PRIEST_FEATURES[1], 'Divine spells: Cure Light Wounds and Bless'], 3: ['2nd-level spells: Cure Moderate Wounds'],
+      ...PRIEST_FEATURES, 1: [...PRIEST_FEATURES[1], 'Divine spells: Cure Light Wounds and Bless'], 3: ['2nd-level spells: Cure Moderate Wounds'], 5: ['3rd-level spells: Cure Serious Wounds and Searing Light'],
     },
     keyAbilities: ['wis', 'con', 'str'],
     summary: 'A priest who serves a god with mace and prayer. Clerics heal, guard and turn back the undead.',
@@ -215,20 +215,20 @@ export const CLASSES: Record<ClassId, ClassDef> = {
     id: 'sorcerer', name: 'Sorcerer', hitDie: 4, bab: 'poor', goodSaves: ['will'], skillPoints: 2,
     classSkills: ['bluff', 'concentration', 'knowledgeArcana', 'spellcraft'],
     armor: [], shields: false, weaponGroup: 'simple', extraWeapons: [], castingAbility: 'cha',
-    features: { 1: ['Arcane spells from birth: Magic Missile, Grease and Enlarge Person (with four 1st-level slots)', 'Familiar'], 4: ['2nd-level spells: Web'] },
+    features: { 1: ['Arcane spells from birth: Magic Missile, Grease and Enlarge Person (with four 1st-level slots)', 'Familiar'], 4: ["2nd-level spells: Melf's Acid Arrow"], 6: ['3rd-level spells: Fireball and Lightning Bolt'] },
     keyAbilities: ['cha', 'dex', 'con'],
     summary: 'A born spellcaster whose magic comes from the blood. Sorcerers know few spells but cast them often.',
-    inBattle: 'The most Magic Missiles a day. Web from 4th level. Very few hit points.',
+    inBattle: "The most Magic Missiles a day. Melf's Acid Arrow from 4th level, Fireball and Lightning Bolt from 6th. Very few hit points.",
   },
   wizard: {
     id: 'wizard', name: 'Wizard', hitDie: 4, bab: 'poor', goodSaves: ['will'], skillPoints: 2,
     classSkills: ['concentration', 'decipherScript', 'knowledgeArcana', 'knowledgeDungeoneering', 'knowledgeHistory', 'knowledgeNature',
       'knowledgePlanes', 'knowledgeReligion', 'spellcraft'],
     armor: [], shields: false, weaponGroup: 'simple', extraWeapons: [], castingAbility: 'int',
-    features: { 1: ['Spellbook: Magic Missile, Grease and Enlarge Person (with four 1st-level slots)', 'Scribe Scroll', 'Familiar'], 3: ['2nd-level spells: Web'], 5: ['Bonus feat'], 10: ['Bonus feat'] },
+    features: { 1: ['Spellbook: Magic Missile, Grease and Enlarge Person (with four 1st-level slots)', 'Scribe Scroll', 'Familiar'], 3: ["2nd-level spells: Melf's Acid Arrow"], 5: ['Bonus feat', '3rd-level spells: Fireball and Lightning Bolt'], 10: ['Bonus feat'] },
     keyAbilities: ['int', 'dex', 'con'],
     summary: 'A scholar of arcane magic who prepares spells from a book each morning.',
-    inBattle: 'Magic Missile at 1st level, Grease, Enlarge Person to make an ally Large, and Web from 3rd level. Very few hit points.',
+    inBattle: "Magic Missile at 1st level, Grease, Enlarge Person to make an ally Large, Melf's Acid Arrow from 3rd level, Fireball and Lightning Bolt from 5th. Very few hit points.",
   },
 };
 
@@ -293,7 +293,7 @@ export interface FeatDef {
   text: string;
   /** Counts as a fighter bonus feat. */
   combat?: boolean;
-  req?: { ability?: Ability; min?: number; feat?: string; bab?: number; casterOnly?: boolean };
+  req?: { ability?: Ability; min?: number; feat?: string; bab?: number; casterOnly?: boolean; spellLevel?: number; spellKind?: SpellKind };
   /** Weapon Focus and the like: one per weapon, written "Weapon Focus (longsword)". */
   perWeapon?: boolean;
   /** Changes the battle rules (attacks, AC, saves, hit points): the feat list marks these "In battle". */
@@ -318,6 +318,12 @@ export const FEATS: FeatDef[] = [
   { name: 'Lightning Reflexes', text: '+2 Reflex saves.', inBattle: true },
   { name: 'Iron Will', text: '+2 Will saves.', inBattle: true },
   { name: 'Alertness', text: '+2 Listen and Spot. Helps field checks such as Spot at the owl nest.' },
+  // Reserve feats (D-339): Complete Mage (Fiery Burst, Acidic Splatter, Storm Bolt) and Complete Champion (Touch of
+  // Healing). Not SRD: the text is the game's own summary of the rule.
+  { name: 'Fiery Burst', text: 'Reserve feat. While you have a fire spell unspent (Fireball), use a standard action for a 5-ft.-radius burst of fire within 30 ft.: 1d6 fire per level of that spell, Reflex half. The spell stays unspent, and it provokes no attack of opportunity. +1 caster level on fire spells.', req: { spellLevel: 2, spellKind: 'fire' }, inBattle: true },
+  { name: 'Acidic Splatter', text: "Reserve feat. While you have an acid spell unspent (Melf's Acid Arrow), use a standard action to throw an orb of acid at one foe within 30 ft.: a ranged touch attack for 1d6 acid per level of that spell. The spell stays unspent, and it provokes no attack of opportunity. +1 caster level on acid spells.", req: { spellLevel: 2, spellKind: 'acid' }, inBattle: true },
+  { name: 'Storm Bolt', text: 'Reserve feat. While you have an electricity spell unspent (Lightning Bolt), use a standard action to strike one foe within 30 ft. with lightning: 1d6 electricity per level of that spell, Reflex half. The spell stays unspent, and it provokes no attack of opportunity. +1 caster level on electricity spells.', req: { spellLevel: 2, spellKind: 'electricity' }, inBattle: true },
+  { name: 'Touch of Healing', text: 'Reserve feat. While you have a healing spell unspent (a Cure spell), use a standard action to heal yourself or an ally you touch 1 hit point per level of that spell, but not above half its hit points. The spell stays unspent, and it provokes no attack of opportunity. +1 caster level on healing spells.', req: { spellLevel: 2, spellKind: 'healing' }, inBattle: true },
 ];
 
 /**
@@ -327,7 +333,7 @@ export const FEATS: FeatDef[] = [
 export const CLASS_FEATS: FeatDef[] = [
   { name: 'Track', text: 'Follow tracks with Survival. Before a field battle where the foes left a trail, this hero reads it: the battle log says which foes come and how many.' },
   { name: 'Endurance', text: '+4 on Constitution checks for long effort: running, forced marches, holding your breath, long swims. Story checks of this kind use it.' },
-  { name: 'Scribe Scroll', text: 'At a campfire or the inn, write a scroll of a spell you cast (Grease or Web). It costs half the shop price in gold and a little XP.' },
+  { name: 'Scribe Scroll', text: "At a campfire or the inn, write a scroll of a spell you cast (Grease or Melf's Acid Arrow). It costs half the shop price in gold and a little XP." },
 ];
 
 /** Feats given by a class or race automatically (not counted against picks). */
@@ -361,33 +367,37 @@ export function saveFor(good: boolean, level: number): number {
  * SRD spells per day for the battle's spells, before bonus spells, by class level 1..10.
  * null = no spells of that level yet; 0 = only bonus spells from a high ability.
  */
-export const SPELL_SLOTS: Partial<Record<ClassId, { 1: Array<number | null>; 2: Array<number | null> }>> = {
-  wizard: { 1: [1, 2, 2, 3, 3, 3, 4, 4, 4, 4], 2: [null, null, 1, 2, 2, 3, 3, 3, 4, 4] },
-  sorcerer: { 1: [3, 4, 5, 6, 6, 6, 6, 6, 6, 6], 2: [null, null, null, 3, 4, 5, 6, 6, 6, 6] },
-  bard: { 1: [null, 0, 1, 2, 3, 3, 3, 3, 3, 3], 2: [null, null, null, 0, 1, 2, 2, 3, 3, 3] },
+type Slots = Array<number | null>;
+/** SRD spells per day by class level (index 0 = level 1). 3rd-level spells added in D-338. */
+export const SPELL_SLOTS: Partial<Record<ClassId, { 1: Slots; 2: Slots; 3?: Slots }>> = {
+  wizard: { 1: [1, 2, 2, 3, 3, 3, 4, 4, 4, 4], 2: [null, null, 1, 2, 2, 3, 3, 3, 4, 4], 3: [null, null, null, null, 1, 2, 2, 3, 3, 3] },
+  sorcerer: { 1: [3, 4, 5, 6, 6, 6, 6, 6, 6, 6], 2: [null, null, null, 3, 4, 5, 6, 6, 6, 6], 3: [null, null, null, null, null, 3, 4, 5, 6, 6] },
+  bard: { 1: [null, 0, 1, 2, 3, 3, 3, 3, 3, 3], 2: [null, null, null, 0, 1, 2, 2, 3, 3, 3], 3: [null, null, null, null, null, null, 0, 1, 2, 2] },
   // Cleric slots before the domain slot (DOMAIN_SLOT adds it).
-  cleric: { 1: [1, 2, 2, 3, 3, 3, 4, 4, 4, 4], 2: [null, null, 1, 2, 2, 3, 3, 3, 4, 4] },
+  cleric: { 1: [1, 2, 2, 3, 3, 3, 4, 4, 4, 4], 2: [null, null, 1, 2, 2, 3, 3, 3, 4, 4], 3: [null, null, null, null, 1, 2, 2, 3, 3, 3] },
   paladin: { 1: [null, null, null, 0, 0, 1, 1, 1, 1, 1], 2: [null, null, null, null, null, null, null, 0, 0, 1] },
   ranger: { 1: [null, null, null, 0, 0, 1, 1, 1, 1, 1], 2: [null, null, null, null, null, null, null, 0, 0, 1] },
 };
 
 /**
- * Which battle spells each class can use, by spell level (D-295, D-296). Web is not a bard spell. A paladin has no
- * 2nd-level battle spell (Cure Moderate Wounds is 3rd level for paladins). For a ranger, Cure Light Wounds is 2nd level.
+ * Which battle spells each class can use, by spell level (D-295, D-296, D-338). A paladin has no 2nd-level battle
+ * spell (Cure Moderate Wounds is 3rd level for paladins). For a ranger, Cure Light Wounds is 2nd level. Melf's Acid
+ * Arrow took Web's place (D-338).
  */
-export const BATTLE_SPELLS: Partial<Record<ClassId, { 1: SpellId[]; 2: SpellId[] }>> = {
+export const BATTLE_SPELLS: Partial<Record<ClassId, { 1: SpellId[]; 2: SpellId[]; 3?: SpellId[] }>> = {
   // Enlarge Person (D-333): SRD Sor/Wiz 1. It gets a slot once the caster has four 1st-level slots (castSpells).
-  wizard: { 1: ['magicMissile', 'grease', 'enlargePerson'], 2: ['web'] },
-  sorcerer: { 1: ['magicMissile', 'grease', 'enlargePerson'], 2: ['web'] },
-  bard: { 1: ['grease'], 2: [] },
-  cleric: { 1: ['cureLightWounds', 'bless'], 2: ['cureModerateWounds'] },
+  wizard: { 1: ['magicMissile', 'grease', 'enlargePerson'], 2: ['acidArrow'], 3: ['fireball', 'lightningBolt'] },
+  sorcerer: { 1: ['magicMissile', 'grease', 'enlargePerson'], 2: ['acidArrow'], 3: ['fireball', 'lightningBolt'] },
+  bard: { 1: ['grease'], 2: [], 3: ['cureSeriousWounds'] },
+  // Cure Serious Wounds first: the domain slot holds the Healing domain spell (DOMAIN_SLOT).
+  cleric: { 1: ['cureLightWounds', 'bless'], 2: ['cureModerateWounds'], 3: ['cureSeriousWounds', 'searingLight'] },
   paladin: { 1: ['cureLightWounds', 'bless'], 2: [] },
   ranger: { 1: ['entangle'], 2: ['cureLightWounds'] },
 };
 
 /**
  * SRD: a cleric gets one domain spell a day of each level it can cast. The domains are not chosen here, so the slot
- * holds the Healing domain spell of that level (Cure Light Wounds, Cure Moderate Wounds) (D-295).
+ * holds the Healing domain spell of that level (Cure Light, Moderate or Serious Wounds) (D-295).
  */
 export const DOMAIN_SLOT: ClassId[] = ['cleric'];
 
