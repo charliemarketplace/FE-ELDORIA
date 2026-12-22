@@ -6,7 +6,7 @@ import {
 } from './grid';
 import { Rng } from './rng';
 import {
-  aooLimit, Attack, casterLevelOf, drAgainst, isReserve, ReserveId, reservePower, drText, favoredBonus, hasMelee, immuneToCrits, isEvil, makeUnit, missileCount, reachOf, Side, SIZE_NAME, spaceOf, SpellId, SpellKnown,
+  aooLimit, Attack, casterLevelOf, drAgainst, isPotion, isReserve, POTIONS, ReserveId, reservePower, drText, favoredBonus, favoredKindsOf, hasMelee, immuneToCrits, isEvil, makeUnit, missileCount, reachOf, Side, SIZE_NAME, spaceOf, SpellId, SpellKnown,
   squaresOf, Unit, UnitDef,
 } from './units';
 
@@ -82,6 +82,8 @@ export interface AttackResult {
   paralysis?: { save: number; dc: number; paralyzed: boolean; rounds: number; immune?: boolean };
   /** Flat damage from class abilities on each damage roll (favored enemy, inspire courage), for the log. */
   extras?: { label: string; value: number }[];
+  /** Extra dice from rune work (D-346): bane (+2d6 against its kind) and energy (+1d6), never multiplied on a crit. */
+  runes?: { label: string; rolls: number[]; total: number }[];
   downed: boolean;
   text: string;
 }
@@ -109,7 +111,9 @@ export type BattleEvent =
   /** A chest was opened (D-348): redraw it open. */
   | { kind: 'loot'; unit: string; spot: string }
   /** The last foe fell with chests still closed: the free sweep begins (D-348). */
-  | { kind: 'sweep' };
+  | { kind: 'sweep' }
+  /** A hidden group woke (D-347): show its members. */
+  | { kind: 'wake'; units: string[]; why: string };
 
 /**
  * A chest on a battle map (D-348). The rules keep only where it is and what it holds; the game names the contents
@@ -129,6 +133,8 @@ export interface Setup {
   pos: Pos;
   /** Hit points at the start, when lower than full (a creature carried over from an earlier fight). */
   hp?: number;
+  /** A hidden group (D-347): the foe starts dormant in this pod. */
+  pod?: string;
 }
 
 export interface Forecast {
@@ -173,6 +179,11 @@ export const SPELLS: Record<SpellId, { name: string; rangeFt: number; area: stri
   acidicSplatter: { name: 'Acidic Splatter', rangeFt: 30, area: 'one creature, ranged touch' },
   stormBolt: { name: 'Storm Bolt', rangeFt: 30, area: 'one creature' },
   touchOfHealing: { name: 'Touch of Healing', rangeFt: 5, area: 'one creature touched' },
+  // Potions (D-344): drunk by the hero who carries them, on itself.
+  potionCureLight: { name: 'Potion of Cure Light Wounds', rangeFt: 0, area: 'you' },
+  potionCureModerate: { name: 'Potion of Cure Moderate Wounds', rangeFt: 0, area: 'you' },
+  potionCureSerious: { name: 'Potion of Cure Serious Wounds', rangeFt: 0, area: 'you' },
+  potionEnlarge: { name: 'Potion of Enlarge Person', rangeFt: 0, area: 'you' },
 };
 
 /** SRD medium range in feet: 100 ft. + 10 ft. a caster level. */
@@ -203,6 +214,9 @@ export const CURES: Partial<Record<SpellId, { count: number; sides: number; cap:
   cureLightWounds: { count: 1, sides: 8, cap: 5 },
   cureModerateWounds: { count: 2, sides: 8, cap: 10 },
   cureSeriousWounds: { count: 3, sides: 8, cap: 15 },
+  potionCureLight: { count: 1, sides: 8, cap: 5 },
+  potionCureModerate: { count: 2, sides: 8, cap: 10 },
+  potionCureSerious: { count: 3, sides: 8, cap: 15 },
 };
 
 /** SRD turn undead: rounds a turned undead flees. */
@@ -249,6 +263,8 @@ export class Battle {
   turnStart = 0;
   /** Foes that already took a movement attack of opportunity on the current creature this turn. */
   private moveAoo = new Set<string>();
+  /** Where attacks and spells were made this round: the noise a hidden group may hear (D-347). */
+  private noise: Pos[] = [];
   private replaying = false;
   /** UI hook: called for each step, attack roll, status change and new turn. */
   onEvent: (e: BattleEvent) => void = () => {};
@@ -265,12 +281,15 @@ export class Battle {
     this.units = setup.map((s) => {
       const u = makeUnit(s.def, s.pos);
       if (s.hp !== undefined) u.hp = Math.min(u.maxHp, s.hp);
+      if (s.pod) Object.assign(u, { pod: s.pod, dormant: true });
       return u;
     });
     this.placeBig();
     const rolls = rollInitiative(this.units, this.rng);
     this.order = rolls.map((r) => r.id);
     this.say(`Initiative: ${rolls.map((r) => `${this.unit(r.id).short} ${r.total}`).join(', ')}`);
+    this.wakeCheck();
+    while (this.current().dormant) this.turnIndex += 1;
     this.startTurn();
   }
 
@@ -321,8 +340,57 @@ export class Battle {
     return this.units.filter((u) => !u.down && (!side || u.side === side));
   }
 
+  /** Foes u can see and fight. Dormant foes in hidden groups (D-347) are not among them until their pod wakes. */
   foesOf(u: Unit): Unit[] {
-    return this.living(u.side === 'haterades' ? 'monsters' : 'haterades');
+    return this.living(u.side === 'haterades' ? 'monsters' : 'haterades').filter((f) => !f.dormant);
+  }
+
+  /** The creature on square p that the heroes can see: a dormant foe (D-347) is not shown. For the battle screen. */
+  seenAt(p: Pos): Unit | undefined {
+    const u = this.unitAt(p);
+    return u && !u.dormant ? u : undefined;
+  }
+
+  /** Living foes that still sleep in hidden groups (D-347). The battle is not won until they are down too. */
+  hiddenFoes(): Unit[] {
+    return this.living('monsters').filter((f) => f.dormant);
+  }
+
+  /** Squares within this many feet of a hero, in line of sight, wake a pod (D-347). */
+  static readonly WAKE_SIGHT_FT = 60;
+
+  /**
+   * Wake each pod that (a) has a member in line of sight of a hero within WAKE_SIGHT_FT, or (b) has a member hurt or
+   * down. With `listen`, also (c): each pod's best listener rolls d20 + Listen against the noise of the last round:
+   * DC 0, +1 per 2 squares to the nearest noise, +10 when no line of sight (a wall or closed door between) (D-347).
+   */
+  private wakeCheck(listen = false): void {
+    const pods = new Map<string, Unit[]>();
+    for (const u of this.units) if (u.dormant && u.pod) pods.set(u.pod, [...(pods.get(u.pod) ?? []), u]);
+    if (!pods.size) return;
+    const heroes = this.living('haterades');
+    for (const members of pods.values()) {
+      let why = '';
+      if (members.some((m) => m.down || m.hp < m.maxHp)) why = 'hurt';
+      else if (members.some((m) => heroes.some((h) => this.distFt(m, h) <= Battle.WAKE_SIGHT_FT && this.losBetween(squaresOf(m), squaresOf(h))))) why = 'sight';
+      else if (listen && this.noise.length) {
+        const awake = members.filter((m) => !m.down && m.paralyzedRounds === 0);
+        const best = awake.sort((x, y) => (y.listen ?? 0) - (x.listen ?? 0) || x.id.localeCompare(y.id))[0];
+        if (best) {
+          const near = [...this.noise].sort((p, q) => gap(best.pos, p) - gap(best.pos, q))[0];
+          const dc = Math.floor(gap(best.pos, near) / 2) + (this.losBetween(squaresOf(best), [near]) ? 0 : 10);
+          const roll = this.rng.d20();
+          const res = roll + (best.listen ?? 0);
+          this.say(`${best.short} Listen ${roll}${sgn(best.listen ?? 0)} = ${res} vs DC ${dc}: ${res >= dc ? 'hears the fight' : 'hears nothing'}`);
+          if (res >= dc) why = 'noise';
+        }
+      }
+      if (!why) continue;
+      for (const m of members) m.dormant = false;
+      const names = members.filter((m) => !m.down).map((m) => m.short);
+      this.say(`${names.join(', ')} ${why === 'noise' ? 'hear the fight and wake' : why === 'hurt' ? 'wake, hurt' : 'see the heroes and wake'}`);
+      this.emit({ kind: 'wake', units: members.map((m) => m.id), why });
+    }
   }
 
   /** The living creature whose space holds square p (a Large creature fills 4 squares, a Huge one 9). */
@@ -551,7 +619,7 @@ export class Battle {
 
   /** Does u threaten square p? SRD: a creature with a melee weapon threatens the squares next to it. */
   threatensSquare(u: Unit, p: Pos): boolean {
-    return !u.down && u.paralyzedRounds === 0 && u.turnedRounds === 0 && hasMelee(u) && this.reachesSquare(u, u.pos, p);
+    return !u.down && !u.dormant && u.paralyzedRounds === 0 && u.turnedRounds === 0 && hasMelee(u) && this.reachesSquare(u, u.pos, p);
   }
 
   /** Can u make an attack of opportunity now? Flat-footed creatures cannot, unless they have Combat Reflexes (SRD). */
@@ -896,6 +964,15 @@ export class Battle {
   /** Squares a spell would cover when aimed at p, or null when it cannot be cast there. */
   spellArea(u: Unit, id: SpellId, at: Pos): Pos[] | null {
     if (!this.map.inBounds(at)) return null;
+    if (isPotion(id)) {
+      // A potion (D-344) is drunk by the one who carries it: aim at any square of its own space.
+      if (this.unitAt(at) !== u) return null;
+      if (POTIONS[id].spell !== 'enlargePerson') return [at];
+      // SRD Enlarge Person: a humanoid of Small or Medium size; the new 2 x 2 space must fit (D-333).
+      if (u.type !== 'humanoid' || u.enlarged || spaceOf(u) !== 1) return null;
+      const grow = this.growSpace(u);
+      return grow ? footprint(grow, 2) : null;
+    }
     const known = this.spell(u, id);
     const cl = known ? casterLevelOf(u.spells, known) : 1;
     const range = id === 'enlargePerson' ? closeRange(cl) : id === 'searingLight' ? mediumRange(cl) : SPELLS[id].rangeFt;
@@ -1134,6 +1211,9 @@ export class Battle {
         return;
     }
     this.history.push(c);
+    // Hidden groups (D-347): an action makes noise for next round's Listen checks; a move or a hurt may wake a pod.
+    if (c.t !== 'move' && c.t !== 'withdraw' && c.t !== 'step') this.noise.push({ ...u.pos });
+    this.wakeCheck();
     this.sweepCheck();
   }
 
@@ -1365,6 +1445,7 @@ export class Battle {
     if (u.courage) mods.push(bonus('Inspire courage', u.courage, 'morale'));
     if (melee && u.rageRounds) mods.push(bonus('Rage (+4 Str)', 2));
     if (u.fatigued) mods.push(bonus('Fatigued', -1));
+    if (this.baneHits(a, target)) mods.push(bonus('Bane', 2));
     if (target.cowering && target.turnedRounds > 0) mods.push(bonus('Cowering target', 2));
     // Enlarge Person (D-333): Large (-1 size), +2 Str on melee, -2 Dex on ranged attacks.
     if (u.enlarged) mods.push(bonus('Large size', -1), melee ? bonus('Enlarged (+2 Str)', 1) : bonus('Enlarged (-2 Dex)', -1));
@@ -1407,6 +1488,22 @@ export class Battle {
     return mods;
   }
 
+  /** SRD bane: the weapon is +2 better (attack and damage) and deals +2d6 against its chosen kind (D-346). */
+  private baneHits(a: Attack, target: Unit): boolean {
+    return !!a.rune?.bane && favoredKindsOf(target).includes(a.rune.bane);
+  }
+
+  /** Min and max of the rune dice against this target: bane 2d6 + 2, energy 1d6 (fire +50% on a fire-vulnerable foe). */
+  private runeRange(a: Attack, target: Unit): { min: number; max: number } {
+    let min = 0, max = 0;
+    if (this.baneHits(a, target)) { min += 4; max += 14; }
+    if (a.rune?.energy) {
+      const v = a.rune.energy === 'fire' && target.vulnerableToFire ? 1.5 : 1;
+      min += Math.floor(1 * v); max += Math.floor(6 * v);
+    }
+    return { min, max };
+  }
+
   private sneakApplies(u: Unit, target: Unit, a: Attack, from: Pos = u.pos): boolean {
     if (!u.sneakAttack || immuneToCrits(target)) return false; // SRD: undead and elementals have no vital spots
     if (a.mode !== 'melee' && this.distFt(u, target, from) > 30) return false;
@@ -1428,8 +1525,9 @@ export class Battle {
     const flat = this.flatDamage(u, target, steps[0]);
     const sneak = this.sneakApplies(u, target, a) ? u.sneakAttack! : null;
     const dr = drAgainst(target, a);
-    const min = Math.max(0, Math.max(1, a.dice.count + flat + (sneak ? sneak.count : 0)) - dr);
-    const max = Math.max(0, Math.max(1, a.dice.count * a.dice.sides + flat + (sneak ? sneak.count * sneak.sides : 0)) - dr);
+    const rr = this.runeRange(a, target);
+    const min = Math.max(0, Math.max(1, a.dice.count + flat + (sneak ? sneak.count : 0)) - dr) + rr.min;
+    const max = Math.max(0, Math.max(1, a.dice.count * a.dice.sides + flat + (sneak ? sneak.count * sneak.sides : 0)) - dr) + rr.max;
     const critText = immuneToCrits(target) ? `no crits (${target.type})` : `${a.crit.threat < 20 ? `${a.crit.threat}-20` : '20'}/x${a.crit.mult}`;
     return {
       bonus: bonusV, ac, need, hitPct, odds: `needs ${need}+ (${hitPct}%)`, min, max, mods, acMods, concealment,
@@ -1482,6 +1580,13 @@ export class Battle {
         res.sneak = s.rolls;
         dmg += s.total;
       }
+      const runes: NonNullable<AttackResult['runes']> = [];
+      if (this.baneHits(a, target)) {
+        // SRD bane: +2 enhancement on damage and +2d6, not multiplied on a crit. It is weapon damage, so DR applies.
+        const b = rollDice(this.rng, { count: 2, sides: 6, mod: 0 }, 2);
+        runes.push({ label: 'bane', rolls: b.rolls, total: b.total });
+        dmg += b.total;
+      }
       const extras = this.damageExtras(u, target);
       if (extras.length) res.extras = extras;
       res.damage = Math.max(1, dmg); // SRD: a hit always deals at least 1 damage
@@ -1491,6 +1596,15 @@ export class Battle {
         res.reduced = Math.min(res.damage, dr);
         res.damage -= res.reduced;
       }
+      if (a.rune?.energy) {
+        // SRD flaming, frost, shock: +1d6 energy damage, not multiplied on a crit. Energy is not weapon damage, so DR does not stop it.
+        const e = rollDice(this.rng, { count: 1, sides: 6, mod: 0 });
+        const fire = a.rune.energy === 'fire';
+        const v = fire && target.vulnerableToFire ? Math.floor(e.total * 1.5) : e.total;
+        runes.push({ label: fire ? 'fire' : a.rune.energy, rolls: e.rolls, total: v });
+        res.damage += v;
+      }
+      if (runes.length) res.runes = runes;
       target.hp -= res.damage;
       if (res.damage === 0) {
         // SRD: an effect that rides on damage does not happen when DR stops all of it.
@@ -1541,6 +1655,10 @@ export class Battle {
     if (!s) throw new Error(`${u.short} cannot cast ${SPELLS[id].name}`);
     if (isReserve(id)) {
       this.useReserve(u, id, at);
+      return;
+    }
+    if (isPotion(id)) {
+      this.drink(u, s, at);
       return;
     }
     if (u.rageRounds) throw new Error(`${u.short} cannot cast in a rage`);
@@ -1913,6 +2031,25 @@ export class Battle {
    * attacks and AC for size; melee weapons and projectile weapons deal damage one size larger. A willing ally takes no
    * save. It lasts 1 minute (10 rounds) per caster level.
    */
+  /**
+   * SRD: drinking a potion is a standard action that provokes attacks of opportunity. The drinker gets the spell's
+   * effect at the potion's caster level. It is not casting: a rage, a song or plants do not stop it, and damage does
+   * not spoil it (D-344).
+   */
+  private drink(u: Unit, s: SpellKnown, at: Pos): void {
+    const id = s.id;
+    if (!isPotion(id)) return;
+    if (!this.spellArea(u, id, at)) throw new Error(`${u.short} cannot drink ${SPELLS[id].name} now`);
+    if (!this.canStandard(u)) throw new Error(`${u.short} has no standard action left`);
+    this.budget.standard = false;
+    s.uses -= 1;
+    this.say(`${u.short} drinks a ${SPELLS[id].name}`);
+    this.provoke(u, 'drinking a potion');
+    if (u.down) return;
+    if (CURES[id]) this.cure(u, s, u.pos);
+    else this.enlarge(u, s, u);
+  }
+
   private enlarge(u: Unit, s: SpellKnown, t: Unit): void {
     const to = this.growSpace(t);
     if (!to) return;
@@ -2121,6 +2258,8 @@ export class Battle {
   /** Start of a round: spell durations run down and fire spreads (HR-FIRE). */
   private startRound(): void {
     this.emit({ kind: 'round', round: this.round });
+    this.wakeCheck(true);
+    this.noise = [];
     // Inspire courage that no song holds runs down (SRD: 5 rounds after the ally stops hearing the song).
     for (const t of this.order.map((id) => this.unit(id))) {
       if (!t.courage || t.courageBy || t.down) continue;
@@ -2215,6 +2354,7 @@ export class Battle {
         this.say(`${u.short} is no longer turned`);
       }
     }
+    this.wakeCheck();
     this.sweepCheck();
     if (this.outcome()) return;
     do {
@@ -2224,7 +2364,7 @@ export class Battle {
         this.round += 1;
         this.startRound();
       }
-    } while (this.current().down);
+    } while (this.current().down || this.current().dormant);
     this.startTurn();
   }
 
@@ -2251,6 +2391,7 @@ function describe(u: Unit, t: Unit, r: AttackResult): string {
   s += `, ${r.damage} damage`;
   if (r.reduced) s += ` (${r.reduced} stopped by ${drText(t)})`;
   if (r.sneak) s += ` (incl. sneak attack ${r.sneak.join('+')})`;
+  if (r.runes) s += ` (incl. ${r.runes.map((e) => `${e.label} ${e.total}`).join(', ')})`;
   if (r.extras) s += ` (incl. ${r.extras.map((e) => `${e.label} +${e.value}`).join(', ')}${r.critConfirmed ? ' each roll' : ''})`;
   if (r.downed) s += `. ${t.short} is down`;
   if (r.paralysis?.immune) s += `. ${t.short} is immune to paralysis`;
@@ -2259,6 +2400,11 @@ function describe(u: Unit, t: Unit, r: AttackResult): string {
 }
 
 /** FNV-1a 32-bit hash of a string, as 8 hex digits. */
+/** Squares between two squares, diagonals counting one (for Listen distances, D-347). */
+function gap(a: Pos, b: Pos): number {
+  return Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
+}
+
 export function hash(text: string): string {
   let h = 0x811c9dc5;
   for (let i = 0; i < text.length; i++) {

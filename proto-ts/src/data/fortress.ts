@@ -56,6 +56,12 @@ export const YARD_MONSTER_GATE: Pos[] = [{ x: 5, y: 7 }, { x: 6, y: 7 }, { x: 5,
 /** The outer keep's cells, behind the door in the north-east. */
 export const YARD_CELLS: Pos[] = [{ x: 16, y: 1 }, { x: 17, y: 1 }, { x: 18, y: 1 }, { x: 16, y: 2 }, { x: 17, y: 2 }, { x: 18, y: 2 }, { x: 16, y: 3 }, { x: 17, y: 3 }, { x: 18, y: 3 }];
 
+/**
+ * A hidden group (D-347): goblins asleep in the outer keep's cells, behind the north-east door. They wake when a hero
+ * sees them (the door open) or when they hear the fight.
+ */
+export const YARD_POD_SQUARES: Pos[] = [{ x: 18, y: 1 }, { x: 18, y: 3 }];
+
 /** Where the yard's foes stand, strongest first in each list. The bugbear sergeants hold the middle of the yard. */
 export const YARD_BUGBEAR_SQUARES: Pos[] = [{ x: 10, y: 8 }, { x: 8, y: 6 }];
 export const YARD_HOBGOBLIN_SQUARES: Pos[] = [{ x: 9, y: 9 }, { x: 11, y: 5 }, { x: 13, y: 9 }];
@@ -93,6 +99,8 @@ export const KEEP_GUARD_SQUARES: Pos[] = [{ x: 6, y: 3 }, { x: 5, y: 7 }, { x: 1
 export const KEEP_GOBLIN_SQUARES: Pos[] = [{ x: 4, y: 5 }, { x: 11, y: 5 }, { x: 7, y: 5 }, { x: 14, y: 7 }, { x: 1, y: 7 }];
 /** Two more hobgoblins when the keep had time to get ready (lost_boy ignored: the party searched every cell). */
 export const KEEP_ALERT_SQUARES: Pos[] = [{ x: 8, y: 5 }, { x: 13, y: 5 }];
+/** A hidden group (D-347): goblins asleep in the store room behind the east door, on the straw and beside it. */
+export const KEEP_POD_SQUARES: Pos[] = [{ x: 14, y: 1 }, { x: 14, y: 3 }];
 /** The inner keep's cells, behind the west door. */
 export const KEEP_CELLS: Pos[] = [{ x: 1, y: 1 }, { x: 2, y: 1 }, { x: 1, y: 2 }, { x: 2, y: 2 }, { x: 1, y: 3 }, { x: 2, y: 3 }];
 

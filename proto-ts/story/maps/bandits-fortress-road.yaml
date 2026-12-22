@@ -1,0 +1,28 @@
+id: bandits_fortress_road
+title: "Bandits by the Old Fortress"
+source: "Owner's picks from the expansion plan, 2026-12-22: wild encounters with bandits while exploring (D-345)"
+art_ref: "none yet: drawn from the tile atlas (src/data/bandits.ts ROAD_AMBUSH)"
+size: [16, 12]
+weather: "Daylight on an open road."
+features:
+  - id: road
+    terrain: road
+    behaviour: "The road runs west to east. The party comes along it from the west."
+  - id: rises
+    terrain: hill
+    behaviour: "Two low rises north and south of the road. The archers shoot from them: higher ground."
+  - id: undergrowth
+    terrain: forest
+    behaviour: "Undergrowth along both sides of the road. 20% concealment; it costs 2 squares to enter."
+  - id: broken_walls
+    terrain: wall
+    behaviour: "Bits of an old wall. They block sight and give cover."
+foes:
+  - { id: bandit, count: "scales with the party", notes: "A leader with 2 cutthroats, 3 archers, 2 thugs, a hedge witch, a second leader." }
+objectives:
+  win: ["Defeat every bandit."]
+triggers:
+  - id: band_beaten
+    on: battle_won
+    do:
+      - set: { bandits_fortress_road: beaten }

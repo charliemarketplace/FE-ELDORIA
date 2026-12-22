@@ -12,9 +12,9 @@
  *
  * Pure: no DOM, no Phaser. Tests: tests/fortress.test.ts, tests/fortress.balance.test.ts.
  */
-import { BUGBEAR, GOBLIN, HOBGOBLIN, OGRE, WORG } from '../data/bestiary';
+import { BUGBEAR, GOBLIN, HOBGOBLIN, OGRE, WORG, type MonsterBase } from '../data/bestiary';
 import {
-  GOBLIN_CHIEF, KEEP_ALERT_SQUARES, KEEP_CHIEF_SQUARE, KEEP_GOBLIN_SQUARES, KEEP_GUARD_SQUARES, KEEP_HERO_SQUARES, KEEP_OGRE_SQUARE,
+  GOBLIN_CHIEF, KEEP_ALERT_SQUARES, KEEP_CHIEF_SQUARE, KEEP_GOBLIN_SQUARES, KEEP_GUARD_SQUARES, KEEP_HERO_SQUARES, KEEP_POD_SQUARES, YARD_POD_SQUARES, KEEP_OGRE_SQUARE,
   YARD_BUGBEAR_SQUARES, YARD_GATE_HERO_SQUARES, YARD_GOBLIN_SQUARES, YARD_HOBGOBLIN_SQUARES, YARD_SUPPLY_HERO_SQUARES, YARD_WORG_SQUARES,
 } from '../data/fortress';
 import { monster } from '../data/roster';
@@ -26,7 +26,7 @@ import type { Settings } from './types';
 export const FORTRESS_BATTLES = ['fortress_yard', 'fortress_keep'] as const;
 export const isFortress = (battleId: string): boolean => (FORTRESS_BATTLES as readonly string[]).includes(battleId);
 
-type Foe = { def: UnitDef; pos: Pos };
+type Foe = { def: UnitDef; pos: Pos; pod?: string };
 
 /**
  * How many of a group come: `base` for seven heroes, scaled by party size like the ford (D-012). Story takes off
@@ -61,6 +61,7 @@ function yardFoes(partySize: number, difficulty: Settings['difficulty'], mapActi
     ...many(HOBGOBLIN, 'hobgoblin', 'Hobgoblin', 'H', YARD_HOBGOBLIN_SQUARES, fortressCount(3, partySize, difficulty, 3), hold(4)),
     ...many(WORG, 'worg', 'Worg', 'W', YARD_WORG_SQUARES, difficulty === 'story' || partySize < 4 ? 1 : 2, hold(6)),
     ...many(GOBLIN, 'goblin', 'Goblin', 'G', YARD_GOBLIN_SQUARES, fortressCount(9, partySize, difficulty, 10, 2), hold(4)),
+    ...podOf(GOBLIN, 'cellgob', 'C', YARD_POD_SQUARES, 'outer_cells', difficulty, hold(4)),
   ];
 }
 
@@ -94,7 +95,13 @@ function keepFoes(partySize: number, difficulty: Settings['difficulty'], mapActi
     ...guards,
     ...many(GOBLIN, 'goblin', 'Goblin', 'G', KEEP_GOBLIN_SQUARES, fortressCount(5, partySize, difficulty, 5)),
     ...(alerted ? many(HOBGOBLIN, 'alarm', 'Hobgoblin', 'A', KEEP_ALERT_SQUARES, 2) : []),
+    ...podOf(GOBLIN, 'storegob', 'R', KEEP_POD_SQUARES, 'store_room', difficulty),
   ];
+}
+
+/** A hidden group (D-347): goblins asleep behind a door, two of them (one on Story). */
+function podOf(base: MonsterBase, id: string, tag: string, squares: Pos[], pod: string, difficulty: Settings['difficulty'], extra: Partial<UnitDef> = {}): Foe[] {
+  return squares.slice(0, difficulty === 'story' ? 1 : 2).map((pos, i) => ({ def: { ...monster(base, `${id}${i + 1}`, 'Goblin', `${tag}${i + 1}`), ...extra }, pos, pod }));
 }
 
 /** The foes of a fortress fight. */

@@ -40,7 +40,8 @@ function stateOf(u: Unit): string {
 /** The Unit screen: every creature in the fight, heroes first, in turn order; the ones still standing first. */
 export function unitRows(b: Battle, heroSide = 'haterades'): UnitRow[] {
   const cur = b.current();
-  const order = b.order.map((id) => b.unit(id));
+  // Hidden groups (D-347): a foe that still sleeps is not listed.
+  const order = b.order.map((id) => b.unit(id)).filter((u) => !u.dormant);
   const rows = order.map((u): UnitRow => {
     const a = u.attacks[0];
     return {

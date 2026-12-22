@@ -151,7 +151,14 @@ function bless(b: Battle, u: Unit): boolean {
   return true;
 }
 
-const foesOf = (b: Battle, u: Unit): Unit[] => b.foesOf(u);
+/**
+ * Foes the AI plays against. Heroes on the AI with no foe in view walk toward the hidden groups (D-347), as a player
+ * would search the rooms; the first look wakes them.
+ */
+const foesOf = (b: Battle, u: Unit): Unit[] => {
+  const seen = b.foesOf(u);
+  return seen.length || u.side !== 'haterades' ? seen : b.hiddenFoes();
+};
 
 /**
  * Every AI attack: Power Attack for the points that give the most damage on average (SRD feat, D-228). A paladin
@@ -349,17 +356,20 @@ function fight(b: Battle, u: Unit): void {
  * Movement cost from every square to the nearest square next to a foe, around walls, water and webs.
  * Creatures are ignored, so a crowd does not hide a route.
  */
-function approachField(b: Battle, u: Unit): Map<string, number> {
+function approachField(b: Battle, u: Unit, throughDoors = false): Map<string, number> {
   const dist = new Map<string, number>();
   const queue: Array<{ p: Pos; d: number }> = [];
   const n = spaceOf(u), r = reachOf(u);
   const foes = foesOf(b, u);
-  const fits = (p: Pos) => spaceFits(b.map, p, n);
+  // With no route on foot, plan through closed doors, then open them (openDoor): a hero searching the rooms for a
+  // hidden group, or a group that woke behind a door (D-347).
+  const shut = (p: Pos) => throughDoors && n === 1 && b.map.inBounds(p) && b.map.terrain(p).door === 'closed';
+  const fits = (p: Pos) => spaceFits(b.map, p, n) || shut(p);
   if (n === 1 && r === 5 && foes.every((f) => spaceOf(f) === 1)) {
     for (const f of foes) {
       for (const [dx, dy] of DIRS) {
         const p = { x: f.pos.x + dx, y: f.pos.y + dy };
-        if (!b.map.passable(p) || dist.has(key(p))) continue;
+        if (!(b.map.passable(p) || shut(p)) || dist.has(key(p))) continue;
         dist.set(key(p), 0);
         queue.push({ p, d: 0 });
       }
@@ -373,7 +383,7 @@ function approachField(b: Battle, u: Unit): Map<string, number> {
       queue.push({ p, d: 0 });
     }
   }
-  const cost = (p: Pos) => (n === 1 ? b.enterCost(p) : Math.max(...footprint(p, n).map((q) => b.enterCost(q))));
+  const cost = (p: Pos) => (shut(p) ? 2 : n === 1 ? b.enterCost(p) : Math.max(...footprint(p, n).map((q) => b.enterCost(q))));
   while (queue.length) {
     queue.sort((a, c) => a.d - c.d);
     const { p, d } = queue.shift()!;
@@ -435,7 +445,8 @@ function sweep(b: Battle, u: Unit): void {
 
 /** Squares of the best move toward the nearest foe, or null when no move gets closer. */
 function closer(b: Battle, u: Unit): Pos | null {
-  const field = approachField(b, u);
+  let field = approachField(b, u);
+  if (!field.has(key(u.pos))) field = approachField(b, u, true);
   const far = (p: Pos) => field.get(key(p)) ?? Infinity;
   const now = far(u.pos);
   let best: { pos: Pos; score: number } | null = null;
