@@ -31,6 +31,7 @@ npcs:
   - { id: veras, npc: veras, x: 5, y: 5, facing: right, when: { flag: ford_cleared, is: true } }
   # Across the bridge, once the ford is clear: the crypt with the mummy (story choice crypt_door).
   - { id: crypt_door, npc: crypt_door, x: 7, y: 0, facing: down, when: { flag: ford_cleared, is: true } }
+  - { id: approach_bandits, npc: approach_bandits, x: 3, y: 9, facing: right, when: { all: [ { flag: guild_rank, in: [D, C, B, A, S] }, { flag: bandits_approach, is: none } ] } }
 objects:
   - id: camp
     kind: camp

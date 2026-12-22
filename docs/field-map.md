@@ -126,6 +126,11 @@ Object kinds and what `hooks.use` in `main.ts` opens:
 - `hasNews` puts a "!" on the name label when the NPC has something new to say.
 - Three NPCs are places that you talk to: `crypt_door`, `forge_cellar` and `owl_nest`. `NPC_PLACES` in
   `src/rpg/codex.ts` maps them to place entries.
+- Road bandits (D-345): `road_bandits` (North Road, once `ford_cleared`), `approach_bandits` (Gravewatch Approach, rank
+  D) and `fortress_bandits` (the Old Fortress road, rank C) stand beside the road, so the party can walk past. Each
+  dialogue offers the toll (50, 100 or 150 gp, only with that much gold), a fight (`bandits_north_road`,
+  `bandits_approach`, `bandits_fortress_road`) or a way out. A paid or beaten band leaves for good (field flags of the
+  same names). The three share one person entry (`NPC_ALIASES` in `src/rpg/codex.ts`).
 
 ### Exits and gates
 

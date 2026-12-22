@@ -15,3 +15,7 @@ flags:
   dying_goblin:    { type: enum, values: [none, talked, left], default: none, about: "The dying goblin on the fortress road: the party gave him water and he talked, or the party left him." }
   supply_door:     { type: bool, default: false, about: "The dying goblin told the party about the supply door in the fortress's north-west wall." }
   fortress_entry:  { type: enum, values: [none, gate, supply], default: none, about: "How the party went into the fortress yard: by the front gate or the supply door." }
+  # Road bandits (D-345; src/rpg/bandits.ts, world/dialogue/*_bandits.yaml). Each band waits by the road until it is paid or beaten.
+  bandits_north_road:    { type: enum, values: [none, paid, beaten], default: none, about: "The bandits on the North Road (after Gravewatch Ford, rank E): still there, paid their toll, or beaten." }
+  bandits_approach:      { type: enum, values: [none, paid, beaten], default: none, about: "The bandits at Gravewatch Approach (from rank D): still there, paid their toll, or beaten." }
+  bandits_fortress_road: { type: enum, values: [none, paid, beaten], default: none, about: "The bandits by the Old Fortress (from rank C): still there, paid their toll, or beaten." }

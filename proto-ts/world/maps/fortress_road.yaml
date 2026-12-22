@@ -51,6 +51,7 @@ npcs:
     y: 11
     facing: up
     when: { all: [ { flag: whereza, is: joined }, { flag: goblin_chief, is: none } ] }
+  - { id: fortress_bandits, npc: fortress_bandits, x: 13, y: 10, facing: left, when: { all: [ { flag: guild_rank, in: [C, B, A, S] }, { flag: bandits_fortress_road, is: none } ] } }
 objects:
   - id: camp
     kind: camp

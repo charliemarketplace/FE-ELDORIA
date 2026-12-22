@@ -42,6 +42,8 @@ export const CAST_FIGURES: SpriteDef[] = [
   { id: 'orc', label: 'Orc', race: 'halfOrc', hair: 'crest', features: ['tusks'], skin: '#7f9a5a', hairColor: '#1f1a1a', clothes: '#5a4a3a', outfit: 'armor', trim: '#7a2430' },
   { id: 'bugbear', label: 'Bugbear', race: 'human', hair: 'long', features: ['bigNose', 'beard'], skin: '#a0703a', hairColor: '#6b4226', clothes: '#5a3b22' },
   { id: 'ogre', label: 'Ogre', race: 'human', hair: 'bald', features: ['tusks'], skin: '#b89a6a', hairColor: '#3a2a22', clothes: '#7a5a3a', outfit: 'apron', garment: '#5a3b22' },
+  // Road bandits (src/data/bandits.ts, D-345): a hooded figure in brown leather.
+  { id: 'bandit', label: 'Bandit', race: 'human', hair: 'short', features: [], skin: SKIN.tan, hairColor: '#3a2a22', clothes: '#7a5230', outfit: 'cloak', hat: 'hood', garment: '#4a3a2a' },
 ];
 
 /** Wolves face left, side on. The worg and the dire wolf use the same shape in their own colours. */
@@ -460,6 +462,8 @@ const BY_RACE: Record<string, string> = {
   // The trial floors (src/data/depths.ts).
   'Storm Elemental': 'storm-elemental', 'Dire Rat': 'dire-rat', 'Giant Crocodile': 'giant-crocodile', 'Ice Mephit': 'ice-mephit',
   Thoqqua: 'thoqqua',
+  // Road bandits (src/data/bandits.ts).
+  Bandit: 'bandit',
 };
 
 /**
