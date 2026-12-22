@@ -7,7 +7,7 @@ nodes:
   - id: camp
     root: true
     lines:
-      - "I'll wait here by the fire. I've been in that cell for nine days, I can wait a little longer."
+      - "I'll wait here by the fire."
       - "The chief sits on a dais at the north end of his hall. The ogre sleeps next to him most of the day. Don't wake it if you can help it."
       - { text: "Whereza, stay with me.", when: { flag: whereza, is: joined } }
     options:

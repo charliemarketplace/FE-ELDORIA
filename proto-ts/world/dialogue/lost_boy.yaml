@@ -38,7 +38,7 @@ nodes:
     lines:
       - "The guild lady gave you the job. I saw. Are you going to the fortress now? Are you getting Mama?"
       - "I want to come. I can do magic. I don't have to say words or move my hands, it just goes. Mama showed me."
-      - "I can make the floor all slippery so they fall over. I can do the shiny darts too. They always hit."
+      - "I can make the floor slippery so they fall over. I can do the magic darts too."
     choice: whereza_guest
     after:
       join: { goto: joined_now, standing: 1 }
