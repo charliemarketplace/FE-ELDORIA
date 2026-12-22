@@ -30,6 +30,12 @@ export interface Attack {
   smite?: { hit: number; dmg: number };
   /** SRD damage type, as the weapon table writes it ('slashing', 'bludgeoning and piercing'). For DR x/type. */
   dmgType?: string;
+  /**
+   * Rune work on a hero's weapon (D-346), as the battle needs it: an energy rune adds 1d6 of its energy to each hit
+   * (SRD flaming, frost, shock: not multiplied on a critical hit); a bane rune adds +2 to hit and 2d6 damage against
+   * its kind of creature. The enhancement and keen are already in bonus, dmgMod and crit.
+   */
+  rune?: { energy?: 'fire' | 'cold' | 'electricity'; bane?: FavoredKind };
 }
 
 export type SpellId =

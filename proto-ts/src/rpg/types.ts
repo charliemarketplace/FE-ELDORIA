@@ -70,7 +70,29 @@ export interface Character {
    * D-297, D-298, D-322, D-323; lay on hands counts hit points). Absent in older saves, and after a rest: absent means every spell is ready.
    */
   spentSpells?: Record<string, number>;
+  /**
+   * Rune work (D-346, src/rpg/runes.ts): runes the hero paid for on the weapon in its melee or ranged slot. A record
+   * holds the base item id it was worked on; it applies while that item is in the slot. Older saves lack it.
+   */
+  runes?: Partial<Record<'weapon' | 'ranged', WeaponRunes>>;
 }
+
+/** Rune work on one of a hero's weapons (D-346). */
+export interface WeaponRunes {
+  /** The base weapon item id the runes are on. */
+  item: string;
+  /** Enhancement bonus, 1 to 3: added to attack and damage rolls. */
+  plus: number;
+  /** Effect runes, each worth +1 of the total bonus (SRD weapon special abilities). */
+  effects: RuneId[];
+  /** The creature kind of a bane rune. */
+  bane?: FavoredKind;
+  /** The name the player gave the weapon, up to 20 characters. */
+  name?: string;
+}
+
+/** Effect runes the rune service works (SRD +1 weapon special abilities). */
+export type RuneId = 'flaming' | 'frost' | 'shock' | 'keen' | 'bane';
 
 /** How the spellbook sorts (D-286). */
 export type SpellSort = 'damage' | 'level' | 'recent' | 'name';
