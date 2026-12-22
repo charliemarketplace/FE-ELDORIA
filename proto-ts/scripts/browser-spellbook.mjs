@@ -71,7 +71,7 @@ await step('new game with the default squad, then the first fight', async () => 
 });
 await step("to a caster's turn", async () => {
   for (let i = 0; i < 8; i++) {
-    const s = await ev('(() => { const u = window.__proto.scene.hero(); return u ? { name: u.name, spells: (u.spells ?? []).length } : null; })()');
+    const s = await ev('(() => { const u = window.__proto.scene.hero(); return u ? { name: u.name, spells: (u.spells ?? []).filter((x) => !x.potion).length } : null; })()');
     if (s && s.spells) { who = s.name; break; }
     if (await ev('!!window.__proto.battle.outcome()')) throw new Error('the fight ended first');
     await ev('window.__proto.command("end")'); await page.waitForTimeout(400); await heroTurn();
