@@ -49,6 +49,19 @@ Heroes and foes cast spells in battle as a standard action. Wizards and sorcerer
 
 Range and area text live in `SPELLS` (battle.ts). Level, school and role live in `SPELL_INFO` (spellBook.ts). The spell's level for Concentration DCs lives in each `SpellKnown.level`. The caster level that the dice and durations use is `casterLevelOf(spells, s)`: `SpellKnown.cl` (1 when unset), +1 with the reserve feat of the spell's kind (D-339). The reserve feats are in "Reserve feats" below.
 
+### Scrolls and potions (D-344)
+
+Bag scrolls go into battle as spell entries with `scroll: true`; they cast like the spell (they provoke, Concentration
+applies) at the scroll's own level, caster level and DC (`SCROLLS` in `src/rpg/items.ts`). There is one scroll for
+each of the twelve spells.
+
+Potions are spell entries with `potion: true` and a `PotionId` as the spell id: `potionCureLight` (CL 1),
+`potionCureModerate` (CL 3), `potionCureSerious` (CL 5) and `potionEnlarge` (CL 5) (`POTIONS` in
+`src/rules/units.ts`). `spellArea` lets a hero aim a potion only at its own space. `Battle.drink` resolves it: a
+standard action (Enlarge Person too) that provokes attacks of opportunity, then the cure or the enlargement at the
+potion's caster level. It is not casting, so a rage, a song or plants do not stop it and damage does not spoil it.
+The AI does not drink potions.
+
 ### Aiming: `spellArea(u, id, at)`
 
 Spells cast on a creature (Magic Missile, Melf's Acid Arrow, Searing Light, the cures, Enlarge Person, Bless on the caster, and the reserve feats Acidic Splatter, Storm Bolt and Touch of Healing) take any square of the

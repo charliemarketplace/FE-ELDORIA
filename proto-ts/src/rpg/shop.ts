@@ -16,7 +16,40 @@ export interface Shop {
   stock: string[];
   /** Int story flag: 1 or more gives 10% off. */
   discountFlag?: string;
+  /** Guild rank (story flag guild_rank) an item needs before the shop sells it (D-344). Items not listed: any rank. */
+  minRank?: Record<string, Rank>;
 }
+
+/** Guild ranks, lowest first (story/flags.yaml guild_rank). */
+export type Rank = 'F' | 'E' | 'D' | 'C' | 'B' | 'A' | 'S';
+export const RANKS: Rank[] = ['F', 'E', 'D', 'C', 'B', 'A', 'S'];
+
+/** The party's guild rank; F when the flag is unset or unknown. */
+export function guildRank(session: Session): Rank {
+  const r = String(session.state.story.flags.guild_rank ?? 'F') as Rank;
+  return RANKS.includes(r) ? r : 'F';
+}
+
+/**
+ * What the shop sells now: its stock lines whose rank the party has reached (D-344). The scrolls and potions step up
+ * with rank: 1st-level scrolls from the start, 2nd-level scrolls and the 300 gp potions at rank E, 3rd-level scrolls
+ * and Cure Serious Wounds at rank D.
+ */
+export function stockFor(session: Session, shop: Shop): string[] {
+  const at = RANKS.indexOf(guildRank(session));
+  return shop.stock.filter((id) => RANKS.indexOf(shop.minRank?.[id] ?? 'F') <= at);
+}
+
+/** Consumables of the rank ladder, and the rank each needs (D-344). Shared by Veras's stall and the arena alchemist. */
+export const CONSUMABLE_STOCK: string[] = [
+  'potionCureLight', 'potionCureModerate', 'potionCureSerious', 'potionEnlarge', 'alchemistsFire',
+  'scrollGrease', 'scrollMagicMissile', 'scrollEnlargePerson', 'scrollCureLight', 'scrollBless', 'scrollEntangle',
+  'scrollAcidArrow', 'scrollCureModerate', 'scrollFireball', 'scrollLightningBolt', 'scrollCureSerious', 'scrollSearingLight',
+];
+export const CONSUMABLE_RANKS: Record<string, Rank> = {
+  potionCureModerate: 'E', potionEnlarge: 'E', scrollCureModerate: 'E',
+  potionCureSerious: 'D', scrollFireball: 'D', scrollLightningBolt: 'D', scrollCureSerious: 'D', scrollSearingLight: 'D',
+};
 
 /** Veras's market stall. The flag veras_relation (story/flags.yaml) is 1 or more when Veras likes the party. */
 export const VERAS_STALL: Shop = {
@@ -28,9 +61,10 @@ export const VERAS_STALL: Shop = {
     'greatsword', 'greataxe', 'sling', 'javelin', 'lightCrossbow', 'heavyCrossbow', 'shortbow', 'longbow',
     'padded', 'leather', 'studdedLeather', 'chainShirt', 'hide', 'scaleMail', 'chainmail', 'breastplate', 'bandedMail',
     'buckler', 'lightWoodenShield', 'lightSteelShield', 'heavyWoodenShield', 'heavySteelShield',
-    'potionCureLight', 'alchemistsFire', 'scrollGrease', 'scrollAcidArrow',
+    ...CONSUMABLE_STOCK,
   ],
   discountFlag: 'veras_relation',
+  minRank: CONSUMABLE_RANKS,
 };
 
 export const DISCOUNT = 0.1;
@@ -48,7 +82,7 @@ export function shopDiscount(session: Session, shop?: Shop): number {
 /** Buy one item into the party bag. Throws (and changes nothing) when gold is short or the shop does not sell it. */
 export function buy(session: Session, itemId: string, shop?: Shop): number {
   const it = item(itemId);
-  if (shop && !shop.stock.includes(itemId)) throw new Error(`${shop.keeper} does not sell ${it.name}.`);
+  if (shop && !stockFor(session, shop).includes(itemId)) throw new Error(`${shop.keeper} does not sell ${it.name}.`);
   const price = buyPrice(it, shopDiscount(session, shop));
   if (session.gold < price) throw new Error(`Not enough gold: ${it.name} costs ${price} gp and the party has ${session.gold} gp.`);
   session.addGold(-price, `bought ${it.name}`);

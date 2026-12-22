@@ -155,6 +155,14 @@ export function spellEffect(id: SpellId, cl: number, power = 0): string {
       return `${s.area}, plants hold foes (and allies)`;
     case 'enlargePerson':
       return 'you or an ally grows Large: 2 x 2 squares, reach 10 ft., +1 melee damage, bigger weapon dice; whole round';
+    case 'potionCureLight':
+      return `drink: heal 1d8${sgn(Math.min(5, cl))}`;
+    case 'potionCureModerate':
+      return `drink: heal 2d8${sgn(Math.min(10, cl))}`;
+    case 'potionCureSerious':
+      return `drink: heal 3d8${sgn(Math.min(15, cl))}`;
+    case 'potionEnlarge':
+      return `drink: grow Large for ${10 * cl} rounds, reach 10 ft., bigger weapon dice`;
   }
 }
 

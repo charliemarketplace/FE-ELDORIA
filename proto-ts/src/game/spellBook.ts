@@ -58,6 +58,11 @@ export const SPELL_INFO: Record<SpellId, SpellInfo> = {
   acidicSplatter: { level: 0, school: 'con', role: 'dmg', dmg: { count: 1, sides: 6, mod: 0, hits: 1, kind: 'acid' }, scales: true },
   stormBolt: { level: 0, school: 'evo', role: 'dmg', dmg: { count: 1, sides: 6, mod: 0, hits: 1, kind: 'electricity' }, scales: true },
   touchOfHealing: { level: 0, school: 'con', role: 'heal' },
+  // Potions (D-344): the level of the spell they copy.
+  potionCureLight: { level: 1, school: 'con', role: 'heal' },
+  potionCureModerate: { level: 2, school: 'con', role: 'heal' },
+  potionCureSerious: { level: 3, school: 'con', role: 'heal' },
+  potionEnlarge: { level: 1, school: 'tra', role: 'buff' },
 };
 
 export const SORTS: SpellSort[] = ['damage', 'level', 'recent', 'name'];
