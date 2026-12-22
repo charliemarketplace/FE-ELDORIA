@@ -60,7 +60,8 @@ Potions are spell entries with `potion: true` and a `PotionId` as the spell id: 
 `src/rules/units.ts`). `spellArea` lets a hero aim a potion only at its own space. `Battle.drink` resolves it: a
 standard action (Enlarge Person too) that provokes attacks of opportunity, then the cure or the enlargement at the
 potion's caster level. It is not casting, so a rage, a song or plants do not stop it and damage does not spoil it.
-The AI does not drink potions.
+A potion is not in the spellbook (`knownSpells` leaves it out) and never on the ring: `heroActs` puts each potion the hero
+carries on the action bar after the spells (icon ⚗). The AI does not drink potions.
 
 ### Aiming: `spellArea(u, id, at)`
 

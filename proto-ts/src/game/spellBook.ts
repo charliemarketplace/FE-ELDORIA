@@ -100,7 +100,8 @@ const isSpell = (id: string): id is SpellId => id in SPELLS;
 export function knownSpells(u: Pick<Unit, 'spells'>): BookSpell[] {
   const out = new Map<SpellId, BookSpell>();
   for (const s of u.spells ?? []) {
-    if (!isSpell(s.id)) continue;
+    // Potions (D-344) are not spells to pick from the book: they sit on the action bar after the spells (heroActs).
+    if (!isSpell(s.id) || s.potion) continue;
     const info = SPELL_INFO[s.id];
     const row = out.get(s.id);
     if (isReserve(s.id)) {

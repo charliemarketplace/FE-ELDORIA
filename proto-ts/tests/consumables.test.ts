@@ -140,3 +140,18 @@ describe('shop stock by guild rank (D-344)', () => {
     expect(defs[0].spells?.some((s) => s.id === 'fireball')).toBeFalsy();
   });
 });
+
+describe('potions on the action bar, not in the spellbook (D-344)', () => {
+  it('a potion is on the bar after the spells, even with a ring of starred spells, and the book leaves it out', async () => {
+    const { heroActs, actParts } = await import('../src/game/actionBar');
+    const { knownSpells } = await import('../src/game/spellBook');
+    const spells: SpellKnown[] = [{ id: 'magicMissile', uses: 2, dc: 0, level: 1 }, potion('potionCureLight', 2)];
+    const b = rigged(OPEN6, [{ def: withSpells(brannoc, spells), pos: at(0, 0) }, { def: ghoul, pos: at(5, 5) }]);
+    const u = b.current();
+    const ids = (ring?: Array<'magicMissile'>) => heroActs(b, u, ring).filter((a) => a.kind === 'spell').map((a) => (a.kind === 'spell' ? a.id : ''));
+    expect(ids()).toEqual(['magicMissile', 'potionCureLight']);
+    expect(ids(['magicMissile'])).toEqual(['magicMissile', 'potionCureLight']);
+    expect(knownSpells(u).map((s) => s.id)).toEqual(['magicMissile']);
+    expect(actParts(u, { kind: 'spell', id: 'potionCureLight' })).toMatchObject({ icon: '⚗', reach: 'you' });
+  });
+});
