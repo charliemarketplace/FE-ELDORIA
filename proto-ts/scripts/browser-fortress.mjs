@@ -30,7 +30,9 @@ let failed = false;
 
 for (const [si, screen] of SCREENS.entries()) {
   if (only && !only.includes(screen.name)) continue;
-  const ctx = await browser.newContext({ viewport: screen.viewport, isMobile: screen.phone, hasTouch: screen.phone, deviceScaleFactor: 2 });
+  // Desktop at 1x: at 2x the software renderer draws 2560 x 1600 pixels a frame and the page runs short of frames, so
+  // every Playwright click waited out its timeout and the job ran past its 10 minutes (2026-12-22).
+  const ctx = await browser.newContext({ viewport: screen.viewport, isMobile: screen.phone, hasTouch: screen.phone, deviceScaleFactor: screen.phone ? 2 : 1 });
   await prepareContext(ctx);
   const page = await ctx.newPage();
   const errs = [];
@@ -51,10 +53,14 @@ for (const [si, screen] of SCREENS.entries()) {
   // click() in the page, which needs no frame. Each fallback is counted in the log.
   let fallbacks = 0;
   // When the element is gone after the timeout, the click landed (the window moved on); the step checks the result.
-  const press = (loc, timeout = 6000) => loc.click({ timeout }).catch(async () => {
-    fallbacks += 1;
-    if (await loc.count()) await loc.evaluate((el) => el.click(), undefined, { timeout });
-  });
+  // The element must be in the page first (up to `timeout`); then a short normal click, then the fallback.
+  const press = async (loc, timeout = 6000) => {
+    await loc.waitFor({ state: 'attached', timeout });
+    await loc.click({ timeout: 2500 }).catch(async () => {
+      fallbacks += 1;
+      if (await loc.count()) await loc.evaluate((el) => el.click(), undefined, { timeout });
+    });
+  };
   const tap = (id) => press(page.locator(`[data-testid="${id}"]`).first());
   const see = (id, timeout = 8000) => page.locator(`[data-testid="${id}"]`).first().waitFor({ timeout });
   const ev = (js) => page.evaluate(js);
