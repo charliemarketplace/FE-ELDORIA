@@ -103,13 +103,17 @@ export type BattleEvent =
   | { kind: 'fields' }
   | { kind: 'spell'; unit: string; spell: SpellId; squares: Pos[]; lost: boolean }
   /** A creature changed size (Enlarge Person begins or ends, D-333): redraw it over its new space. */
-  | { kind: 'size'; unit: string };
+  | { kind: 'size'; unit: string }
+  /** A hidden group woke (D-347): show its members. */
+  | { kind: 'wake'; units: string[]; why: string };
 
 export interface Setup {
   def: UnitDef;
   pos: Pos;
   /** Hit points at the start, when lower than full (a creature carried over from an earlier fight). */
   hp?: number;
+  /** A hidden group (D-347): the foe starts dormant in this pod. */
+  pod?: string;
 }
 
 export interface Forecast {
@@ -238,6 +242,8 @@ export class Battle {
   turnStart = 0;
   /** Foes that already took a movement attack of opportunity on the current creature this turn. */
   private moveAoo = new Set<string>();
+  /** Where attacks and spells were made this round: the noise a hidden group may hear (D-347). */
+  private noise: Pos[] = [];
   private replaying = false;
   /** UI hook: called for each step, attack roll, status change and new turn. */
   onEvent: (e: BattleEvent) => void = () => {};
@@ -248,12 +254,15 @@ export class Battle {
     this.units = setup.map((s) => {
       const u = makeUnit(s.def, s.pos);
       if (s.hp !== undefined) u.hp = Math.min(u.maxHp, s.hp);
+      if (s.pod) Object.assign(u, { pod: s.pod, dormant: true });
       return u;
     });
     this.placeBig();
     const rolls = rollInitiative(this.units, this.rng);
     this.order = rolls.map((r) => r.id);
     this.say(`Initiative: ${rolls.map((r) => `${this.unit(r.id).short} ${r.total}`).join(', ')}`);
+    this.wakeCheck();
+    while (this.current().dormant) this.turnIndex += 1;
     this.startTurn();
   }
 
@@ -304,8 +313,57 @@ export class Battle {
     return this.units.filter((u) => !u.down && (!side || u.side === side));
   }
 
+  /** Foes u can see and fight. Dormant foes in hidden groups (D-347) are not among them until their pod wakes. */
   foesOf(u: Unit): Unit[] {
-    return this.living(u.side === 'haterades' ? 'monsters' : 'haterades');
+    return this.living(u.side === 'haterades' ? 'monsters' : 'haterades').filter((f) => !f.dormant);
+  }
+
+  /** The creature on square p that the heroes can see: a dormant foe (D-347) is not shown. For the battle screen. */
+  seenAt(p: Pos): Unit | undefined {
+    const u = this.unitAt(p);
+    return u && !u.dormant ? u : undefined;
+  }
+
+  /** Living foes that still sleep in hidden groups (D-347). The battle is not won until they are down too. */
+  hiddenFoes(): Unit[] {
+    return this.living('monsters').filter((f) => f.dormant);
+  }
+
+  /** Squares within this many feet of a hero, in line of sight, wake a pod (D-347). */
+  static readonly WAKE_SIGHT_FT = 60;
+
+  /**
+   * Wake each pod that (a) has a member in line of sight of a hero within WAKE_SIGHT_FT, or (b) has a member hurt or
+   * down. With `listen`, also (c): each pod's best listener rolls d20 + Listen against the noise of the last round:
+   * DC 0, +1 per 2 squares to the nearest noise, +10 when no line of sight (a wall or closed door between) (D-347).
+   */
+  private wakeCheck(listen = false): void {
+    const pods = new Map<string, Unit[]>();
+    for (const u of this.units) if (u.dormant && u.pod) pods.set(u.pod, [...(pods.get(u.pod) ?? []), u]);
+    if (!pods.size) return;
+    const heroes = this.living('haterades');
+    for (const members of pods.values()) {
+      let why = '';
+      if (members.some((m) => m.down || m.hp < m.maxHp)) why = 'hurt';
+      else if (members.some((m) => heroes.some((h) => this.distFt(m, h) <= Battle.WAKE_SIGHT_FT && this.losBetween(squaresOf(m), squaresOf(h))))) why = 'sight';
+      else if (listen && this.noise.length) {
+        const awake = members.filter((m) => !m.down && m.paralyzedRounds === 0);
+        const best = awake.sort((x, y) => (y.listen ?? 0) - (x.listen ?? 0) || x.id.localeCompare(y.id))[0];
+        if (best) {
+          const near = [...this.noise].sort((p, q) => gap(best.pos, p) - gap(best.pos, q))[0];
+          const dc = Math.floor(gap(best.pos, near) / 2) + (this.losBetween(squaresOf(best), [near]) ? 0 : 10);
+          const roll = this.rng.d20();
+          const res = roll + (best.listen ?? 0);
+          this.say(`${best.short} Listen ${roll}${sgn(best.listen ?? 0)} = ${res} vs DC ${dc}: ${res >= dc ? 'hears the fight' : 'hears nothing'}`);
+          if (res >= dc) why = 'noise';
+        }
+      }
+      if (!why) continue;
+      for (const m of members) m.dormant = false;
+      const names = members.filter((m) => !m.down).map((m) => m.short);
+      this.say(`${names.join(', ')} ${why === 'noise' ? 'hear the fight and wake' : why === 'hurt' ? 'wake, hurt' : 'see the heroes and wake'}`);
+      this.emit({ kind: 'wake', units: members.map((m) => m.id), why });
+    }
   }
 
   /** The living creature whose space holds square p (a Large creature fills 4 squares, a Huge one 9). */
@@ -498,7 +556,7 @@ export class Battle {
 
   /** Does u threaten square p? SRD: a creature with a melee weapon threatens the squares next to it. */
   threatensSquare(u: Unit, p: Pos): boolean {
-    return !u.down && u.paralyzedRounds === 0 && u.turnedRounds === 0 && hasMelee(u) && this.reachesSquare(u, u.pos, p);
+    return !u.down && !u.dormant && u.paralyzedRounds === 0 && u.turnedRounds === 0 && hasMelee(u) && this.reachesSquare(u, u.pos, p);
   }
 
   /** Can u make an attack of opportunity now? Flat-footed creatures cannot, unless they have Combat Reflexes (SRD). */
@@ -1076,6 +1134,9 @@ export class Battle {
         return;
     }
     this.history.push(c);
+    // Hidden groups (D-347): an action makes noise for next round's Listen checks; a move or a hurt may wake a pod.
+    if (c.t !== 'move' && c.t !== 'withdraw' && c.t !== 'step') this.noise.push({ ...u.pos });
+    this.wakeCheck();
   }
 
   private useMoveAction(u: Unit): void {
@@ -2111,6 +2172,8 @@ export class Battle {
   /** Start of a round: spell durations run down and fire spreads (HR-FIRE). */
   private startRound(): void {
     this.emit({ kind: 'round', round: this.round });
+    this.wakeCheck(true);
+    this.noise = [];
     // Inspire courage that no song holds runs down (SRD: 5 rounds after the ally stops hearing the song).
     for (const t of this.order.map((id) => this.unit(id))) {
       if (!t.courage || t.courageBy || t.down) continue;
@@ -2205,6 +2268,7 @@ export class Battle {
         this.say(`${u.short} is no longer turned`);
       }
     }
+    this.wakeCheck();
     if (this.outcome()) return;
     do {
       this.turnIndex += 1;
@@ -2213,7 +2277,7 @@ export class Battle {
         this.round += 1;
         this.startRound();
       }
-    } while (this.current().down);
+    } while (this.current().down || this.current().dormant);
     this.startTurn();
   }
 
@@ -2249,6 +2313,11 @@ function describe(u: Unit, t: Unit, r: AttackResult): string {
 }
 
 /** FNV-1a 32-bit hash of a string, as 8 hex digits. */
+/** Squares between two squares, diagonals counting one (for Listen distances, D-347). */
+function gap(a: Pos, b: Pos): number {
+  return Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
+}
+
 export function hash(text: string): string {
   let h = 0x811c9dc5;
   for (let i = 0; i < text.length; i++) {

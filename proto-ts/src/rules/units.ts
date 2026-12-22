@@ -362,6 +362,8 @@ export interface UnitDef {
   music?: MusicAbility;
   /** Ranger favored enemies, each with its bonus on weapon damage (D-324). */
   favoredEnemies?: { kind: FavoredKind; bonus: number }[];
+  /** SRD Listen bonus, for a hidden group hearing a fight (D-347). No value: +0. */
+  listen?: number;
 }
 
 export interface Unit extends UnitDef {
@@ -397,6 +399,12 @@ export interface Unit extends UnitDef {
   /** Turned undead: rounds left, and who turned it. It flees and makes no attacks. */
   turnedRounds: number;
   turnedBy?: string;
+  /**
+   * Hidden groups (D-347): the pod this foe sleeps in, and whether it still sleeps. A dormant foe is hidden from the
+   * heroes, takes no turns and threatens nothing until its pod wakes (src/rules/battle.ts wakeCheck).
+   */
+  pod?: string;
+  dormant?: boolean;
   /** A turned creature that could not flee on its last turn cowers: attacks against it get +2. */
   cowering: boolean;
   /** A bard singing inspire courage. The song goes on while the bard keeps singing (each turn costs no action). */
