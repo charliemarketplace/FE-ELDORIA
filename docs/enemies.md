@@ -162,6 +162,11 @@ The run (`ArenaRun`) lives only in memory in `main.ts`. It is not saved ([saves.
 | `owl_roost` | Owl Roost | 1000 | 0 | `OWL_ROOST` | The giant owl hen. | `world/dialogue/owl_nest.yaml` and the ledge trigger in `world/maps/owl_roost.yaml`. |
 | `training` | Training at the ford | 0 | 0 | `GRAVEWATCH_FORD` | The three fire beetles of the ford. | The new-game opening ([classes-and-party.md](classes-and-party.md)). |
 
+Hidden groups (D-347, [combat.md](combat.md#hidden-groups-d-347)): two goblins sleep behind a door on each fortress
+map (one on Story), in the yard's outer cells (`YARD_POD_SQUARES`) and the keep's store room (`KEEP_POD_SQUARES`).
+`podOf` in `src/rpg/fortress.ts` builds them. Through the supply door they hold their ground once awake, like the rest
+of the yard.
+
 `battleSetup(battleId, party, difficulty)` builds the unit list. The duel and the owl roost have their own setup.
 `startFieldBattle` builds the `Battle` on the right map. `openFieldBattle(session, battleId)` fires the story map's
 `battle_start` triggers first and draws the battle seed from the session.

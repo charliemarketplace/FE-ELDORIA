@@ -149,6 +149,8 @@ export class BattleScene extends Phaser.Scene {
   private hooks: BattleHooks = {};
   private sideName = 'The Haterades';
   private ended = false;
+  /** The banner that says hidden foes remain (D-347) has shown this battle. */
+  private searchShown = false;
   private L!: Layout;
   private tokens = new Map<string, Token>();
   private tiles = new Map<string, TileSlot>();
@@ -267,6 +269,7 @@ export class BattleScene extends Phaser.Scene {
     this.userZoomed = data.camera?.userZoomed ?? false;
     this.preFit = null;
     this.ended = false;
+    this.searchShown = false;
     // The scene restarts when the window changes shape (a phone turns): start from clean state.
     this.tokens = new Map();
     this.tiles = new Map();
@@ -611,7 +614,7 @@ export class BattleScene extends Phaser.Scene {
       for (const e of exits) ctx.strokeRect(e.x * c + 1, e.y * c + 1, c - 2, c - 2);
       const now = b.outcome() ? null : b.current();
       for (const u of b.units) {
-        if (u.down) continue;
+        if (u.down || u.dormant) continue;
         // A big creature (D-332): a bigger dot in the middle of its 2 x 2 or 3 x 3 space.
         const n = spaceOf(u);
         const cx = u.pos.x * c + (n * c) / 2, cy = u.pos.y * c + (n * c) / 2;
@@ -741,6 +744,8 @@ export class BattleScene extends Phaser.Scene {
     // A Large or Huge creature (D-332): the whole token drawn 2 or 3 times as big, over its space.
     c.setScale(spaceOf(u));
     c.setDepth(this.tokenDepth(u));
+    // A foe in a hidden group (D-347) is not drawn until its group wakes (the 'wake' event).
+    if (u.dormant) c.setAlpha(0);
     this.tokens.set(u.id, { c, hp, tag, body: img, imgs, turn, by: img.y });
     this.drawHp(u);
   }
@@ -978,7 +983,7 @@ export class BattleScene extends Phaser.Scene {
     const r = Math.max(4, Math.round(TILE * 0.11));
     const at = (k: string): [number, number] | null => {
       const [x, y] = k.split(',').map(Number);
-      return b.unitAt({ x, y }) ? null : [x * TILE + TILE / 2, y * TILE + TILE / 2];
+      return b.seenAt({ x, y }) ? null : [x * TILE + TILE / 2, y * TILE + TILE / 2];
     };
     const one = new Set(single);
     for (const k of double) {
@@ -1169,7 +1174,7 @@ export class BattleScene extends Phaser.Scene {
    * straight away, as a tap does, with the warning when the route provokes (D-284). False on any other square.
    */
   private walkPreview(u: Unit, t: Pos): boolean {
-    if (this.battle.unitAt(t) || samePos(t, u.pos)) return false;
+    if (this.battle.seenAt(t) || samePos(t, u.pos)) return false;
     const k = this.planFor(u, t)?.kind;
     if (k !== 'move' && k !== 'step' && k !== 'withdraw' && k !== 'door' && k !== 'smash') return false;
     this.tapTile(t);
@@ -1236,7 +1241,7 @@ export class BattleScene extends Phaser.Scene {
     const m = this.menu;
     const u = this.hero();
     if (!m || !u) return;
-    const there = this.battle.unitAt(m.at);
+    const there = this.battle.seenAt(m.at);
     const head = there && there !== u ? there.short : samePos(m.at, u.pos) ? u.short : (this.hoverText.split(',')[0] || 'Square');
     m.el.replaceChildren(
       h('div.b-menu-head', {}, head),
@@ -1298,7 +1303,7 @@ export class BattleScene extends Phaser.Scene {
         this.refreshHud();
         return;
       case 'danger': {
-        const f = this.battle.unitAt(at);
+        const f = this.battle.seenAt(at);
         this.dangerOf = f && f.side !== u.side ? f.id : '*';
         this.note = this.dangerOf === '*' ? 'Pink squares: where any foe can strike next turn. B clears it.' : f ? (this.dangerEverywhere(f) ? `${f.short} can strike almost anywhere on this field next turn.` : `Pink squares: where ${f.short} can strike next turn.`) : '';
         this.menuFrom = at;
@@ -1317,7 +1322,7 @@ export class BattleScene extends Phaser.Scene {
     if (it.id === 'details') {
       this.details = true;
       if (!this.plan) {
-        const f = this.battle.unitAt(at);
+        const f = this.battle.seenAt(at);
         if (f) this.note = noAttackReason(this.battle, u, f, this.tapOptions(u));
       }
     }
@@ -1335,7 +1340,7 @@ export class BattleScene extends Phaser.Scene {
     const at = this.menuFrom;
     const u = this.hero();
     if (!this.details || !at || !u) return this.closeDetails();
-    const f = this.battle.unitAt(at);
+    const f = this.battle.seenAt(at);
     const foe: string[] = [];
     if (f && f !== u) {
       foe.push(`${f.name}: AC ${f.ac}, ${f.hp} of ${f.maxHp} hp.`);
@@ -1574,7 +1579,7 @@ export class BattleScene extends Phaser.Scene {
     this.closeDetails();
     const b = this.battle;
     const at = plan?.kind === 'attack' ? b.unit(plan.target).pos : plan?.kind === 'cast' || plan?.kind === 'throw' ? plan.at : null;
-    const there = at ? b.unitAt(at) : this.cursorAt ? b.unitAt(this.cursorAt) : null;
+    const there = at ? b.seenAt(at) : this.cursorAt ? b.seenAt(this.cursorAt) : null;
     const target = there && there.side !== u.side && !there.down ? there : null;
     const el = h('div.b-book', { 'data-testid': 'spellbook', role: 'dialog', 'aria-label': `Spells of ${u.short}` });
     (document.getElementById('ui') ?? document.body).append(el);
@@ -2294,6 +2299,11 @@ export class BattleScene extends Phaser.Scene {
     // One line: on a narrow phone "Round 1 · Maren's turn" wrapped over the hero's name, so shorter forms are tried first.
     this.oneLine(this.ui.banner, out ? [out === 'haterades' ? `${this.sideName} win` : `${this.sideName} fall`]
       : [`Round ${b.round} · ${u.short}'s turn`, `Round ${b.round} · ${u.short}`, `${u.short}'s turn`]);
+    if (!out && !this.searchShown && b.hiddenFoes().length && !b.living('monsters').some((m) => !m.dormant)) {
+      // Hidden groups (D-347): every foe in view is down, but the fight goes on until the rest are found.
+      this.searchShown = true;
+      this.banner('Not over yet', 'More foes hide on this map', 'round');
+    }
     if (out && !this.ended) {
       this.ended = true;
       this.setBob(null);
@@ -2617,9 +2627,9 @@ export class BattleScene extends Phaser.Scene {
     } else if (pl?.kind === 'cast') {
       const s = SPELLS[pl.spell];
       title = `${s.name} (${s.area})`;
-      const hit = pl.area.map((p) => b.unitAt(p)).filter((x): x is Unit => !!x);
+      const hit = pl.area.map((p) => b.seenAt(p)).filter((x): x is Unit => !!x);
       const cure = CURES[pl.spell];
-      const target = b.unitAt(pl.at);
+      const target = b.seenAt(pl.at);
       const known = b.spell(u, pl.spell);
       const clNow = known ? casterLevelOf(u.spells, known) : 1;
       const held = isReserve(pl.spell) ? reservePower(u.spells, pl.spell) : null;
@@ -2673,7 +2683,7 @@ export class BattleScene extends Phaser.Scene {
         warn.push('A failed check loses the spell. No attacks of opportunity.');
       } else if (pv.length) warn.push(`Casting provokes: ${names(pv)}. A hit forces a Concentration check. Avoid AoO on: cast defensively.`);
     } else if (pl?.kind === 'throw') {
-      const t = b.unitAt(pl.at);
+      const t = b.seenAt(pl.at);
       title = `Alchemist's fire at ${t ? t.short : 'the square'}`;
       lines.push('Ranged touch attack. Hit: 1d6 fire now and 1d6 next turn.');
       lines.push('Splash: 1 fire damage to every creature next to it.');
@@ -2710,7 +2720,7 @@ export class BattleScene extends Phaser.Scene {
       lines.push('The song goes on each turn at no cost. Allies within 60 ft. at the start of your turn hear it; the bonus lasts 5 rounds after it stops.');
       warn.push('Casting a spell or using a scroll stops the song.');
     } else if (pl?.kind === 'layOnHands') {
-      const t = b.unitAt(pl.at)!;
+      const t = b.seenAt(pl.at)!;
       const pool = u.layOnHands!.uses;
       title = t === u ? 'Lay on hands on yourself' : `Lay on hands on ${t.short}`;
       if (t.type === 'undead' && t.side !== u.side) {
@@ -2917,7 +2927,7 @@ export class BattleScene extends Phaser.Scene {
    */
   private showReach(t: Pos | null): void {
     const b = this.battle;
-    const f = t ? b.unitAt(t) : undefined;
+    const f = t ? b.seenAt(t) : undefined;
     const hero = this.hero();
     const id = f && hero && !f.down && f.side !== hero.side && this.dangerOf !== f.id && this.dangerOf !== '*' && !this.dangerEverywhere(f) ? f.id : null;
     if (id === this.reachOf) return;
@@ -2955,7 +2965,7 @@ export class BattleScene extends Phaser.Scene {
     const top = (t.y + 0.5) * TILE < v.y + v.height / 2;
     ub.classList.toggle('low', top);
     tb.classList.toggle('low', top);
-    const u = b.unitAt(t);
+    const u = b.seenAt(t);
     if (u) {
       const frac = Math.max(0, u.hp) / u.maxHp;
       const a = u.attacks[u.side === 'haterades' ? (this.weapon.get(u.id) ?? 0) : 0];
@@ -3202,7 +3212,7 @@ export class BattleScene extends Phaser.Scene {
       this.emit('battle:previewed');
       if ('provokers' in next && next.provokers.length) this.emit('battle:aoo-warned');
     }
-    const there = next ? null : this.battle.unitAt(t);
+    const there = next ? null : this.battle.seenAt(t);
     const foe = there && there.side !== u.side && !there.down ? there : null;
     // A tap on a foe out of reach shades where it can strike next turn; a second tap, or a tap elsewhere, clears it.
     this.dangerOf = foe && this.dangerOf !== foe.id ? foe.id : null;
@@ -3225,12 +3235,12 @@ export class BattleScene extends Phaser.Scene {
   private nearbyPlan(u: Unit, p: Phaser.Input.Pointer): Plan | null {
     const w = this.gameToWorld(p.x, p.y);
     const t = { x: Math.floor(w.x / TILE), y: Math.floor(w.y / TILE) };
-    if (this.battle.unitAt(t) || (this.mode !== 'move' && this.mode !== 'withdraw')) return null;
+    if (this.battle.seenAt(t) || (this.mode !== 'move' && this.mode !== 'withdraw')) return null;
     let best: { plan: Plan; d: number } | null = null;
     for (let dx = -1; dx <= 1; dx++) {
       for (let dy = -1; dy <= 1; dy++) {
         const q = { x: t.x + dx, y: t.y + dy };
-        if ((!dx && !dy) || !this.battle.map.inBounds(q) || this.battle.unitAt(q)) continue;
+        if ((!dx && !dy) || !this.battle.map.inBounds(q) || this.battle.seenAt(q)) continue;
         const d = Math.hypot(w.x - (q.x + 0.5) * TILE, w.y - (q.y + 0.5) * TILE);
         if (d > TILE * 0.75 || (best && d >= best.d)) continue;
         const plan = this.planFor(u, q);
@@ -3414,7 +3424,7 @@ export class BattleScene extends Phaser.Scene {
     for (const u of b.units) {
       const t = this.tokens.get(u.id)!;
       this.tweens.killTweensOf(t.c);
-      t.c.setPosition(...this.spaceCenter(u)).setAlpha(u.down ? 0 : 1).setScale(spaceOf(u)).setDepth(this.tokenDepth(u));
+      t.c.setPosition(...this.spaceCenter(u)).setAlpha(u.down || u.dormant ? 0 : 1).setScale(spaceOf(u)).setDepth(this.tokenDepth(u));
       this.tweens.killTweensOf(t.body);
       t.body.y = t.by;
       for (const i of t.imgs) i.clearTint();
@@ -3695,6 +3705,17 @@ export class BattleScene extends Phaser.Scene {
           const [x, y] = this.spaceCenter(u);
           t.c.setDepth(this.tokenDepth(u));
           await this.tween({ targets: t.c, x, y, scale: spaceOf(u), duration: 260, ease: 'Back.easeOut' });
+          break;
+        }
+        case 'wake': {
+          // A hidden group wakes (D-347): its foes fade in, each with a word over it.
+          const shown = e.units.map((id) => this.battle.unit(id)).filter((x) => !x.down);
+          for (const x of shown) {
+            const t = this.tokens.get(x.id)!;
+            this.tweens.add({ targets: t.c, alpha: 1, duration: this.ms(300) });
+            this.floater(t.c.x, t.c.y - 24, e.why === 'noise' ? 'Heard you!' : 'Ambush!', FL.bad, 15);
+          }
+          await this.wait(450);
           break;
         }
         case 'turn':
