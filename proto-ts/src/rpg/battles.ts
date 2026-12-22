@@ -26,6 +26,8 @@ import { fire } from '../story/engine';
 import { isTrial, TrialBattle, trialResultLines, type TrialRules, trialStartLines } from './trials';
 import { FORTRESS_YARD, FORTRESS_KEEP, YARD_MONSTER_GATE, YARD_CELLS, KEEP_CELLS } from '../data/fortress';
 import { fortressFoes, fortressHeroSquares, fortressResultLines, fortressStartLines, isFortress, wherezaDef } from './fortress';
+import { banditFoes, banditHeroSquares, isBandits } from './bandits';
+import { ROAD_AMBUSH } from '../data/bandits';
 
 export interface FieldBattle {
   id: string;
@@ -58,6 +60,8 @@ export interface FieldBattle {
   /** First line of the result window after a win. No value: "<title> is clear." */
   winHeadline?: string;
 }
+
+const BANDITS_LOST = ['The bandits drive the party off the road. Everyone wakes in the ditch, hurt but alive.', 'Rest at a camp before you try again.'];
 
 const FORD_LOST = ['The party pulls back across the river and wakes on the bank, hurt but alive.', 'Rest at a camp before you try again.'];
 
@@ -124,6 +128,20 @@ export const FIELD_BATTLES: Record<string, FieldBattle> = {
   fortress_keep: {
     id: 'fortress_keep', title: 'Inner Keep', winHeadline: 'The inner keep is taken.', xpEach: 2000, gold: 0, storyMap: 'fortress_keep',
     zones: { inner_cells: KEEP_CELLS },
+  },
+  // Road bandits (src/rpg/bandits.ts, D-345): started from each band's dialogue on the field. XP by hand, about the
+  // SRD award for the band's EL at the party level it opens at (rank E, D, C); the gold is the band's purse.
+  bandits_north_road: {
+    id: 'bandits_north_road', title: 'Bandits on the North Road', winHeadline: 'The road is clear.', xpEach: 400, gold: 80,
+    storyMap: 'bandits_north_road', foundWhere: "in the bandits' purses", lostLines: BANDITS_LOST,
+  },
+  bandits_approach: {
+    id: 'bandits_approach', title: 'Bandits at Gravewatch', winHeadline: 'The road is clear.', xpEach: 600, gold: 140,
+    storyMap: 'bandits_approach', foundWhere: "in the bandits' purses", lostLines: BANDITS_LOST,
+  },
+  bandits_fortress_road: {
+    id: 'bandits_fortress_road', title: 'Bandits by the Old Fortress', winHeadline: 'The road is clear.', xpEach: 900, gold: 220,
+    storyMap: 'bandits_fortress_road', foundWhere: "in the bandits' purses", lostLines: BANDITS_LOST,
   },
 };
 
@@ -276,6 +294,7 @@ export function trialRules(battleId: string): TrialRules {
 export function foesFor(battleId: string, partySize: number, difficulty: Settings['difficulty'], mapActions: readonly string[] = []): typeof FORD_FOES {
   if (isTrial(battleId)) return trialFoes(battleId, partySize, difficulty, mapActions);
   if (isFortress(battleId)) return fortressFoes(battleId, partySize, difficulty, mapActions);
+  if (isBandits(battleId)) return banditFoes(battleId, partySize, difficulty);
   if (battleId === 'gravewatch_crypt') return [{ def: cryptMummy(partySize, difficulty), pos: CRYPT_MUMMY_SQUARE }];
   // Training: the three beetles on the far side of the shallows.
   if (battleId === 'training') return FORD_FOES.filter((f) => f.def.race === FIRE_BEETLE.race).map((f, i) => ({ ...f, pos: SHALLOWS_FOE_SQUARES[i] }));
@@ -302,6 +321,7 @@ export function mapFor(battleId: string): GridMap {
   if (battleId === 'gravewatch_crypt') return GRAVEWATCH_CRYPT;
   if (battleId === 'fortress_yard') return FORTRESS_YARD;
   if (battleId === 'fortress_keep') return FORTRESS_KEEP;
+  if (isBandits(battleId)) return ROAD_AMBUSH;
   const floor = TRIAL_MAPS[battleId];
   if (floor) return floor;
   if (battleId === 'training') return FORD_SHALLOWS;
@@ -311,6 +331,7 @@ export function mapFor(battleId: string): GridMap {
 /** Where the party starts on a field battle's map, best first. */
 function heroSquaresFor(battleId: string, mapActions: readonly string[] = []): Pos[] {
   if (isFortress(battleId)) return fortressHeroSquares(battleId, mapActions);
+  if (isBandits(battleId)) return banditHeroSquares();
   if (battleId === 'gravewatch_crypt') return CRYPT_HERO_SQUARES;
   if (battleId === 'storm_cavern') return STORM_HERO_SQUARES;
   if (battleId === 'fungal_mire') return MIRE_HERO_SQUARES;
