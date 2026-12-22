@@ -2,6 +2,7 @@
  * Buying, selling and equipping. Gold is the story flag `gold` (decision D-005), changed only through session.addGold.
  * Pure TypeScript; the view is src/ui/shopView.ts.
  */
+import { guildRankOf, RANKS, type Rank } from './rank';
 import { derive, proficiencyProblem, sgn, type SheetAttack } from './character';
 import { item, ITEMS, type ItemDef } from './items';
 import { Rng } from '../rules/rng';
@@ -18,16 +19,15 @@ export interface Shop {
   discountFlag?: string;
   /** Guild rank (story flag guild_rank) an item needs before the shop sells it (D-344). Items not listed: any rank. */
   minRank?: Record<string, Rank>;
+  /** The shop works runes into weapons (D-346, src/rpg/runes.ts). */
+  runes?: boolean;
 }
 
-/** Guild ranks, lowest first (story/flags.yaml guild_rank). */
-export type Rank = 'F' | 'E' | 'D' | 'C' | 'B' | 'A' | 'S';
-export const RANKS: Rank[] = ['F', 'E', 'D', 'C', 'B', 'A', 'S'];
+export { RANKS, type Rank } from './rank';
 
-/** The party's guild rank; F when the flag is unset or unknown. */
+/** The party's guild rank; F when the flag is unset or unknown (src/rpg/rank.ts). */
 export function guildRank(session: Session): Rank {
-  const r = String(session.state.story.flags.guild_rank ?? 'F') as Rank;
-  return RANKS.includes(r) ? r : 'F';
+  return guildRankOf(session.state.story.flags);
 }
 
 /**
@@ -65,6 +65,7 @@ export const VERAS_STALL: Shop = {
   ],
   discountFlag: 'veras_relation',
   minRank: CONSUMABLE_RANKS,
+  runes: true,
 };
 
 export const DISCOUNT = 0.1;

@@ -358,7 +358,27 @@ A `Shop` has an `id`, a `name`, a `keeper`, a `stock` list of item ids, an optio
 - `undoBuy` refunds the full price while the item is still in the bag (the Undo toast, D-111).
 - `sell` sells one bag item. A worn item must come off first.
 
-`openShop(host, session, shop)` shows one tab for each item kind in stock, plus Sell.
+`openShop(host, session, shop)` shows one tab for each item kind in stock, plus Sell. A shop with `runes: true`
+(`VERAS_STALL`) also shows the Rune work tab (`runeList`).
+
+### Rune work
+
+Rune work (D-346) is the money sink in place of premade magic weapons. A hero pays to work runes into the weapon in the
+melee or ranged slot. Code: `src/rpg/runes.ts`; guild rank: `src/rpg/rank.ts`.
+
+- Steps: +1 enhancement (up to +3), or one effect rune: flaming, frost or shock (+1d6 energy, one per weapon), keen
+  (double threat range, slashing or piercing only), bane (+2 to hit and +2d6 + 2 damage against one kind from
+  `BANE_KINDS`). An effect rune needs +1 first. There is no masterwork step.
+- Price (SRD): `runePrice(B)` = 2,000 gp x B squared for total bonus B (enhancement plus one per effect rune). A step
+  pays the difference: 2,000, then 6,000, then 10,000 gp.
+- Guild rank caps B: none below D, 1 at D, 2 at C, 3 at B and above (`rankCap`).
+- `Character.runes` holds one `WeaponRunes` record per slot with the base item id. `runesFor` returns it only while
+  that item is in the slot. Premade heroes keep their gear and take no rune work.
+- `buyRune` takes gold with `session.addGold` and throws, changing nothing, when rank, gold or the step is wrong.
+- `nameWeapon` sets a name of up to 20 characters. `runedName` shows it, or "Longsword +1, flaming".
+- On the sheet, `weaponAttacks` adds an `Enhancement +N` part and +N damage, applies keen (`keenCrit`) and passes
+  energy and bane to `Attack.rune`. In battle, `resolve` adds bane dice before damage reduction and energy dice after
+  it. Neither is multiplied on a crit. Fire does +50% to a fire-vulnerable foe. `forecast` counts both.
 
 ### Equip and potions
 
@@ -521,6 +541,7 @@ Run from `proto-ts/`: `npx vitest run` (all unit tests) or one file, for example
 | `tests/prologue.test.ts` | The 12 figures, the opening, the default squad (D-282), a reload during the opening. |
 | `tests/haterades-four.test.ts` | `randomHaterades` gives four different premade heroes and can pick each of the seven (D-264). |
 | `tests/seed-confirm.test.ts` | `hateradesForSeed` gives the same four for the same seed (D-318); `skipsPreview` for Confirm moves (D-319). |
+| `tests/runes.test.ts` | Rune prices, rank caps, step rules, buying, the sheet, keen, energy and bane in battle, save repair (D-346). |
 | `tests/shop.test.ts`, `tests/shop-equip.test.ts` | Items, starting kits, prices, discount, buy, sell, equip rules, `equipChanges`, `undoBuy`, potions. |
 | `tests/rest.test.ts` | Inn, rest coin, camp Heal check, one camp between fights, the rest hint, repair of rest marks. |
 | `tests/class-magic.test.ts` | `castSpells` for cleric, paladin and ranger, `classAbilities`, a used turn undead stays spent until a rest and the save keeps it. |

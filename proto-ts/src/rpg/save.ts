@@ -14,6 +14,8 @@ import { CLASSES, RACES } from './srd';
 import { cleanPrefs } from '../game/spellBook';
 import { SPELLS } from '../rules/battle';
 import { FAVORED_KINDS, type FavoredKind } from '../rules/units';
+import { BANE_KINDS, RUNE_IDS } from './runes';
+import type { RuneId } from './types';
 import { madeFromLog } from './journal';
 import { marksForOldSave } from '../story/queue';
 
@@ -364,6 +366,25 @@ export function repair(s: Record<string, unknown>): void {
             : [];
           if (fe.length) m.favoredEnemies = fe.slice(0, 5);
           else delete m.favoredEnemies;
+        }
+        // Rune work (D-346): keep valid records only; a bad one is dropped (the weapon is plain again).
+        if ('runes' in m) {
+          const out: Record<string, unknown> = {};
+          if (isObj(m.runes)) {
+            for (const slot of ['weapon', 'ranged']) {
+              const r = (m.runes as Record<string, unknown>)[slot];
+              if (!isObj(r) || typeof r.item !== 'string' || !ITEMS[r.item] || ITEMS[r.item].kind !== 'weapon') continue;
+              const plus = typeof r.plus === 'number' && Number.isInteger(r.plus) ? Math.min(3, Math.max(1, r.plus)) : 0;
+              if (!plus) continue;
+              const effects = Array.isArray(r.effects) ? r.effects.filter((e, i, arr): e is RuneId => RUNE_IDS.includes(e as RuneId) && arr.indexOf(e) === i) : [];
+              const bane = effects.includes('bane') && BANE_KINDS.includes(r.bane as FavoredKind) ? (r.bane as FavoredKind) : undefined;
+              const fx = effects.filter((e) => e !== 'bane' || bane).slice(0, 3 - plus);
+              const name = typeof r.name === 'string' && r.name.trim() ? r.name.replace(/\s+/g, ' ').trim().slice(0, 20) : undefined;
+              out[slot] = { item: r.item, plus, effects: fx, ...(bane && fx.includes('bane') ? { bane } : {}), ...(name ? { name } : {}) };
+            }
+          }
+          if (Object.keys(out).length) m.runes = out;
+          else delete m.runes;
         }
         // Spell uses spent since the last rest (HR-REST): keep whole counts for known spells and class abilities (D-297, D-298). No record means full spells.
         // Lay on hands counts hit points, so its cap is higher (D-322).

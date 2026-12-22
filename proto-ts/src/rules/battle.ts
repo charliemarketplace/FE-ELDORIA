@@ -6,7 +6,7 @@ import {
 } from './grid';
 import { Rng } from './rng';
 import {
-  aooLimit, Attack, casterLevelOf, drAgainst, isPotion, isReserve, POTIONS, ReserveId, reservePower, drText, favoredBonus, hasMelee, immuneToCrits, isEvil, makeUnit, missileCount, reachOf, Side, SIZE_NAME, spaceOf, SpellId, SpellKnown,
+  aooLimit, Attack, casterLevelOf, drAgainst, isPotion, isReserve, POTIONS, ReserveId, reservePower, drText, favoredBonus, favoredKindsOf, hasMelee, immuneToCrits, isEvil, makeUnit, missileCount, reachOf, Side, SIZE_NAME, spaceOf, SpellId, SpellKnown,
   squaresOf, Unit, UnitDef,
 } from './units';
 
@@ -78,6 +78,8 @@ export interface AttackResult {
   paralysis?: { save: number; dc: number; paralyzed: boolean; rounds: number; immune?: boolean };
   /** Flat damage from class abilities on each damage roll (favored enemy, inspire courage), for the log. */
   extras?: { label: string; value: number }[];
+  /** Extra dice from rune work (D-346): bane (+2d6 against its kind) and energy (+1d6), never multiplied on a crit. */
+  runes?: { label: string; rolls: number[]; total: number }[];
   downed: boolean;
   text: string;
 }
@@ -1357,6 +1359,7 @@ export class Battle {
     if (u.courage) mods.push(bonus('Inspire courage', u.courage, 'morale'));
     if (melee && u.rageRounds) mods.push(bonus('Rage (+4 Str)', 2));
     if (u.fatigued) mods.push(bonus('Fatigued', -1));
+    if (this.baneHits(a, target)) mods.push(bonus('Bane', 2));
     if (target.cowering && target.turnedRounds > 0) mods.push(bonus('Cowering target', 2));
     // Enlarge Person (D-333): Large (-1 size), +2 Str on melee, -2 Dex on ranged attacks.
     if (u.enlarged) mods.push(bonus('Large size', -1), melee ? bonus('Enlarged (+2 Str)', 1) : bonus('Enlarged (-2 Dex)', -1));
@@ -1399,6 +1402,22 @@ export class Battle {
     return mods;
   }
 
+  /** SRD bane: the weapon is +2 better (attack and damage) and deals +2d6 against its chosen kind (D-346). */
+  private baneHits(a: Attack, target: Unit): boolean {
+    return !!a.rune?.bane && favoredKindsOf(target).includes(a.rune.bane);
+  }
+
+  /** Min and max of the rune dice against this target: bane 2d6 + 2, energy 1d6 (fire +50% on a fire-vulnerable foe). */
+  private runeRange(a: Attack, target: Unit): { min: number; max: number } {
+    let min = 0, max = 0;
+    if (this.baneHits(a, target)) { min += 4; max += 14; }
+    if (a.rune?.energy) {
+      const v = a.rune.energy === 'fire' && target.vulnerableToFire ? 1.5 : 1;
+      min += Math.floor(1 * v); max += Math.floor(6 * v);
+    }
+    return { min, max };
+  }
+
   private sneakApplies(u: Unit, target: Unit, a: Attack, from: Pos = u.pos): boolean {
     if (!u.sneakAttack || immuneToCrits(target)) return false; // SRD: undead and elementals have no vital spots
     if (a.mode !== 'melee' && this.distFt(u, target, from) > 30) return false;
@@ -1420,8 +1439,9 @@ export class Battle {
     const flat = this.flatDamage(u, target, steps[0]);
     const sneak = this.sneakApplies(u, target, a) ? u.sneakAttack! : null;
     const dr = drAgainst(target, a);
-    const min = Math.max(0, Math.max(1, a.dice.count + flat + (sneak ? sneak.count : 0)) - dr);
-    const max = Math.max(0, Math.max(1, a.dice.count * a.dice.sides + flat + (sneak ? sneak.count * sneak.sides : 0)) - dr);
+    const rr = this.runeRange(a, target);
+    const min = Math.max(0, Math.max(1, a.dice.count + flat + (sneak ? sneak.count : 0)) - dr) + rr.min;
+    const max = Math.max(0, Math.max(1, a.dice.count * a.dice.sides + flat + (sneak ? sneak.count * sneak.sides : 0)) - dr) + rr.max;
     const critText = immuneToCrits(target) ? `no crits (${target.type})` : `${a.crit.threat < 20 ? `${a.crit.threat}-20` : '20'}/x${a.crit.mult}`;
     return {
       bonus: bonusV, ac, need, hitPct, odds: `needs ${need}+ (${hitPct}%)`, min, max, mods, acMods, concealment,
@@ -1474,6 +1494,13 @@ export class Battle {
         res.sneak = s.rolls;
         dmg += s.total;
       }
+      const runes: NonNullable<AttackResult['runes']> = [];
+      if (this.baneHits(a, target)) {
+        // SRD bane: +2 enhancement on damage and +2d6, not multiplied on a crit. It is weapon damage, so DR applies.
+        const b = rollDice(this.rng, { count: 2, sides: 6, mod: 0 }, 2);
+        runes.push({ label: 'bane', rolls: b.rolls, total: b.total });
+        dmg += b.total;
+      }
       const extras = this.damageExtras(u, target);
       if (extras.length) res.extras = extras;
       res.damage = Math.max(1, dmg); // SRD: a hit always deals at least 1 damage
@@ -1483,6 +1510,15 @@ export class Battle {
         res.reduced = Math.min(res.damage, dr);
         res.damage -= res.reduced;
       }
+      if (a.rune?.energy) {
+        // SRD flaming, frost, shock: +1d6 energy damage, not multiplied on a crit. Energy is not weapon damage, so DR does not stop it.
+        const e = rollDice(this.rng, { count: 1, sides: 6, mod: 0 });
+        const fire = a.rune.energy === 'fire';
+        const v = fire && target.vulnerableToFire ? Math.floor(e.total * 1.5) : e.total;
+        runes.push({ label: fire ? 'fire' : a.rune.energy, rolls: e.rolls, total: v });
+        res.damage += v;
+      }
+      if (runes.length) res.runes = runes;
       target.hp -= res.damage;
       if (res.damage === 0) {
         // SRD: an effect that rides on damage does not happen when DR stops all of it.
@@ -2268,6 +2304,7 @@ function describe(u: Unit, t: Unit, r: AttackResult): string {
   s += `, ${r.damage} damage`;
   if (r.reduced) s += ` (${r.reduced} stopped by ${drText(t)})`;
   if (r.sneak) s += ` (incl. sneak attack ${r.sneak.join('+')})`;
+  if (r.runes) s += ` (incl. ${r.runes.map((e) => `${e.label} ${e.total}`).join(', ')})`;
   if (r.extras) s += ` (incl. ${r.extras.map((e) => `${e.label} +${e.value}`).join(', ')}${r.critConfirmed ? ' each roll' : ''})`;
   if (r.downed) s += `. ${t.short} is down`;
   if (r.paralysis?.immune) s += `. ${t.short} is immune to paralysis`;
