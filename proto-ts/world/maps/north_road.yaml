@@ -36,6 +36,7 @@ npcs:
   - { id: oswin, npc: oswin, x: 9, y: 4, facing: left, wander: 2 }
   # While she waits for the party at the owl roost (owl_roost.yaml), Tamsin is not here too.
   - { id: tamsin, npc: tamsin, x: 9, y: 7, facing: left, when: { all: [ { party_has: "mode:custom" }, { none: [ { all: [ { flag: haterades_attitude, is: rival }, { quest: giant_owl_egg, is: active }, { flag: owl_tamsin, is: none }, { flag: owl_egg, is: none }, { flag: owl_hen, is: asleep } ] } ] } ] } }
+  - { id: road_bandits, npc: road_bandits, x: 11, y: 13, facing: left, when: { all: [ { flag: ford_cleared, is: true }, { flag: bandits_north_road, is: none } ] } }
 objects:
   - id: camp
     kind: camp
