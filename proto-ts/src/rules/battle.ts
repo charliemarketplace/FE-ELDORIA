@@ -6,7 +6,7 @@ import {
 } from './grid';
 import { Rng } from './rng';
 import {
-  aooLimit, Attack, casterLevelOf, drAgainst, isReserve, ReserveId, reservePower, drText, favoredBonus, hasMelee, immuneToCrits, isEvil, makeUnit, missileCount, reachOf, Side, SIZE_NAME, spaceOf, SpellId, SpellKnown,
+  aooLimit, Attack, casterLevelOf, drAgainst, isPotion, isReserve, POTIONS, ReserveId, reservePower, drText, favoredBonus, hasMelee, immuneToCrits, isEvil, makeUnit, missileCount, reachOf, Side, SIZE_NAME, spaceOf, SpellId, SpellKnown,
   squaresOf, Unit, UnitDef,
 } from './units';
 
@@ -152,6 +152,11 @@ export const SPELLS: Record<SpellId, { name: string; rangeFt: number; area: stri
   acidicSplatter: { name: 'Acidic Splatter', rangeFt: 30, area: 'one creature, ranged touch' },
   stormBolt: { name: 'Storm Bolt', rangeFt: 30, area: 'one creature' },
   touchOfHealing: { name: 'Touch of Healing', rangeFt: 5, area: 'one creature touched' },
+  // Potions (D-344): drunk by the hero who carries them, on itself.
+  potionCureLight: { name: 'Potion of Cure Light Wounds', rangeFt: 0, area: 'you' },
+  potionCureModerate: { name: 'Potion of Cure Moderate Wounds', rangeFt: 0, area: 'you' },
+  potionCureSerious: { name: 'Potion of Cure Serious Wounds', rangeFt: 0, area: 'you' },
+  potionEnlarge: { name: 'Potion of Enlarge Person', rangeFt: 0, area: 'you' },
 };
 
 /** SRD medium range in feet: 100 ft. + 10 ft. a caster level. */
@@ -182,6 +187,9 @@ export const CURES: Partial<Record<SpellId, { count: number; sides: number; cap:
   cureLightWounds: { count: 1, sides: 8, cap: 5 },
   cureModerateWounds: { count: 2, sides: 8, cap: 10 },
   cureSeriousWounds: { count: 3, sides: 8, cap: 15 },
+  potionCureLight: { count: 1, sides: 8, cap: 5 },
+  potionCureModerate: { count: 2, sides: 8, cap: 10 },
+  potionCureSerious: { count: 3, sides: 8, cap: 15 },
 };
 
 /** SRD turn undead: rounds a turned undead flees. */
@@ -833,6 +841,15 @@ export class Battle {
   /** Squares a spell would cover when aimed at p, or null when it cannot be cast there. */
   spellArea(u: Unit, id: SpellId, at: Pos): Pos[] | null {
     if (!this.map.inBounds(at)) return null;
+    if (isPotion(id)) {
+      // A potion (D-344) is drunk by the one who carries it: aim at any square of its own space.
+      if (this.unitAt(at) !== u) return null;
+      if (POTIONS[id].spell !== 'enlargePerson') return [at];
+      // SRD Enlarge Person: a humanoid of Small or Medium size; the new 2 x 2 space must fit (D-333).
+      if (u.type !== 'humanoid' || u.enlarged || spaceOf(u) !== 1) return null;
+      const grow = this.growSpace(u);
+      return grow ? footprint(grow, 2) : null;
+    }
     const known = this.spell(u, id);
     const cl = known ? casterLevelOf(u.spells, known) : 1;
     const range = id === 'enlargePerson' ? closeRange(cl) : id === 'searingLight' ? mediumRange(cl) : SPELLS[id].rangeFt;
@@ -1457,6 +1474,10 @@ export class Battle {
       this.useReserve(u, id, at);
       return;
     }
+    if (isPotion(id)) {
+      this.drink(u, s, at);
+      return;
+    }
     if (u.rageRounds) throw new Error(`${u.short} cannot cast in a rage`);
     const area = this.spellArea(u, id, at);
     if (!area) throw new Error(`${SPELLS[id].name} cannot reach ${key(at)}`);
@@ -1827,6 +1848,25 @@ export class Battle {
    * attacks and AC for size; melee weapons and projectile weapons deal damage one size larger. A willing ally takes no
    * save. It lasts 1 minute (10 rounds) per caster level.
    */
+  /**
+   * SRD: drinking a potion is a standard action that provokes attacks of opportunity. The drinker gets the spell's
+   * effect at the potion's caster level. It is not casting: a rage, a song or plants do not stop it, and damage does
+   * not spoil it (D-344).
+   */
+  private drink(u: Unit, s: SpellKnown, at: Pos): void {
+    const id = s.id;
+    if (!isPotion(id)) return;
+    if (!this.spellArea(u, id, at)) throw new Error(`${u.short} cannot drink ${SPELLS[id].name} now`);
+    if (!this.canStandard(u)) throw new Error(`${u.short} has no standard action left`);
+    this.budget.standard = false;
+    s.uses -= 1;
+    this.say(`${u.short} drinks a ${SPELLS[id].name}`);
+    this.provoke(u, 'drinking a potion');
+    if (u.down) return;
+    if (CURES[id]) this.cure(u, s, u.pos);
+    else this.enlarge(u, s, u);
+  }
+
   private enlarge(u: Unit, s: SpellKnown, t: Unit): void {
     const to = this.growSpace(t);
     if (!to) return;
