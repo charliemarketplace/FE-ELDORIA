@@ -58,6 +58,11 @@ export const SPELL_INFO: Record<SpellId, SpellInfo> = {
   acidicSplatter: { level: 0, school: 'con', role: 'dmg', dmg: { count: 1, sides: 6, mod: 0, hits: 1, kind: 'acid' }, scales: true },
   stormBolt: { level: 0, school: 'evo', role: 'dmg', dmg: { count: 1, sides: 6, mod: 0, hits: 1, kind: 'electricity' }, scales: true },
   touchOfHealing: { level: 0, school: 'con', role: 'heal' },
+  // Potions (D-344): the level of the spell they copy.
+  potionCureLight: { level: 1, school: 'con', role: 'heal' },
+  potionCureModerate: { level: 2, school: 'con', role: 'heal' },
+  potionCureSerious: { level: 3, school: 'con', role: 'heal' },
+  potionEnlarge: { level: 1, school: 'tra', role: 'buff' },
 };
 
 export const SORTS: SpellSort[] = ['damage', 'level', 'recent', 'name'];
@@ -95,7 +100,8 @@ const isSpell = (id: string): id is SpellId => id in SPELLS;
 export function knownSpells(u: Pick<Unit, 'spells'>): BookSpell[] {
   const out = new Map<SpellId, BookSpell>();
   for (const s of u.spells ?? []) {
-    if (!isSpell(s.id)) continue;
+    // Potions (D-344) are not spells to pick from the book: they sit on the action bar after the spells (heroActs).
+    if (!isSpell(s.id) || s.potion) continue;
     const info = SPELL_INFO[s.id];
     const row = out.get(s.id);
     if (isReserve(s.id)) {
