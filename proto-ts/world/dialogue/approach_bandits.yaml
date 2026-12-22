@@ -1,0 +1,16 @@
+# Dialogue tree. See the note at top of veras.yaml.
+# Road bandits (D-345, src/rpg/bandits.ts). The band asks for a toll. Pay it, fight (bandits_approach, on the road ambush
+# map in src/data/bandits.ts), or walk away. The band leaves once it is paid or beaten (field flag bandits_approach).
+id: approach_bandits
+npc: approach_bandits
+nodes:
+  - id: toll
+    root: true
+    lines:
+      - "Seven armed men and women wait by the road. A woman in a patched cloak stands behind them."
+      - "\"This road has a toll. 100 gold, and you walk on.\""
+      - { text: "You don't have 100 gold.", when: { flag: gold, lte: 99 } }
+    options:
+      - { text: "Pay the toll (100 gp).", when: { flag: gold, gte: 100 }, effects: [ { add: { gold: -100 } }, { set: { bandits_approach: paid } } ], end: true }
+      - { text: "Fight them.", effects: [ { battle: bandits_approach } ], end: true }
+      - { text: "Walk away.", end: true }

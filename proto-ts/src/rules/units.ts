@@ -30,6 +30,12 @@ export interface Attack {
   smite?: { hit: number; dmg: number };
   /** SRD damage type, as the weapon table writes it ('slashing', 'bludgeoning and piercing'). For DR x/type. */
   dmgType?: string;
+  /**
+   * Rune work on a hero's weapon (D-346), as the battle needs it: an energy rune adds 1d6 of its energy to each hit
+   * (SRD flaming, frost, shock: not multiplied on a critical hit); a bane rune adds +2 to hit and 2d6 damage against
+   * its kind of creature. The enhancement and keen are already in bonus, dmgMod and crit.
+   */
+  rune?: { energy?: 'fire' | 'cold' | 'electricity'; bane?: FavoredKind };
 }
 
 export type SpellId =
@@ -37,7 +43,22 @@ export type SpellId =
   | 'fireball' | 'lightningBolt' | 'cureSeriousWounds' | 'searingLight'
   // Reserve feats (D-339): each is a supernatural attack or touch, used as a standard action at will while the caster
   // has an unspent spell of the matching kind. They sit in the spell list so the ring, book and aim work for them.
-  | ReserveId;
+  | ReserveId
+  // Potions that copy a spell (D-344): any hero drinks one on itself. Same ids as the bag items.
+  | PotionId;
+
+/**
+ * SRD potions the battle knows (D-344). Each copies a spell on the drinker at a fixed caster level: the SRD minimum
+ * caster level the potion's market price is built on (50 gp x spell level x caster level). The id is the bag item id.
+ */
+export type PotionId = 'potionCureLight' | 'potionCureModerate' | 'potionCureSerious' | 'potionEnlarge';
+export const POTIONS: Record<PotionId, { spell: 'cureLightWounds' | 'cureModerateWounds' | 'cureSeriousWounds' | 'enlargePerson'; level: 1 | 2 | 3; cl: number }> = {
+  potionCureLight: { spell: 'cureLightWounds', level: 1, cl: 1 },
+  potionCureModerate: { spell: 'cureModerateWounds', level: 2, cl: 3 },
+  potionCureSerious: { spell: 'cureSeriousWounds', level: 3, cl: 5 },
+  potionEnlarge: { spell: 'enlargePerson', level: 1, cl: 5 },
+};
+export const isPotion = (id: SpellId): id is PotionId => id in POTIONS;
 
 /** Reserve feats (Complete Mage, Complete Champion; not SRD). Effects are written in the game's own words (D-339). */
 export type ReserveId = 'fieryBurst' | 'acidicSplatter' | 'stormBolt' | 'touchOfHealing';
@@ -73,6 +94,8 @@ export interface SpellKnown {
   cl?: number;
   /** A reserve feat (D-339): never spends a use; it works while a matching spell has uses left. */
   reserve?: boolean;
+  /** A potion (D-344): the drinker takes the spell's effect; no casting, no Concentration. Ids are PotionId. */
+  potion?: boolean;
 }
 
 /** The energy or subschool of a spell that a reserve feat reads (SRD descriptors; healing is Conjuration (Healing)). */
@@ -339,6 +362,8 @@ export interface UnitDef {
   music?: MusicAbility;
   /** Ranger favored enemies, each with its bonus on weapon damage (D-324). */
   favoredEnemies?: { kind: FavoredKind; bonus: number }[];
+  /** SRD Listen bonus, for a hidden group hearing a fight (D-347). No value: +0. */
+  listen?: number;
 }
 
 export interface Unit extends UnitDef {
@@ -374,6 +399,12 @@ export interface Unit extends UnitDef {
   /** Turned undead: rounds left, and who turned it. It flees and makes no attacks. */
   turnedRounds: number;
   turnedBy?: string;
+  /**
+   * Hidden groups (D-347): the pod this foe sleeps in, and whether it still sleeps. A dormant foe is hidden from the
+   * heroes, takes no turns and threatens nothing until its pod wakes (src/rules/battle.ts wakeCheck).
+   */
+  pod?: string;
+  dormant?: boolean;
   /** A turned creature that could not flee on its last turn cowers: attacks against it get +2. */
   cowering: boolean;
   /** A bard singing inspire courage. The song goes on while the bard keeps singing (each turn costs no action). */

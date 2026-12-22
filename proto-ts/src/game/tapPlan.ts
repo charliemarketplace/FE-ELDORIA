@@ -73,13 +73,13 @@ export function planTap(b: Battle, u: Unit, t: Pos, o: TapOptions): Plan | null 
   if (o.mode === 'spell' || o.mode === 'throw') {
     const aimed = o.mode === 'spell' ? castPlan(b, u, t, o.spell) : b.canThrow(u, t) && b.canStandard(u) ? { kind: 'throw' as const, at: t } : null;
     if (aimed) return aimed;
-    const there = b.unitAt(t);
+    const there = b.seenAt(t);
     // A foe out of range of the spell: walk to the nearest square in range, then cast (D-272). The same for an ally
     // out of reach of a cure (D-303).
     if (there && o.mode === 'spell' && !there.down && there !== u && (there.side !== u.side || isCure(o.spell))) return castFrom(b, u, t, o.spell, o);
     return there ? null : walkPlan(b, u, t, o);
   }
-  const there = b.unitAt(t);
+  const there = b.seenAt(t);
   // A foe no weapon reaches: Magic Missile, when the hero has it ready, hits any foe in range and sight, next to the caster too.
   if (there && there.side !== u.side) return there.down ? null : attackPlan(b, u, there, o) ?? castPlan(b, u, t, readyMissile(u));
   if (o.mode === 'withdraw') {
@@ -107,7 +107,7 @@ export const onCreature = (spell: SpellId | undefined): boolean =>
  * a tap on any of its squares gives the same plan, and a second tap on another of them confirms it.
  */
 function aimAt(b: Battle, spell: SpellId | undefined, t: Pos): Pos {
-  const there = onCreature(spell) ? b.unitAt(t) : undefined;
+  const there = onCreature(spell) ? b.seenAt(t) : undefined;
   return there ? { ...there.pos } : t;
 }
 
@@ -138,19 +138,19 @@ function standing<T>(u: Unit, p: Pos, f: () => T): T {
  * door or a smash, the aimed square; for a walk, where it ends.
  */
 export function planAt(b: Battle, u: Unit, pl: Plan, at: Pos): boolean {
-  if (pl.kind === 'attack') return b.unitAt(at)?.id === pl.target;
+  if (pl.kind === 'attack') return b.seenAt(at)?.id === pl.target;
   if (pl.kind === 'layOnHands') {
-    const t = b.unitAt(pl.at);
-    return !!t && b.unitAt(at) === t;
+    const t = b.seenAt(pl.at);
+    return !!t && b.seenAt(at) === t;
   }
   if (pl.kind === 'cast' && onCreature(pl.spell)) {
     // A spell on a creature: any square of its space (D-332).
-    const t = b.unitAt(pl.at);
-    return !!t && b.unitAt(at) === t;
+    const t = b.seenAt(pl.at);
+    return !!t && b.seenAt(at) === t;
   }
   if (pl.kind === 'cast' || pl.kind === 'throw' || pl.kind === 'door' || pl.kind === 'smash' || pl.kind === 'open') return samePos(pl.at, at);
   if ('to' in pl) return samePos(pl.to, at);
-  return b.unitAt(at) === u;
+  return b.seenAt(at) === u;
 }
 
 /** A cure spell: cast on an ally or the caster by touch (D-295). */

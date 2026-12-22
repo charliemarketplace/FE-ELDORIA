@@ -84,7 +84,7 @@ export function mapMenu(b: Battle): MenuItem[] {
 
 function squareItems(b: Battle, u: Unit, t: Pos, o: TapOptions, cur: Act): MenuItem[] {
   const items: MenuItem[] = [];
-  const there = b.unitAt(t);
+  const there = b.seenAt(t);
   const walk: TapOptions = { ...o, mode: 'move' };
   if (there && !there.down && there.side !== u.side) {
     const hit = attackOn(b, u, there, o, cur);

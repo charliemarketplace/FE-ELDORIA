@@ -202,6 +202,25 @@ the ford, a breastplate and a heavy crossbow in the crypt, banded mail in the ya
   line (`lootLine`).
 - The AI (`autoBattle`, the Auto turn button) walks to the nearest closed chest and opens it during the sweep.
 - Undo keeps the chests (`Battle.replay` passes them on).
+### Hidden groups (D-347)
+
+A foe set up with `Setup.pod` starts dormant (`Unit.dormant`, `Unit.pod`). A dormant foe:
+
+- is not in `foesOf` for the heroes, so no attack, spell or forecast can pick it; `seenAt` hides it from the battle
+  screen, the minimap and the Units window;
+- takes no turns and threatens no square (no attacks of opportunity);
+- still counts in `outcome()`: the fight is not won until it is down.
+
+`wakeCheck` wakes a whole pod at once when (a) a member is within `WAKE_SIGHT_FT` (60 ft.) of a hero, in line of
+sight, (b) a member is hurt or down, or (c) at the start of a round, after attacks or spells (`noise`), the pod's best
+listener makes a Listen check: d20 + `UnitDef.listen` against DC 0, +1 per 2 squares to the nearest noise, +10 when
+no line of sight. It runs after each command, at each turn end and at each round start. It rolls dice only when a
+pod sleeps and the last round made noise, so a battle without pods replays as before. The `wake` event fades the
+foes in with "Ambush!" or "Heard you!". When every foe in view is down and a pod still sleeps, the banner says
+"Not over yet".
+
+The AI: a hero on the AI with no foe in view walks toward the hidden groups. When no route on foot reaches a foe,
+`approachField` plans through closed doors and the unit opens the door (`openDoor`), for heroes and foes alike.
 
 ### House rules
 
@@ -383,6 +402,7 @@ export const GHOUL: Omit<UnitDef, 'id' | 'name' | 'short'> = {
 | `tests/class-magic.test.ts` | Rage (hp, to hit, damage, AC, end, fatigue), smite evil (evil and not evil, melee only), turn undead (turn, destroy, too strong, flee, cower, approach), alignments, the AI with class magic, the square menu and bar items. |
 | `tests/third-level.test.ts` | Fireball, Lightning Bolt, evasion, Searing Light, Cure Serious Wounds, the AI's Fireball (D-338); each reserve feat (D-339). |
 | `tests/loot.test.ts` | The free sweep: when it starts, open and leave, undo, the AI opening every chest, the chests of each battle, the result line and the gold and items after a win (D-348). |
+| `tests/hidden-groups.test.ts` | Dormant foes: hidden, no turns, no threat, still counted; waking by sight, hurt and Listen; the AI opens doors to search; no extra dice without pods (D-347). |
 | `tests/golden.test.ts` | Seed 20261211 AI-vs-AI ghouls fight ends in the recorded outcome, rounds and hash. |
 | `tests/power-attack.test.ts` | Power Attack on the bar and in the forecast (D-274). |
 | `tests/danger.test.ts` | `dangerFrom`: one move plus one square, walls, downed and paralyzed foes. |

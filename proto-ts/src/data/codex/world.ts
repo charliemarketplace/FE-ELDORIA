@@ -111,6 +111,19 @@ export const MONSTER_ENTRIES: CodexEntry[] = [
     srd: 'Monsters: hobgoblin',
   }),
   monster({
+    id: 'monster.bandit',
+    title: 'Bandit',
+    summary: 'A human road bandit. Cutthroats and archers are CR 1/2, thugs and hedge witches CR 1, leaders CR 2.',
+    body: [
+      'Bandits are SRD humans with the Warrior NPC class (the hedge witch is an Adept). A band waits by a road and asks travelers for a toll.',
+      'Cutthroat: short sword (1d6+1) and javelins, AC 14, 5 hit points. Archer: shortbow (1d6, range 60 feet) from higher ground; it keeps its distance. Thug: greatclub (1d10+1), AC 14, 11 hit points.',
+      'Leader: longsword (1d8+1, threat 19-20), AC 16, 19 hit points. Hedge witch: casts Bless and Cure Light Wounds on the band.',
+    ],
+    keywords: ['bandits', 'cutthroat', 'thug', 'hedge witch', 'archer', 'toll'],
+    see: ['person.road-bandits', 'rule.higher-ground'],
+    srd: 'NPC classes: warrior, adept',
+  }),
+  monster({
     id: 'monster.orc',
     title: 'Orc',
     summary: 'A savage raider, CR 1/2. Few hit points, but its falchion hits very hard.',
@@ -407,6 +420,17 @@ export const PEOPLE_ENTRIES: CodexEntry[] = [
     ],
     keywords: ['dying goblin'],
     see: ['place.old-fortress', 'monster.goblin'],
+  }),
+  person({
+    id: 'person.road-bandits',
+    title: 'Road bandits',
+    summary: 'Bands of armed men and women who stop travelers on the roads outside Eldoria and ask for a toll.',
+    body: [
+      'A band waits by the road. Pay its toll and it lets you pass and moves on; fight it and win, and its purse is yours. You can also walk away and come back later.',
+      'The first band waits on the North Road once Gravewatch Ford is clear. A bigger band comes to Gravewatch Approach at guild rank D, and the biggest to the old fortress road at rank C.',
+    ],
+    keywords: ['bandits', 'toll', 'road'],
+    see: ['monster.bandit', 'place.north-road'],
   }),
   person({
     id: 'person.goblin-chief',

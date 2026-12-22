@@ -30,7 +30,9 @@ let failed = false;
 
 for (const [si, screen] of SCREENS.entries()) {
   if (only && !only.includes(screen.name)) continue;
-  const ctx = await browser.newContext({ viewport: screen.viewport, isMobile: screen.phone, hasTouch: screen.phone, deviceScaleFactor: 2 });
+  // Desktop at 1x: at 2x the software renderer draws 2560 x 1600 pixels a frame and the page runs short of frames, so
+  // every Playwright click waited out its timeout and the job ran past its 10 minutes (2026-12-22).
+  const ctx = await browser.newContext({ viewport: screen.viewport, isMobile: screen.phone, hasTouch: screen.phone, deviceScaleFactor: screen.phone ? 2 : 1 });
   await prepareContext(ctx);
   const page = await ctx.newPage();
   const errs = [];
@@ -46,7 +48,20 @@ for (const [si, screen] of SCREENS.entries()) {
     const k = Math.ceil(b64.length / size);
     for (let i = 0; i < k; i++) console.log(`SHOT ${screen.name}-${n} ${i + 1}/${k} ${b64.slice(i * size, (i + 1) * size)}`);
   };
-  const tap = (id) => page.locator(`[data-testid="${id}"]`).first().click({ timeout: 6000 });
+  // On the big desktop screen the software-drawn canvas can starve the page of frames, so Playwright's click (which
+  // waits for the element to be stable and hit) times out now and then. One normal try, then the element's own
+  // click() in the page, which needs no frame. Each fallback is counted in the log.
+  let fallbacks = 0;
+  // When the element is gone after the timeout, the click landed (the window moved on); the step checks the result.
+  // The element must be in the page first (up to `timeout`); then a short normal click, then the fallback.
+  const press = async (loc, timeout = 6000) => {
+    await loc.waitFor({ state: 'attached', timeout });
+    await loc.click({ timeout: 2500 }).catch(async () => {
+      fallbacks += 1;
+      if (await loc.count()) await loc.evaluate((el) => el.click(), undefined, { timeout });
+    });
+  };
+  const tap = (id) => press(page.locator(`[data-testid="${id}"]`).first());
   const see = (id, timeout = 8000) => page.locator(`[data-testid="${id}"]`).first().waitFor({ timeout });
   const ev = (js) => page.evaluate(js);
   const flag = (f) => ev(`window.__eldoria.session.state.story.flags[${JSON.stringify(f)}]`);
@@ -58,15 +73,15 @@ for (const [si, screen] of SCREENS.entries()) {
     await see('dialogue');
     for (let i = 0; i < 20; i++) {
       const b = page.locator('[data-testid="dialogue-options"] button', { hasText: start });
-      if (await b.count()) { await b.first().click({ timeout: 4000 }); await page.waitForTimeout(250); return; }
-      await page.locator('[data-testid="dialogue-box"]').last().click(); await page.waitForTimeout(150);
+      if (await b.count()) { await press(b.first(), 4000); await page.waitForTimeout(250); return; }
+      await press(page.locator('[data-testid="dialogue-box"]').last()); await page.waitForTimeout(150);
     }
     throw new Error('no option ' + start + ': ' + await page.locator('[data-testid="dialogue"]').last().innerText());
   };
   const closeDialogue = async () => {
     for (let i = 0; i < 12 && await page.locator('[data-testid="dialogue"]').count(); i++) {
       const o = page.locator('[data-testid="dialogue-options"] button');
-      if (await o.count()) await o.last().click(); else await page.locator('[data-testid="dialogue-box"]').last().click();
+      if (await o.count()) await press(o.last()); else await press(page.locator('[data-testid="dialogue-box"]').last());
       await page.waitForTimeout(200);
     }
   };
@@ -80,9 +95,9 @@ for (const [si, screen] of SCREENS.entries()) {
         if (!(await page.locator('[data-testid="cutscene"]').count())) return;
       }
       const c = page.locator(`[data-testid="cutscene-choice-${choice}"]`);
-      if (choice && await c.count()) { await shot(`${tag}-choice`); await c.first().click(); await page.waitForTimeout(300); continue; }
+      if (choice && await c.count()) { await shot(`${tag}-choice`); await press(c.first()); await page.waitForTimeout(300); continue; }
       if (i === 0 || i === 4) await shot(`${tag}-${n++}`);
-      await page.locator('[data-testid="cutscene-box"]').click({ timeout: 2000 }).catch((e) => { missed = e; }); await page.waitForTimeout(90);
+      await press(page.locator('[data-testid="cutscene-box"]'), 2000).catch((e) => { missed = e; }); await page.waitForTimeout(90);
     }
     const boxes = await page.locator('[data-testid="cutscene-box"]').count();
     const text = (await page.locator('[data-testid="cutscene"]').first().innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 120);
@@ -107,7 +122,13 @@ for (const [si, screen] of SCREENS.entries()) {
 
   await step('new game, rank D', async () => {
     await page.goto(`${url}?seed=20261221`); await see('title');
-    for (const id of ['title-new', 'newparty-custom', 'newparty-suggested', 'newparty-start', 'prologue-skip', 'classes-suggested', 'classes-next', 'classes-done']) await tap(id);
+    for (const id of ['title-new', 'newparty-custom', 'newparty-suggested', 'newparty-start', 'prologue-skip']) await tap(id);
+    // The class picker can draw itself again just after it opens, and a tap on the old Suggested button is lost.
+    // Tap until Next is enabled.
+    for (let i = 0; i < 4 && !(await page.locator('[data-testid="classes-next"]:not([disabled])').count()); i++) {
+      await tap('classes-suggested'); await page.waitForTimeout(250);
+    }
+    await tap('classes-next'); await tap('classes-done');
     await page.waitForTimeout(700);
     await ev(`(() => { const s = window.__eldoria.session; s.update((st) => {
       Object.assign(st.story.flags, { ford_cleared: true, gate_open: true, saldana_job: 'refused', sponsor: 'declined', evening_spent: true, trials_done: 5, guild_rank: 'D', lost_boy: 'helped', duel_result: 'won', end_shown: 'trials' });
@@ -128,7 +149,7 @@ for (const [si, screen] of SCREENS.entries()) {
     await ev(`(() => { const s = window.__eldoria.session; s.state.world = { map: 'fortress_road', x: 12, y: 8, facing: 'up' }; })()`);
     await ev('window.__eldoria.rest()'); await tap('camp-ok');
     await ev('window.__eldoria.menu()'); await tap('menu-quit'); await page.waitForTimeout(300);
-    const y = page.locator('[data-testid$="-yes"]'); if (await y.count()) await y.first().click();
+    const y = page.locator('[data-testid$="-yes"]'); if (await y.count()) await press(y.first());
     await tap('title-continue'); await page.waitForTimeout(1200);
     const m = await ev('window.__eldoria.session.state.world.map'); if (m !== 'fortress_road') throw new Error('map ' + m);
     await shot('02-road');
@@ -173,6 +194,7 @@ for (const [si, screen] of SCREENS.entries()) {
   });
 
   if (errs.length) { failed = true; steps.push(`FAIL page errors\n  ${errs.join('\n  ')}`); }
+  if (fallbacks) steps.push(`     ${fallbacks} click(s) fell back to the element's own click()`);
   report.push(`== ${screen.name}`, ...steps);
   await ctx.close();
 }

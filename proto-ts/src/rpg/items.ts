@@ -2,7 +2,7 @@
  * SRD weapons, armor, shields and a few consumables, with prices in gp.
  * Pure data: no DOM, no Phaser. Item ids are the keys of ITEMS and of Party.bag.
  */
-import type { AttackMode } from '../rules/units';
+import type { AttackMode, PotionId, SpellId } from '../rules/units';
 import type { ArmorKind } from './srd';
 import type { ClassId, Equipment } from './types';
 
@@ -127,11 +127,59 @@ const SHIELDS: ShieldDef[] = [
   s('heavySteelShield', 'Heavy Steel Shield', 2, -2, 15, 20, 'A big steel shield.'),
 ];
 
+/**
+ * SRD scrolls of the battle spells (D-344). Each is one cast of the spell at the SRD minimum caster level for its
+ * spell level (1, 3 or 5), so the price is 25 gp x spell level x caster level, and the save DC is 10 + spell level +
+ * the ability bonus of the lowest score that can cast it (Int 11, 12, 13: +0, +1, +1). A hero can read a scroll
+ * when the spell is on its class list in the game (BATTLE_SPELLS). The item id is the bag id.
+ */
+export const SCROLLS: Record<string, { spell: SpellId; level: 1 | 2 | 3; cl: number }> = {
+  scrollGrease: { spell: 'grease', level: 1, cl: 1 },
+  scrollMagicMissile: { spell: 'magicMissile', level: 1, cl: 1 },
+  scrollEnlargePerson: { spell: 'enlargePerson', level: 1, cl: 1 },
+  scrollCureLight: { spell: 'cureLightWounds', level: 1, cl: 1 },
+  scrollBless: { spell: 'bless', level: 1, cl: 1 },
+  scrollEntangle: { spell: 'entangle', level: 1, cl: 1 },
+  scrollAcidArrow: { spell: 'acidArrow', level: 2, cl: 3 },
+  scrollCureModerate: { spell: 'cureModerateWounds', level: 2, cl: 3 },
+  scrollFireball: { spell: 'fireball', level: 3, cl: 5 },
+  scrollLightningBolt: { spell: 'lightningBolt', level: 3, cl: 5 },
+  scrollCureSerious: { spell: 'cureSeriousWounds', level: 3, cl: 5 },
+  scrollSearingLight: { spell: 'searingLight', level: 3, cl: 5 },
+};
+export const SCROLL_IDS = Object.keys(SCROLLS);
+/** SRD scroll save DC: 10 + spell level + the minimum ability bonus to cast that level. */
+export const scrollDc = (level: number): number => 10 + level + Math.floor(level / 2);
+/** SRD scroll price: 25 gp x spell level x caster level. */
+export const scrollPrice = (level: number, cl: number): number => 25 * level * cl;
+
+/** Potions the battle uses, in the order the party shares them out (D-344). Ids are both bag ids and PotionIds. */
+export const POTION_IDS: PotionId[] = ['potionCureLight', 'potionCureModerate', 'potionCureSerious', 'potionEnlarge'];
+
+const scroll = (id: string, name: string, text: string): ConsumableDef => {
+  const sc = SCROLLS[id];
+  return { kind: 'consumable', id, name, price: scrollPrice(sc.level, sc.cl), text: `${text} Save DC ${scrollDc(sc.level)} where the spell allows one.` };
+};
+
 const CONSUMABLES: ConsumableDef[] = [
-  { kind: 'consumable', id: 'potionCureLight', name: 'Potion of Cure Light Wounds', price: 50, text: 'Heals 1d8+1 hit points. Drink it from the party screen.' },
+  { kind: 'consumable', id: 'potionCureLight', name: 'Potion of Cure Light Wounds', price: 50, text: 'Heals 1d8+1 hit points. Drink it in battle (a standard action) or from the party screen.' },
+  // SRD potion prices: 50 gp x spell level x caster level, at the minimum caster level (D-344).
+  { kind: 'consumable', id: 'potionCureModerate', name: 'Potion of Cure Moderate Wounds', price: 300, text: 'Heals 2d8+3 hit points. Drink it in battle, a standard action.' },
+  { kind: 'consumable', id: 'potionCureSerious', name: 'Potion of Cure Serious Wounds', price: 750, text: 'Heals 3d8+5 hit points. Drink it in battle, a standard action.' },
+  { kind: 'consumable', id: 'potionEnlarge', name: 'Potion of Enlarge Person', price: 250, text: 'The drinker grows Large for 50 rounds: 2 x 2 squares, reach 10 ft., +2 Str, bigger weapon dice. A standard action in battle.' },
   { kind: 'consumable', id: 'alchemistsFire', name: "Alchemist's Fire", price: 20, text: 'A flask of sticky fire. Throw it in battle: 1d6 fire, and 1d6 more the next round.' },
   { kind: 'consumable', id: 'scrollGrease', name: 'Scroll of Grease', price: 25, text: 'One Grease spell (DC 11) for a wizard, sorcerer or bard.' },
   { kind: 'consumable', id: 'scrollAcidArrow', name: "Scroll of Melf's Acid Arrow", price: 150, text: "One Melf's Acid Arrow (caster level 3: 2d4 acid, then 2d4 the next round) for a wizard or sorcerer." },
+  scroll('scrollMagicMissile', 'Scroll of Magic Missile', 'One Magic Missile (caster level 1: one missile, 1d4+1 force) for a wizard or sorcerer.'),
+  scroll('scrollEnlargePerson', 'Scroll of Enlarge Person', 'One Enlarge Person (caster level 1: 10 rounds) for a wizard or sorcerer.'),
+  scroll('scrollCureLight', 'Scroll of Cure Light Wounds', 'One Cure Light Wounds (1d8+1) for a cleric, paladin or ranger.'),
+  scroll('scrollBless', 'Scroll of Bless', 'One Bless for a cleric or paladin.'),
+  scroll('scrollEntangle', 'Scroll of Entangle', 'One Entangle (caster level 1: 10 rounds) for a ranger.'),
+  scroll('scrollCureModerate', 'Scroll of Cure Moderate Wounds', 'One Cure Moderate Wounds (2d8+3) for a cleric.'),
+  scroll('scrollFireball', 'Scroll of Fireball', 'One Fireball (caster level 5: 5d6 fire) for a wizard or sorcerer.'),
+  scroll('scrollLightningBolt', 'Scroll of Lightning Bolt', 'One Lightning Bolt (caster level 5: 5d6 electricity) for a wizard or sorcerer.'),
+  scroll('scrollCureSerious', 'Scroll of Cure Serious Wounds', 'One Cure Serious Wounds (3d8+5) for a cleric or bard.'),
+  scroll('scrollSearingLight', 'Scroll of Searing Light', 'One Searing Light (caster level 5: 2d8, or 5d6 on undead) for a cleric.'),
 ];
 
 export const ITEMS: Record<string, ItemDef> = Object.fromEntries([...WEAPONS, ...ARMORS, ...SHIELDS, ...CONSUMABLES].map((i) => [i.id, i]));

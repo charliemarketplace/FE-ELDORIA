@@ -8,7 +8,7 @@
  * - Alchemist's fire, while the hero carries a flask.
  */
 import { closeRange, mediumRange, SPELLS, type Battle } from '../rules/battle';
-import { casterLevelOf, isReserve, missileCount, reservePower, type Attack, type SpellId, type Unit } from '../rules/units';
+import { casterLevelOf, isPotion, isReserve, missileCount, reservePower, type Attack, type SpellId, type Unit } from '../rules/units';
 
 export type Act =
   | { kind: 'weapon'; index: number; power: boolean; smite?: boolean }
@@ -28,8 +28,10 @@ export function heroActs(b: Battle, u: Unit, ring?: SpellId[]): Act[] {
   });
   // A reserve feat (D-339) is ready only while a spell of its kind has a use left (Battle.spell checks both).
   if (ring) {
-    for (const id of ring) if (b.spell(u, id)) out.push({ kind: 'spell', id });
-  } else for (const s of u.spells ?? []) if (s.uses > 0 && (!s.reserve || b.spell(u, s.id))) out.push({ kind: 'spell', id: s.id });
+    for (const id of ring) if (!isPotion(id) && b.spell(u, id)) out.push({ kind: 'spell', id });
+  } else for (const s of u.spells ?? []) if (!s.potion && s.uses > 0 && (!s.reserve || b.spell(u, s.id))) out.push({ kind: 'spell', id: s.id });
+  // Potions the hero carries (D-344) come after the spells, whatever the ring holds: they are not in the spellbook.
+  for (const s of u.spells ?? []) if (s.potion && s.uses > 0) out.push({ kind: 'spell', id: s.id });
   if ((u.alchemistsFire ?? 0) > 0) out.push({ kind: 'flask' });
   return out;
 }
@@ -111,6 +113,7 @@ export function actParts(u: Unit, act: Act): { icon: string; name: string; reach
     const reach = act.id === 'bless' ? 'you' : act.id.startsWith('cure') || act.id === 'touchOfHealing' ? 'touch'
       : act.id === 'enlargePerson' ? `${closeRange(cl)} ft.` : act.id === 'searingLight' ? `${mediumRange(cl)} ft.` : `${s.rangeFt} ft.`;
     if (isReserve(act.id)) return { icon: '✧', name: `${s.name} · at will`, reach, effect: spellEffect(act.id, cl, reservePower(u.spells, act.id).level) };
+    if (isPotion(act.id)) return { icon: '⚗', name: `${s.name} ×${uses}`, reach: 'you', effect: spellEffect(act.id, cl) };
     return { icon: '✦', name: `${s.name} ×${uses}`, reach, effect: spellEffect(act.id, cl) };
   }
   return { icon: '♨', name: `Fire flask ×${u.alchemistsFire ?? 0}`, reach: '50 ft.', effect: '1d6 fire, splash 1' };
@@ -155,6 +158,14 @@ export function spellEffect(id: SpellId, cl: number, power = 0): string {
       return `${s.area}, plants hold foes (and allies)`;
     case 'enlargePerson':
       return 'you or an ally grows Large: 2 x 2 squares, reach 10 ft., +1 melee damage, bigger weapon dice; whole round';
+    case 'potionCureLight':
+      return `drink: heal 1d8${sgn(Math.min(5, cl))}`;
+    case 'potionCureModerate':
+      return `drink: heal 2d8${sgn(Math.min(10, cl))}`;
+    case 'potionCureSerious':
+      return `drink: heal 3d8${sgn(Math.min(15, cl))}`;
+    case 'potionEnlarge':
+      return `drink: grow Large for ${10 * cl} rounds, reach 10 ft., bigger weapon dice`;
   }
 }
 

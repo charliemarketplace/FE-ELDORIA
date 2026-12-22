@@ -205,7 +205,9 @@ const NPC_PLACES: Record<string, string> = {
   keep_door: 'place.old-fortress',
 };
 /** Story cast id (alco_holic) to entry id (person.alco-holic). A spot you talk to (forge_cellar) gives its place entry. */
-export const npcEntryId = (npc: string): string => NPC_PLACES[npc] ?? `person.${slug(npc)}`;
+/** World NPC ids that share one person entry: the three road bandit bands (D-345). */
+const NPC_ALIASES: Record<string, string> = { approach_bandits: 'person.road-bandits', fortress_bandits: 'person.road-bandits' };
+export const npcEntryId = (npc: string): string => NPC_PLACES[npc] ?? NPC_ALIASES[npc] ?? `person.${slug(npc)}`;
 
 /** Story and world place ids that share one entry. */
 const PLACE_ALIASES: Record<string, string> = {
