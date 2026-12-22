@@ -107,7 +107,13 @@ for (const [si, screen] of SCREENS.entries()) {
 
   await step('new game, rank D', async () => {
     await page.goto(`${url}?seed=20261221`); await see('title');
-    for (const id of ['title-new', 'newparty-custom', 'newparty-suggested', 'newparty-start', 'prologue-skip', 'classes-suggested', 'classes-next', 'classes-done']) await tap(id);
+    for (const id of ['title-new', 'newparty-custom', 'newparty-suggested', 'newparty-start', 'prologue-skip']) await tap(id);
+    // The class picker can draw itself again just after it opens, and a tap on the old Suggested button is lost.
+    // Tap until Next is enabled.
+    for (let i = 0; i < 4 && !(await page.locator('[data-testid="classes-next"]:not([disabled])').count()); i++) {
+      await tap('classes-suggested'); await page.waitForTimeout(250);
+    }
+    await tap('classes-next'); await tap('classes-done');
     await page.waitForTimeout(700);
     await ev(`(() => { const s = window.__eldoria.session; s.update((st) => {
       Object.assign(st.story.flags, { ford_cleared: true, gate_open: true, saldana_job: 'refused', sponsor: 'declined', evening_spent: true, trials_done: 5, guild_rank: 'D', lost_boy: 'helped', duel_result: 'won', end_shown: 'trials' });
