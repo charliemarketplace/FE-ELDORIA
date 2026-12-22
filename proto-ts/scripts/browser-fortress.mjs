@@ -46,9 +46,15 @@ for (const [si, screen] of SCREENS.entries()) {
     const k = Math.ceil(b64.length / size);
     for (let i = 0; i < k; i++) console.log(`SHOT ${screen.name}-${n} ${i + 1}/${k} ${b64.slice(i * size, (i + 1) * size)}`);
   };
-  // On the big desktop screen the software-drawn canvas can starve the page of frames, so Playwright's wait for a
-  // stable element times out now and then. One normal try, then a forced click on the same element.
-  const press = (loc, timeout = 6000) => loc.click({ timeout }).catch(() => loc.click({ timeout, force: true }));
+  // On the big desktop screen the software-drawn canvas can starve the page of frames, so Playwright's click (which
+  // waits for the element to be stable and hit) times out now and then. One normal try, then the element's own
+  // click() in the page, which needs no frame. Each fallback is counted in the log.
+  let fallbacks = 0;
+  const press = (loc, timeout = 6000) => loc.click({ timeout }).catch(async (e) => {
+    if (!(await loc.count())) throw e;
+    fallbacks += 1;
+    await loc.evaluate((el) => el.click(), undefined, { timeout });
+  });
   const tap = (id) => press(page.locator(`[data-testid="${id}"]`).first());
   const see = (id, timeout = 8000) => page.locator(`[data-testid="${id}"]`).first().waitFor({ timeout });
   const ev = (js) => page.evaluate(js);
@@ -176,6 +182,7 @@ for (const [si, screen] of SCREENS.entries()) {
   });
 
   if (errs.length) { failed = true; steps.push(`FAIL page errors\n  ${errs.join('\n  ')}`); }
+  if (fallbacks) steps.push(`     ${fallbacks} click(s) fell back to the element's own click()`);
   report.push(`== ${screen.name}`, ...steps);
   await ctx.close();
 }
