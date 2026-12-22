@@ -50,10 +50,10 @@ for (const [si, screen] of SCREENS.entries()) {
   // waits for the element to be stable and hit) times out now and then. One normal try, then the element's own
   // click() in the page, which needs no frame. Each fallback is counted in the log.
   let fallbacks = 0;
-  const press = (loc, timeout = 6000) => loc.click({ timeout }).catch(async (e) => {
-    if (!(await loc.count())) throw e;
+  // When the element is gone after the timeout, the click landed (the window moved on); the step checks the result.
+  const press = (loc, timeout = 6000) => loc.click({ timeout }).catch(async () => {
     fallbacks += 1;
-    await loc.evaluate((el) => el.click(), undefined, { timeout });
+    if (await loc.count()) await loc.evaluate((el) => el.click(), undefined, { timeout });
   });
   const tap = (id) => press(page.locator(`[data-testid="${id}"]`).first());
   const see = (id, timeout = 8000) => page.locator(`[data-testid="${id}"]`).first().waitFor({ timeout });
