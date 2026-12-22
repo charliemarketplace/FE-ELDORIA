@@ -8,7 +8,7 @@ cast: [whoseya, lost_boy]
 lines:
   - stage: "The Mamama clan hall stands two streets from the fountain. It is an old building with low beams. Wooden boxes of records fill the shelves to the roof."
   - say: { who: whoseya, text: "Sit down, please. You'll eat with us. Whereza, bring the bread." }
-  - say: { who: lost_boy, text: "I know where it is. I'm getting the big one." }
+  - say: { who: lost_boy, text: "I know where it is." }
   - stage: "Whoseya puts the pocketwatch on the table between the plates."
   - say: { who: whoseya, text: "Saldana gave this watch to the clan the year the town was founded. Nobody in the clan has ever wound it. It has never been wrong." }
   - say: { who: whoseya, text: "Our founders didn't conquer anyone. They signed a pact with the farms on the river first, then with the villages on the plain, one at a time. Every village kept its own council." }

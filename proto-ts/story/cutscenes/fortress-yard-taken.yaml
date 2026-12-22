@@ -24,7 +24,7 @@ lines:
     when: { flag: lost_boy, is: ignored }
   - stage: "Whereza runs across the yard and holds on to her. He doesn't let go."
     when: { all: [ { flag: mother_clock, lte: 1 }, { flag: whereza, is: joined } ] }
-  - say: { who: lost_boy, text: "Mama. I brought them. I did the darts, and the slippery floor, and nobody hit me." }
+  - say: { who: lost_boy, text: "Mama, I brought them. I did magic in the fight." }
     when: { all: [ { flag: mother_clock, lte: 1 }, { flag: whereza, is: joined } ] }
   - say: { who: whoseya, text: "You're from the guild. I'm Whoseya Mamama. Thank you for coming in after me." }
     when: { flag: mother_clock, lte: 1 }

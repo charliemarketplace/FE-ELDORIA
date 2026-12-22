@@ -16,7 +16,7 @@ nodes:
   - id: waiting
     root: true
     lines:
-      - "I'm staying by the fire like you said. I'm not scared of goblins."
-      - "When we go in, I'll do the darts on the biggest one. I don't have to say anything, so they won't hear me."
+      - "I'm staying by the fire like you said."
+      - "When we go in, I'll stay at the back and do the darts on the biggest one."
     options:
       - { text: "Stay behind us.", end: true }

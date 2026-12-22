@@ -18,7 +18,7 @@ lines:
   - do: [ { set: { whoseya: freed } } ]
     when: { flag: whoseya, is: missing }
   - choice: goblin_chief
-  - stage: "The money box is heavy. Most of the coins are Eldorian. A few are stamped with a horse's head."
+  - stage: "You pull the chief's money box out from under the dais. It is full of coin."
     when: { flag: goblin_chief, is: slain }
   - stage: "You tie the chief's hands and pull him to his feet. He doesn't fight you."
     when: { flag: goblin_chief, is: taken }

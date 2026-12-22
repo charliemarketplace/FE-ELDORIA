@@ -134,7 +134,7 @@ export function fortressStartLines(battleId: string, mapActions: readonly string
       ? 'The hall is lit and the goblins are ready. The ogre stands by the dais with its club.'
       : 'The hall is dim. The chief sits on his dais, and the ogre sleeps on the floor beside him.');
   }
-  if (mapActions.includes('whereza_joins')) lines.push('Whereza stays close behind the party, with his hands still and his mouth shut.');
+  if (mapActions.includes('whereza_joins')) lines.push('Whereza stays close behind the party.');
   return lines;
 }
 
