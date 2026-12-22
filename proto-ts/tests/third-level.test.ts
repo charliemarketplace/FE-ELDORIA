@@ -175,7 +175,7 @@ describe('reserve feats (D-339)', () => {
 
   it("a hero's reserve feats go into battle after the bag scrolls, and never spend a use", () => {
     const c = { ...newCharacter({ name: 'W', race: 'human', cls: 'wizard', level: 5, base: { ...TEN, int: 16 }, method: 'pointBuy' }), feats: ['Fiery Burst'] };
-    const def = toUnitDef(c, { scrolls: { grease: 1 } });
+    const def = toUnitDef(c, { scrolls: { scrollGrease: 1 } });
     const ids = def.spells!.map((s) => s.id);
     expect(ids.slice(-2)).toEqual(['grease', 'fieryBurst']);
     expect(def.spells!.at(-1)).toMatchObject({ reserve: true, uses: 1 });

@@ -136,3 +136,22 @@ npcs:
     home: fortress_road
     bio: "The double doors of the inner keep, across the fortress yard. The goblin chief is inside."
     codex: place.old-fortress
+  # Road bandits (D-345, src/rpg/bandits.ts). One band per road; each wears the bandit figure (src/rpg/castSprites.ts).
+  - id: road_bandits
+    name: "Road bandits"
+    look: { color: "#7a5230", shape: diamond, sprite: bandit }
+    home: north_road
+    bio: "Five armed men by the North Road. They ask travelers for a toll."
+    codex: person.road-bandits
+  - id: approach_bandits
+    name: "Gravewatch bandits"
+    look: { color: "#7a5230", shape: diamond, sprite: bandit }
+    home: gravewatch_approach
+    bio: "A bigger band by the road to Gravewatch, with a hedge witch to patch them up."
+    codex: person.road-bandits
+  - id: fortress_bandits
+    name: "Fortress road bandits"
+    look: { color: "#7a5230", shape: diamond, sprite: bandit }
+    home: fortress_road
+    bio: "The biggest band yet, camped by the road to the old fortress now that the goblins are gone."
+    codex: person.road-bandits

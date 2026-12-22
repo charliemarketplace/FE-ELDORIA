@@ -1,6 +1,7 @@
 import { GridMap } from '../rules/grid';
 import { DEPTHS_MAPS } from './depths';
 import { FORTRESS_MAPS } from './fortress';
+import { ROAD_AMBUSH } from './bandits';
 
 /**
  * Bridge at Gravewatch Ford. Original test map for the prototype.
@@ -78,4 +79,4 @@ export const SHALLOWS_HERO_SQUARES = [{ x: 2, y: 4 }, { x: 3, y: 3 }, { x: 3, y:
 export const SHALLOWS_FOE_SQUARES = [{ x: 10, y: 3 }, { x: 9, y: 5 }, { x: 9, y: 1 }];
 
 /** Every map in the game. The map test checks each one square by square. */
-export const MAPS: GridMap[] = [GRAVEWATCH_FORD, GRAVEWATCH_CRYPT, FORD_SHALLOWS, ...DEPTHS_MAPS, ...FORTRESS_MAPS];
+export const MAPS: GridMap[] = [GRAVEWATCH_FORD, GRAVEWATCH_CRYPT, FORD_SHALLOWS, ...DEPTHS_MAPS, ...FORTRESS_MAPS, ROAD_AMBUSH];

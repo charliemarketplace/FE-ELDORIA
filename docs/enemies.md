@@ -211,6 +211,17 @@ pride. The story map `market_duel` pays or takes the bet, so `FIELD_BATTLES.mark
 HP 18, 26 or 34. Attacks -2 on Story, +1 on Hard. She has `guardsWithin: 3`: she stays on her nest
 (`OWL_NEST_SQUARE`) until a hero comes within 3 squares or she is hurt.
 
+#### Road bandits (D-345)
+
+Three bands wait by the roads: on the North Road after Gravewatch Ford, at Gravewatch Approach from rank D, and on
+the Old Fortress road from rank C (`src/rpg/bandits.ts`). The stat blocks are SRD humans with NPC class levels
+(`src/data/bandits.ts`): cutthroat and archer (Warrior 1, CR 1/2), thug (Warrior 2, CR 1), hedge witch (Adept 2, CR 1,
+Bless and Cure Light Wounds), leader (Warrior 3, CR 2). The archer has `prefersRanged`, so it keeps its distance and
+shoots. `BANDS` lists each band most important first with its size for four heroes (6, 10, 12: EL 5.3, 6.8, 7.3);
+`banditCount` scales it like the fortress (Story -40 percent, Hard +2). Every bandit fight is on `ROAD_AMBUSH`, with
+the band spread over the east half (`AMBUSH_SQUARES`). Measured with both sides on the AI (40 seeds, suggested party at
+levels 4, 5 and 6): 40 of 40 won on Story, Normal and Hard, 3 to 6 rounds on Normal.
+
 ### Enemy AI
 
 Every unit on side `monsters` is played by `takeAiTurn` in `ai.ts`. In order:

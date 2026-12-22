@@ -22,7 +22,7 @@ import type { UnitDef } from '../rules/units';
 import { giantOwl, withSupports } from './arenas';
 import { cryptMummy } from './battles';
 import { applyBattleResult, canLevelUp, partyUnitDefs } from './character';
-import type { Shop } from './shop';
+import { CONSUMABLE_RANKS, CONSUMABLE_STOCK, type Shop } from './shop';
 import type { GameState, Party, Settings } from './types';
 
 export const ARENA_ID = 'tutorial_arena';
@@ -324,7 +324,8 @@ export const ARENA_ALCHEMIST: Shop = {
   id: 'arena_alchemist',
   name: 'Arena Alchemist',
   keeper: 'Pim the arena alchemist',
-  stock: ['potionCureLight', 'alchemistsFire', 'scrollGrease', 'scrollAcidArrow'],
+  stock: [...CONSUMABLE_STOCK],
+  minRank: CONSUMABLE_RANKS,
 };
 
 export const ARENA_MERCHANTS: Shop[] = [ARENA_SMITH, ARENA_ALCHEMIST];
