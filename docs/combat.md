@@ -186,6 +186,22 @@ Uses come from the sheet (`classAbilities` in `src/rpg/character.ts`): rage 1, 2
 - Fire (`Field.fire`, HR-FIRE): a burning square burns 3 rounds (`FIRE_ROUNDS`). At each round start, each flammable orthogonal neighbour catches on d20 >= 15 (`FIRE_SPREAD_DC`). Fireball and Lightning Bolt light each flammable square in their area (D-338). Entering or starting a turn in fire: 1d6. Vulnerable to fire: +50%.
 - Only "alchemist's fire" exists as a flask in battle. `UnitDef.alchemistsFire` counts flasks.
 
+### Chests and the free sweep (D-348)
+
+`new Battle(map, setup, seed, loot)` takes chests (`LootSpot`: id, square, gold, items, `text` for the log). The game
+lists them by battle in `src/rpg/loot.ts` (`BATTLE_LOOT`, `lootFor`): two each on the ford, the crypt and the two
+fortress maps.
+
+- `open` command: a hero on the chest's square or next to it opens it as a move action (`canOpen`). It works during
+  the fight too. The `loot` event draws it open and shows what it held.
+- When the last foe falls with a chest still closed, the free sweep begins (`sweeping()`, the `sweep` event and
+  banner). `outcome()` stays null, so the heroes keep their turns with no foes left. Opening the last chest wins;
+  `leave` (Leave the field, in the hero's menu) wins at once with the rest closed.
+- `lootTaken()` sums the opened chests. `battleAftermath` adds the gold and items after a win and writes one result
+  line (`lootLine`).
+- The AI (`autoBattle`, the Auto turn button) walks to the nearest closed chest and opens it during the sweep.
+- Undo keeps the chests (`Battle.replay` passes them on).
+
 ### House rules
 
 `HOUSE_RULES` in [houseRules.ts](../proto-ts/src/rules/houseRules.ts) lists each departure from the SRD. Each has `id`, `title`, `rule`, `srd`.
@@ -365,6 +381,7 @@ export const GHOUL: Omit<UnitDef, 'id' | 'name' | 'short'> = {
 | `tests/class-abilities.test.ts` | Lay on hands (pool, heal, self, reach, undead hit and miss, no AoO), inspire courage (uses, range, morale stacking with Bless, damage, song on, cast stops it, 5 rounds after, down stops it, fear saves), favored enemy (kinds, levels, choosing, damage and log), the records between battles, the square menu and the AI. |
 | `tests/class-magic.test.ts` | Rage (hp, to hit, damage, AC, end, fatigue), smite evil (evil and not evil, melee only), turn undead (turn, destroy, too strong, flee, cower, approach), alignments, the AI with class magic, the square menu and bar items. |
 | `tests/third-level.test.ts` | Fireball, Lightning Bolt, evasion, Searing Light, Cure Serious Wounds, the AI's Fireball (D-338); each reserve feat (D-339). |
+| `tests/loot.test.ts` | The free sweep: when it starts, open and leave, undo, the AI opening every chest, the chests of each battle, the result line and the gold and items after a win (D-348). |
 | `tests/golden.test.ts` | Seed 20261211 AI-vs-AI ghouls fight ends in the recorded outcome, rounds and hash. |
 | `tests/power-attack.test.ts` | Power Attack on the bar and in the forecast (D-274). |
 | `tests/danger.test.ts` | `dangerFrom`: one move plus one square, walls, downed and paralyzed foes. |

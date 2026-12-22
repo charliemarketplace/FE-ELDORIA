@@ -25,6 +25,7 @@ import type { UnitDef } from '../rules/units';
 import { fire } from '../story/engine';
 import { isTrial, TrialBattle, trialResultLines, type TrialRules, trialStartLines } from './trials';
 import { FORTRESS_YARD, FORTRESS_KEEP, YARD_MONSTER_GATE, YARD_CELLS, KEEP_CELLS } from '../data/fortress';
+import { lootFor } from './loot';
 import { fortressFoes, fortressHeroSquares, fortressResultLines, fortressStartLines, isFortress, wherezaDef } from './fortress';
 
 export interface FieldBattle {
@@ -352,11 +353,11 @@ export function startFieldBattle(
     return b;
   }
   if (isFortress(battleId)) {
-    const b = new Battle(mapFor(battleId), withSupports(battleSetup(battleId, party, difficulty, opts.mapActions), opts.supports), seed);
+    const b = new Battle(mapFor(battleId), withSupports(battleSetup(battleId, party, difficulty, opts.mapActions), opts.supports), seed, lootFor(battleId));
     for (const line of fortressStartLines(battleId, opts.mapActions)) b.say(line);
     return b;
   }
-  return new Battle(mapFor(battleId), withSupports(battleSetup(battleId, party, difficulty), opts.supports), seed);
+  return new Battle(mapFor(battleId), withSupports(battleSetup(battleId, party, difficulty), opts.supports), seed, lootFor(battleId));
 }
 
 /**
