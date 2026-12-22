@@ -26,7 +26,7 @@ export const HATERADES: UnitDef[] = [
   // Sorcerer 3: Magic Missile 6/day; Melf's Acid Arrow from a scroll (caster level 3; Web until D-338). Concentration 6 + Con 1, Combat Casting not used.
   fromExport(byName('Ilsabet Marrow'), {
     art: 'ilsabet-marrow', prefersRanged: true, concentration: 7,
-    spells: [{ id: 'magicMissile', uses: 6, dc: 0, level: 1 }, { id: 'acidArrow', uses: 1, dc: 13, level: 2, cl: 3, scroll: true }],
+    spells: [{ id: 'magicMissile', uses: 6, dc: 0, level: 1, cl: 3 }, { id: 'acidArrow', uses: 1, dc: 13, level: 2, cl: 3, scroll: true }],
   }),
 ];
 

@@ -105,6 +105,11 @@ export function reservePower(spells: SpellKnown[] | undefined, id: ReserveId): {
 }
 
 /** Caster level for a spell: its own, +1 when the caster has the reserve feat of the spell's kind (D-339). */
+/** SRD Magic Missile (D-343): one missile, and one more for every two caster levels above 1st, at most five. */
+export function missileCount(cl: number): number {
+  return Math.max(1, Math.min(5, 1 + Math.floor((cl - 1) / 2)));
+}
+
 export function casterLevelOf(spells: SpellKnown[] | undefined, s: SpellKnown): number {
   const kind = SPELL_KIND[s.id];
   const bonusCl = kind && (spells ?? []).some((r) => r.reserve && isReserve(r.id) && RESERVE[r.id].kind === kind) ? 1 : 0;

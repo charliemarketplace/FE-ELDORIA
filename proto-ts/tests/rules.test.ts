@@ -4,6 +4,7 @@ import { bonus, stack, total } from '../src/rules/bonus';
 import { parseCrit, parseDice, rollDice } from '../src/rules/dice';
 import { distanceFeet, GridMap, hasCover, key, lineOfSight, reachable } from '../src/rules/grid';
 import { Rng } from '../src/rules/rng';
+import { missileCount } from '../src/rules/units';
 import { aooLines, at, beetle, beetle2, brannoc, ghoul, gorza, ilsabet, OPEN, pell, rigged, tamsin, turnOf, wren } from './helpers';
 
 describe('seeded dice', () => {
@@ -634,6 +635,14 @@ describe('spells and alchemist\'s fire', () => {
     b.exec({ t: 'cast', spell: 'magicMissile', at: at(4, 0) });
     expect(b.log.filter((l) => l.text.includes('force (Magic Missile)'))).toHaveLength(2);
     expect(b.unit('g').hp).toBeLessThanOrEqual(13 - 4);
+  });
+
+  it('given Magic Missile, then the missiles follow caster level: 1, 2, 3, 4, then at most 5 (D-343)', () => {
+    expect([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 20].map(missileCount)).toEqual([1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 5]);
+    const b = rigged(OPEN, [{ def: ilsabet, pos: at(0, 0) }, { def: { ...ghoul, hp: 99 }, pos: at(4, 0) }]);
+    b.unit('ilsabet').spells![0].cl = 7;
+    b.exec({ t: 'cast', spell: 'magicMissile', at: at(4, 0) });
+    expect(b.log.filter((l) => l.text.includes('force (Magic Missile)'))).toHaveLength(4);
   });
 
   it('given a direct hit with alchemist\'s fire, then 1d6 now, 1d6 next turn and 1 splash next to it', () => {

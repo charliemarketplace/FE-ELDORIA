@@ -13,7 +13,7 @@
  */
 import type { SpellPrefs, SpellSort } from '../rpg/types';
 import { SPELLS } from '../rules/battle';
-import { isReserve, reservePower, type SpellId, type Unit } from '../rules/units';
+import { casterLevelOf, isReserve, missileCount, reservePower, type SpellId, type Unit } from '../rules/units';
 
 export const RING_CAP = 8;
 
@@ -33,7 +33,7 @@ export interface SpellInfo {
   level: number;
   school: School;
   role: Role;
-  /** Damage spells: dice per hit and how many hits (Magic Missile: 2 missiles at caster level 3). */
+  /** Damage spells: dice per hit and how many hits (Magic Missile: hits set by caster level in scaledDice). */
   dmg?: { count: number; sides: number; mod: number; hits: number; kind: string };
   /** The dice grow with the caster level or, for a reserve feat, with the level of the spell held (spellDamage). */
   scales?: boolean;
@@ -42,7 +42,7 @@ export interface SpellInfo {
 /** SRD level and school of each battle spell. */
 export const SPELL_INFO: Record<SpellId, SpellInfo> = {
   grease: { level: 1, school: 'con', role: 'ctrl' },
-  magicMissile: { level: 1, school: 'evo', role: 'dmg', dmg: { count: 1, sides: 4, mod: 1, hits: 2, kind: 'force' } },
+  magicMissile: { level: 1, school: 'evo', role: 'dmg', dmg: { count: 1, sides: 4, mod: 1, hits: 1, kind: 'force' } },
   cureLightWounds: { level: 1, school: 'con', role: 'heal' },
   cureModerateWounds: { level: 2, school: 'con', role: 'heal' },
   bless: { level: 1, school: 'enc', role: 'buff' },
@@ -105,7 +105,7 @@ export function knownSpells(u: Pick<Unit, 'spells'>): BookSpell[] {
       row.uses += s.uses;
       row.scroll = row.scroll && !!s.scroll;
       row.cl = Math.max(row.cl, s.cl ?? 1);
-    } else out.set(s.id, { id: s.id, name: SPELLS[s.id].name, level: info.level, school: info.school, role: info.role, uses: s.uses, scroll: !!s.scroll, cl: s.cl ?? 1 });
+    } else out.set(s.id, { id: s.id, name: SPELLS[s.id].name, level: info.level, school: info.school, role: info.role, uses: s.uses, scroll: !!s.scroll, cl: casterLevelOf(u.spells, s) });
   }
   return [...out.values()].sort((a, b) => a.level - b.level || a.name.localeCompare(b.name));
 }
@@ -114,6 +114,7 @@ export function knownSpells(u: Pick<Unit, 'spells'>): BookSpell[] {
 export function scaledDice(id: SpellId, cl: number, power = 0, t?: Pick<Unit, 'type'> | null): { count: number; sides: number; mod: number; hits: number } | null {
   const d = SPELL_INFO[id].dmg;
   if (!d) return null;
+  if (id === 'magicMissile') return { ...d, hits: missileCount(cl) };
   if (!SPELL_INFO[id].scales) return d;
   if (isReserve(id)) return { count: Math.max(1, power), sides: 6, mod: 0, hits: 1 };
   if (id === 'fireball' || id === 'lightningBolt') return { count: Math.min(10, cl), sides: 6, mod: 0, hits: 1 };

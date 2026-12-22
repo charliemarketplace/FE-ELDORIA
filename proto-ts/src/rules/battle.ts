@@ -6,7 +6,7 @@ import {
 } from './grid';
 import { Rng } from './rng';
 import {
-  aooLimit, Attack, casterLevelOf, drAgainst, isReserve, ReserveId, reservePower, drText, favoredBonus, hasMelee, immuneToCrits, isEvil, makeUnit, reachOf, Side, SIZE_NAME, spaceOf, SpellId, SpellKnown,
+  aooLimit, Attack, casterLevelOf, drAgainst, isReserve, ReserveId, reservePower, drText, favoredBonus, hasMelee, immuneToCrits, isEvil, makeUnit, missileCount, reachOf, Side, SIZE_NAME, spaceOf, SpellId, SpellKnown,
   squaresOf, Unit, UnitDef,
 } from './units';
 
@@ -131,7 +131,7 @@ export interface Forecast {
 
 export const SPELLS: Record<SpellId, { name: string; rangeFt: number; area: string }> = {
   grease: { name: 'Grease', rangeFt: 30, area: '10-ft. square' },
-  magicMissile: { name: 'Magic Missile', rangeFt: 130, area: 'one creature, 2 missiles' },
+  magicMissile: { name: 'Magic Missile', rangeFt: 130, area: 'one creature' },
   cureLightWounds: { name: 'Cure Light Wounds', rangeFt: 5, area: 'one creature touched' },
   cureModerateWounds: { name: 'Cure Moderate Wounds', rangeFt: 5, area: 'one creature touched' },
   bless: { name: 'Bless', rangeFt: 50, area: 'you and allies within 50 ft.' },
@@ -1514,8 +1514,9 @@ export class Battle {
       const t = this.unitAt(at);
       if (!t) return;
       this.emit({ kind: 'spell', unit: u.id, spell: id, squares: [at], lost: false });
-      // SRD: two missiles at caster level 3, 1d4+1 force each, never miss.
-      for (let i = 0; i < 2 && !t.down; i++) this.hurt(t, { count: 1, sides: 4, mod: 1 }, 'force (Magic Missile)');
+      // SRD: 1 missile, +1 per two caster levels above 1st (at most 5), 1d4+1 force each, never miss (D-343).
+      const n = missileCount(casterLevelOf(u.spells, s));
+      for (let i = 0; i < n && !t.down; i++) this.hurt(t, { count: 1, sides: 4, mod: 1 }, 'force (Magic Missile)');
       return;
     }
     if (CURES[id]) {

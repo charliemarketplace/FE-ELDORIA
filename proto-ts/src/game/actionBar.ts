@@ -8,7 +8,7 @@
  * - Alchemist's fire, while the hero carries a flask.
  */
 import { closeRange, mediumRange, SPELLS, type Battle } from '../rules/battle';
-import { casterLevelOf, isReserve, reservePower, type Attack, type SpellId, type Unit } from '../rules/units';
+import { casterLevelOf, isReserve, missileCount, reservePower, type Attack, type SpellId, type Unit } from '../rules/units';
 
 export type Act =
   | { kind: 'weapon'; index: number; power: boolean; smite?: boolean }
@@ -124,7 +124,7 @@ export function spellEffect(id: SpellId, cl: number, power = 0): string {
   const s = SPELLS[id];
   switch (id) {
     case 'magicMissile':
-      return '2 × 1d4+1, never misses';
+      return `${missileCount(cl)} × 1d4+1, never misses`;
     case 'grease':
       return `${s.area}, foes may fall`;
     case 'acidArrow':
