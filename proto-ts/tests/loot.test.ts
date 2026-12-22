@@ -121,6 +121,7 @@ describe('chests on the battle maps (D-348)', () => {
     expect(lootFor('gravewatch_ford')[0]).toMatchObject({ id: 'gravewatch_ford-chest1', gold: 120 });
     expect(lootLine({ gold: 0, items: {}, text: [] }, 2)).toBe('2 chests were left closed.');
     expect(lootLine({ gold: 120, items: { potionCureLight: 1 }, text: ['x'] }, 2)).toBe('From the chests: 120 gp and Potion of Cure Light Wounds. 1 left closed.');
+    expect(lootFor('gravewatch_ford')[0].text).toBe('120 gp, Potion of Cure Light Wounds and Chain Shirt');
   });
 
   it('after a win the opened chests add their gold and items to the party, once', () => {
@@ -134,6 +135,22 @@ describe('chests on the battle maps (D-348)', () => {
     const r = battleAftermath(st, story, world, 'gravewatch_ford', b.outcome(), b);
     expect(Number(r.state.story.flags.gold)).toBe(gold + FIELD_BATTLES.gravewatch_ford.gold + 120);
     expect(r.state.party.bag.potionCureLight).toBe(potions + 1);
-    expect(r.lines).toContain('From the chests: 120 gp and Potion of Cure Light Wounds. 1 left closed.');
+    expect(r.state.party.bag.chainShirt).toBe(1);
+    expect(r.lines).toContain('From the chests: 120 gp, Potion of Cure Light Wounds and Chain Shirt. 1 left closed.');
+  });
+});
+
+describe('early gear and battle gold (D-349)', () => {
+  it('the first chests hold one step up from the starting kits, mundane only', () => {
+    const found = Object.values(BATTLE_LOOT).flat().flatMap((c) => Object.keys(c.items ?? {}));
+    for (const id of ['chainShirt', 'longbow', 'breastplate', 'heavyCrossbow', 'bandedMail']) expect(found, id).toContain(id);
+    expect(Object.keys(BATTLE_LOOT.gravewatch_ford.flatMap((c) => c.items ?? {}).reduce((a, b) => ({ ...a, ...b }), {}))).toContain('chainShirt');
+  });
+
+  it('story battles pay more gold, in step with rune work prices', () => {
+    expect([FIELD_BATTLES.gravewatch_ford.gold, FIELD_BATTLES.gravewatch_crypt.gold, FIELD_BATTLES.fortress_yard.gold, FIELD_BATTLES.fortress_keep.gold]).toEqual([300, 400, 600, 800]);
+    // Through the crypt: battle gold plus chest gold reach the first +1 rune (2,000 gp) with the sales of old gear.
+    const chestGold = (id: string) => BATTLE_LOOT[id].reduce((n, c) => n + c.gold, 0);
+    expect(300 + 400 + chestGold('gravewatch_ford') + chestGold('gravewatch_crypt')).toBe(1300);
   });
 });

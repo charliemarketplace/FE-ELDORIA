@@ -190,7 +190,8 @@ Uses come from the sheet (`classAbilities` in `src/rpg/character.ts`): rage 1, 2
 
 `new Battle(map, setup, seed, loot)` takes chests (`LootSpot`: id, square, gold, items, `text` for the log). The game
 lists them by battle in `src/rpg/loot.ts` (`BATTLE_LOOT`, `lootFor`): two each on the ford, the crypt and the two
-fortress maps.
+fortress maps. The first chests hold early gear, one step above the starting kits: a chain shirt and a longbow at
+the ford, a breastplate and a heavy crossbow in the crypt, banded mail in the yard (D-349).
 
 - `open` command: a hero on the chest's square or next to it opens it as a move action (`canOpen`). It works during
   the fight too. The `loot` event draws it open and shows what it held.

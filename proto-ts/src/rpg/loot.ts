@@ -5,6 +5,10 @@
  * their turns with no foes left, open the chests, or leave the field (Battle.sweeping, the 'leave' command).
  *
  * Squares stand in rooms and corners off the straight line to the foes, so a chest rewards a look round the map.
+ *
+ * Early gear (D-349): the first chests hold the armor and bows a starting party lacks, one step above the starting
+ * kits (src/rpg/items.ts STARTING_KITS): a chain shirt and a longbow at the ford, a breastplate and a heavy crossbow
+ * in the crypt, banded mail in the fortress yard. Mundane gear only: magic comes from rune work (D-346).
  * Pure: no DOM, no Phaser. Tests: tests/loot.test.ts.
  */
 import type { LootSpot } from '../rules/battle';
@@ -21,17 +25,17 @@ interface Chest {
 export const BATTLE_LOOT: Record<string, Chest[]> = {
   // Gravewatch Ford: the ferryman's shed on the west bank (door at 2,9), and the graveyard's north corner on the east bank.
   gravewatch_ford: [
-    { pos: { x: 1, y: 9 }, gold: 120, items: { potionCureLight: 1 } },
-    { pos: { x: 14, y: 1 }, gold: 80, items: { alchemistsFire: 2 } },
+    { pos: { x: 1, y: 9 }, gold: 120, items: { potionCureLight: 1, chainShirt: 1 } },
+    { pos: { x: 14, y: 1 }, gold: 80, items: { alchemistsFire: 2, longbow: 1 } },
   ],
   // Gravewatch Crypt: the east aisle behind the door at 12,4, and the nook behind the fallen stone in the west.
   gravewatch_crypt: [
-    { pos: { x: 12, y: 8 }, gold: 250, items: { scrollAcidArrow: 1 } },
-    { pos: { x: 1, y: 8 }, gold: 150, items: { potionCureLight: 2 } },
+    { pos: { x: 12, y: 8 }, gold: 250, items: { scrollAcidArrow: 1, breastplate: 1 } },
+    { pos: { x: 1, y: 8 }, gold: 150, items: { potionCureLight: 2, heavyCrossbow: 1 } },
   ],
   // The fortress yard: the north-west storeroom and the outer keep's cells in the north-east.
   fortress_yard: [
-    { pos: { x: 1, y: 3 }, gold: 250, items: { potionCureLight: 2 } },
+    { pos: { x: 1, y: 3 }, gold: 250, items: { potionCureLight: 2, bandedMail: 1 } },
     { pos: { x: 17, y: 3 }, gold: 300, items: { scrollAcidArrow: 1 } },
   ],
   // The inner keep: the store room behind the east door, and the cells behind the west door.

@@ -158,7 +158,7 @@ describe('the foes', () => {
 
   it('the result lines name the XP and the gold, and say where to go after a loss', () => {
     const b = startFieldBattle('fortress_yard', party(), 'normal', 1);
-    expect(battleResultLines('fortress_yard', b, true).join(' ')).toMatch(/1500 XP.*90 gp/);
+    expect(battleResultLines('fortress_yard', b, true).join(' ')).toMatch(/1500 XP.*600 gp/);
     expect(battleResultLines('fortress_keep', b, false).join(' ')).toMatch(/camp/);
     expect(FIELD_BATTLES.fortress_yard.storyMap).toBe('fortress_yard');
   });

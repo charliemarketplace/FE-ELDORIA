@@ -64,7 +64,7 @@ const FORD_LOST = ['The party pulls back across the river and wakes on the bank,
 
 export const FIELD_BATTLES: Record<string, FieldBattle> = {
   // ford_cleared is set by the field trigger's on_win (world/maps/gravewatch_approach.yaml, afterBattle).
-  gravewatch_ford: { id: 'gravewatch_ford', title: 'Gravewatch Ford', xpEach: 1800, gold: 120 },
+  gravewatch_ford: { id: 'gravewatch_ford', title: 'Gravewatch Ford', xpEach: 1800, gold: 300 },
   // The bet with Theodogre: the party against him and the Haterades (src/rpg/arenas.ts). The story's duel_won and
   // duel_lost triggers pay or take the bet and set the axe; gold 0 here so the bet is never paid twice. XP only on a win.
   market_duel: { id: 'market_duel', title: 'Market Square fight', xpEach: 1200, gold: 0, storyMap: 'market_duel' },
@@ -74,7 +74,7 @@ export const FIELD_BATTLES: Record<string, FieldBattle> = {
     id: 'gravewatch_crypt',
     title: 'Gravewatch Crypt',
     xpEach: 1500,
-    gold: 150,
+    gold: 400,
     storyMap: 'gravewatch_crypt',
     foundWhere: 'among the crypt offerings',
     lostLines: ['The party drags its fallen out of the crypt and wakes on the riverbank, hurt but alive.', 'The crypt door stays open. Rest at a camp before you go back in.'],
@@ -119,11 +119,11 @@ export const FIELD_BATTLES: Record<string, FieldBattle> = {
   // supply door and the keep doors on world/maps/fortress_road.yaml. XP by hand like the crypt: the pair takes a
   // level-5 party most of the way to level 6. The chief's money is paid by the goblin_chief choice, not here.
   fortress_yard: {
-    id: 'fortress_yard', title: 'Fortress Yard', winHeadline: 'The yard is taken.', xpEach: 1500, gold: 90, storyMap: 'fortress_yard',
+    id: 'fortress_yard', title: 'Fortress Yard', winHeadline: 'The yard is taken.', xpEach: 1500, gold: 600, storyMap: 'fortress_yard',
     foundWhere: 'in the goblins\' bedding', zones: { monster_gate: YARD_MONSTER_GATE, outer_cells: YARD_CELLS },
   },
   fortress_keep: {
-    id: 'fortress_keep', title: 'Inner Keep', winHeadline: 'The inner keep is taken.', xpEach: 2000, gold: 0, storyMap: 'fortress_keep',
+    id: 'fortress_keep', title: 'Inner Keep', winHeadline: 'The inner keep is taken.', xpEach: 2000, gold: 800, storyMap: 'fortress_keep',
     zones: { inner_cells: KEEP_CELLS },
   },
 };
