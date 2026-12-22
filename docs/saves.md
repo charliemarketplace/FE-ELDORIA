@@ -119,6 +119,8 @@ Every read goes through `upgrade(raw)`, in this order:
      `ability:layOnHands` counts hit points, up to 999 (D-322, D-323);
    - a ranger's `favoredEnemies` keeps only known kinds (`FAVORED_KINDS`), each once, five at most, or is dropped
      (D-324). No record means the game's pick.
+   - `runes` (D-346) keeps a slot record only when its item is a weapon and its `plus` is 1 to 3; effects keep known
+     runes, each once, up to a total bonus of 3; a bane needs a kind from `BANE_KINDS`; a name is cut to 20 characters.
 6. `shapeProblems(s)` checks what repair cannot fix and names each broken part: numbers (`version`, `seed`, `rolls`,
    `playSeconds`), the party (each hero's id, name, race, class, level, HP, scores, gear, skills, feats), story
    state, world position, `npcs`, `codex`, `tutorial`, `log`, `victories` and the opening (`validPrologue`).

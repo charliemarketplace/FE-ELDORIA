@@ -15,7 +15,8 @@ import {
   POINT_BUY_COST, RACES, rageUses, saveFor, SKILLS, smiteUses, SPELL_SLOTS, START_LEVEL, turnLevel, WIZARD_WEAPONS, XP_TABLE, type ClassDef,
   type FeatDef, type RaceDef, type SaveId, type Size,
 } from './srd';
-import { ABILITIES, type Abilities, type Ability, type Character, type ClassId, type Equipment, type Look, type Party, type PartyRole, type RaceId } from './types';
+import { ABILITIES, type Abilities, type Ability, type Character, type ClassId, type Equipment, type Look, type Party, type PartyRole, type RaceId, type WeaponRunes } from './types';
+import { runedName, runesFor } from './runes';
 
 export const abilityMod = (score: number): number => Math.floor((score - 10) / 2);
 
@@ -256,6 +257,8 @@ export interface SheetAttack {
   twoHanded?: boolean;
   /** SRD damage type of the weapon ('bludgeoning', 'piercing or slashing'), for DR x/type. */
   dmgType?: string;
+  /** Rune work on this weapon (D-346): energy damage and bane. Enhancement and keen are in bonus, dmgMod and crit. */
+  rune?: Attack['rune'];
 }
 
 export interface SheetSkill {
@@ -462,7 +465,7 @@ function weaponAttacks(c: Character, sheet: { bab: number; mods: Abilities; size
   const { bab, mods, size, feats } = sheet;
   const small = size === 'Small';
   const halfling = c.race === 'halfling';
-  const make = (wd: WeaponDef, mode: AttackMode, name: string, range?: number): SheetAttack => {
+  const make = (wd: WeaponDef, mode: AttackMode, name: string, range?: number, r?: WeaponRunes): SheetAttack => {
     const parts: Part[] = [{ label: 'Base attack', value: bab }];
     const finesse = mode === 'melee' && wd.finesse && feats.includes('Weapon Finesse') && mods.dex > mods.str;
     if (mode === 'melee') parts.push(finesse ? { label: 'Dex (Weapon Finesse)', value: mods.dex } : { label: 'Str', value: mods.str });
@@ -470,30 +473,45 @@ function weaponAttacks(c: Character, sheet: { bab: number; mods: Abilities; size
     if (small) parts.push({ label: 'Small size', value: 1 });
     if (feats.includes(`Weapon Focus (${wd.name.toLowerCase()})`)) parts.push({ label: 'Weapon Focus', value: 1 });
     if (halfling && (mode === 'thrown' || wd.id === 'sling')) parts.push({ label: 'Halfling throwing', value: 1 });
+    // Rune work (D-346): the enhancement bonus adds to attack and damage rolls.
+    if (r) parts.push({ label: `Enhancement +${r.plus}`, value: r.plus });
     const bonus = parts.reduce((n, p) => n + p.value, 0);
     let dmgMod = 0;
     if (mode === 'melee') dmgMod = wd.hand === 'two' && mods.str > 0 ? Math.floor(mods.str * 1.5) : mods.str;
     else if (mode === 'thrown') dmgMod = mods.str;
     else if (wd.strDamage === 'full') dmgMod = mods.str;
     else if (wd.strDamage === 'penalty') dmgMod = Math.min(0, mods.str);
+    if (r) dmgMod += r.plus;
+    const energy = r?.effects.includes('flaming') ? 'fire' : r?.effects.includes('frost') ? 'cold' : r?.effects.includes('shock') ? 'electricity' : undefined;
+    const bane = r?.effects.includes('bane') ? r.bane : undefined;
+    const rune = energy || bane ? { ...(energy ? { energy } : {}), ...(bane ? { bane } : {}) } as SheetAttack['rune'] : undefined;
     const iterative = mode === 'melee' ? [bonus, ...(bab >= 6 ? [bonus - 5] : []), ...(bab >= 11 ? [bonus - 10] : [])] : [bonus];
     return {
-      itemId: wd.id, name, bonus, parts: parts.filter((p) => p.value !== 0 || p.label === 'Base attack'), dice: small ? smallDamage(wd.dmg) : wd.dmg, dmgMod,
-      crit: wd.crit, mode, rangeIncrement: range, iterative, crossbow: wd.crossbow, twoHanded: (mode === 'melee' && wd.hand === 'two') || undefined,
-      dmgType: wd.dmgType,
+      itemId: wd.id, name: r ? `${runedName(wd.id, r)}${mode === 'thrown' && wd.hand !== 'ranged' ? ' (thrown)' : ''}` : name, bonus,
+      parts: parts.filter((p) => p.value !== 0 || p.label === 'Base attack'), dice: small ? smallDamage(wd.dmg) : wd.dmg, dmgMod,
+      crit: r?.effects.includes('keen') ? keenCrit(wd.crit) : wd.crit, mode, rangeIncrement: range, iterative, crossbow: wd.crossbow,
+      twoHanded: (mode === 'melee' && wd.hand === 'two') || undefined, dmgType: wd.dmgType, ...(rune ? { rune } : {}),
     };
   };
   const melee = c.equipment.weapon ? weaponDef(c.equipment.weapon) : undefined;
+  const meleeRunes = runesFor(c, 'weapon');
   if (melee) {
-    out.push(make(melee, 'melee', melee.name));
-    if (melee.range) out.push(make(melee, 'thrown', `${melee.name} (thrown)`, melee.range));
+    out.push(make(melee, 'melee', melee.name, undefined, meleeRunes));
+    if (melee.range) out.push(make(melee, 'thrown', `${melee.name} (thrown)`, melee.range, meleeRunes));
   } else {
     const fist: WeaponDef = { kind: 'weapon', id: 'unarmed', name: 'Unarmed strike', category: 'simple', hand: 'light', dmg: '1d3', crit: 'x2', mode: 'melee', price: 0, dmgType: 'bludgeoning', finesse: true, strDamage: 'full', text: '' };
     out.push(make(fist, 'melee', fist.name));
   }
   const ranged = c.equipment.ranged ? weaponDef(c.equipment.ranged) : undefined;
-  if (ranged) out.push(make(ranged, ranged.mode === 'melee' ? 'thrown' : ranged.mode, ranged.name, ranged.range));
+  if (ranged) out.push(make(ranged, ranged.mode === 'melee' ? 'thrown' : ranged.mode, ranged.name, ranged.range, runesFor(c, 'ranged')));
   return out;
+}
+
+/** SRD keen: the threat range doubles ("19-20/x2" becomes "17-20/x2", "x3" becomes "19-20/x3"). */
+export function keenCrit(crit: string): string {
+  const { threat, mult } = parseCrit(crit);
+  const low = 21 - 2 * (21 - threat);
+  return `${low}-20/x${mult}`;
 }
 
 /** Every feat the hero has: picked ones plus class feats. */
@@ -1077,6 +1095,7 @@ export function reserveSpells(feats: string[]): SpellKnown[] {
 const toAttack = (a: SheetAttack, bonus = a.bonus): Attack => ({
   name: a.name, bonus, dice: parseDice(a.dice), dmgMod: a.dmgMod, crit: parseCrit(a.crit), mode: a.mode,
   rangeIncrement: a.rangeIncrement, crossbow: a.crossbow || undefined, twoHanded: a.twoHanded, dmgType: a.dmgType,
+  ...(a.rune ? { rune: a.rune } : {}),
 });
 
 /**

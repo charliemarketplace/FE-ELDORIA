@@ -16,6 +16,8 @@ export interface Shop {
   stock: string[];
   /** Int story flag: 1 or more gives 10% off. */
   discountFlag?: string;
+  /** The shop works runes into weapons (D-346, src/rpg/runes.ts). */
+  runes?: boolean;
 }
 
 /** Veras's market stall. The flag veras_relation (story/flags.yaml) is 1 or more when Veras likes the party. */
@@ -31,6 +33,7 @@ export const VERAS_STALL: Shop = {
     'potionCureLight', 'alchemistsFire', 'scrollGrease', 'scrollAcidArrow',
   ],
   discountFlag: 'veras_relation',
+  runes: true,
 };
 
 export const DISCOUNT = 0.1;
