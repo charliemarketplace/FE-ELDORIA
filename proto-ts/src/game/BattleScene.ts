@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { takeAiTurn } from '../rules/ai';
 import { AttackResult, Battle, BattleEvent, closeRange, Command, CURES, enlargeRounds, Outcome, SPELLS } from '../rules/battle';
 import { distanceFeet, key, lineOfSight, Pos, Reach, samePos } from '../rules/grid';
-import { Attack, casterLevelOf, drText, FAVORED_SHORT, favoredBonus, immuneToCrits, isEvil, isReserve, reachOf, RESERVE, reservePower, SIZE_NAME, SPELL_KIND, spaceOf, SpellId, Unit } from '../rules/units';
+import { Attack, casterLevelOf, drText, FAVORED_SHORT, favoredBonus, immuneToCrits, isEvil, isReserve, missileCount, reachOf, RESERVE, reservePower, SIZE_NAME, SPELL_KIND, spaceOf, SpellId, Unit } from '../rules/units';
 import { preloadTiles, TilePainter, type TileSlot } from './tiles';
 import { LEGEND } from '../rules/terrain';
 import { addPaintedMap, CHANGED_TILE_DEPTH, preloadPaintedMap } from './paintedMap';
@@ -24,6 +24,7 @@ import { h, openWindow } from '../ui/dom';
 import { goRoundPlan, noAttackReason, noStepReason, planAt, planCommands, plansFullAttack, planTap, skipsPreview, type Plan, type TapMode } from './tapPlan';
 import { Layout, TILE } from './layout';
 import { extendTrail } from './route';
+import { snapshotOf, type HpSnapshot } from './hpSnapshot';
 import { FIGHTS, FightId, newBattle, nextFight } from '../scenario';
 import { animMs, type BattleSpeed, type Facing, type SpellPrefs } from '../rpg/types';
 
@@ -158,6 +159,8 @@ export class BattleScene extends Phaser.Scene {
   private overlay!: Phaser.GameObjects.Graphics;
   private planGfx!: Phaser.GameObjects.Graphics;
   private queue: BattleEvent[] = [];
+  /** Hit points each queued event left its unit with, so the HP bar drops hit by hit (D-343). */
+  private snaps = new WeakMap<BattleEvent, HpSnapshot>();
   private busy = false;
   /** Repeat timer while the pad's cross is held. */
   private padTimer = 0;
@@ -444,7 +447,11 @@ export class BattleScene extends Phaser.Scene {
     const swap = !!this.battle && this.battle !== b;
     this.battle = b;
     if (swap) this.hooks.replaced?.(b);
-    b.onEvent = (e) => this.queue.push(e);
+    b.onEvent = (e) => {
+      const snap = snapshotOf(b, e);
+      if (snap) this.snaps.set(e, snap);
+      this.queue.push(e);
+    };
   }
 
   // ------------------------------------------------------------------ camera
@@ -738,10 +745,11 @@ export class BattleScene extends Phaser.Scene {
     this.drawHp(u);
   }
 
-  private drawHp(u: Unit): void {
+  /** The bar over a token. `hp`: the hit points to show, when an event being played left fewer or more than now. */
+  private drawHp(u: Unit, hp = u.hp): void {
     const t = this.tokens.get(u.id)!;
     const w = 36;
-    const frac = Math.max(0, u.hp) / u.maxHp;
+    const frac = Math.min(1, Math.max(0, hp) / u.maxHp);
     t.hp.clear();
     // Under a campaign-art standee; just over a pixel figure's head; inside an old shape token's top.
     const standee = !!u.art && this.textures.exists(`spr-${u.art}`);
@@ -2615,7 +2623,10 @@ export class BattleScene extends Phaser.Scene {
       const known = b.spell(u, pl.spell);
       const clNow = known ? casterLevelOf(u.spells, known) : 1;
       const held = isReserve(pl.spell) ? reservePower(u.spells, pl.spell) : null;
-      if (pl.spell === 'magicMissile') lines.push('2 missiles, 1d4+1 force each, no attack roll');
+      if (pl.spell === 'magicMissile') {
+        const n = missileCount(clNow);
+        lines.push(`${n} missile${n === 1 ? '' : 's'}, 1d4+1 force each, no attack roll`);
+      }
       else if (pl.spell === 'acidArrow' && target) {
         const more = Math.min(6, Math.floor(clNow / 3));
         lines.push(`Ranged touch attack. Hit: 2d4 acid now, then 2d4 at the start of ${target.short}'s next ${more === 1 ? 'turn' : `${more} turns`}.`);
@@ -3627,30 +3638,31 @@ export class BattleScene extends Phaser.Scene {
           await this.animStep(e.unit, e.to);
           break;
         case 'attack':
-          await this.animAttack(e.result);
+          await this.animAttack(e.result, this.snaps.get(e)?.hp);
           break;
         case 'damage': {
           const t = this.tokens.get(e.unit)!;
           this.floater(t.c.x, t.c.y - 4, `-${e.amount}`, e.cause.startsWith('fire') ? FL.warn : '#c4b5fd', 18);
           this.flash(t);
           const u = this.battle.unit(e.unit);
-          this.drawHp(u);
+          const snap = this.snaps.get(e);
+          this.drawHp(u, snap?.hp);
           await this.wait(260);
-          if (u.down) await this.animDown(t);
+          if (snap ? snap.down : u.down) await this.animDown(t);
           break;
         }
         case 'heal': {
           // Cure spells (D-303): a green number over the healed unit.
           const t = this.tokens.get(e.unit)!;
           this.floater(t.c.x, t.c.y - 4, `+${e.amount}`, '#86efac', 18);
-          this.drawHp(this.battle.unit(e.unit));
+          this.drawHp(this.battle.unit(e.unit), this.snaps.get(e)?.hp);
           await this.wait(260);
           break;
         }
         case 'status': {
           const t = this.tokens.get(e.unit)!;
           this.floater(t.c.x, t.c.y + 14, e.text, FL.gold, 14);
-          this.drawHp(this.battle.unit(e.unit));
+          this.drawHp(this.battle.unit(e.unit), this.snaps.get(e)?.hp);
           await this.wait(220);
           break;
         }
@@ -3750,7 +3762,7 @@ export class BattleScene extends Phaser.Scene {
    * One attack (D-254): the attacker turns to the target, draws back and lunges. A hit flashes the target white and
    * knocks it back a little; a crit shakes the camera; a miss makes the target sidestep. Then the number pops.
    */
-  private async animAttack(r: AttackResult): Promise<void> {
+  private async animAttack(r: AttackResult, hpAfter?: number): Promise<void> {
     const a = this.tokens.get(r.attacker)!;
     const tu = this.battle.unit(r.target);
     const t = this.tokens.get(r.target)!;
@@ -3780,7 +3792,7 @@ export class BattleScene extends Phaser.Scene {
     }
     this.floater(t.c.x, t.c.y - 4, pop.text, pop.tone === 'crit' ? FL.gold : pop.tone === 'hit' ? FL.bad : '#d8d8d8', pop.tone === 'crit' ? 24 : 20);
     if (r.paralysis?.paralyzed) this.floater(t.c.x, t.c.y + 16, 'Paralyzed!', '#b8a8ff', 15);
-    this.drawHp(tu);
+    this.drawHp(tu, hpAfter);
     this.refreshHud();
     await this.tween({ targets: a.c, x: ax, y: ay, duration: 130, ease: 'Quad.easeOut' });
     await this.wait(320);

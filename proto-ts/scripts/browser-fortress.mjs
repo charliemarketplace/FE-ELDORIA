@@ -72,6 +72,8 @@ for (const [si, screen] of SCREENS.entries()) {
   };
   /** Click through the open cutscenes; pick `choice` (an option id) when a choice shows. Shoots the first line of each. */
   const scenes = async (tag, choice) => {
+    // A tap that cannot land (another element on top, two boxes) is kept, so a scene that never ends says why.
+    let missed = null;
     for (let i = 0, n = 0; i < 120; i++) {
       if (!(await page.locator('[data-testid="cutscene"]').count())) {
         await page.waitForTimeout(300);
@@ -80,8 +82,11 @@ for (const [si, screen] of SCREENS.entries()) {
       const c = page.locator(`[data-testid="cutscene-choice-${choice}"]`);
       if (choice && await c.count()) { await shot(`${tag}-choice`); await c.first().click(); await page.waitForTimeout(300); continue; }
       if (i === 0 || i === 4) await shot(`${tag}-${n++}`);
-      await page.locator('[data-testid="cutscene-box"]').click({ timeout: 2000 }).catch(() => {}); await page.waitForTimeout(90);
+      await page.locator('[data-testid="cutscene-box"]').click({ timeout: 2000 }).catch((e) => { missed = e; }); await page.waitForTimeout(90);
     }
+    const boxes = await page.locator('[data-testid="cutscene-box"]').count();
+    const text = (await page.locator('[data-testid="cutscene"]').first().innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 120);
+    throw new Error(`the scene did not end (${boxes} box(es), "${text}")` + (missed ? `: ${String(missed.message).split('\n').slice(0, 6).join(' / ')}` : ''));
   };
   /** Win the current fight: the computer plays it; a loss rests and starts it again (up to 4 tries). */
   const winFight = async (again) => {

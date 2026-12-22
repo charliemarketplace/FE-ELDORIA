@@ -11,7 +11,7 @@ import { at, beetle, brannoc, ilsabet, rigged } from './helpers';
 // D-286: the spell picker. Starred spells ride on L and R; the book holds every spell, with tabs, sort and filter.
 const caster = (spells: SpellKnown[]) => ({ spells });
 const sorc = caster([
-  { id: 'magicMissile', uses: 3, dc: 0, level: 1 },
+  { id: 'magicMissile', uses: 3, dc: 0, level: 1, cl: 3 },
   { id: 'grease', uses: 2, dc: 13, level: 1 },
   { id: 'acidArrow', uses: 1, dc: 13, level: 2, cl: 3, scroll: true },
 ]);
@@ -25,9 +25,11 @@ describe('the spells a caster knows', () => {
     expect(k.find((s) => s.id === 'acidArrow')).toMatchObject({ scroll: true, level: 2 });
   });
 
-  it('Magic Missile: two missiles of 1d4+1, 4 to 10; Grease does no damage', () => {
-    expect(spellDamage('magicMissile')).toMatchObject({ min: 4, max: 10, avg: 7, vsTarget: false });
-    expect(spellDamage('magicMissile', beetle)).toMatchObject({ max: 10, vsTarget: true, immune: false });
+  it('Magic Missile: missiles of 1d4+1 by caster level (1 at CL 1, 2 at CL 3, 5 at CL 9); Grease does no damage', () => {
+    expect(spellDamage('magicMissile')).toMatchObject({ min: 2, max: 5, vsTarget: false });
+    expect(spellDamage('magicMissile', null, 3)).toMatchObject({ min: 4, max: 10, avg: 7, vsTarget: false });
+    expect(spellDamage('magicMissile', beetle, 3)).toMatchObject({ max: 10, vsTarget: true, immune: false });
+    expect(spellDamage('magicMissile', null, 20)?.max).toBe(25);
     expect(spellDamage('grease')).toBeNull();
   });
 });

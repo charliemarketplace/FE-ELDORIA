@@ -34,7 +34,8 @@ describe('balance: the fortress yard (D-340)', () => {
 
   it('given Story, then it nearly always wins; given Hard, then it loses some', () => {
     expect(results('fortress_yard', 'story').won).toBeGreaterThanOrEqual(18);
-    expect(results('fortress_yard', 'hard').lost).toBeGreaterThanOrEqual(3);
+    // At least 2 of 20 lost: level-5 casters fire 3 missiles since D-343, which tips about one fight in 40 (4 of 40 lost before, 3 after).
+    expect(results('fortress_yard', 'hard').lost).toBeGreaterThanOrEqual(2);
   }, 120_000);
 });
 
