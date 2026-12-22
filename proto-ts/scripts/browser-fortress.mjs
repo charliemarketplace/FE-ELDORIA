@@ -46,7 +46,10 @@ for (const [si, screen] of SCREENS.entries()) {
     const k = Math.ceil(b64.length / size);
     for (let i = 0; i < k; i++) console.log(`SHOT ${screen.name}-${n} ${i + 1}/${k} ${b64.slice(i * size, (i + 1) * size)}`);
   };
-  const tap = (id) => page.locator(`[data-testid="${id}"]`).first().click({ timeout: 6000 });
+  // On the big desktop screen the software-drawn canvas can starve the page of frames, so Playwright's wait for a
+  // stable element times out now and then. One normal try, then a forced click on the same element.
+  const press = (loc, timeout = 6000) => loc.click({ timeout }).catch(() => loc.click({ timeout, force: true }));
+  const tap = (id) => press(page.locator(`[data-testid="${id}"]`).first());
   const see = (id, timeout = 8000) => page.locator(`[data-testid="${id}"]`).first().waitFor({ timeout });
   const ev = (js) => page.evaluate(js);
   const flag = (f) => ev(`window.__eldoria.session.state.story.flags[${JSON.stringify(f)}]`);
@@ -58,15 +61,15 @@ for (const [si, screen] of SCREENS.entries()) {
     await see('dialogue');
     for (let i = 0; i < 20; i++) {
       const b = page.locator('[data-testid="dialogue-options"] button', { hasText: start });
-      if (await b.count()) { await b.first().click({ timeout: 4000 }); await page.waitForTimeout(250); return; }
-      await page.locator('[data-testid="dialogue-box"]').last().click(); await page.waitForTimeout(150);
+      if (await b.count()) { await press(b.first(), 4000); await page.waitForTimeout(250); return; }
+      await press(page.locator('[data-testid="dialogue-box"]').last()); await page.waitForTimeout(150);
     }
     throw new Error('no option ' + start + ': ' + await page.locator('[data-testid="dialogue"]').last().innerText());
   };
   const closeDialogue = async () => {
     for (let i = 0; i < 12 && await page.locator('[data-testid="dialogue"]').count(); i++) {
       const o = page.locator('[data-testid="dialogue-options"] button');
-      if (await o.count()) await o.last().click(); else await page.locator('[data-testid="dialogue-box"]').last().click();
+      if (await o.count()) await press(o.last()); else await press(page.locator('[data-testid="dialogue-box"]').last());
       await page.waitForTimeout(200);
     }
   };
@@ -80,9 +83,9 @@ for (const [si, screen] of SCREENS.entries()) {
         if (!(await page.locator('[data-testid="cutscene"]').count())) return;
       }
       const c = page.locator(`[data-testid="cutscene-choice-${choice}"]`);
-      if (choice && await c.count()) { await shot(`${tag}-choice`); await c.first().click(); await page.waitForTimeout(300); continue; }
+      if (choice && await c.count()) { await shot(`${tag}-choice`); await press(c.first()); await page.waitForTimeout(300); continue; }
       if (i === 0 || i === 4) await shot(`${tag}-${n++}`);
-      await page.locator('[data-testid="cutscene-box"]').click({ timeout: 2000 }).catch((e) => { missed = e; }); await page.waitForTimeout(90);
+      await press(page.locator('[data-testid="cutscene-box"]'), 2000).catch((e) => { missed = e; }); await page.waitForTimeout(90);
     }
     const boxes = await page.locator('[data-testid="cutscene-box"]').count();
     const text = (await page.locator('[data-testid="cutscene"]').first().innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 120);
@@ -128,7 +131,7 @@ for (const [si, screen] of SCREENS.entries()) {
     await ev(`(() => { const s = window.__eldoria.session; s.state.world = { map: 'fortress_road', x: 12, y: 8, facing: 'up' }; })()`);
     await ev('window.__eldoria.rest()'); await tap('camp-ok');
     await ev('window.__eldoria.menu()'); await tap('menu-quit'); await page.waitForTimeout(300);
-    const y = page.locator('[data-testid$="-yes"]'); if (await y.count()) await y.first().click();
+    const y = page.locator('[data-testid$="-yes"]'); if (await y.count()) await press(y.first());
     await tap('title-continue'); await page.waitForTimeout(1200);
     const m = await ev('window.__eldoria.session.state.world.map'); if (m !== 'fortress_road') throw new Error('map ' + m);
     await shot('02-road');
