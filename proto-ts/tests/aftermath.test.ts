@@ -42,6 +42,8 @@ function finish(b: Battle, won: boolean): void {
       u.down = true;
     }
   }
+  // A win ends here, with any chests left closed (the free sweep, D-348).
+  if (won) b.left = true;
   expect(b.outcome()).toBe(won ? 'haterades' : 'monsters');
 }
 

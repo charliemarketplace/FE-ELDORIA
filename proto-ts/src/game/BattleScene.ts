@@ -158,6 +158,8 @@ export class BattleScene extends Phaser.Scene {
   private paintedAt: ((x: number, y: number) => string | null) | null = null;
   private painter!: TilePainter;
   private fieldGfx!: Phaser.GameObjects.Graphics;
+  /** Chests on the map (D-348). */
+  private lootGfx!: Phaser.GameObjects.Graphics;
   private overlay!: Phaser.GameObjects.Graphics;
   private planGfx!: Phaser.GameObjects.Graphics;
   private queue: BattleEvent[] = [];
@@ -327,6 +329,7 @@ export class BattleScene extends Phaser.Scene {
     for (let x = 0; x <= MAP_W; x += TILE) grid.lineBetween(x, 0, x, MAP_H);
     for (let y = 0; y <= MAP_H; y += TILE) grid.lineBetween(0, y, MAP_W, y);
     this.fieldGfx = this.add.graphics().setDepth(2);
+    this.lootGfx = this.add.graphics().setDepth(2);
     this.overlay = this.add.graphics().setDepth(3);
     this.reachGfx = this.add.graphics().setDepth(3);
     this.planGfx = this.add.graphics().setDepth(40);
@@ -337,6 +340,7 @@ export class BattleScene extends Phaser.Scene {
     this.tweens.add({ targets: this.overlay, alpha: { from: 1, to: 0.72 }, duration: 950, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     for (const u of b.units) this.addToken(u);
     this.drawFields();
+    this.drawLoot();
 
     const cam = this.cameras.main;
     const { map, hud } = this.L;
@@ -767,6 +771,24 @@ export class BattleScene extends Phaser.Scene {
       .setBackgroundColor(u.paralyzedRounds > 0 ? '#6a4cff' : u.burning || u.rageRounds > 0 ? '#c2410c' : u.turnedRounds > 0 ? '#b45309' : '#8a6d1f');
   }
 
+  /** Chests (D-348): a closed chest is a brown box with a gold band; an open one is dark with its lid up. */
+  private drawLoot(): void {
+    const g = this.lootGfx;
+    g.clear();
+    for (const l of this.battle.loot) {
+      const X = l.pos.x * TILE, Y = l.pos.y * TILE;
+      if (this.battle.opened.has(l.id)) {
+        g.fillStyle(0x3b2414, 0.9).fillRect(X + 12, Y + 26, TILE - 24, 14);
+        g.fillStyle(0x5c3a1e, 0.9).fillRect(X + 12, Y + 14, TILE - 24, 6);
+      } else {
+        g.fillStyle(0x000000, 0.35).fillEllipse(X + TILE / 2, Y + TILE - 10, TILE - 20, 8);
+        g.fillStyle(0x8b5a2b, 1).fillRect(X + 12, Y + 18, TILE - 24, 22);
+        g.fillStyle(0xf4d35e, 1).fillRect(X + 12, Y + 25, TILE - 24, 4).fillRect(X + TILE / 2 - 3, Y + 24, 6, 8);
+        g.lineStyle(2, 0x3b2414, 1).strokeRect(X + 12, Y + 18, TILE - 24, 22);
+      }
+    }
+  }
+
   private drawFields(): void {
     const g = this.fieldGfx;
     g.clear();
@@ -971,7 +993,7 @@ export class BattleScene extends Phaser.Scene {
       for (const p of [pl.at, ...[-1, 0, 1].flatMap((dx) => [-1, 0, 1].map((dy) => ({ x: pl.at.x + dx, y: pl.at.y + dy })))]) {
         if (b.map.inBounds(p)) this.square(pg, p, 0xff8c1a, samePos(p, pl.at) ? 0.6 : 0.25);
       }
-    } else if (pl.kind === 'door' || pl.kind === 'smash') {
+    } else if (pl.kind === 'door' || pl.kind === 'smash' || pl.kind === 'open') {
       pg.lineStyle(4, 0xffffff, 1).strokeRect(pl.at.x * TILE - 2, pl.at.y * TILE - 2, TILE + 4, TILE + 4);
     }
   }
@@ -1176,7 +1198,7 @@ export class BattleScene extends Phaser.Scene {
   private walkPreview(u: Unit, t: Pos): boolean {
     if (this.battle.seenAt(t) || samePos(t, u.pos)) return false;
     const k = this.planFor(u, t)?.kind;
-    if (k !== 'move' && k !== 'step' && k !== 'withdraw' && k !== 'door' && k !== 'smash') return false;
+    if (k !== 'move' && k !== 'step' && k !== 'withdraw' && k !== 'door' && k !== 'smash' && k !== 'open') return false;
     this.tapTile(t);
     return true;
   }
@@ -1281,6 +1303,10 @@ export class BattleScene extends Phaser.Scene {
     switch (it.id) {
       case 'withdraw':
         this.setMode('withdraw');
+        return;
+      case 'leave':
+        // The free sweep (D-348): the fight is won now, with the closed chests left behind.
+        void this.run([{ t: 'leave' }]);
         return;
       case 'undo':
         return this.undo();
@@ -2693,6 +2719,9 @@ export class BattleScene extends Phaser.Scene {
     } else if (pl?.kind === 'door') {
       title = b.map.terrain(pl.at).door === 'closed' ? 'Open the door' : 'Close the door';
       lines.push('Move action. Provokes nothing.');
+    } else if (pl?.kind === 'open') {
+      title = 'Open the chest';
+      lines.push('Move action. What it holds goes to the party when the fight is won.');
     } else if (pl?.kind === 'smash') {
       const o = b.map.terrain(pl.at).object!;
       title = `Smash the ${b.map.terrain(pl.at).name.toLowerCase()}`;
@@ -3431,6 +3460,7 @@ export class BattleScene extends Phaser.Scene {
       this.drawHp(u);
     }
     this.drawFields();
+    this.drawLoot();
   }
 
   private endPlayerTurn(): void {
@@ -3707,6 +3737,19 @@ export class BattleScene extends Phaser.Scene {
           await this.tween({ targets: t.c, x, y, scale: spaceOf(u), duration: 260, ease: 'Back.easeOut' });
           break;
         }
+        case 'loot': {
+          // A chest opens (D-348): redraw it open and show what it held over the hero.
+          this.drawLoot();
+          const t = this.tokens.get(e.unit)!;
+          const spot = this.battle.loot.find((l) => l.id === e.spot);
+          if (spot) this.floater(t.c.x, t.c.y - 24, spot.text, FL.gold, 14);
+          await this.wait(500);
+          break;
+        }
+        case 'sweep':
+          this.banner('Foes routed', 'Open the chests, or Leave the field from the hero menu', 'win');
+          await this.wait(300);
+          break;
         case 'wake': {
           // A hidden group wakes (D-347): its foes fade in, each with a word over it.
           const shown = e.units.map((id) => this.battle.unit(id)).filter((x) => !x.down);

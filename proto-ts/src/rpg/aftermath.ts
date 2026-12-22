@@ -13,9 +13,11 @@
  *  3. downed heroes wake with 1 hit point (decision D-014)
  *  4. the battle's story events (battle_won or battle_lost), then the story XP not paid yet (story flag xp less
  *     GameState.storyXpPaid: the trial floors' diary XP, D-325) goes to every hero, fallen ones too, won or lost
- *  5. on a win: the battle's gold, the field trigger's on_win effects, the level-up line
+ *  5. on a win: the battle's gold, the gold and items of the chests opened (D-348), the field trigger's on_win
+ *     effects, the level-up line
  *  6. one log line
  */
+import { lootLine } from './loot';
 import type { Battle, Outcome } from '../rules/battle';
 import { fire } from '../story/engine';
 import type { Story } from '../story/types';
@@ -88,6 +90,16 @@ export function battleAftermath(state: GameState, story: Story, world: World | n
   let levelUp: string[] = [];
   if (won) {
     if (def.gold > 0) s.addGold(def.gold, `${def.title} victory`);
+    // Chests opened in the fight or the free sweep (D-348).
+    const taken = battle.lootTaken();
+    if (taken.gold > 0) s.addGold(taken.gold, `${def.title} chests`);
+    if (Object.keys(taken.items).length) {
+      s.update((st) => {
+        for (const [id, n] of Object.entries(taken.items)) st.party.bag[id] = (st.party.bag[id] ?? 0) + n;
+      });
+    }
+    const chestLine = lootLine(taken, battle.loot.length);
+    if (chestLine) lines.push(chestLine);
     if (world) afterBattle(s, world, battleId, true);
     levelUp = s.state.party.members.filter((m) => canLevelUp(m)).map((m) => m.name);
     if (levelUp.length) lines.push(`Ready to level up: ${levelUp.map((n) => n.split(' ')[0]).join(', ')}. Open the menu, then Party.`);

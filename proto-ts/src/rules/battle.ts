@@ -23,6 +23,10 @@ export type Command =
   | { t: 'cast'; spell: SpellId; at: Pos; defensive?: boolean }
   | { t: 'throw'; at: Pos }
   | { t: 'door'; at: Pos }
+  /** Open a chest on the square or next to it (D-348). A move action. */
+  | { t: 'open'; at: Pos }
+  /** Leave the field during the free sweep (D-348): the battle is won with the closed chests left behind. */
+  | { t: 'leave' }
   | { t: 'smash'; at: Pos; weapon: number }
   | { t: 'standUp' }
   | { t: 'breakFree' }
@@ -104,8 +108,25 @@ export type BattleEvent =
   | { kind: 'spell'; unit: string; spell: SpellId; squares: Pos[]; lost: boolean }
   /** A creature changed size (Enlarge Person begins or ends, D-333): redraw it over its new space. */
   | { kind: 'size'; unit: string }
+  /** A chest was opened (D-348): redraw it open. */
+  | { kind: 'loot'; unit: string; spot: string }
+  /** The last foe fell with chests still closed: the free sweep begins (D-348). */
+  | { kind: 'sweep' }
   /** A hidden group woke (D-347): show its members. */
   | { kind: 'wake'; units: string[]; why: string };
+
+/**
+ * A chest on a battle map (D-348). The rules keep only where it is and what it holds; the game names the contents
+ * (`text`, for the log). Opened chests are in Battle.opened.
+ */
+export interface LootSpot {
+  id: string;
+  pos: Pos;
+  gold: number;
+  items: Record<string, number>;
+  /** "45 gp and a Potion of Cure Light Wounds" */
+  text: string;
+}
 
 export interface Setup {
   def: UnitDef;
@@ -248,7 +269,13 @@ export class Battle {
   /** UI hook: called for each step, attack roll, status change and new turn. */
   onEvent: (e: BattleEvent) => void = () => {};
 
-  constructor(map: GridMap, readonly setup: Setup[], readonly seed: number) {
+  /** Chests opened this battle, by LootSpot id (D-348). */
+  opened = new Set<string>();
+  /** The party left the field during the free sweep (D-348). */
+  left = false;
+  private sweepSaid = false;
+
+  constructor(map: GridMap, readonly setup: Setup[], readonly seed: number, readonly loot: LootSpot[] = []) {
     this.map = map.clone();
     this.rng = new Rng(seed);
     this.units = setup.map((s) => {
@@ -267,8 +294,8 @@ export class Battle {
   }
 
   /** Rebuild a battle from its seed and command list. */
-  static replay(map: GridMap, setup: Setup[], seed: number, commands: Command[]): Battle {
-    const b = new Battle(map, setup, seed);
+  static replay(map: GridMap, setup: Setup[], seed: number, commands: Command[], loot: LootSpot[] = []): Battle {
+    const b = new Battle(map, setup, seed, loot);
     b.replaying = true;
     for (const c of commands) b.exec(c);
     b.replaying = false;
@@ -283,7 +310,7 @@ export class Battle {
   /** The same battle without its last command. The dice come out the same when the command is repeated. */
   undo(): Battle {
     if (!this.canUndo()) throw new Error('nothing to undo this turn');
-    return Battle.replay(this.mapSource(), this.setup, this.seed, this.history.slice(0, -1));
+    return Battle.replay(this.mapSource(), this.setup, this.seed, this.history.slice(0, -1), this.loot);
   }
 
   /** The map as it was before the battle began (terrain changes live in the cells, not the rows). */
@@ -513,10 +540,46 @@ export class Battle {
     });
   }
 
+  /**
+   * Who won, or null while the fight goes on. With chests still closed when the last foe falls, the free sweep (D-348)
+   * goes on until the party opens them all or leaves the field.
+   */
   outcome(): Outcome {
-    if (!this.living('monsters').length) return 'haterades';
     if (!this.living('haterades').length) return 'monsters';
+    if (!this.living('monsters').length) return this.sweeping() ? null : 'haterades';
     return null;
+  }
+
+  /** Chests not opened yet (D-348). */
+  closedLoot(): LootSpot[] {
+    return (this.loot ?? []).filter((l) => !this.opened.has(l.id));
+  }
+
+  /** The free sweep (D-348): every foe is down, the party is standing, chests are still closed and nobody left. */
+  sweeping(): boolean {
+    return !this.left && !this.living('monsters').length && this.living('haterades').length > 0 && this.closedLoot().length > 0;
+  }
+
+  /** The closed chest on square p, if any. */
+  lootAt(p: Pos): LootSpot | undefined {
+    return this.closedLoot().find((l) => samePos(l.pos, p));
+  }
+
+  /** Can u open the chest on p now: on the square or next to it, with a move action left (D-348)? */
+  canOpen(u: Unit, p: Pos): boolean {
+    return !!this.lootAt(p) && (spacesTouch(u.pos, spaceOf(u), p, 1) || inSpace(u.pos, spaceOf(u), p)) && this.able(u) && (this.budget.move || this.budget.standard) && !this.budget.fullRound;
+  }
+
+  /** What the opened chests held: gold and items, for the result window (D-348). */
+  lootTaken(): { gold: number; items: Record<string, number>; text: string[] } {
+    const out = { gold: 0, items: {} as Record<string, number>, text: [] as string[] };
+    for (const l of this.loot ?? []) {
+      if (!this.opened.has(l.id)) continue;
+      out.gold += l.gold;
+      for (const [id, n] of Object.entries(l.items)) out.items[id] = (out.items[id] ?? 0) + n;
+      out.text.push(l.text);
+    }
+    return out;
   }
 
   field(p: Pos): Field {
@@ -1102,6 +1165,20 @@ export class Battle {
       case 'smash':
         this.smash(u, c.at, c.weapon);
         break;
+      case 'open': {
+        const spot = this.lootAt(c.at);
+        if (!spot || !this.canOpen(u, c.at)) throw new Error('no chest to open there');
+        this.useMoveAction(u);
+        this.opened.add(spot.id);
+        this.say(`${u.short} opens the chest: ${spot.text}`);
+        this.emit({ kind: 'loot', unit: u.id, spot: spot.id });
+        break;
+      }
+      case 'leave':
+        if (!this.sweeping()) throw new Error('the party can leave only after the fight');
+        this.left = true;
+        this.say(`The party leaves the field with ${this.closedLoot().length} chest${this.closedLoot().length === 1 ? '' : 's'} still closed`);
+        break;
       case 'standUp': {
         if (!u.prone) throw new Error(`${u.short} is not prone`);
         this.useMoveAction(u);
@@ -1137,6 +1214,15 @@ export class Battle {
     // Hidden groups (D-347): an action makes noise for next round's Listen checks; a move or a hurt may wake a pod.
     if (c.t !== 'move' && c.t !== 'withdraw' && c.t !== 'step') this.noise.push({ ...u.pos });
     this.wakeCheck();
+    this.sweepCheck();
+  }
+
+  /** Once, when the last foe falls with chests still closed: the free sweep begins (D-348). */
+  private sweepCheck(): void {
+    if (this.sweepSaid || !this.sweeping()) return;
+    this.sweepSaid = true;
+    this.say(`The foes are down. ${this.closedLoot().length} chest${this.closedLoot().length === 1 ? '' : 's'} still closed: open them, or leave the field`);
+    this.emit({ kind: 'sweep' });
   }
 
   private useMoveAction(u: Unit): void {
@@ -2269,6 +2355,7 @@ export class Battle {
       }
     }
     this.wakeCheck();
+    this.sweepCheck();
     if (this.outcome()) return;
     do {
       this.turnIndex += 1;

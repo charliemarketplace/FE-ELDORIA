@@ -35,7 +35,8 @@ export type Plan =
   /** approach: a walk into range first (D-272). */
   | { kind: 'cast'; spell: SpellId; at: Pos; area: Pos[]; approach?: Approach }
   | { kind: 'throw'; at: Pos }
-  | { kind: 'door' | 'smash'; at: Pos }
+  /** open: a chest on the square or next to it (D-348). */
+  | { kind: 'door' | 'smash' | 'open'; at: Pos }
   | { kind: 'standUp' | 'breakFree' }
   /** Class abilities from the square menu (D-303): rage (a free action) and turn undead (the undead it can reach). */
   | { kind: 'rage' }
@@ -147,7 +148,7 @@ export function planAt(b: Battle, u: Unit, pl: Plan, at: Pos): boolean {
     const t = b.seenAt(pl.at);
     return !!t && b.seenAt(at) === t;
   }
-  if (pl.kind === 'cast' || pl.kind === 'throw' || pl.kind === 'door' || pl.kind === 'smash') return samePos(pl.at, at);
+  if (pl.kind === 'cast' || pl.kind === 'throw' || pl.kind === 'door' || pl.kind === 'smash' || pl.kind === 'open') return samePos(pl.at, at);
   if ('to' in pl) return samePos(pl.to, at);
   return b.seenAt(at) === u;
 }
@@ -160,6 +161,7 @@ const readyMissile = (u: Unit): SpellId | undefined => (u.spells?.some((s) => s.
 /** A tap on a square that is not a foe: open a door, smash a palisade, a 5-foot step, a move or a double move. */
 function walkPlan(b: Battle, u: Unit, t: Pos, o: TapOptions): Plan | null {
   const ter = b.map.terrain(t);
+  if (b.canOpen(u, t)) return { kind: 'open', at: t };
   if (ter.door === 'closed' && b.doorAt(u, t) && (b.budget.move || b.budget.standard) && !b.budget.fullRound) return { kind: 'door', at: t };
   if (!ter.passable && b.smashable(u, t) && b.canStandard(u)) return { kind: 'smash', at: t };
   if (stepsOf(b, u, o).some((q) => samePos(q, t))) return { kind: 'step', to: t, path: [u.pos, t], provokers: [], feet: 5 };
@@ -295,6 +297,8 @@ export function planCommands(b: Battle, u: Unit, pl: Plan, o: { avoid: boolean; 
       return [{ t: 'throw', at: pl.at }];
     case 'door':
       return [{ t: 'door', at: pl.at }];
+    case 'open':
+      return [{ t: 'open', at: pl.at }];
     case 'smash':
       return [{ t: 'smash', at: pl.at, weapon: u.attacks.findIndex((a) => a.mode === 'melee') }];
     case 'standUp':

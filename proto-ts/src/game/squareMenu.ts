@@ -29,7 +29,7 @@ function offRing(u: Unit, o: TapOptions): number {
   return knownSpells(u).filter((s) => s.uses > 0 && !o.ring!.includes(s.id)).length;
 }
 
-export type MenuId = 'attack' | 'move' | 'cast' | 'throw' | 'door' | 'smash' | 'rise' | 'withdraw' | 'undo' | 'end' | 'details' | 'danger' | 'hero' | 'units' | 'status' | 'options' | 'equip' | 'book' | 'rage' | 'turn' | 'sing' | 'lay';
+export type MenuId = 'attack' | 'move' | 'cast' | 'throw' | 'door' | 'smash' | 'rise' | 'withdraw' | 'undo' | 'end' | 'details' | 'danger' | 'hero' | 'units' | 'status' | 'options' | 'equip' | 'book' | 'rage' | 'turn' | 'sing' | 'lay' | 'open' | 'leave';
 
 export interface MenuItem {
   id: MenuId;
@@ -99,6 +99,9 @@ function squareItems(b: Battle, u: Unit, t: Pos, o: TapOptions, cur: Act): MenuI
   }
   if (samePos(t, u.pos) || there === u) {
     if ((u.prone && !u.stuck) || (u.stuck && b.canFullAttack(u))) items.push({ id: 'rise', label: u.stuck ? 'Break free' : 'Stand up', plan: u.stuck ? { kind: 'breakFree' } : { kind: 'standUp' } });
+    // The free sweep (D-348): a chest under the hero, and the way off the field.
+    if (b.canOpen(u, u.pos)) items.push({ id: 'open', label: 'Open chest', plan: { kind: 'open', at: u.pos } });
+    if (b.sweeping()) items.push({ id: 'leave', label: 'Leave the field', sub: `End the fight now. ${b.closedLoot().length} chest${b.closedLoot().length === 1 ? '' : 's'} stay closed.` });
     items.push(...abilityItems(b, u));
     const lay = layItem(b, u, u);
     if (lay) items.push(lay);
@@ -121,6 +124,7 @@ function squareItems(b: Battle, u: Unit, t: Pos, o: TapOptions, cur: Act): MenuI
   const go = planTap(b, u, t, walk);
   if (go?.kind === 'move' || go?.kind === 'step') items.push({ id: 'move', label: go.kind === 'move' ? (go.mid ? 'Double move here' : 'Move here') : '5-foot step here', plan: go });
   else if (go?.kind === 'door') items.push({ id: 'door', label: 'Open door', plan: go });
+  else if (go?.kind === 'open') items.push({ id: 'open', label: 'Open chest', plan: go });
   else if (go?.kind === 'smash') items.push({ id: 'smash', label: 'Smash', plan: go });
   for (const act of heroActs(b, u, o.ring)) {
     if (act.kind === 'weapon') continue;

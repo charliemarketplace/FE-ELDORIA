@@ -15,6 +15,12 @@ export function takeAiTurn(b: Battle): void {
     b.exec({ t: 'end' });
     return;
   }
+  if (b.sweeping()) {
+    // The free sweep (D-348): no foes left, so walk to the nearest closed chest and open it.
+    sweep(b, u);
+    if (!b.outcome()) b.exec({ t: 'end' });
+    return;
+  }
   if (u.turnedRounds > 0) {
     flee(b, u);
     b.exec({ t: 'end' });
@@ -394,6 +400,47 @@ function approachField(b: Battle, u: Unit, throughDoors = false): Map<string, nu
     }
   }
   return dist;
+}
+
+/** The free sweep on the AI (D-348): up to two moves toward the nearest closed chest; open it when in reach. */
+function sweep(b: Battle, u: Unit): void {
+  for (let i = 0; i < 3 && b.sweeping() && !u.down; i++) {
+    const here = b.closedLoot().find((l) => b.canOpen(u, l.pos));
+    if (here) {
+      b.exec({ t: 'open', at: here.pos });
+      continue;
+    }
+    if (!b.canMove(u)) return;
+    // Walking cost from every square to the nearest chest, around walls (creatures ignored).
+    const dist = new Map<string, number>();
+    const queue: Pos[] = [];
+    for (const l of b.closedLoot()) {
+      dist.set(key(l.pos), 0);
+      queue.push(l.pos);
+    }
+    while (queue.length) {
+      const p = queue.shift()!;
+      for (const [dx, dy] of DIRS) {
+        const n = { x: p.x + dx, y: p.y + dy };
+        if (!b.map.inBounds(n) || (!b.map.passable(n) && b.map.terrain(n).door !== 'closed')) continue;
+        if (dist.has(key(n))) continue;
+        dist.set(key(n), dist.get(key(p))! + 1);
+        queue.push(n);
+      }
+    }
+    const far = (p: Pos) => dist.get(key(p)) ?? Infinity;
+    let best: Pos | null = null;
+    for (const o of b.moveOptions(u, true).values()) {
+      const p = o.path[o.path.length - 1];
+      if (o.cost === 0 || !(far(p) < far(u.pos))) continue;
+      if (!best || far(p) < far(best) || (far(p) === far(best) && key(p) < key(best))) best = p;
+    }
+    if (best) b.exec({ t: 'move', to: best, avoid: true });
+    else {
+      openDoor(b, u);
+      return;
+    }
+  }
 }
 
 /** Squares of the best move toward the nearest foe, or null when no move gets closer. */
