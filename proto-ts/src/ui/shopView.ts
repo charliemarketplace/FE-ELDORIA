@@ -9,7 +9,7 @@ import { item, type ItemDef } from '../rpg/items';
 import { guildRankOf } from '../rpg/rank';
 import { BANE_KINDS, buyRune, nameWeapon, RUNE_IDS, RUNES, rankCap, runedName, runeProblem, runesFor, stepPrice, totalBonus, type RuneSlot, type RuneStep } from '../rpg/runes';
 import type { Session } from '../rpg/session';
-import { buy, buyPrice, equipChanges, equipProblem, formatChange, sell, sellPrice, shopDiscount, undoBuy, type Shop, type StatChange } from '../rpg/shop';
+import { buy, buyPrice, equipChanges, equipProblem, formatChange, sell, sellPrice, shopDiscount, stockFor, undoBuy, type Shop, type StatChange } from '../rpg/shop';
 import type { Character } from '../rpg/types';
 import { clear, h, openWindow, toast, type Host } from './dom';
 import { buyLabel } from './uiText';
@@ -83,7 +83,7 @@ export function itemStats(it: ItemDef): string {
 /** Open a shop. Returns a close function. */
 export function openShop(host: Host, session: Session, shop: Shop): () => void {
   // Only the tabs this shop has stock for (the arena alchemist sells no weapons), and Sell. It opens on the first.
-  const shown = TABS.filter((t) => t.id === 'sell' || (t.id === 'runes' ? !!shop.runes : shop.stock.some((id) => item(id).kind === t.id)));
+  const shown = TABS.filter((t) => t.id === 'sell' || (t.id === 'runes' ? !!shop.runes : stockFor(session, shop).some((id) => item(id).kind === t.id)));
   let tab: Tab = shown[0].id;
   let off = (): void => {};
   const { body, close } = openWindow(host, { title: shop.name, id: 'shop', wide: true, onClose: () => {
@@ -129,7 +129,7 @@ export function openShop(host: Host, session: Session, shop: Shop): () => void {
       }
       return;
     }
-    const stock = shop.stock.map((id) => item(id)).filter((it) => it.kind === tab);
+    const stock = stockFor(session, shop).map((id) => item(id)).filter((it) => it.kind === tab);
     for (const it of stock) {
       const price = buyPrice(it, disc);
       const owned = session.state.party.bag[it.id] ?? 0;

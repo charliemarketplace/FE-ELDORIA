@@ -7,8 +7,8 @@ import casters from '../data/haterades-l3-casters.json';
 import { HATERADES } from '../data/roster';
 import { parseCrit, parseDice } from '../rules/dice';
 import { Rng } from '../rules/rng';
-import { FAVORED_KINDS, RESERVE, SPELL_KIND, type ReserveId, type AbilityId, type Attack, type AttackMode, type ExportedNpc, type FavoredKind, type LayOnHandsAbility, type MusicAbility, type RageAbility, type SmiteAbility, type SpellId, type SpellKnown, type TurnAbility, type UnitDef } from '../rules/units';
-import { armor as armorDef, ITEMS, shield as shieldDef, smallDamage, STARTING_KITS, weapon as weaponDef, type ItemDef, type WeaponDef } from './items';
+import { FAVORED_KINDS, POTIONS, RESERVE, SPELL_KIND, type PotionId, type ReserveId, type AbilityId, type Attack, type AttackMode, type ExportedNpc, type FavoredKind, type LayOnHandsAbility, type MusicAbility, type RageAbility, type SmiteAbility, type SpellId, type SpellKnown, type TurnAbility, type UnitDef } from '../rules/units';
+import { armor as armorDef, ITEMS, POTION_IDS, SCROLL_IDS, SCROLLS, scrollDc, shield as shieldDef, smallDamage, STARTING_KITS, weapon as weaponDef, type ItemDef, type WeaponDef } from './items';
 import type { Session } from './session';
 import {
   AUTO_FEATS, babFor, BATTLE_SPELLS, bonusSpells, casterLevel, CLASS_FEATS, CLASSES, courageBonus, favoredCount, layOnHandsPool, DOMAIN_SLOT, FEATS, MAX_LEVEL, POINT_BUY_BUDGET,
@@ -1028,7 +1028,33 @@ export function levelUp(c: Character, choices: LevelChoices): Character {
 
 export interface UnitGear {
   alchemistsFire?: number;
-  scrolls?: { grease?: number; acidArrow?: number };
+  /** Bag scrolls this hero reads, by scroll item id (D-344). */
+  scrolls?: Record<string, number>;
+  /** Bag potions this hero carries, by potion id (D-344). */
+  potions?: Partial<Record<PotionId, number>>;
+}
+
+/** The bag scrolls and potions a hero carries into battle, as spell entries: scrolls first, then potions (D-344). */
+function gearSpells(gear: UnitGear): SpellKnown[] {
+  const out: SpellKnown[] = [];
+  for (const id of SCROLL_IDS) {
+    const n = gear.scrolls?.[id] ?? 0;
+    if (n <= 0) continue;
+    const sc = SCROLLS[id];
+    out.push({ id: sc.spell, uses: n, dc: sc.spell === 'magicMissile' ? 0 : scrollDc(sc.level), level: sc.level, ...(sc.cl > 1 ? { cl: sc.cl } : {}), scroll: true });
+  }
+  for (const id of POTION_IDS) {
+    const n = gear.potions?.[id] ?? 0;
+    if (n > 0) out.push({ id, uses: n, dc: 0, level: POTIONS[id].level, cl: POTIONS[id].cl, potion: true });
+  }
+  return out;
+}
+
+/** The bag item a gear spell entry came from: a scroll item id, or the potion id itself. */
+function gearItem(s: SpellKnown): string | undefined {
+  if (s.potion) return s.id;
+  if (s.scroll) return SCROLL_IDS.find((id) => SCROLLS[id].spell === s.id);
+  return undefined;
 }
 
 /**
@@ -1106,9 +1132,7 @@ const toAttack = (a: SheetAttack, bonus = a.bonus): Attack => ({
  */
 export function toUnitDef(c: Character, gear: UnitGear = {}, use: SpellUse = {}): UnitDef {
   const hp = Math.max(1, c.hp);
-  const scrolls: SpellKnown[] = [];
-  if (gear.scrolls?.grease) scrolls.push({ id: 'grease', uses: gear.scrolls.grease, dc: 11, level: 1, scroll: true });
-  if (gear.scrolls?.acidArrow) scrolls.push({ id: 'acidArrow', uses: gear.scrolls.acidArrow, dc: 13, level: 2, cl: 3, scroll: true });
+  const scrolls = gearSpells(gear);
   if (c.premadeId) {
     const def = premadeDef(c.premadeId);
     if (def) {
@@ -1170,11 +1194,9 @@ export function toUnitDef(c: Character, gear: UnitGear = {}, use: SpellUse = {})
   };
 }
 
-const ARCANE: ClassId[] = ['wizard', 'sorcerer', 'bard'];
-
 /**
  * The whole party as battle units, sharing out the bag's consumables: alchemist's fire goes to the scout (or the
- * best Dex), Grease scrolls to the first arcane caster, Melf's Acid Arrow scrolls to the first wizard or sorcerer.
+ * best Dex), each scroll stack to the first hero whose class casts the spell, potions round the party (D-344).
  */
 export function partyUnitDefs(party: Party, use: SpellUse = {}): UnitDef[] {
   const m = party.members;
@@ -1185,12 +1207,28 @@ export function partyUnitDefs(party: Party, use: SpellUse = {}): UnitDef[] {
     if (i < 0) i = m.reduce((best, c, j) => (racialScores(c).dex > racialScores(m[best]).dex ? j : best), 0);
     gear[i].alchemistsFire = fire;
   }
-  const grease = party.bag.scrollGrease ?? 0;
-  const gi = m.findIndex((c) => ARCANE.includes(c.cls));
-  if (grease > 0 && gi >= 0) gear[gi].scrolls = { ...gear[gi].scrolls, grease };
-  const acid = party.bag.scrollAcidArrow ?? 0;
-  const wi = m.findIndex((c) => c.cls === 'wizard' || c.cls === 'sorcerer');
-  if (acid > 0 && wi >= 0) gear[wi].scrolls = { ...gear[wi].scrolls, acidArrow: acid };
+  // Each scroll stack goes to the first hero whose class casts that spell in the game (D-344).
+  for (const id of SCROLL_IDS) {
+    const n = party.bag[id] ?? 0;
+    const spell = SCROLLS[id].spell;
+    const i = m.findIndex((c) => Object.values(BATTLE_SPELLS[c.cls] ?? {}).some((list) => list.includes(spell)));
+    if (n > 0 && i >= 0) gear[i].scrolls = { ...gear[i].scrolls, [id]: n };
+  }
+  // Potions go round the party one at a time, in party order. Enlarge Person goes to the melee classes first (D-344).
+  const melee: ClassId[] = ['fighter', 'barbarian', 'paladin', 'ranger'];
+  let next = 0;
+  for (const id of POTION_IDS) {
+    let n = party.bag[id] ?? 0;
+    const order = id === 'potionEnlarge' ? [...m.keys()].sort((a, b) => Number(!melee.includes(m[a].cls)) - Number(!melee.includes(m[b].cls)) || a - b) : [...m.keys()];
+    let k = id === 'potionEnlarge' ? 0 : next;
+    while (n > 0 && order.length) {
+      const i = order[k % order.length];
+      gear[i].potions = { ...gear[i].potions, [id]: (gear[i].potions?.[id] ?? 0) + 1 };
+      k += 1;
+      n -= 1;
+    }
+    if (id !== 'potionEnlarge') next = k;
+  }
   // Unit ids must be unique in a battle, even for a broken old save with two heroes of one id.
   const seen = new Set<string>();
   return m.map((c, i) => {
@@ -1310,8 +1348,7 @@ export function applyBattleResult(party: Party, units: BattleSurvivor[], use: Sp
   const start = partyUnitDefs(party, use);
   const premadeStart = party.members.map((c) => (c.premadeId ? premadeDef(c.premadeId) : undefined));
   let fireUsed = 0;
-  let greaseUsed = 0;
-  let acidUsed = 0;
+  const gearUsed: Record<string, number> = {};
   party.members.forEach((c, i) => {
     const u = units.find((x) => x.id === start[i].id);
     if (!u) return;
@@ -1346,8 +1383,8 @@ export function applyBattleResult(party: Party, units: BattleSurvivor[], use: Sp
       const used = Math.max(0, s.uses - Math.max(0, after[k].uses));
       if (!used) return;
       if (k >= ownCount) {
-        if (s.id === 'grease') greaseUsed += used;
-        else if (s.id === 'acidArrow') acidUsed += used;
+        const id = gearItem(s);
+        if (id) gearUsed[id] = (gearUsed[id] ?? 0) + used;
       } else if (!use.practice) spent[spentKey(s)] = (spent[spentKey(s)] ?? 0) + used;
     });
     if (Object.keys(spent).length) c.spentSpells = spent;
@@ -1359,8 +1396,7 @@ export function applyBattleResult(party: Party, units: BattleSurvivor[], use: Sp
     else delete party.bag[id];
   };
   take('alchemistsFire', fireUsed);
-  take('scrollGrease', greaseUsed);
-  take('scrollAcidArrow', acidUsed);
+  for (const [id, n] of Object.entries(gearUsed)) take(id, n);
 }
 
 /** Every spell use comes back (a campfire, a rest coin or the Lantern Inn, HR-REST). Mutates the party. */

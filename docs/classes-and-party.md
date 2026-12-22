@@ -298,12 +298,14 @@ private `PREMADE_LOOK` table. A premade hero:
 `partyUnitDefs(party)` returns one `UnitDef` for each hero, on side `haterades` (D-007). `toUnitDef` builds a custom
 hero's unit from `derive`. Its HP is the current HP (at least 1) and `maxHp` is the sheet maximum (D-011). Unit ids
 start with `HERO_ID_PREFIX` = `hero-` so a hero never shares an id with a foe (D-104). Bag consumables are shared out:
-alchemist's fire to the scout (else the best Dex), Grease scrolls to the first wizard, sorcerer or bard, Melf's Acid
-Arrow scrolls to the first wizard or sorcerer. `toUnitDef` adds the hero's reserve feats after the bag scrolls
-(`reserveSpells`, D-339) and sets `evasion` from `hasEvasion` (D-338).
+alchemist's fire to the scout (else the best Dex); each scroll stack (`SCROLLS`) to the first hero whose class has the
+spell in `BATTLE_SPELLS`; potions (`POTION_IDS`) round the party one at a time in party order, with Enlarge Person to
+the fighter, barbarian, paladin or ranger first (D-344). `toUnitDef` puts the bag scrolls, then the potions, after the
+hero's own spells (`gearSpells`), then the reserve feats (`reserveSpells`, D-339), and sets `evasion` from `hasEvasion`
+(D-338).
 
-After a fight, `applyBattleResult(party, units, use)` copies HP back (a downed hero keeps 0), takes used flasks and
-scrolls out of the bag, and adds the hero's own spell uses cast to `Character.spentSpells` (D-292). Premade heroes'
+After a fight, `applyBattleResult(party, units, use)` copies HP back (a downed hero keeps 0), takes used flasks,
+scrolls and potions out of the bag, and adds the hero's own spell uses cast to `Character.spentSpells` (D-292). Premade heroes'
 own built-in flasks refill each fight and never drain the bag. A premade hero's own scroll (Ilsabet's Melf's Acid Arrow) is one of
 the hero's own spells: it comes back only with a rest. A practice fight (`use.practice`: the Tutorial Arena and the
 training fight) starts with full spells and counts no own spell use. Class abilities used (rage, smite evil, turn undead, bardic music, and the hit points of lay on hands) count under `ability:<id>` keys in the same record (D-297, D-322, D-323), and a barbarian still raging at the end loses the rage hit points, but not below 1 (HR-RAGE).
@@ -316,7 +318,11 @@ training fight) starts with full spells and counts no own spell use. Class abili
   `crit`, `mode`, `range`, `price`, `dmgType`, `finesse`, `strDamage`, `crossbow`.
 - 9 armors (`ArmorDef`): `armor` light, medium or heavy, `ac`, `maxDex`, `checkPenalty`, `spellFailure`.
 - 5 shields (`ShieldDef`).
-- 4 consumables (`ConsumableDef`): `potionCureLight`, `alchemistsFire`, `scrollGrease`, `scrollAcidArrow` (D-338).
+- 17 consumables (`ConsumableDef`): 4 potions (`POTION_IDS`: Cure Light, Cure Moderate, Cure Serious Wounds and
+  Enlarge Person), `alchemistsFire`, and 12 scrolls (`SCROLLS`), one for each battle spell (D-344). A scroll is one cast
+  at the SRD minimum caster level for its spell level (1, 3, 5): price `scrollPrice` = 25 gp x level x caster level,
+  save DC `scrollDc` = 10 + level + the lowest casting ability bonus (11, 13, 14). A potion's price is 50 gp x level x
+  caster level. A potion's id is also its spell id in battle (`PotionId`, `POTIONS` in `src/rules/units.ts`).
 
 `Character.equipment` has four slots: `weapon`, `ranged`, `armor`, `shield`. `slotFor` in `shop.ts` maps an item to
 its slot. A weapon with `hand: 'ranged'` (javelin too) goes in `ranged`.
@@ -331,13 +337,20 @@ bag extras of every hero for a new custom party. Party gold is the story flag `g
 
 ### Shops
 
-A `Shop` has an `id`, a `name`, a `keeper`, a `stock` list of item ids and an optional `discountFlag`.
+A `Shop` has an `id`, a `name`, a `keeper`, a `stock` list of item ids, an optional `discountFlag` and an optional
+`minRank`: the guild rank (`guild_rank`) each item needs. `stockFor(session, shop)` is what the shop sells now (D-344).
+
+| Rank | Consumables added |
+| --- | --- |
+| F (start) | Potion of Cure Light Wounds, alchemist's fire, the six 1st-level scrolls, Melf's Acid Arrow scroll |
+| E (Gravewatch Ford won) | Potions of Cure Moderate Wounds (300 gp) and Enlarge Person (250 gp), Cure Moderate Wounds scroll (150 gp) |
+| D (trial floor 5 won) | Potion of Cure Serious Wounds (750 gp), the four 3rd-level scrolls (375 gp) |
 
 | Shop | Where | Stock | Discount |
 | --- | --- | --- | --- |
-| `VERAS_STALL` (`shop.ts`) | Eldoria Market, field object kind `shop`. `main.ts` `openStall`. | Every item. | 10 % (`DISCOUNT`) when the flag `veras_relation` is 1 or more. |
+| `VERAS_STALL` (`shop.ts`) | Eldoria Market, field object kind `shop`. `main.ts` `openStall`. | Every item, consumables by rank. | 10 % (`DISCOUNT`) when the flag `veras_relation` is 1 or more. |
 | `ARENA_SMITH` (`tutorialArena.ts`) | Tutorial Arena break window. | Every weapon, armor and shield. | None. |
-| `ARENA_ALCHEMIST` (`tutorialArena.ts`) | Tutorial Arena break window. | The four consumables. | None. |
+| `ARENA_ALCHEMIST` (`tutorialArena.ts`) | Tutorial Arena break window. | The consumables, by the same rank ladder (`CONSUMABLE_STOCK`, `CONSUMABLE_RANKS`). | None. |
 
 - `buyPrice` rounds up and `sellPrice` is half the list price rounded down (D-052).
 - `buy(session, itemId, shop)` takes gold with `session.addGold` and adds the item to the bag. It throws and changes
@@ -375,7 +388,8 @@ numbers that would change (AC, melee, ranged, speed, check penalty) and marks wo
 equip panel uses all three.
 
 `drinkPotion(session, charId)` heals 1d8 + 1 out of battle, never above the maximum. It uses a seeded roll and
-counts one roll in `state.rolls`.
+counts one roll in `state.rolls`. In battle, a hero drinks a potion it carries from the spell ring or book: see
+[spells.md](spells.md) (D-344).
 
 ### Rest
 
@@ -477,7 +491,7 @@ export const DEFAULT_SQUAD: { name: string; recruits: Recruit[]; classes: ClassI
 3. In `src/rpg/items.ts`, add a `STARTING_KITS` entry. Use only items the class can use.
 4. In `src/rpg/character.ts`, add rows to the private records `SKILL_PRIORITY`, `FEAT_PRIORITY` and `CLASS_ROLE`.
    Check the class-id rules in `derive` (uncanny dodge, divine grace, barbarian speed), `sneakDice`, `featPicks`,
-   the `prefersRanged` line in `toUnitDef` and the `ARCANE` list for Grease scrolls.
+   the `prefersRanged` line in `toUnitDef`, and `BATTLE_SPELLS` (which scrolls the class reads).
 5. In `src/ui/prologueView.ts`, add the id to `CLASS_ORDER`, so class choice shows it.
 6. In `src/data/codex/heroes.ts`, add a `class.<id>` entry to `CLASS_ENTRIES` (`classEntryId`).
 7. In `tests/codex.test.ts`, change the expected class count (9). In `tests/character.test.ts`, add the class to the

@@ -43,7 +43,22 @@ export type SpellId =
   | 'fireball' | 'lightningBolt' | 'cureSeriousWounds' | 'searingLight'
   // Reserve feats (D-339): each is a supernatural attack or touch, used as a standard action at will while the caster
   // has an unspent spell of the matching kind. They sit in the spell list so the ring, book and aim work for them.
-  | ReserveId;
+  | ReserveId
+  // Potions that copy a spell (D-344): any hero drinks one on itself. Same ids as the bag items.
+  | PotionId;
+
+/**
+ * SRD potions the battle knows (D-344). Each copies a spell on the drinker at a fixed caster level: the SRD minimum
+ * caster level the potion's market price is built on (50 gp x spell level x caster level). The id is the bag item id.
+ */
+export type PotionId = 'potionCureLight' | 'potionCureModerate' | 'potionCureSerious' | 'potionEnlarge';
+export const POTIONS: Record<PotionId, { spell: 'cureLightWounds' | 'cureModerateWounds' | 'cureSeriousWounds' | 'enlargePerson'; level: 1 | 2 | 3; cl: number }> = {
+  potionCureLight: { spell: 'cureLightWounds', level: 1, cl: 1 },
+  potionCureModerate: { spell: 'cureModerateWounds', level: 2, cl: 3 },
+  potionCureSerious: { spell: 'cureSeriousWounds', level: 3, cl: 5 },
+  potionEnlarge: { spell: 'enlargePerson', level: 1, cl: 5 },
+};
+export const isPotion = (id: SpellId): id is PotionId => id in POTIONS;
 
 /** Reserve feats (Complete Mage, Complete Champion; not SRD). Effects are written in the game's own words (D-339). */
 export type ReserveId = 'fieryBurst' | 'acidicSplatter' | 'stormBolt' | 'touchOfHealing';
@@ -79,6 +94,8 @@ export interface SpellKnown {
   cl?: number;
   /** A reserve feat (D-339): never spends a use; it works while a matching spell has uses left. */
   reserve?: boolean;
+  /** A potion (D-344): the drinker takes the spell's effect; no casting, no Concentration. Ids are PotionId. */
+  potion?: boolean;
 }
 
 /** The energy or subschool of a spell that a reserve feat reads (SRD descriptors; healing is Conjuration (Healing)). */
