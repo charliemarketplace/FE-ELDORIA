@@ -11,7 +11,6 @@
 import { apply } from '../story/engine';
 import type { Story, Value } from '../story/types';
 import { canLevelUp } from './character';
-import { campOf, pairKey, rankFor, shortName, type SupportRank } from './camp';
 import type { GameState } from './types';
 
 /**
@@ -136,8 +135,6 @@ export function endSummary(state: GameState): EndSummary {
   if (reachedRankD(f)) lines.push('You cleared all five floors of the Sanctioned Depths and reached rank D.');
   else if (floors > 0) lines.push(`You cleared ${floors} of the 5 trial floors of the Sanctioned Depths.`);
   lines.push(...fortressLines(f));
-  const pair = closestPair(state);
-  if (pair) lines.push(`${pair.a} and ${pair.b} grew closest at camp: support ${pair.rank}.`);
   return {
     title: f.mamama_counsel === true ? 'Rank C' : reachedRankD(f) ? 'Rank D' : f.crypt_cleared === true ? 'The dead of Gravewatch rest' : 'Gravewatch Ford is clear',
     lines,
@@ -182,22 +179,4 @@ export function owlLine(state: GameState): string | null {
     : 'You brought Hesper the giant owl egg, and the hen still lives.';
   const pay = f.owl_tamsin === 'split' ? ' She paid the 120 gp fee, and you split the bonus with Tamsin.' : ' She paid the 120 gp fee and the full bonus.';
   return how + pay + race;
-}
-
-/**
- * The pair of heroes with the highest bond at camp, if any pair reached a support rank (src/rpg/camp.ts).
- * A tie goes to the pair that comes first in party order.
- */
-export function closestPair(state: GameState): { a: string; b: string; rank: SupportRank; bond: number } | null {
-  const bonds = campOf(state).bonds;
-  const m = state.party.members;
-  let best: { a: string; b: string; rank: SupportRank; bond: number } | null = null;
-  for (let i = 0; i < m.length; i++) {
-    for (let j = i + 1; j < m.length; j++) {
-      const bond = bonds[pairKey(m[i].id, m[j].id)] ?? 0;
-      const rank = rankFor(bond);
-      if (rank && (!best || bond > best.bond)) best = { a: shortName(m[i]), b: shortName(m[j]), rank, bond };
-    }
-  }
-  return best;
 }

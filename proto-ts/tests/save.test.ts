@@ -15,7 +15,6 @@ import {
   SLOTS,
   upgrade,
 } from '../src/rpg/save';
-import { pairKey } from '../src/rpg/camp';
 import { newGameState, Session } from '../src/rpg/session';
 import type { Character, GameState } from '../src/rpg/types';
 import { SAVE_VERSION } from '../src/rpg/types';
@@ -61,7 +60,7 @@ describe('save and load', () => {
     expect(b).toEqual(fresh);
   });
 
-  it('a played game (NPC memory, wins, story flags, dice counter, gold, a hurt hero, a held battle, camp bonds) comes back exactly', () => {
+  it('a played game (NPC memory, wins, story flags, dice counter, gold, a hurt hero, a held battle) comes back exactly', () => {
     const store = memoryStore();
     const session = new Session(game(11), story);
     session.d20();
@@ -83,7 +82,6 @@ describe('save and load', () => {
       st.tutorial = { status: 'active', step: 4, tipsShown: ['move'] };
       st.playSeconds = 754;
       st.pendingBattle = 'gravewatch_ford';
-      st.camp = { bonds: { [pairKey(st.party.members[0].id, st.party.members[1].id)]: 3 }, seen: [] };
     });
     const played = session.state;
     expect(played.rolls).toBe(3);
@@ -100,7 +98,6 @@ describe('save and load', () => {
     expect(back.party.members.map((m) => [m.hp, m.xp])).toEqual([[3, 0], [12, 4321]]);
     expect(back.pendingBattle).toBe('gravewatch_ford');
     expect(back.codex).toEqual(['npc.theodogre']);
-    expect(back.camp).toEqual(played.camp);
     for (const k of Object.keys(played) as Array<keyof GameState>) expect(back[k], k).toEqual(played[k]);
     expect(Object.keys(back).sort()).toEqual(Object.keys(played).sort());
 
@@ -301,6 +298,13 @@ describe('repair and checks on hand-edited saves', () => {
     }));
     expect(s.party.members[0].spellPicker).toEqual({ stars: ['fireball'], sort: 'level', schools: ['evo'] });
     expect(s.party.members[1]).not.toHaveProperty('spellPicker');
+  });
+  it('loads an older save that holds camp bonds and talks, and drops them (D-350)', () => {
+    const s = upgrade(raw((x) => {
+      x.camp = { bonds: { 'a+b': 3 }, seen: ['a+b@C'] };
+    }));
+    expect(s).not.toHaveProperty('camp');
+    expect(s.party.members.length).toBeGreaterThan(0);
   });
   it('replaces a hero colour that is not plain hex and drops unknown bag items', () => {
     const s = upgrade(raw((x) => {

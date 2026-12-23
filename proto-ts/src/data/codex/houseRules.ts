@@ -63,12 +63,6 @@ const EXTRA: Record<string, Pick<CodexEntry, 'summary' | 'keywords' | 'see' | 's
     see: ['spell.enlarge-person', 'rule.size'],
     srd: 'Spells: Enlarge Person',
   },
-  'HR-SUPPORT': {
-    summary: 'The camp support bonus adds to Bless and inspire courage.',
-    keywords: ['support stacks', 'support and bless'],
-    see: ['spell.bless', 'action.inspire-courage'],
-    srd: 'Basics: bonus types (morale, circumstance)',
-  },
   'HR-RAGE': {
     summary: 'Rage once a battle; the lost Con hit points never take the barbarian below 1; fatigued for the rest of the battle.',
     keywords: ['rage ends', 'rage hit points', 'fatigue after rage'],

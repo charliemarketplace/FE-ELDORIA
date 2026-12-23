@@ -120,13 +120,11 @@ export function heroesFromRecruits(recruits: Recruit[], classes: ClassId[], feat
 }
 
 /**
- * The prologue is over: the heroes become the party and the training leaves no trace (no Haterade camp bonds,
- * no training win). Changes `state` in place, so call it inside Session.update.
+ * The prologue is over: the heroes become the party and the training leaves no trace (no training win). Changes `state` in place, so call it inside Session.update.
  */
 export function finishPrologue(state: GameState, heroes: Character[]): void {
   state.party = { mode: 'custom', members: heroes, bag: startingBag(heroes) };
   delete state.prologue;
-  delete state.camp;
   delete state.victories.training;
   delete state.pendingBattle;
 }

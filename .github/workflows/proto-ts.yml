@@ -159,7 +159,7 @@ jobs:
             slug: story-end
             desktop: false
             run: node scripts/browser-story-end.mjs http://localhost:4173/ shots/story
-          - name: owl egg quest and camp talk
+          - name: owl egg quest
             slug: owl-camp
             desktop: false
             run: node scripts/browser-owl-camp.mjs http://localhost:4173/ shots/owl

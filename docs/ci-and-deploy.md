@@ -69,7 +69,7 @@ pull request") give the short version. This doc builds on both.
    | duel reload and bet loss | `duel-bet` | false | duel-reload, bet-loss |
    | cutscene and pad only | `cutscene-pad` | false | cutscene, pad-only |
    | story to the end screen | `story-end` | false | story-end |
-   | owl egg quest and camp talk | `owl-camp` | false | owl-camp |
+   | owl egg quest | `owl-camp` | false | owl-camp |
    | tutorial arena (phone) | `arena` | false | arena |
    | walk by real input (phone) | `walk-phone` | false | `WALK_ONLY=phone` walk |
    | walk by real input (desktop) | `walk-desktop` | true | `WALK_ONLY=desktop` walk |
@@ -178,13 +178,13 @@ A matrix entry in the `browser` job of
 [../.github/workflows/proto-ts.yml](../.github/workflows/proto-ts.yml):
 
 ```yaml
-- name: owl egg quest and camp talk
+- name: owl egg quest
   slug: owl-camp
   desktop: false
   run: node scripts/browser-owl-camp.mjs http://localhost:4173/ shots/owl
 ```
 
-`name` is the check name (`browser (owl egg quest and camp talk)`). `slug` names the artifact
+`name` is the check name (`browser (owl egg quest)`). `slug` names the artifact
 (`proto-ts-screenshots-owl-camp`). `desktop: true` holds the entry until the `desktop` output is `true`. `run` is
 run in `proto-ts/` with the preview server on port 4173.
 

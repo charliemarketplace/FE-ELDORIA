@@ -294,8 +294,6 @@ export interface UnitDef {
   size?: Size;
   /** SRD natural reach in feet, when it is not the size's usual reach (a long Large creature reaches 5 ft.). */
   reachFt?: number;
-  /** Camp supports (src/rpg/camp.ts supportTable): ally unit id -> attack bonus while that ally stands adjacent. The best one counts. */
-  supports?: Record<string, number>;
   id: string;
   name: string;
   short: string;

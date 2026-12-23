@@ -1,6 +1,6 @@
-// The Giant Owl Egg and the Camp, in the built game.
+// The Giant Owl Egg, in the built game.
 // Phone: lure path (buy bait from Hesper, lure the hen, hand over the egg, 120 + 80 gp).
-// Desktop: fight path (attack the hen, win, hand over the egg, 120 gp, no bonus), then the camp talk the win opened.
+// Desktop: fight path (attack the hen, win, hand over the egg, 120 gp, no bonus). The menu has no Camp tile (D-350).
 // The story is moved forward by the page's test hooks (talk, battle, finishBattle, rest) and one flag (ford_cleared, with
 // the quest set to available as the story engine's quest refresh would),
 // so this checks the new content, not the walk to it (scripts/browser-walk.mjs does the walk). Last, the Map window
@@ -147,18 +147,9 @@ for (const sz of [{ name: 'phone', w: 390, h: 844, mobile: true, path: 'lure' },
     if ((await quest()) !== 'done') throw new Error('quest ' + (await quest()));
     if (pay !== (sz.path === 'lure' ? 200 : 120)) throw new Error('pay ' + pay);
   });
-  await step('Camp opens from the menu', async () => {
-    await ev('window.__eldoria.menu()'); await tap('menu-camp'); await see('camp-list'); await page.waitForTimeout(300); await shot('07-camp');
-    const talk = page.locator('[data-testid^="camp-talk-"]');
-    steps.push(`     talks ready: ${await talk.count()}`);
-    if (sz.path === 'fight') {
-      if (!(await talk.count())) throw new Error('no talk after a shared win');
-      await talk.first().click(); await see('camp-dialogue');
-      for (let i = 0; i < 20 && !(await page.locator('[data-testid="camp-end"]').count()); i++) { await tap('camp-next'); await page.waitForTimeout(120); }
-      await see('camp-end'); await shot('08-camp-talk');
-      steps.push('     ' + (await page.locator('[data-testid="camp-end"]').innerText()));
-      await tap('camp-back');
-    }
+  await step('the menu has no Camp tile (camp talks removed, D-350)', async () => {
+    await ev('window.__eldoria.menu()'); await see('menu-tiles');
+    if (await page.locator('[data-testid="menu-camp"]').count()) throw new Error('the Camp tile is still in the menu');
     await closeWindows();
   });
   await step('the Map shows the roost and what happened there', async () => {

@@ -19,7 +19,7 @@ import { Battle, type Outcome, type Setup } from '../rules/battle';
 import { GridMap, type Pos } from '../rules/grid';
 import { Rng } from '../rules/rng';
 import type { UnitDef } from '../rules/units';
-import { giantOwl, withSupports } from './arenas';
+import { giantOwl } from './arenas';
 import { cryptMummy } from './battles';
 import { applyBattleResult, canLevelUp, partyUnitDefs } from './character';
 import { CONSUMABLE_RANKS, CONSUMABLE_STOCK, type Shop } from './shop';
@@ -228,9 +228,8 @@ export function startArenaWave(
   party: Party,
   difficulty: Settings['difficulty'],
   seed: number,
-  supports: Record<string, Record<string, number>> = {},
 ): Battle {
-  return new Battle(TUTORIAL_ARENA, withSupports(arenaSetup(run.wave, party, difficulty, run.seed), supports), seed);
+  return new Battle(TUTORIAL_ARENA, arenaSetup(run.wave, party, difficulty, run.seed), seed);
 }
 
 /** Why the party cannot go to the arena now, or null. */

@@ -113,10 +113,9 @@ export function startDuel(
   difficulty: Settings['difficulty'],
   seed: number,
   mapActions: readonly string[] = [],
-  supports: Record<string, Record<string, number>> = {},
 ): DuelBattle {
   const terms = duelTerms(mapActions);
-  return new DuelBattle(marketSquare({ forgeCart: terms.forgeCart }), withSupports(duelSetup(party, difficulty), supports), seed, terms);
+  return new DuelBattle(marketSquare({ forgeCart: terms.forgeCart }), duelSetup(party, difficulty), seed, terms);
 }
 
 /** Lines for the result window after the market fight. */
@@ -217,11 +216,6 @@ export function owlRoostSetup(party: Party, difficulty: Settings['difficulty']):
   return setup;
 }
 
-/** Camp supports (src/rpg/camp.ts supportTable): give each hero its table of ally bonuses. */
-export function withSupports(setup: Setup[], supports: Record<string, Record<string, number>> = {}): Setup[] {
-  return setup.map((s) => (supports[s.def.id] ? { ...s, def: { ...s.def, supports: supports[s.def.id] } } : s));
-}
-
-export function startOwlRoost(party: Party, difficulty: Settings['difficulty'], seed: number, supports: Record<string, Record<string, number>> = {}): Battle {
-  return new Battle(OWL_ROOST, withSupports(owlRoostSetup(party, difficulty), supports), seed);
+export function startOwlRoost(party: Party, difficulty: Settings['difficulty'], seed: number): Battle {
+  return new Battle(OWL_ROOST, owlRoostSetup(party, difficulty), seed);
 }

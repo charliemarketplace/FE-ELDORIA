@@ -1,14 +1,13 @@
-# Cutscenes, dialogue and camp talks
+# Cutscenes and dialogue
 
 This system shows every scripted scene and every conversation in the game. A player talks to a person on the
 field map and reads lines in a dialogue box at the bottom of the screen. A cutscene plays a short scene with
 narration, spoken lines, effects and one story choice. A staged cutscene plays the same scene on the field map:
-the characters walk, the camera pans and the lines show as speech bubbles. Camp talks are short support
-conversations between two heroes, opened from the menu. In the code, dialogue is a pure runner
+the characters walk, the camera pans and the lines show as speech bubbles. In the code, dialogue is a pure runner
 (`src/world/dialogue.ts`) with an HTML view (`src/ui/dialogueView.ts`). Cutscenes are story data
-(`story/cutscenes/*.yaml`) that `src/ui/cutsceneView.ts` or `src/ui/stagedCutscene.ts` plays. Camp talks are
-YAML files in `story/camp/` that `src/rpg/camp.ts` reads and `src/ui/campView.ts` shows. All three are HTML over
-the Phaser canvas (D-003).
+(`story/cutscenes/*.yaml`) that `src/ui/cutsceneView.ts` or `src/ui/stagedCutscene.ts` plays. Both are HTML over the Phaser canvas
+(D-003). Camp talks between heroes were removed on 2026-12-23 (D-350); a campfire on the field map opens the rest
+window (`src/ui/restView.ts`).
 
 All paths below are relative to `proto-ts/` unless a link says otherwise.
 
@@ -38,15 +37,10 @@ All paths below are relative to `proto-ts/` unless a link says otherwise.
 | [../proto-ts/src/ui/portrait.ts](../proto-ts/src/ui/portrait.ts) | `face` and `portraitUrl`: the speaker's face in the dialogue box and the cutscene panel. |
 | [../proto-ts/src/ui/dialogue.css](../proto-ts/src/ui/dialogue.css) | Styles for the dialogue box, the cutscene panel, the staged bubbles and the Skip button. |
 | [../proto-ts/src/ui/gbaPad.ts](../proto-ts/src/ui/gbaPad.ts) | The on-screen pad: A, the d-pad and Start in dialogue and cutscenes (D-287). |
-| [../proto-ts/story/camp/](../proto-ts/story/camp/) | Camp talks, one file per pair of heroes, and a `README.md` with the format. |
-| [../proto-ts/src/rpg/camp.ts](../proto-ts/src/rpg/camp.ts) | Bonds, support ranks, `parseCampTalks`, `talkProblems`, `campPairs`, `talkLines`, `seeTalk`. |
-| [../proto-ts/src/ui/campView.ts](../proto-ts/src/ui/campView.ts) | `openCamp` (the Camp window) and `campTalks` (loads `story/camp/*.yaml`). |
-| [../proto-ts/src/ui/camp.css](../proto-ts/src/ui/camp.css) | Camp window styles. |
 | [../proto-ts/tests/dialogue.test.ts](../proto-ts/tests/dialogue.test.ts) | Dialogue runs, story choices in conversation, NPC memory, choice hints. |
 | [../proto-ts/tests/world.test.ts](../proto-ts/tests/world.test.ts) | Runs `validateWorld` on the real data, and on broken data. |
 | [../proto-ts/tests/story.test.ts](../proto-ts/tests/story.test.ts) | `npm run story:check`: the story checker and the `story/tests` cases (cutscene queues and speakers). |
-| [../proto-ts/tests/camp.test.ts](../proto-ts/tests/camp.test.ts) | Bonds, ranks, support bonus, talk files, the camp list. |
-| [../proto-ts/tests/react.test.ts](../proto-ts/tests/react.test.ts) | NPC lines that react to the owl job, and the camp talk word guard (D-214). |
+| [../proto-ts/tests/react.test.ts](../proto-ts/tests/react.test.ts) | NPC lines that react to the owl job. |
 | [../proto-ts/scripts/browser-cutscene.mjs](../proto-ts/scripts/browser-cutscene.mjs) | Browser check of the panel and the staged scene with the pad at 390x844 (D-287). |
 
 ## How it works
@@ -199,26 +193,6 @@ queued as seen, because the old build played its dialogue cutscenes in the box a
 - The "!" over an NPC on the field and on the world map comes from `hasNews`: the root the talk would start at is a
   node the party has not seen, or offers a story choice.
 
-### Camp talks
-
-1. A pair of heroes gets +1 bond for each won field battle where both fought, fallen or not (`bondAfterWin`, called
-   from `battleAftermath` in `src/rpg/aftermath.ts`), and +1 for each camp talk seen (`seeTalk`).
-2. Ranks come at `RANK_AT`: C at 1, B at 3, A at 4 (D-203). In battle, an adjacent ally of rank C or B gives +1
-   morale on attack rolls, rank A gives +2; only the best ally counts (`supportBonus`, `supportTable`, D-204).
-3. Bonds and seen talks live in `GameState.camp = { bonds, seen }`. Keys are `pairKey(a, b)` of character ids
-   (D-201, D-202). `seenKey(pair, rank)` is `<pair>@<rank>`.
-4. `campTalks()` loads `story/camp/*.yaml` once with `import.meta.glob` (D-207). `parseCampTalks` throws with the
-   file path on a broken file.
-5. A talk set with `party: custom` matches heroes the player made by `role` (`lead`, `scout`, `caster`,
-   `healer`). A set with `party: haterades` matches premade heroes by `premadeId` (D-205). `{lead}`-style
-   placeholders become the heroes' short names (`shortName`).
-6. `campPairs` lists every pair. `ready` is the lowest rank reached whose talk is not seen. The list puts ready pairs
-   first, then pairs with talks, then by bond (D-206, D-208).
-7. The player opens Camp from the menu. The menu tile shows "n talks ready" (`menuBadges` in `src/ui/uiText.ts`, D-218). `openCamp` shows the
-   list. "Talk" plays the lines one by one ("Next ▸" or a tap). The last line calls `seeTalk`. "Later" leaves the
-   talk unseen.
-8. The `camp` object on the field map (a campfire) opens the rest window (`src/ui/restView.ts`), not the camp talks.
-
 ## Data shape
 
 ### Cutscene
@@ -325,22 +299,6 @@ nodes:
     codex: person.oswin
 ```
 
-### Camp talk
-
-```yaml
-# story/camp/custom-lead-scout.yaml (rank C only; B and A have the same shape)
-id: lead_scout
-party: custom
-pair: [lead, scout]
-C:
-  - lead: "You keep vanishing in a fight, {scout}. One blink and you are gone."
-  - scout: "That is the job. You stand where they can see you. I stand where they cannot."
-  - lead: "Out there, something went for my back, and then it just fell over."
-  - scout: "Funny how that happens."
-  - lead: "Thank you."
-  - scout: "Say it louder next time. Ideally in front of a tavern."
-```
-
 ## How to add a new cutscene
 
 1. Make `story/cutscenes/<name>.yaml`. Give it `id`, `title`, `source`, `location`, `cast` and `lines`. The loader
@@ -386,19 +344,6 @@ C:
 10. Add a case to `tests/dialogue.test.ts` that talks to the NPC with the `play` helper and checks the flags and
     memory after the picks.
 
-## How to add a camp talk
-
-1. Make `story/camp/<party>-<a>-<b>.yaml` with `id`, `party` (`custom` or `haterades`), `pair` and the lists `C`, `B`
-   and `A`. Each line is one map entry: `speaker: "text"`. The speaker is one of the two pair names.
-2. For `party: custom`, the pair names are roles: `lead`, `scout`, `caster`, `healer`. Write for any class in that
-   role. For `party: haterades`, the pair names are premade ids (`brannoc`, `gorza`, `pell`, `wren`, `brother`,
-   `tamsin`, `ilsabet`).
-3. Use `{<pair name>}` for a hero's name, for example `{scout}`.
-4. Name no battle, place or foe. The talks can come after the fights in any order, and the format has no conditions
-   (D-214). `tests/react.test.ts` rejects ford, crypt, ghoul, mummy, owl, hen, roost, nest and dread.
-5. Give each pair one file. `campPairs` uses the first set that matches a pair.
-6. Run `npx vitest run tests/camp.test.ts tests/react.test.ts`.
-
 ## Tests
 
 | File | What it checks |
@@ -407,8 +352,7 @@ C:
 | `tests/world.test.ts` | `validateWorld` on the real data is empty; broken data gives the expected errors (unknown flags, choices, shops, battles, nodes, loops). |
 | `tests/story.test.ts` | The story checker (cutscene speakers, staging lines need `staged: true`) and every `story/tests` case, including `cutscenes` queues and `speakers`. |
 | `tests/story-build.test.ts` | The Zone of Truth speakers for each party mode; the forge search spot; the crypt door order after the ford. |
-| `tests/camp.test.ts` | Bonds, ranks, support bonus, every talk file (`talkProblems`), the list order, the lowest rank first, `talkLines`. |
-| `tests/react.test.ts` | NPC lines about the owl job; camp talks name no battle or foe. |
+| `tests/react.test.ts` | NPC lines about the owl job. |
 | `tests/story-queue.test.ts` | `nextQueued` order, skips and marks; a queued choice as a one-line scene and its pick through the engine; save repair of the marks. No YAML, so it runs without the yaml package. |
 | `tests/story-queue-data.test.ts` | The same on the real story: a fungal mire trigger queues `second_croc`, a sandstorm crypt win queues `the_true_exit`, an old save counts its queue as seen. |
 | `tests/look.test.ts` | Every NPC has a sprite; the Zone of Truth is staged on the market map; the two checkers report wrong staging lines (a `who` not in the cast, a bad `face`, a long `wait`, a square nobody can stand on, staging lines without `staged: true`). |
@@ -417,7 +361,7 @@ Run them:
 
 ```sh
 cd proto-ts
-npx vitest run tests/dialogue.test.ts tests/world.test.ts tests/camp.test.ts tests/react.test.ts
+npx vitest run tests/dialogue.test.ts tests/world.test.ts tests/react.test.ts
 npm run story:check
 ```
 
@@ -427,7 +371,7 @@ Browser scripts in CI (`.github/workflows/proto-ts.yml`):
   pad at 390x844. A goes on one line at a time, the cursor never lands on Skip, and Start skips to the choice (D-287).
 - `scripts/browser-walk.mjs`: talks and the Zone of Truth by real input on phone and desktop (D-169, D-174).
 - `scripts/browser-story-end.mjs`: the story to the end screen, with the crypt door scene.
-- `scripts/browser-owl-camp.mjs`: the owl job dialogue and a camp talk (D-209).
+- `scripts/browser-owl-camp.mjs`: the owl job dialogue, and the menu has no Camp tile (D-209, D-350).
 
 ## Known gaps
 
@@ -447,9 +391,6 @@ Browser scripts in CI (`.github/workflows/proto-ts.yml`):
   player has seen `cutscenes` and `offers`. The dialogue box and the panels still read the new battles with
   `slice(start)`.
 - There is no decision row for staged cutscenes in `docs/decisions.md`.
-- The comment at the top of `src/rpg/camp.ts` says `GameState.camp` is not declared in `types.ts` and points to
-  `camp-decisions.md`. `types.ts` declares `camp` now, and that file is not in the repo.
-- Camp talks have no conditions, so a talk cannot react to the story (D-214).
 
 ## Related
 

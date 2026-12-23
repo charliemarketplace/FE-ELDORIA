@@ -328,6 +328,8 @@ export function repair(s: Record<string, unknown>): void {
     }
   }
   if ('pendingBattle' in s && typeof s.pendingBattle !== 'string') delete s.pendingBattle;
+  // Camp talks and bonds were removed (D-350): an older save's record of them is dropped.
+  delete s.camp;
   for (const k of ['campedSinceFight', 'restHintShown']) if (k in s && s[k] !== true) delete s[k];
   if ('storyXpPaid' in s && !(Number.isInteger(s.storyXpPaid) && (s.storyXpPaid as number) >= 0)) delete s.storyXpPaid;
   const t = s.tutorial;
