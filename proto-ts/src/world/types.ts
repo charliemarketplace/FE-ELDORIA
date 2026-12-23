@@ -193,8 +193,49 @@ export interface DialogueTree {
   nodes: DialogueNode[];
 }
 
+/** A point on the region map: one field map (`id` is its map id). See world/region.yaml. */
+export interface RegionPoint {
+  id: string;
+  /** Shown on the region map; the field map's title when left out. */
+  name?: string;
+  kind: 'town' | 'site' | 'fork' | 'wild';
+  x: number;
+  y: number;
+  /** Where fast travel puts the party on the field map. */
+  spawn: string;
+}
+
+export interface RegionRoad {
+  a: string;
+  b: string;
+  /** Extra spots the road bends through, from a to b. */
+  via?: Array<[number, number]>;
+  label?: string;
+}
+
+export interface RegionFeature {
+  kind: 'river' | 'stream' | 'forest' | 'hills' | 'marsh' | 'town';
+  /** river, stream: the line it follows. */
+  points?: Array<[number, number]>;
+  x?: number;
+  y?: number;
+  r?: number;
+}
+
+/** The region map over the field maps (world/region.yaml, D-351). */
+export interface Region {
+  w: number;
+  h: number;
+  points: RegionPoint[];
+  roads: RegionRoad[];
+  features: RegionFeature[];
+}
+export const REGION_KINDS: RegionPoint['kind'][] = ['town', 'site', 'fork', 'wild'];
+
 export interface World {
   maps: Record<string, WorldMap>;
+  /** The region map. Empty points when world/region.yaml is missing (a test world). */
+  region: Region;
   npcs: Record<string, NpcDef>;
   dialogues: Record<string, DialogueTree>;
   /** Field-only story flags (world/flags.yaml), merged into the story flags at load. */

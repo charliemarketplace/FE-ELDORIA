@@ -28,7 +28,7 @@ import { ensureWorldFlags, loadWorld, withWorldFlags } from './world/load';
 import { spawnPos } from './world/field';
 import { autoBattle } from './rules/ai';
 import { Session, newGameState } from './rpg/session';
-import type { GameState, Party, Prologue, Settings } from './rpg/types';
+import type { GameState, Party, Prologue, Settings, WorldPos } from './rpg/types';
 import { finishPrologue, startWithDefaultSquad } from './rpg/prologue';
 import { declineTutorial, startTutorial } from './rpg/tutorial';
 import { openClassChoice, openTraining } from './ui/prologueView';
@@ -52,6 +52,7 @@ import { applySettings, openSettings } from './ui/settingsView';
 import { openJournal } from './ui/journalView';
 import { openCamp } from './ui/campView';
 import { openWorldMap } from './ui/mapView';
+import { travelTarget } from './rpg/worldMap';
 import { mountMinimap, type Minimap } from './ui/minimapView';
 import { openLog } from './ui/logView';
 import { openCodex } from './ui/codexView';
@@ -593,6 +594,19 @@ function boot(): void {
     );
   };
 
+  /** Fast travel (D-351): put the party on another known place and start the field there. */
+  const fastTravel = (to: WorldPos): void => {
+    const s = session;
+    if (!s) return;
+    s.update((st) => {
+      st.world = to;
+    });
+    autosave();
+    startField();
+    const point = world.region.points.find((p) => p.id === to.map);
+    toast(host, `The party travels to ${point?.name ?? world.maps[to.map]?.title ?? to.map}.`);
+  };
+
   // ------------------------------------------------------------ menu
   const openGameMenu = (): void => {
     const s = session;
@@ -608,7 +622,20 @@ function boot(): void {
           openCodex(host, s);
         },
         journal: () => openJournal(host, s, { npcName, placeName }),
-        map: () => openWorldMap(host, s, { world, story, onCodex: (id) => openCodex(host, s, id) }),
+        map: () => {
+          // Fast travel (D-351) is for the field: not from a menu opened during a cutscene.
+          const onTravel =
+            mode === 'field' && !cutsceneOpen
+              ? (id: string): void => {
+                  const to = travelTarget(world, story, s.state, id);
+                  if (!to) return;
+                  closeMap();
+                  closeMenu();
+                  fastTravel(to);
+                }
+              : undefined;
+          const closeMap = openWorldMap(host, s, { world, story, onCodex: (id) => openCodex(host, s, id), onTravel });
+        },
         camp: () => openCamp(host, s),
         arena: () => openArena(closeMenu),
         log: () => openLog(host, s, lastBattleLog),

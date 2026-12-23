@@ -4,7 +4,7 @@
  */
 import { MAP_ACTIONS, QUEST_STATUSES, type Condition, type Effect, type FlagDef, type Story, type Value } from '../story/types';
 import { key, legendOf, parseField, reachable, walkable } from './field';
-import { KNOWN, OBJECT_KINDS, TERRAINS, type DialogueCondition, type DialogueTree, type Pos, type World } from './types';
+import { KNOWN, OBJECT_KINDS, REGION_KINDS, TERRAINS, type DialogueCondition, type DialogueTree, type Pos, type World } from './types';
 import { TEXT_VARS } from './dialogue';
 import { SKILLS } from '../rpg/srd';
 import { spritePixels } from '../rpg/sprites';
@@ -313,6 +313,34 @@ export function validateWorld(world: World, story: Story, known: typeof KNOWN = 
         if (x >= f.w || y >= f.h) err(where, `camera [${x}, ${y}] is off ${cs.map}`);
       }
     }
+  }
+  // ---- region map (D-351): one point per field map, and a road wherever two field maps share an exit.
+  if (world.region.points.length) {
+    const r = world.region;
+    const pts = new Map<string, (typeof r.points)[number]>();
+    for (const p of r.points) {
+      const w = `region point ${p.id}`;
+      if (pts.has(p.id)) err(w, 'is listed twice');
+      pts.set(p.id, p);
+      const map = world.maps[p.id];
+      if (!map) { err(w, 'is not a field map id'); continue; }
+      if (!REGION_KINDS.includes(p.kind)) err(w, `unknown kind "${p.kind}"`);
+      if (!(p.x >= 0 && p.x <= r.w && p.y >= 0 && p.y <= r.h)) err(w, `${p.x},${p.y} is off the ${r.w} x ${r.h} drawing`);
+      if (!map.spawns.some((s) => s.id === p.spawn)) err(w, `map ${p.id} has no spawn "${p.spawn}"`);
+    }
+    for (const id of mapIds) if (!pts.has(id)) err(`map ${id}`, 'has no point on the region map (world/region.yaml)');
+    const pair = (a: string, b: string): string => [a, b].sort().join(' and ');
+    const roads = new Set<string>();
+    for (const road of r.roads) {
+      const w = `region road ${road.a} to ${road.b}`;
+      if (!pts.has(road.a) || !pts.has(road.b)) err(w, 'joins a point that is not on the region map');
+      if (roads.has(pair(road.a, road.b))) err(w, 'is listed twice');
+      roads.add(pair(road.a, road.b));
+    }
+    const exits = new Set<string>();
+    for (const map of Object.values(world.maps)) for (const e of map.exits) if (e.to !== map.id) exits.add(pair(map.id, e.to));
+    for (const k of exits) if (!roads.has(k)) err(`region map`, `the field maps ${k} share an exit but have no road`);
+    for (const k of roads) if (!exits.has(k)) err(`region map`, `the road between ${k} has no exit on the field`);
   }
   return errors;
 }
