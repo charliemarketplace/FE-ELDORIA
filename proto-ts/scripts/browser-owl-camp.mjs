@@ -125,7 +125,7 @@ for (const sz of [{ name: 'phone', w: 390, h: 844, mobile: true, path: 'lure' },
       const lines = await page.locator('[data-testid="battle-result"]').innerText();
       steps.push('     result: ' + lines.replace(/\n+/g, ' | ').slice(0, 300));
       if (!/fallen heroes too/.test(lines)) throw new Error('no XP line');
-      if (!/grew closer/.test(lines)) throw new Error('no camp line');
+      if (/grew closer/.test(lines)) throw new Error('a camp bond line is still in the result (D-350)');
       await shot('05-owl-result'); await tap('result-ok'); await page.waitForTimeout(600); await closeDialogue();
       if ((await flag('owl_egg')) !== 'carried') {
         // After the fight the egg is on the nest: take it.
