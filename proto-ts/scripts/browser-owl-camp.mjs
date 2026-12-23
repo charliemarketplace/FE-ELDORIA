@@ -4,7 +4,7 @@
 // The story is moved forward by the page's test hooks (talk, battle, finishBattle, rest) and one flag (ford_cleared, with
 // the quest set to available as the story engine's quest refresh would),
 // so this checks the new content, not the walk to it (scripts/browser-walk.mjs does the walk). Last, the Map window
-// must show the roost with the egg taken.
+// must show the roost with the egg taken, and its "Travel here" must take the party to the North Road (D-351).
 // Usage: node scripts/browser-owl-camp.mjs <url> <outdir>   (CHROMIUM_PATH optional, as in the other scripts)
 import { chromium } from 'playwright';
 import { prepareContext } from './browser-ci.mjs';
@@ -168,6 +168,16 @@ for (const sz of [{ name: 'phone', w: 390, h: 844, mobile: true, path: 'lure' },
     steps.push('     ' + roost.replace(/\s+/g, ' ').trim());
     if (!roost.includes('Egg taken')) throw new Error('roost card: ' + roost);
     await closeWindows();
+  });
+  await step('fast travel from the Map to the North Road (D-351)', async () => {
+    await ev(`window.__eldoria.session.unlock('place.north-road')`);
+    await ev('window.__eldoria.menu()'); await tap('menu-map'); await see('map-drawing');
+    await tap('map-travel-north_road'); await page.waitForTimeout(900); await shot('10-travelled');
+    const at = await ev('window.__eldoria.session.state.world.map');
+    steps.push(`     now on ${at}`);
+    if (at !== 'north_road') throw new Error('after travel the party is on ' + at);
+    if (await page.locator('[data-testid="map"]').count()) throw new Error('the Map is still open after travel');
+    if ((await ev('window.__eldoria.mode')) !== 'field') throw new Error('not on the field after travel');
   });
   if (sz.path === 'fight') {
     await step('Power Attack: the action bar offers it and the forecast shows the trade', async () => {
