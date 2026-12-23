@@ -6,6 +6,7 @@ import Phaser from 'phaser';
 import './ui/style.css';
 import './ui/shell.css';
 import './ui/codex.css';
+import './ui/minimap.css';
 import './ui/tutorial.css';
 import './ui/characters.css';
 import './ui/dialogue.css';
@@ -51,6 +52,7 @@ import { applySettings, openSettings } from './ui/settingsView';
 import { openJournal } from './ui/journalView';
 import { openCamp } from './ui/campView';
 import { openWorldMap } from './ui/mapView';
+import { mountMinimap, type Minimap } from './ui/minimapView';
 import { openLog } from './ui/logView';
 import { openCodex } from './ui/codexView';
 import { askTutorial, restoreHint, tutorialEvent } from './ui/tutorialView';
@@ -146,6 +148,8 @@ function boot(): void {
     ui.dataset.mode = m;
   };
   let worldScene: WorldScene | null = null;
+  /** The minimap on the field (D-352); mounted again with each field start, because a new game clears the UI. */
+  let minimap: Minimap | null = null;
   let lastBattleLog: string[] = [];
   let stepsSinceSave = 0;
   let lastMap = '';
@@ -337,6 +341,7 @@ function boot(): void {
   const begin = (state: GameState, loaded: boolean): void => {
     const s = new Session(state, story);
     session = s;
+    s.on(() => minimap?.update());
     ensureWorldFlags(s.state.story, world);
     fillStoryDefaults(s.state);
     s.update(() => {});
@@ -475,6 +480,7 @@ function boot(): void {
       const s = session;
       if (!s) return;
       tut('world:moved');
+      minimap?.update();
       const map = s.state.world.map;
       if (map !== lastMap) {
         lastMap = map;
@@ -490,6 +496,8 @@ function boot(): void {
     if (!session) return;
     setMode('field');
     lastMap = session.state.world.map;
+    minimap?.destroy();
+    minimap = mountMinimap(host, () => session, world, story);
     if (game.scene.getScene('world')) game.scene.remove('world');
     game.scene.add('world', WorldScene, true, { session, hooks: fieldHooks(), world });
     worldScene = game.scene.getScene('world') as WorldScene;

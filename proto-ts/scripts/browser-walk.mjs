@@ -361,6 +361,9 @@ async function run(sz) {
     await waitLive();
     const st = await fieldState();
     if (st.map !== 'eldoria_market') throw new Error('map ' + st.map);
+    // The minimap (D-352) shows the map the party is on.
+    const mini = await page.locator('[data-testid="field-minimap"]').getAttribute('data-map', { timeout: 3000 });
+    if (mini !== 'eldoria_market') throw new Error('minimap shows ' + mini);
     await shot('01-market');
   });
   await step('walk to the lost boy and talk', async () => {
@@ -404,6 +407,7 @@ async function run(sz) {
     const st = await fieldState();
     if (st.map !== 'gravewatch_approach') throw new Error('map ' + st.map);
     note(`arrived at ${st.pos.x},${st.pos.y}`);
+    await page.waitForFunction(() => document.querySelector('[data-testid="field-minimap"]')?.getAttribute('data-map') === 'gravewatch_approach', null, { timeout: 3000 });
     await shot('08-approach');
   });
   await step('walk onto Gravewatch Ford', async () => {

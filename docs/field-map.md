@@ -29,6 +29,8 @@ All paths below are relative to `proto-ts/` unless they start with `../`.
 | [../proto-ts/src/game/WorldScene.ts](../proto-ts/src/game/WorldScene.ts) | The Phaser scene: drawing, walking, input, the front info box, the `window.__world` test hook. |
 | [../proto-ts/src/main.ts](../proto-ts/src/main.ts) | The field hooks (`talk`, `use`, `battle`, `menu`, `moved`) that open dialogues, windows and battles. |
 | [../proto-ts/src/rpg/worldMap.ts](../proto-ts/src/rpg/worldMap.ts) | `MAP_LAYOUT`, `worldMapView`: the world map screen as data. |
+| [../proto-ts/src/world/minimap.ts](../proto-ts/src/world/minimap.ts) | `minimapModel`: the minimap's squares and marks (D-352). |
+| [../proto-ts/src/ui/minimapView.ts](../proto-ts/src/ui/minimapView.ts) | `mountMinimap`: the minimap on the field. |
 | [../proto-ts/src/ui/mapView.ts](../proto-ts/src/ui/mapView.ts) | `mapSvg`, `openWorldMap`: the world map window. |
 | [../proto-ts/src/rpg/codex.ts](../proto-ts/src/rpg/codex.ts) | `placeEntryId`, `npcEntryId`, `PLACE_ALIASES`, `NPC_PLACES`. |
 | [../proto-ts/src/data/codex/world.ts](../proto-ts/src/data/codex/world.ts) | `PEOPLE_ENTRIES` and `PLACE_ENTRIES` for the Encyclopedia. |
@@ -160,6 +162,16 @@ Object kinds and what `hooks.use` in `main.ts` opens:
 - `sitesAt` lists the fights and spots of each map. It is written by hand for each map id.
 - `mapSvg` draws the map and `openWorldMap` opens the window from the menu's Map tile. The south gate road leaves
   the market from its bottom edge (D-235).
+
+### Minimap (D-352)
+
+- `minimapModel(world, story, state)` in `src/world/minimap.ts` gives the squares of the current map and its marks:
+  exits, the party, people with news (the same test as the "!" on the field), chests (closed or open by their flag),
+  the campfire, shop, inn and shrine. An object or NPC shows only while its `when` holds. Signs are not marked.
+- `mountMinimap` in `src/ui/minimapView.ts` draws it on a canvas in the top-left corner, at 3 to 8 pixels a square
+  (`minimapScale`), and only while the field is on (`minimap.css`). A button above it shows or hides it; the choice
+  is kept on the device (`localStorage` key `eldoria.minimap`). `main.ts` mounts it at each field start and draws it
+  again after each step and each change to the save.
 
 ### Test hook
 
