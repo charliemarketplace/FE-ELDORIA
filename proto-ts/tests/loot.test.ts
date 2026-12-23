@@ -144,7 +144,7 @@ describe('early gear and battle gold (D-349)', () => {
   it('the first chests hold one step up from the starting kits, mundane only', () => {
     const found = Object.values(BATTLE_LOOT).flat().flatMap((c) => Object.keys(c.items ?? {}));
     for (const id of ['chainShirt', 'longbow', 'breastplate', 'heavyCrossbow', 'bandedMail']) expect(found, id).toContain(id);
-    expect(Object.keys(BATTLE_LOOT.gravewatch_ford.flatMap((c) => c.items ?? {}).reduce((a, b) => ({ ...a, ...b }), {}))).toContain('chainShirt');
+    expect(BATTLE_LOOT.gravewatch_ford.some((c) => (c.items?.chainShirt ?? 0) > 0)).toBe(true);
   });
 
   it('story battles pay more gold, in step with rune work prices', () => {
