@@ -1,15 +1,15 @@
 /// <reference types="vite/client" />
 import { parse } from 'yaml';
 import type { FlagDef, Story, StoryState } from '../story/types';
-import type { DialogueTree, NpcDef, World, WorldMap } from './types';
+import type { DialogueTree, NpcDef, Region, World, WorldMap } from './types';
 
 /**
  * Builds the field world from raw YAML texts keyed by file path (like src/story/load.ts).
  * maps/*.yaml hold one map each, dialogue/*.yaml one tree each, npcs.yaml the registry,
- * flags.yaml the field-only story flags.
+ * flags.yaml the field-only story flags, region.yaml the region map (D-351).
  */
 export function buildWorld(files: Record<string, string>): World {
-  const world: World = { maps: {}, npcs: {}, dialogues: {}, flags: {} };
+  const world: World = { maps: {}, npcs: {}, dialogues: {}, flags: {}, region: { w: 360, h: 640, points: [], roads: [], features: [] } };
   for (const [path, text] of Object.entries(files)) {
     const p = path.replace(/\\/g, '/');
     const doc = parse(text);
@@ -30,6 +30,9 @@ export function buildWorld(files: Record<string, string>): World {
       world.dialogues[id] = { ...t, id, nodes: t.nodes ?? [] };
     } else if (p.endsWith('/npcs.yaml')) {
       for (const n of (doc.npcs ?? []) as NpcDef[]) world.npcs[n.id] = n;
+    } else if (p.endsWith('/region.yaml')) {
+      const r = doc as Partial<Region>;
+      world.region = { w: r.w ?? 360, h: r.h ?? 640, points: r.points ?? [], roads: r.roads ?? [], features: r.features ?? [] };
     } else if (p.endsWith('/flags.yaml')) {
       Object.assign(world.flags, (doc.flags ?? {}) as Record<string, FlagDef>);
     }

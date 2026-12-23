@@ -1,14 +1,16 @@
 /// <reference types="vite/client" />
 /**
- * The world map window (menu > Map): which places the party knows, where it stands, what is done at each place,
- * and who has news. Places the party has not been to show as "?" when a known place has a road to them.
+ * The Map window (menu > Map), the region map (D-351): which places the party knows, where it stands, what is done
+ * at each place, who has news, and where fast travel can go. Places the party has not been to show as "?" when a
+ * known place has a road to them.
  */
 import { describe, expect, it } from 'vitest';
 import { placeEntryId } from '../src/rpg/codex';
 import { suggestedParty, startingBag } from '../src/rpg/character';
 import { newGameState } from '../src/rpg/session';
 import type { GameState } from '../src/rpg/types';
-import { MAP_LAYOUT, worldMapView, type MapNode } from '../src/rpg/worldMap';
+import { travelTarget, worldMapView, type MapNode } from '../src/rpg/worldMap';
+import { validateWorld } from '../src/world/validate';
 import { mapSvg } from '../src/ui/mapView';
 import { fillDefaults } from '../src/story/engine';
 import { hasNews } from '../src/world/dialogue';
@@ -37,18 +39,31 @@ const node = (st: GameState, id: string): MapNode | undefined => worldMapView(wo
 const site = (st: GameState, map: string, id: string) => node(st, map)?.sites.find((s) => s.id === id);
 
 describe('world map: places', () => {
-  it('every field map has a place on the map, inside the drawing, and no two share a spot', () => {
-    const ids = Object.keys(world.maps);
-    for (const id of ids) expect(MAP_LAYOUT[id], id).toBeDefined();
-    const spots = ids.map((id) => `${MAP_LAYOUT[id].x},${MAP_LAYOUT[id].y}`);
-    expect(new Set(spots).size).toBe(ids.length);
+  it('every field map has a point on the region map, inside the drawing, and no two points sit within 40 units', () => {
+    const r = world.region;
+    for (const id of Object.keys(world.maps)) expect(r.points.find((p) => p.id === id), id).toBeDefined();
+    for (const p of r.points) {
+      expect(p.x).toBeGreaterThanOrEqual(20);
+      expect(p.x).toBeLessThanOrEqual(r.w - 20);
+      expect(p.y).toBeGreaterThanOrEqual(20);
+      expect(p.y).toBeLessThanOrEqual(r.h - 20);
+      for (const q of r.points) if (q !== p) expect(Math.hypot(p.x - q.x, p.y - q.y), `${p.id} and ${q.id}`).toBeGreaterThanOrEqual(40);
+    }
+  });
+
+  it('the world checker finds no problem with the region map; it reports a missing road and a missing point', () => {
+    expect(validateWorld(world, story).filter((e) => e.startsWith('region') || e.includes('region map'))).toEqual([]);
+    const noRoad = { ...world, region: { ...world.region, roads: world.region.roads.filter((r) => r.b !== 'owl_roost') } };
+    expect(validateWorld(noRoad, story)).toContainEqual(expect.stringMatching(/north_road and owl_roost share an exit but have no road/));
+    const noPoint = { ...world, region: { ...world.region, points: world.region.points.filter((p) => p.id !== 'owl_roost') } };
+    expect(validateWorld(noPoint, story)).toContainEqual('map owl_roost: has no point on the region map (world/region.yaml)');
   });
 
   it('a new game knows only the market; the roads out of it show as unknown places', () => {
     const st = game();
     const v = worldMapView(world, story, st);
     const market = v.nodes.find((n) => n.id === 'eldoria_market')!;
-    expect(market).toMatchObject({ known: true, here: true, title: 'Eldoria Market' });
+    expect(market).toMatchObject({ known: true, here: true, title: 'Eldoria', kind: 'town' });
     const road = v.nodes.find((n) => n.id === 'north_road')!;
     expect(road).toMatchObject({ known: false, here: false, title: '?' });
     expect(road.sites).toEqual([]);
@@ -118,27 +133,71 @@ describe('world map: people with news', () => {
   });
 });
 
+describe('world map: fast travel (D-351)', () => {
+  it('a known place other than the one the party stands on is a stop; an unknown place and the place underfoot are not', () => {
+    const st = game({ at: 'north_road', been: ['north_road'] });
+    expect(node(st, 'eldoria_market')!.travel).toBe(true);
+    expect(node(st, 'north_road')!.travel).toBe(false);
+    expect(node(st, 'owl_roost')!.travel).toBe(false);
+    expect(travelTarget(world, story, st, 'owl_roost')).toBeNull();
+    expect(travelTarget(world, story, st, 'north_road')).toBeNull();
+  });
+
+  it("puts the party on the place's spawn from the region map", () => {
+    const st = game({ at: 'north_road', been: ['north_road', 'owl_roost'] });
+    expect(travelTarget(world, story, st, 'owl_roost')).toEqual({ map: 'owl_roost', x: 1, y: 5, facing: 'right' });
+    expect(travelTarget(world, story, st, 'eldoria_market')).toMatchObject({ map: 'eldoria_market', x: 10, y: 12 });
+  });
+
+  it("every point's spawn is a square the party can stand on", () => {
+    for (const p of world.region.points) {
+      const st = game({ been: world.region.points.map((q) => q.id), at: p.id === 'north_road' ? 'eldoria_market' : 'north_road' });
+      expect(travelTarget(world, story, st, p.id), p.id).not.toBeNull();
+    }
+  });
+
+  it('there is no fast travel during the opening', () => {
+    const st = game({ been: ['north_road'] });
+    st.prologue = { step: 'fight' } as unknown as GameState['prologue'];
+    expect(node(st, 'north_road')!.travel).toBe(false);
+  });
+});
+
+describe('world map: bandits', () => {
+  it('marks a known place where a road bandit band waits', () => {
+    expect(node(game({ been: ['north_road'] }), 'north_road')!.band).toBe(false);
+    expect(node(game({ been: ['north_road'], flags: { ford_cleared: true } }), 'north_road')!.band).toBe(true);
+    expect(node(game({ been: ['north_road'], flags: { ford_cleared: true, bandits_north_road: 'paid' } }), 'north_road')!.band).toBe(false);
+  });
+});
+
 describe('world map: the drawing', () => {
   it('rings only the place where the party stands, and dashes roads to unknown places', () => {
     const svg = mapSvg(worldMapView(world, story, game({ at: 'north_road', been: ['north_road'] })));
     expect(svg.match(/class="wm-ring"/g)).toHaveLength(1);
-    expect(svg).toMatch(/<g class="wm-place is-known is-here"[^>]*data-place="north_road"/);
+    expect(svg).toMatch(/<g class="wm-place is-fork is-known is-here"[^>]*data-place="north_road"/);
     expect(svg).toMatch(/wm-road is-unknown/);
-    expect(svg).toContain('>?</tspan>');
+    expect(svg).toContain('>?</text>');
     expect(svg).not.toContain('Owl Roost');
   });
 
-  it('draws the south gate road out of the bottom of the market, not as a second road north (D-235)', () => {
-    const svg = mapSvg(worldMapView(world, story, game()));
-    const road = svg.match(/data-road="[^"]*" d="M[\d.-]+,([\d.-]+)/);
-    const market = svg.match(/data-place="eldoria_market">(?:<rect class="wm-ring"[^>]*>)?<rect class="wm-box" x="[\d.-]+" y="([\d.-]+)"/);
-    expect(road && market).toBeTruthy();
-    expect(Number(road![1])).toBeGreaterThanOrEqual(Number(market![1]) + 52); // starts at or under the box's bottom edge
-    expect(svg).toContain('south gate');
+  it('draws the land (river, woods, hills) and the south gate road round the town walls (D-235)', () => {
+    const svg = mapSvg(worldMapView(world, story, game({ been: ['gravewatch_approach'] })));
+    for (const c of ['wm-river', 'wm-forest', 'wm-hills', 'wm-walls']) expect(svg).toContain(c);
+    const road = svg.match(/data-road="eldoria_market-gravewatch_approach" d="([^"]+)"/);
+    expect(road).toBeTruthy();
+    expect(road![1].split('L').length).toBeGreaterThan(3); // it bends round the walls, not straight north
+    expect(svg).toContain('south gate road');
   });
 
   it('escapes place names', () => {
-    const svg = mapSvg({ nodes: [{ id: 'x', title: '<b>&"', x: 0, y: 0, known: true, here: false, sites: [], news: 0 }], links: [] });
+    const svg = mapSvg({
+      w: 100,
+      h: 100,
+      features: [],
+      nodes: [{ id: 'x', title: '<b>&"', kind: 'site', x: 50, y: 50, known: true, here: false, sites: [], news: 0, band: false, travel: false }],
+      links: [],
+    });
     expect(svg).not.toContain('<b>');
     expect(svg).toContain('&#60;b&#62;&#38;&#34;');
   });

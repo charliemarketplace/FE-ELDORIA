@@ -1,23 +1,15 @@
 /**
- * The world map window (menu > Map). Pure TypeScript: it turns the field maps, their exits and the save into a
- * small graph to draw. A place is known once the party has been there (its Encyclopedia place entry is open) or
- * stands there now. A place one road away from a known place shows as "?"; places further off are not drawn.
+ * The Map window (menu > Map): the region map (world/region.yaml, D-351). Pure TypeScript: it turns the region's
+ * points and roads and the save into a drawing to show. A place is known once the party has been there (its
+ * Encyclopedia place entry is open) or stands there now. A place one road away from a known place shows as "?";
+ * places further off are not drawn. A known place other than the one the party stands on is a fast-travel stop.
  */
 import type { Story } from '../story/types';
 import { hasNews } from '../world/dialogue';
-import { activeNpcs } from '../world/field';
-import type { World } from '../world/types';
+import { activeNpcs, spawnPos } from '../world/field';
+import type { RegionPoint, World } from '../world/types';
 import { placeEntryId } from './codex';
-import type { GameState } from './types';
-
-/** Where each field map sits on the drawing, in grid cells (x to the east, y to the south). */
-export const MAP_LAYOUT: Record<string, { x: number; y: number }> = {
-  gravewatch_approach: { x: 1, y: 0 },
-  north_road: { x: 1, y: 1 },
-  owl_roost: { x: 2, y: 1 },
-  fortress_road: { x: 0, y: 1 },
-  eldoria_market: { x: 1, y: 2 },
-};
+import type { GameState, WorldPos } from './types';
 
 export interface MapSite {
   id: string;
@@ -29,8 +21,10 @@ export interface MapSite {
 
 export interface MapNode {
   id: string;
-  /** The map's title, or "?" for a place the party has not been to. */
+  /** The place's name, or "?" for a place the party has not been to. */
   title: string;
+  kind: RegionPoint['kind'];
+  /** On the region drawing, in its units (360 x 640). */
   x: number;
   y: number;
   known: boolean;
@@ -39,6 +33,10 @@ export interface MapNode {
   sites: MapSite[];
   /** People there who have something new to say (the "!" on the field). 0 for an unknown place. */
   news: number;
+  /** A road bandit band waits there (D-345). False for an unknown place. */
+  band: boolean;
+  /** Fast travel can go there now. */
+  travel: boolean;
 }
 
 export interface MapLink {
@@ -46,11 +44,16 @@ export interface MapLink {
   b: string;
   /** Both ends known. */
   known: boolean;
+  via: Array<[number, number]>;
+  label?: string;
 }
 
 export interface WorldMapView {
+  w: number;
+  h: number;
   nodes: MapNode[];
   links: MapLink[];
+  features: World['region']['features'];
 }
 
 const OWL_HEN_AFTER: Record<string, string> = { asleep: 'still asleep', alert: 'awake', lured: 'lured off', slain: 'slain' };
@@ -92,37 +95,54 @@ function sitesAt(map: string, flags: GameState['story']['flags']): MapSite[] {
   return out;
 }
 
+/** A bandit band's NPC id ends in _bandits (world/maps/*.yaml, D-345). */
+const isBand = (npc: string): boolean => npc.endsWith('_bandits');
+
+/** Fast travel is for the field: not during the opening (the training fight and class choice). */
+export const canFastTravel = (state: GameState): boolean => !state.prologue;
+
 export function worldMapView(world: World, story: Story, state: GameState): WorldMapView {
   const here = state.world.map;
   const been = new Set(state.codex);
+  const region = world.region;
+  const points = new Map(region.points.filter((p) => world.maps[p.id]).map((p) => [p.id, p]));
   const isKnown = (id: string): boolean => id === here || been.has(placeEntryId(id));
-  const ids = Object.keys(world.maps).filter((id) => MAP_LAYOUT[id]);
-  const known = new Set(ids.filter(isKnown));
+  const known = new Set([...points.keys()].filter(isKnown));
 
-  const links = new Map<string, MapLink>();
-  for (const a of known) {
-    for (const e of world.maps[a].exits) {
-      const b = e.to;
-      if (b === a || !MAP_LAYOUT[b] || !world.maps[b]) continue;
-      const k = [a, b].sort().join('|');
-      if (!links.has(k)) links.set(k, { a, b, known: known.has(b) });
-    }
+  const links: MapLink[] = [];
+  for (const r of region.roads) {
+    if (!points.has(r.a) || !points.has(r.b) || !(known.has(r.a) || known.has(r.b))) continue;
+    links.push({ a: r.a, b: r.b, known: known.has(r.a) && known.has(r.b), via: r.via ?? [], label: r.label });
   }
   const drawn = new Set<string>(known);
-  for (const l of links.values()) drawn.add(l.a).add(l.b);
+  for (const l of links) drawn.add(l.a).add(l.b);
+  const travel = canFastTravel(state);
 
-  const nodes = ids.filter((id) => drawn.has(id)).map((id): MapNode => {
-    const k = known.has(id);
-    const map = world.maps[id];
+  const nodes = [...points.values()].filter((p) => drawn.has(p.id)).map((p): MapNode => {
+    const k = known.has(p.id);
+    const map = world.maps[p.id];
+    const people = k ? activeNpcs(map, state.story) : [];
     return {
-      id,
-      title: k ? map.title : '?',
-      ...MAP_LAYOUT[id],
+      id: p.id,
+      title: k ? p.name ?? map.title : '?',
+      kind: p.kind,
+      x: p.x,
+      y: p.y,
       known: k,
-      here: id === here,
-      sites: k ? sitesAt(id, state.story.flags) : [],
-      news: k ? activeNpcs(map, state.story).filter((n) => hasNews(world, story, state, n.npc, id)).length : 0,
+      here: p.id === here,
+      sites: k ? sitesAt(p.id, state.story.flags) : [],
+      news: people.filter((n) => hasNews(world, story, state, n.npc, p.id)).length,
+      band: people.some((n) => isBand(n.npc)),
+      travel: k && travel && p.id !== here,
     };
   });
-  return { nodes, links: [...links.values()] };
+  return { w: region.w, h: region.h, nodes, links, features: region.features };
+}
+
+/** Where fast travel to `id` puts the party, or null when it cannot go there now. */
+export function travelTarget(world: World, story: Story, state: GameState, id: string): WorldPos | null {
+  const node = worldMapView(world, story, state).nodes.find((n) => n.id === id);
+  const point = world.region.points.find((p) => p.id === id);
+  if (!node?.travel || !point) return null;
+  return spawnPos(world.maps[id], point.spawn);
 }

@@ -1,0 +1,37 @@
+# Region map (Design C, D-351): one map of the land above the field maps. menu > Map draws it (src/ui/mapView.ts).
+# Each point is one field map (`id` is the map id) at x, y on a 360 x 640 drawing, north up. A road joins two points
+# whose field maps share an exit (the world checker holds the two in step). `via` bends a road through extra spots.
+# A point the party has been to is a fast-travel stop: its card on the Map has a "Travel here" button, which puts the
+# party on the map at `spawn`.
+# `features` are only the look of the land (rivers, woods, hills, marsh). Painted art can take their place later.
+w: 360
+h: 640
+points:
+  - { id: eldoria_market, name: "Eldoria", kind: town, x: 180, y: 560, spawn: start }
+  - { id: north_road, kind: fork, x: 180, y: 470, spawn: from_market }
+  - { id: gravewatch_approach, name: "Gravewatch Ford", kind: site, x: 180, y: 380, spawn: from_north_road }
+  - { id: owl_roost, kind: site, x: 290, y: 455, spawn: from_north_road }
+  - { id: fortress_road, kind: site, x: 75, y: 455, spawn: from_north_road }
+roads:
+  - { a: eldoria_market, b: north_road }
+  - { a: north_road, b: gravewatch_approach }
+  - { a: north_road, b: owl_roost, label: "hunter's trail" }
+  - { a: north_road, b: fortress_road, label: "goblin trail" }
+  # The guild road leaves the market's south gate and swings round the town walls to the ford (D-235).
+  - { a: eldoria_market, b: gravewatch_approach, via: [[150, 612], [24, 590], [24, 400], [120, 384]], label: "south gate road" }
+features:
+  - { kind: river, points: [[0, 318], [70, 330], [140, 352], [215, 352], [262, 330], [300, 300], [360, 282]] }
+  - { kind: stream, points: [[96, 520], [150, 516], [215, 514], [262, 500], [300, 504]] }
+  - { kind: forest, x: 300, y: 418, r: 34 }
+  - { kind: forest, x: 330, y: 470, r: 24 }
+  - { kind: forest, x: 305, y: 565, r: 44 }
+  - { kind: forest, x: 268, y: 612, r: 22 }
+  - { kind: forest, x: 110, y: 430, r: 22 }
+  - { kind: forest, x: 240, y: 230, r: 30 }
+  - { kind: hills, x: 60, y: 250, r: 46 }
+  - { kind: hills, x: 120, y: 300, r: 26 }
+  - { kind: hills, x: 40, y: 360, r: 24 }
+  - { kind: hills, x: 180, y: 120, r: 60 }
+  - { kind: hills, x: 95, y: 150, r: 34 }
+  - { kind: marsh, x: 322, y: 190, r: 34 }
+  - { kind: town, x: 180, y: 560, r: 28 }
