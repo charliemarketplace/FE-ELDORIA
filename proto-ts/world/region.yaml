@@ -12,6 +12,14 @@ points:
   - { id: gravewatch_approach, name: "Gravewatch Ford", kind: site, x: 180, y: 380, spawn: from_north_road }
   - { id: owl_roost, kind: site, x: 290, y: 455, spawn: from_north_road }
   - { id: fortress_road, kind: site, x: 75, y: 455, spawn: from_north_road }
+  # The new field maps (D-353): big and mostly empty for now.
+  - { id: reedwater_crossing, kind: wild, x: 288, y: 312, spawn: from_approach }
+  - { id: mirefen_marsh, kind: wild, x: 322, y: 205, spawn: from_reedwater }
+  - { id: sealed_ruin, kind: site, x: 185, y: 150, spawn: from_reedwater }
+  - { id: old_mine, kind: site, x: 70, y: 235, spawn: from_hillfort }
+  - { id: hillfort_approach, kind: site, x: 55, y: 345, spawn: from_fortress }
+  - { id: bandit_woods, kind: wild, x: 305, y: 560, spawn: from_owl_roost }
+  - { id: empty_hamlet, kind: site, x: 245, y: 615, spawn: from_bandit_woods }
 roads:
   - { a: eldoria_market, b: north_road }
   - { a: north_road, b: gravewatch_approach }
@@ -19,6 +27,14 @@ roads:
   - { a: north_road, b: fortress_road, label: "goblin trail" }
   # The guild road leaves the market's south gate and swings round the town walls to the ford (D-235).
   - { a: eldoria_market, b: gravewatch_approach, via: [[150, 612], [24, 590], [24, 400], [120, 384]], label: "south gate road" }
+  - { a: gravewatch_approach, b: reedwater_crossing, via: [[240, 372]], label: "river path" }
+  - { a: reedwater_crossing, b: mirefen_marsh }
+  - { a: reedwater_crossing, b: sealed_ruin, via: [[250, 220]] }
+  - { a: sealed_ruin, b: old_mine, via: [[120, 175]] }
+  - { a: old_mine, b: hillfort_approach }
+  - { a: hillfort_approach, b: fortress_road, via: [[60, 420]] }
+  - { a: owl_roost, b: bandit_woods }
+  - { a: bandit_woods, b: empty_hamlet }
 features:
   - { kind: river, points: [[0, 318], [70, 330], [140, 352], [215, 352], [262, 330], [300, 300], [360, 282]] }
   - { kind: stream, points: [[96, 520], [150, 516], [215, 514], [262, 500], [300, 504]] }

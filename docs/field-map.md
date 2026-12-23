@@ -38,6 +38,24 @@ All paths below are relative to `proto-ts/` unless they start with `../`.
 
 ## How it works
 
+### The field maps
+
+There are 12 field maps. The first five hold the story so far: `eldoria_market`, `north_road`, `gravewatch_approach`,
+`owl_roost` and `fortress_road`. The other seven came with the bigger world (D-353) and are mostly empty for now:
+open ground, a campfire, a sign or two and a few chests, with room for people, fights and quests later.
+
+| Map | Size | Joins | What is there |
+| --- | --- | --- | --- |
+| `reedwater_crossing` | 30 x 20 | Gravewatch Approach (west), Sealed Ruin (north), Mirefen Marsh (east) | A river with two bridges, a campfire, a chest. |
+| `mirefen_marsh` | 28 x 20 | Reedwater Crossing | Pools and reeds, a ruined hut with a chest. |
+| `sealed_ruin` | 28 x 22 | Reedwater Crossing, Old Copper Mine | A walled courtyard, a sealed stone door (a sign), a chest. |
+| `old_mine` | 30 x 22 | Sealed Ruin, Hill-Fort Approach | Tunnels with two chests at their ends. |
+| `hillfort_approach` | 26 x 24 | Old Copper Mine, Old Fortress (west exit) | A road up to an old earthwork ring with a chest. |
+| `bandit_woods` | 32 x 22 | Owl Roost (south exit), Empty Hamlet | Thick woods, narrow trails, an empty camp, three stashes. |
+| `empty_hamlet` | 26 x 18 | Bandit Woods | Houses, a well, old fields, a chest. |
+
+The seven add about 2,200 walkable squares to the 613 of the first five. None has a fight, an NPC or a painting yet.
+
 ### Tiles and terrain
 
 Each map's `tiles` is a list of rows, one character per square. `DEFAULT_LEGEND` in `src/world/types.ts`:
@@ -381,6 +399,7 @@ job and the camp through the page's test hooks.
 - The field has no movement cost and no terrain effects. Shrubs, trees and water only block.
 - A trigger fires only when the leader steps on its square. There is no way to start a fight by facing a foe.
 - Only `eldoria_market` has a painting. The other field maps draw from tiles.
+- The seven maps of D-353 have no NPCs, fights or quests yet, and no story gate: the party can walk in from the start.
 - `afterBattle` runs the `on_win` of the first trigger that names the battle. Two triggers for one battle with
   different `on_win` lists do not work.
 - The `place.north-road` entry in `src/data/codex/world.ts` says the road runs from Eldoria's south gate. In the

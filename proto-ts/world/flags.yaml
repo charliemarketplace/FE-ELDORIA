@@ -2,6 +2,17 @@
 # The loader merges them into the story flags.
 flags:
   ford_cleared:      { type: bool, default: false, about: "The party won the fight at Gravewatch Ford. The road north is open." }
+  # Chests on the new field maps (D-353).
+  reedwater_chest:       { type: bool, default: false, about: "The party opened the fisher's box at Reedwater Crossing." }
+  sealed_ruin_chest:     { type: bool, default: false, about: "The party opened the cracked urn in the Sealed Ruin." }
+  old_mine_chest_a:      { type: bool, default: false, about: "The party opened the miner's chest in the Old Copper Mine." }
+  old_mine_chest_b:      { type: bool, default: false, about: "The party opened the ore cart in the Old Copper Mine." }
+  hillfort_chest:        { type: bool, default: false, about: "The party opened the buried box in the hill fort." }
+  bandit_woods_chest_a:  { type: bool, default: false, about: "The party opened the north-east stash in Bandit Woods." }
+  bandit_woods_chest_b:  { type: bool, default: false, about: "The party opened the west stash in Bandit Woods." }
+  bandit_woods_chest_c:  { type: bool, default: false, about: "The party opened the south-east stash in Bandit Woods." }
+  empty_hamlet_chest:    { type: bool, default: false, about: "The party opened the old trunk in the Empty Hamlet." }
+  mirefen_chest:         { type: bool, default: false, about: "The party opened the sunken chest in Mirefen Marsh." }
   north_road_chest:  { type: bool, default: false, about: "The party opened the chest by the North Road." }
   end_shown:         { type: enum, values: [none, ford, crypt, trials, fortress], default: none, about: "The last end screen shown (src/rpg/ending.ts), so it shows once for the ford, once for the crypt, once for rank D and once for the fortress." }
   # The Giant Owl Egg (story/quests.yaml giant_owl_egg; world/dialogue/hesper.yaml, owl_nest.yaml, owl_tamsin.yaml).

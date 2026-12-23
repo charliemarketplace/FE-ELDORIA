@@ -14,7 +14,7 @@ tiles:
   - "T.s############T"
   - "T..############T"
   - "T..#####D#####.T"
-  - "T......===.....T"
+  - "=......===.....T"
   - "TT..s..===...s.T"
   - "T......===.....T"
   - "T..T...========="
@@ -24,8 +24,11 @@ tiles:
   - "TTTTTTTTTTTTTTTT"
 spawns:
   - { id: from_north_road, x: 14, y: 9, facing: left }
+  - { id: from_hillfort, x: 1, y: 6, facing: right }
 exits:
   - { id: north_road, x: 15, y: 9, to: north_road, spawn: from_fortress_road }
+  # West over the hills to the Hill-Fort Approach (D-353).
+  - { id: hillfort, x: 0, y: 6, to: hillfort_approach, spawn: from_fortress }
 npcs:
   - { id: dying_goblin, npc: dying_goblin, x: 11, y: 7, facing: left, when: { flag: fortress_yard, is: false } }
   - { id: fortress_gate, npc: fortress_gate, x: 8, y: 5, facing: down, when: { flag: fortress_yard, is: false } }
