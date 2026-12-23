@@ -131,7 +131,7 @@ output folder, and exits with code 1 on any failed step or page error (D-167).
 | `browser-cutscene.mjs` | `<url> <out>` | Cutscenes with the pad at 390 x 844 (D-287). |
 | `browser-pad-only.mjs` | `<url> <out>` | The whole game by pad buttons only (D-289). |
 | `browser-story-end.mjs` | `<url> <out>` | Forge search, gate, ford, crypt scene, end screen. |
-| `browser-owl-camp.mjs` | `<url> <out>` | Owl egg quest (lure on phone, fight on desktop) and the camp talk (D-209). |
+| `browser-owl-camp.mjs` | `<url> <out>` | Owl egg quest (lure on phone, fight on desktop) and the menu with no Camp tile (D-209, D-350). |
 | `browser-arena.mjs` | `<url> <out>` | Tutorial Arena on a phone: shops, two waves, leave, the gate. |
 | `browser-hero-panel.mjs` | `<url> <out>` | The battle info panel is in full view in an Arena fight on five screens and a story fight at 390 x 844; the old 100vh canvas box is shown to fail (D-321). |
 | `browser-walk.mjs` | `<url> <out>` | The main route by real touch and keyboard input only (D-169 to D-177). |

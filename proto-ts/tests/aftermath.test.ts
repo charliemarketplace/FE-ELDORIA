@@ -282,28 +282,13 @@ describe('replaceState', () => {
   });
 });
 
-describe('battle aftermath: camp supports', () => {
-  it('given a first ford win, then every pair that fought gains 1 bond and the result has one short camp line', () => {
+describe('battle aftermath: no camp bonds (D-350)', () => {
+  it('given a ford win, then the result has no bond lines and the game keeps no bond record', () => {
     const st = game();
     const b = ford(st);
     finish(b, true);
     const r = battleAftermath(st, story, world, 'gravewatch_ford', 'haterades', b);
-    const n = b.units.filter((u) => u.side === 'haterades').length;
-    const bonds = Object.values(r.state.camp?.bonds ?? {});
-    expect(bonds).toHaveLength((n * (n - 1)) / 2);
-    expect(bonds.every((v) => v === 1)).toBe(true);
-    const campLines = r.lines.filter((l) => /grew closer/.test(l));
-    expect(campLines).toEqual(n > 3 ? [`${(n * (n - 1)) / 2} pairs of heroes grew closer. See Camp in the menu.`] : campLines);
-    expect(campLines.length).toBeGreaterThan(0);
-    expect(campLines.length).toBeLessThanOrEqual(2);
-  });
-
-  it('given a loss, then no bonds change', () => {
-    const st = game();
-    const b = ford(st);
-    finish(b, false);
-    const r = battleAftermath(st, story, world, 'gravewatch_ford', 'monsters', b);
-    expect(r.state.camp).toBeUndefined();
-    expect(r.lines.some((l) => /grew closer/.test(l))).toBe(false);
+    expect(r.lines.some((l) => /grew closer|bond/i.test(l))).toBe(false);
+    expect(r.state).not.toHaveProperty('camp');
   });
 });

@@ -1,13 +1,11 @@
 /// <reference types="vite/client" />
 /**
- * Choices echo: the world reacts to the Giant Owl Egg and to camp supports.
+ * Choices echo: the world reacts to the Giant Owl Egg.
  * 1. The main story goal points to Hesper's job once the ford is clear (and stops once the job is done).
- * 2. The end screen sums up the owl job and names the closest pair at camp.
+ * 2. The end screen sums up the owl job.
  * 3. Tamsin, Oswin and Veras each have a line about how the owl job went.
- * 4. Camp talks make sense whichever battle came first (ford, owl roost or crypt).
  */
 import { describe, expect, it } from 'vitest';
-import { ensureCamp, pairKey, parseCampTalks, shortName } from '../src/rpg/camp';
 import { startingBag, suggestedParty } from '../src/rpg/character';
 import { endSummary } from '../src/rpg/ending';
 import { newGameState, Session } from '../src/rpg/session';
@@ -19,7 +17,6 @@ import { buildWorld, withWorldFlags } from '../src/world/load';
 
 const storyFiles = import.meta.glob('../story/**/*.yaml', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
 const worldFiles = import.meta.glob('../world/**/*.yaml', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
-const campFiles = import.meta.glob('../story/camp/*.yaml', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
 const world = buildWorld(worldFiles);
 const story = withWorldFlags(buildStory(storyFiles), world);
 
@@ -80,7 +77,7 @@ describe('1: the main story points to Hesper after the ford', () => {
   });
 });
 
-describe('2: the end screen echoes the owl job and the camp', () => {
+describe('2: the end screen echoes the owl job', () => {
   const owlLine = (s: Session) => endSummary(s.state).lines.find((l) => /owl|Hesper/i.test(l));
   const ended = (): Session => {
     const s = session();
@@ -121,33 +118,14 @@ describe('2: the end screen echoes the owl job and the camp', () => {
     expect(k, 'slain').toMatch(/beat Tamsin/);
   });
 
-  it('names the closest pair at camp with its rank, and nothing when no pair is close', () => {
+  it('puts the owl line after the ford, and names no camp pair (D-350)', () => {
     const s = ended();
-    expect(endSummary(s.state).lines.join('\n')).not.toMatch(/closest/i);
-    const [a, b, c] = s.state.party.members;
-    s.update((st) => {
-      const camp = ensureCamp(st);
-      camp.bonds[pairKey(a.id, b.id)] = 2;
-      camp.bonds[pairKey(b.id, c.id)] = 4;
-      camp.bonds[pairKey(a.id, c.id)] = 4;
-    });
-    const line = endSummary(s.state).lines.find((l) => /closest/i.test(l));
-    // A tie goes to party order: a+c comes before b+c.
-    expect(line).toBe(`${shortName(a)} and ${shortName(c)} grew closest at camp: support A.`);
-  });
-
-  it('puts the owl line after the ford and the camp line last', () => {
-    const s = ended();
-    const [a, b] = s.state.party.members;
-    s.update((st) => {
-      ensureCamp(st).bonds[pairKey(a.id, b.id)] = 1;
-    });
     const lines = endSummary(s.state).lines;
     const ford = lines.findIndex((l) => /Gravewatch Ford/.test(l));
     const owl = lines.findIndex((l) => /owl/.test(l));
     expect(ford).toBeGreaterThanOrEqual(0);
     expect(owl).toBeGreaterThan(ford);
-    expect(lines[lines.length - 1]).toMatch(/closest at camp: support C/);
+    expect(lines.some((l) => /closest at camp/.test(l))).toBe(false);
   });
 });
 
@@ -193,16 +171,5 @@ describe('3: recurring people remember the owl job', () => {
     // The first talk is Veras's welcome; the second is the everyday greeting.
     expect(said(s, 'veras', 'eldoria_market')).not.toMatch(/dead owl/);
     expect(said(s, 'veras', 'eldoria_market')).toMatch(/dead owl/);
-  });
-});
-
-describe('4: camp talks fit any battle order', () => {
-  const sets = parseCampTalks(campFiles);
-  // The ford, the owl roost and the crypt can come in more than one order, and the talk format has no conditions.
-  const PLACE = /\b(ford|crypt|ghouls?|mumm(y|ies)|owls?|hen|roost|nest|dread)\b/i;
-
-  it('every camp talk names no battle or foe (D-214)', () => {
-    expect(sets.length).toBeGreaterThanOrEqual(6);
-    for (const t of sets) for (const r of ['C', 'B', 'A'] as const) for (const l of t.ranks[r]) expect(l.text, `${t.id} ${r}: ${l.text}`).not.toMatch(PLACE);
   });
 });

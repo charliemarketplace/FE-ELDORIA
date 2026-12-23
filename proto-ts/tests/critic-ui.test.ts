@@ -26,10 +26,9 @@ describe('buyLabel', () => {
 
 describe('menuBadges', () => {
   it('marks Party when heroes can level up and Camp when talks are ready', () => {
-    expect(menuBadges({ levelUps: 0, talksReady: 0 })).toEqual({});
-    expect(menuBadges({ levelUps: 1, talksReady: 0 })).toEqual({ party: 'Level up!' });
-    expect(menuBadges({ levelUps: 4, talksReady: 3 })).toEqual({ party: 'Level up! (4)', camp: '3 talks ready' });
-    expect(menuBadges({ levelUps: 0, talksReady: 1 })).toEqual({ camp: '1 talk ready' });
+    expect(menuBadges({ levelUps: 0 })).toEqual({});
+    expect(menuBadges({ levelUps: 1 })).toEqual({ party: 'Level up!' });
+    expect(menuBadges({ levelUps: 4 })).toEqual({ party: 'Level up! (4)' });
   });
 });
 

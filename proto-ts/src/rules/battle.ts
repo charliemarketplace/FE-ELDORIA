@@ -1428,12 +1428,6 @@ export class Battle {
     const melee = a.mode === 'melee';
     if (melee && a.power) mods.push(bonus('Power Attack', -a.power));
     if (melee && this.flanked(u, target, from)) mods.push(bonus('Flanking', 2, 'flanking'));
-    if (u.supports) {
-      const sup = u.supports;
-      const best = Math.max(0, ...this.living(u.side).filter((ally) => ally.id !== u.id && spacesTouch(ally.pos, spaceOf(ally), from, spaceOf(u))).map((ally) => sup[ally.id] ?? 0));
-      // HR-SUPPORT (D-336): a circumstance bonus, so it adds to Bless and inspire courage (morale).
-      if (best > 0) mods.push(bonus('Support', best, 'circumstance', 'support'));
-    }
     if (melee && this.map.terrain(from).high && !this.map.terrain(target.pos).high) mods.push(bonus('Higher ground', 1));
     if (melee && target.paralyzedRounds > 0) mods.push(bonus('Helpless target', 4));
     if (melee && u.prone) mods.push(bonus('Prone', -4));

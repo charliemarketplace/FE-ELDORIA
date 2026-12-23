@@ -177,7 +177,7 @@ A flag to set on a win goes in a `battle_won` trigger or in the field trigger's 
 `main.ts` copies in with `replaceState` (D-153). The order is fixed, because story dice use the run's roll counter:
 
 1. Release the held battle (`releaseBattle`). Copy hit points and used items back.
-2. On a win: count the victory, give `xpEach` to every hero, fallen ones too (D-180), and grow camp bonds.
+2. On a win: count the victory, give `xpEach` to every hero, fallen ones too (D-180).
 3. Downed heroes wake with 1 HP (D-014). After the market bet the whole party heals (D-283).
 4. Run the story events (`battle_won` or `battle_lost`).
 5. On a win: the battle's gold, the field trigger's `on_win` effects (`afterBattle` in `src/world/field.ts`), the

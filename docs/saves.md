@@ -187,7 +187,7 @@ Saved (every field of `GameState`):
 | `world` | Map id, x, y, facing. |
 | `npcs`, `codex`, `tutorial`, `settings`, `log` (last 200 lines), `playSeconds`, `victories` | NPC memory, unlocked Encyclopedia entries, tutorial state, settings, the out-of-battle log, play time, battles won by id. |
 | `prologue?` | The new-game opening, while it runs. |
-| `camp?` | Camp bonds and talks seen. |
+| `camp?` | Removed (D-350): camp bonds and talks seen. `repair` drops it from an older save. |
 | `pendingBattle?` | The field battle the save was made just before. |
 | `campedSinceFight?`, `restHintShown?` | Rest marks ([classes-and-party.md](classes-and-party.md)). |
 
