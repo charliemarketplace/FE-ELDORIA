@@ -1,0 +1,56 @@
+# Field map. Legend: . grass  = road  , floor  # wall  ~ water  T tree  H building  D door  B bridge  s shrub
+# Reedwater Crossing (D-353): the river east of Gravewatch Ford, with two old bridges. Open and quiet for now;
+# room for road fights and people later. West: Gravewatch Approach. North: the Sealed Ruin. East: Mirefen Marsh.
+id: reedwater_crossing
+title: "Reedwater Crossing"
+tiles:
+  - "TTTTTTTTTTTTTT=TTTTTTTTTTTTTTT"
+  - "Tssss..s.T....=....s......s..T"
+  - "TTsss...s...s.=....s.........T"
+  - "T.sTs.T....TsT=.T...ss.......T"
+  - "T...T..======================="
+  - "T.T...T=...s.....s.s..=.T..T.T"
+  - "T.s....B..............B......T"
+  - "TT.T~.~B~s.~.~~..T...~B~T.~..T"
+  - "T~~~~~~B~~~~~~~~~~~~~~B~~~~~~T"
+  - "T~~~~~~B~~~~~~~~~~~~~~B~~~~~~T"
+  - "T~~~~~~B~~~~~~~~~~~~~~B~~~~~~T"
+  - "T~~~~~~B~~~~~~~~~~~~~~B~~~~~~T"
+  - "TT.s..~B~.s~~~....~..~B~..~..T"
+  - "T...T.TB......T.....s.B.T...TT"
+  - "TT.s...=.T............=......T"
+  - "=======================..ss..T"
+  - "Ts...T.........T......s..ssTsT"
+  - "T.T.......Ts.............ssssT"
+  - "T.....T........sT........sss.T"
+  - "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT"
+spawns:
+  - { id: from_approach, x: 1, y: 15, facing: right }
+  - { id: from_sealed_ruin, x: 14, y: 1, facing: down }
+  - { id: from_mirefen, x: 28, y: 4, facing: left }
+exits:
+  - { id: approach, x: 0, y: 15, to: gravewatch_approach, spawn: from_reedwater }
+  - { id: sealed_ruin, x: 14, y: 0, to: sealed_ruin, spawn: from_reedwater }
+  - { id: mirefen, x: 29, y: 4, to: mirefen_marsh, spawn: from_reedwater }
+npcs: []
+objects:
+  - id: camp
+    kind: camp
+    name: "Campfire"
+    label: true
+    x: 12
+    y: 17
+  - id: crossing_sign
+    kind: sign
+    name: "Signpost"
+    x: 6
+    y: 16
+    text: "WEST: Gravewatch Ford. NORTH: the old ruin in the hills. EAST: Mirefen Marsh. Both bridges hold."
+  - id: reed_chest
+    kind: chest
+    name: "Fisher's box"
+    x: 27
+    y: 2
+    flag: reedwater_chest
+    loot: { gold: 60, items: { potionCureLight: 1 } }
+triggers: []

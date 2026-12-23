@@ -1,0 +1,64 @@
+# Field map. Legend: . grass  = road  , floor  # wall  ~ water  T tree  H building  D door  B bridge  s shrub
+# The Old Copper Mine (D-353): worked-out tunnels in the hills, empty for years. Room for monsters later.
+# East: the Sealed Ruin. South: the Hill-Fort Approach.
+id: old_mine
+title: "The Old Copper Mine"
+tiles:
+  - "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT"
+  - "T############################T"
+  - "T#####################,######T"
+  - "T###.,,,,,,,,,,#######,######T"
+  - "T#########,###,#######,######T"
+  - "T#########,###,#######,######T"
+  - "T#########,###,,,,,,,,,#,,,,,="
+  - "T#########,###,#########=####T"
+  - "T###,,,,,,,###,#########=####T"
+  - "T#############,#########=####T"
+  - "T.............,.........=....T"
+  - "Ts..T......T..,.T.......=....T"
+  - "T..s...T======,==========...sT"
+  - "T..s....=....T...T.T.........T"
+  - "T.......=...s.....,,,,...T..sT"
+  - "T.......=..T..ss.T,,,,T....T.T"
+  - "T.T.T...=.......sT,,,,..Tss..T"
+  - "T.......=.T..s....T...s.....TT"
+  - "Ts......=.......T............T"
+  - "T.......=.TTT...T..s..T.....sT"
+  - "T.......=......s.....T..T....T"
+  - "TTTTTTTT=TTTTTTTTTTTTTTTTTTTTT"
+spawns:
+  - { id: from_sealed_ruin, x: 28, y: 6, facing: left }
+  - { id: from_hillfort, x: 8, y: 20, facing: up }
+exits:
+  - { id: sealed_ruin, x: 29, y: 6, to: sealed_ruin, spawn: from_old_mine }
+  - { id: hillfort, x: 8, y: 21, to: hillfort_approach, spawn: from_old_mine }
+npcs: []
+objects:
+  - id: mine_sign
+    kind: sign
+    name: "Mine mouth"
+    label: true
+    x: 15
+    y: 11
+    text: "OLD COPPER MINE. CLOSED. The beams are old. Mind your heads."
+  - id: camp
+    kind: camp
+    name: "Campfire"
+    label: true
+    x: 19
+    y: 17
+  - id: mine_chest_a
+    kind: chest
+    name: "Miner's chest"
+    x: 4
+    y: 3
+    flag: old_mine_chest_a
+    loot: { gold: 50, items: { potionCureLight: 1 } }
+  - id: mine_chest_b
+    kind: chest
+    name: "Ore cart"
+    x: 22
+    y: 2
+    flag: old_mine_chest_b
+    loot: { gold: 90 }
+triggers: []

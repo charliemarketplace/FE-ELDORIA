@@ -1,0 +1,57 @@
+# Field map. Legend: . grass  = road  , floor  # wall  ~ water  T tree  H building  D door  B bridge  s shrub
+# The Sealed Ruin (D-353): broken walls round a courtyard in the northern hills, and a stone door that will not open.
+# Room for a later quest. South-east: Reedwater Crossing. West: the Old Copper Mine.
+id: sealed_ruin
+title: "The Sealed Ruin"
+tiles:
+  - "TTTTTTTTTTTTTTTTTTTTTTTTTTTT"
+  - "T............s.....T.......T"
+  - "T.##..........Ts.......T...T"
+  - "T.########################TT"
+  - "T##########################T"
+  - "T.###.##,,,,,,,,,,,,#######T"
+  - "T.#...##,,##,,,,,,,,#,#####T"
+  - "T.s..s##,,##,,,,,,,,##.####T"
+  - "T....T,#,,,,,,,,##,,##...#.T"
+  - "T....==#,,,,,,,,##,,##.....T"
+  - "T....=##,,,,,,,,,,,,##.....T"
+  - "T.T..=##,,,,,,,,,,,,##.....T"
+  - "T....=######,,,,######..T..T"
+  - "T....=......s.=............T"
+  - "===============...T........T"
+  - "T..ss.........=............T"
+  - "T.............=========....T"
+  - "T........TT...s.......=..T.T"
+  - "Ts.s.......T........s.=....T"
+  - "T...T.....T......T....=....T"
+  - "TT....................=....T"
+  - "TTTTTTTTTTTTTTTTTTTTTT=TTTTT"
+spawns:
+  - { id: from_reedwater, x: 22, y: 20, facing: up }
+  - { id: from_old_mine, x: 1, y: 14, facing: right }
+exits:
+  - { id: reedwater, x: 22, y: 21, to: reedwater_crossing, spawn: from_sealed_ruin }
+  - { id: old_mine, x: 0, y: 14, to: old_mine, spawn: from_sealed_ruin }
+npcs: []
+objects:
+  - id: sealed_door
+    kind: sign
+    name: "Sealed door"
+    label: true
+    x: 13
+    y: 5
+    text: "A stone door, carved with a ring of runes. It has no handle and no keyhole. It does not move."
+  - id: camp
+    kind: camp
+    name: "Campfire"
+    label: true
+    x: 18
+    y: 17
+  - id: ruin_chest
+    kind: chest
+    name: "Cracked urn"
+    x: 18
+    y: 6
+    flag: sealed_ruin_chest
+    loot: { gold: 80, items: { scrollCureLight: 1 } }
+triggers: []
