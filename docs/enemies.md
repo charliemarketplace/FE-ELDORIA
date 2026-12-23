@@ -156,9 +156,9 @@ The run (`ArenaRun`) lives only in memory in `main.ts`. It is not saved ([saves.
 
 | Id | Title | XP each | Gold | Map | Foes | Started by |
 | --- | --- | --- | --- | --- | --- | --- |
-| `gravewatch_ford` | Gravewatch Ford | 1800 | 120 | `GRAVEWATCH_FORD` | Ghouls and fire beetles, scaled by `foeCount`. | Triggers `ford_w` and `ford_e` in `world/maps/gravewatch_approach.yaml`. |
+| `gravewatch_ford` | Gravewatch Ford | 1800 | 300 | `GRAVEWATCH_FORD` | Ghouls and fire beetles, scaled by `foeCount`. | Triggers `ford_w` and `ford_e` in `world/maps/gravewatch_approach.yaml`. |
 | `market_duel` | Market Square fight | 1200 | 0 | `MARKET_SQUARE` | Theodogre and some Haterades. | The story map `market_duel` (`story/maps/market-duel.yaml`). |
-| `gravewatch_crypt` | Gravewatch Crypt | 1500 | 150 | `GRAVEWATCH_FORD` | One crypt mummy. | The crypt door choice in `story/choices.yaml` (`battle: gravewatch_crypt`). |
+| `gravewatch_crypt` | Gravewatch Crypt | 1500 | 400 | `GRAVEWATCH_FORD` | One crypt mummy. | The crypt door choice in `story/choices.yaml` (`battle: gravewatch_crypt`). |
 | `owl_roost` | Owl Roost | 1000 | 0 | `OWL_ROOST` | The giant owl hen. | `world/dialogue/owl_nest.yaml` and the ledge trigger in `world/maps/owl_roost.yaml`. |
 | `training` | Training at the ford | 0 | 0 | `GRAVEWATCH_FORD` | The three fire beetles of the ford. | The new-game opening ([classes-and-party.md](classes-and-party.md)). |
 
