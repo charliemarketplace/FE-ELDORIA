@@ -170,6 +170,14 @@ for (const sz of [{ name: 'phone', w: 390, h: 844, mobile: true, path: 'lure' },
     if (await page.locator('[data-testid="map"]').count()) throw new Error('the Map is still open after travel');
     if ((await ev('window.__eldoria.mode')) !== 'field') throw new Error('not on the field after travel');
   });
+  await step('fast travel to Bandit Woods, one of the new field maps (D-353)', async () => {
+    await ev(`window.__eldoria.session.unlock('place.bandit-woods')`);
+    await ev('window.__eldoria.menu()'); await tap('menu-map'); await see('map-drawing'); await shot('11-region-map');
+    await tap('map-travel-bandit_woods'); await page.waitForTimeout(1200); await shot('12-bandit-woods');
+    const at = await ev('window.__eldoria.session.state.world.map');
+    steps.push(`     now on ${at}`);
+    if (at !== 'bandit_woods') throw new Error('after travel the party is on ' + at);
+  });
   if (sz.path === 'fight') {
     await step('Power Attack: the action bar offers it and the forecast shows the trade', async () => {
       await ev('window.__eldoria.battle("gravewatch_ford")'); await page.waitForTimeout(1500);

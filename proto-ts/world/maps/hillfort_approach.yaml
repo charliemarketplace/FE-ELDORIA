@@ -1,0 +1,58 @@
+# Field map. Legend: . grass  = road  , floor  # wall  ~ water  T tree  H building  D door  B bridge  s shrub
+# The Hill-Fort Approach (D-353): a road up a hill to an old earth-and-stone ring, long empty.
+# North: the Old Copper Mine. East: the Old Fortress.
+id: hillfort_approach
+title: "The Hill-Fort Approach"
+tiles:
+  - "TTTTTT=TTTTTTTTTTTTTTTTTTT"
+  - "T..s..=..............s...T"
+  - "T.T...============..s...TT"
+  - "T...############s=.......T"
+  - "TT..#..........#s=TT.....T"
+  - "T...#....s.....#.=T#####.T"
+  - "T...#....s.....#.=#######T"
+  - "T...#..s.......#T=.######T"
+  - "TT..#...s......#.=.#####.T"
+  - "T..s#..s.......#.=.####..T"
+  - "T...#......s...#.=...#.T.T"
+  - "T..T#####.=#####.=.......T"
+  - "T.........=T.....=.......T"
+  - "T.....T...========.......T"
+  - "T................=.......T"
+  - "T................=s......T"
+  - "T...T...Tss......=.......T"
+  - "T.....T.......T..=.......T"
+  - "T..........s.....========="
+  - "TT..T........T.T.........T"
+  - "T.........T.T....s....s..T"
+  - "T...T.....s.....T...T..TTT"
+  - "T....s.......T.T.....sT..T"
+  - "TTTTTTTTTTTTTTTTTTTTTTTTTT"
+spawns:
+  - { id: from_old_mine, x: 6, y: 1, facing: down }
+  - { id: from_fortress, x: 24, y: 18, facing: left }
+exits:
+  - { id: old_mine, x: 6, y: 0, to: old_mine, spawn: from_hillfort }
+  - { id: fortress, x: 25, y: 18, to: fortress_road, spawn: from_hillfort }
+npcs: []
+objects:
+  - id: hillfort_sign
+    kind: sign
+    name: "Old marker stone"
+    x: 18
+    y: 17
+    text: "The hill fort is older than Eldoria. Nobody knows who built it. NORTH: the old mine. EAST: the fortress road."
+  - id: camp
+    kind: camp
+    name: "Campfire"
+    label: true
+    x: 12
+    y: 8
+  - id: hillfort_chest
+    kind: chest
+    name: "Buried box"
+    x: 6
+    y: 5
+    flag: hillfort_chest
+    loot: { gold: 70, items: { scrollBless: 1 } }
+triggers: []
