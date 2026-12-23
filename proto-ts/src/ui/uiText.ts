@@ -18,11 +18,10 @@ export function buyLabel(price: number): string {
   return price <= 0 ? 'Take (free)' : `Buy ${num(price)} gp`;
 }
 
-/** Badges on the menu tiles: Party when a hero can level up, Camp when a camp talk is ready. */
-export function menuBadges(n: { levelUps: number; talksReady: number }): { party?: string; camp?: string } {
-  const out: { party?: string; camp?: string } = {};
+/** Badges on the menu tiles: Party when a hero can level up. */
+export function menuBadges(n: { levelUps: number }): { party?: string } {
+  const out: { party?: string } = {};
   if (n.levelUps > 0) out.party = n.levelUps > 1 ? `Level up! (${n.levelUps})` : 'Level up!';
-  if (n.talksReady > 0) out.camp = `${n.talksReady} ${n.talksReady === 1 ? 'talk' : 'talks'} ready`;
   return out;
 }
 

@@ -15,8 +15,7 @@ import {
 } from '../data/depths';
 import type { GridMap, Pos } from '../rules/grid';
 import { Battle, Setup } from '../rules/battle';
-import { DuelBattle, duelResultLines, duelSetup, owlRoostSetup, startDuel, startOwlRoost, withSupports } from './arenas';
-import { supportTable } from './camp';
+import { DuelBattle, duelResultLines, duelSetup, owlRoostSetup, startDuel, startOwlRoost } from './arenas';
 import { partyUnitDefs } from './character';
 import { readTrail } from './feats';
 import type { Session } from './session';
@@ -154,8 +153,6 @@ const OWL_WON = ['The hen falls from her nest. One egg is yours to take to Hespe
 
 /** Extra input for a field battle: the story map actions queued by its battle_start event. */
 export interface FieldBattleOpts {
-  /** Camp supports per hero (src/rpg/camp.ts supportTable). */
-  supports?: Record<string, Record<string, number>>;
   mapActions?: readonly string[];
 }
 
@@ -366,19 +363,19 @@ export function startFieldBattle(
   seed: number,
   opts: FieldBattleOpts = {},
 ): Battle {
-  if (battleId === 'market_duel') return startDuel(party, difficulty, seed, opts.mapActions, opts.supports);
-  if (battleId === 'owl_roost') return startOwlRoost(party, difficulty, seed, opts.supports);
+  if (battleId === 'market_duel') return startDuel(party, difficulty, seed, opts.mapActions);
+  if (battleId === 'owl_roost') return startOwlRoost(party, difficulty, seed);
   if (isTrial(battleId)) {
-    const b = new TrialBattle(mapFor(battleId), withSupports(battleSetup(battleId, party, difficulty, opts.mapActions), opts.supports), seed, trialRules(battleId));
+    const b = new TrialBattle(mapFor(battleId), battleSetup(battleId, party, difficulty, opts.mapActions), seed, trialRules(battleId));
     for (const line of trialStartLines(battleId, opts.mapActions)) b.say(line);
     return b;
   }
   if (isFortress(battleId)) {
-    const b = new Battle(mapFor(battleId), withSupports(battleSetup(battleId, party, difficulty, opts.mapActions), opts.supports), seed, lootFor(battleId));
+    const b = new Battle(mapFor(battleId), battleSetup(battleId, party, difficulty, opts.mapActions), seed, lootFor(battleId));
     for (const line of fortressStartLines(battleId, opts.mapActions)) b.say(line);
     return b;
   }
-  return new Battle(mapFor(battleId), withSupports(battleSetup(battleId, party, difficulty), opts.supports), seed, lootFor(battleId));
+  return new Battle(mapFor(battleId), battleSetup(battleId, party, difficulty), seed, lootFor(battleId));
 }
 
 /**
@@ -441,7 +438,6 @@ export function openFieldBattle(session: Session, battleId: string): Battle {
   });
   const battle = startFieldBattle(battleId, session.state.party, session.state.settings.difficulty, session.battleSeed(), {
     mapActions: session.state.story.mapActions.slice(before),
-    supports: supportTable(session.state.party, session.state),
   });
   // Track (D-307): a hero with the feat reads the foes' trail; the battle log and the game log name them. No roll, so
   // the run's dice stay the same. An undo rebuilds the battle from its setup, so the battle log then loses the line.

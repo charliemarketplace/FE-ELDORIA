@@ -10,7 +10,6 @@ import './ui/tutorial.css';
 import './ui/characters.css';
 import './ui/dialogue.css';
 import './ui/pad.css';
-import './ui/camp.css';
 import './ui/map.css';
 import './ui/battle.css';
 import './ui/motion.css';
@@ -49,7 +48,6 @@ import { openMenu } from './ui/menuView';
 import { openSaves } from './ui/saveView';
 import { applySettings, openSettings } from './ui/settingsView';
 import { openJournal } from './ui/journalView';
-import { openCamp } from './ui/campView';
 import { openWorldMap } from './ui/mapView';
 import { travelTarget } from './rpg/worldMap';
 import { openLog } from './ui/logView';
@@ -64,7 +62,6 @@ import { openDialogue, openNote } from './ui/dialogueView';
 import { openCutscene } from './ui/cutsceneView';
 import { openStagedCutscene } from './ui/stagedCutscene';
 import { fieldBeat } from './rpg/ending';
-import { supportTable } from './rpg/camp';
 import { ARENA_ID, ARENA_TITLE, arenaAftermath, arenaBlocked, newArenaRun, startArenaWave, type ArenaAftermath, type ArenaRun } from './rpg/tutorialArena';
 import { openArenaBreak } from './ui/arenaView';
 import { openEnd } from './ui/endView';
@@ -628,7 +625,6 @@ function boot(): void {
               : undefined;
           const closeMap = openWorldMap(host, s, { world, story, onCodex: (id) => openCodex(host, s, id), onTravel });
         },
-        camp: () => openCamp(host, s),
         arena: () => openArena(closeMenu),
         log: () => openLog(host, s, lastBattleLog),
         settings: () =>
@@ -871,7 +867,7 @@ function boot(): void {
     if (!s || !run || mode !== 'arena') return;
     let battle: Battle;
     try {
-      battle = startArenaWave(run, s.state.party, s.state.settings.difficulty, s.battleSeed(), supportTable(s.state.party, s.state));
+      battle = startArenaWave(run, s.state.party, s.state.settings.difficulty, s.battleSeed());
     } catch (e) {
       toast(host, `The party cannot fight now: ${(e as Error).message}.`, 4000);
       return;

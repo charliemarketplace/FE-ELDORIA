@@ -219,8 +219,6 @@ export interface Prologue {
 export interface GameState {
   /** The new-game opening, until the player's heroes have classes. Absent in older saves and after it ends. */
   prologue?: Prologue;
-  /** Camp supports (src/rpg/camp.ts): bond per pair of heroes and the talks seen. Absent in older saves. */
-  camp?: { bonds: Record<string, number>; seen: string[] };
   /** Save schema version. Bump and add an upgrade step in src/rpg/save.ts when this shape changes. */
   version: number;
   /** Master seed for the run; battles and checks derive their seeds from it. */
