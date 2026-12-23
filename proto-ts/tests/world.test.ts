@@ -21,7 +21,11 @@ const story = withWorldFlags(baseStory, world);
 const session = (mode: PartyMode = 'custom'): Session =>
   new Session(newGameState(story, { seed: 7, party: { mode, members: [], bag: {} } }), story);
 
-const MAPS = ['eldoria_market', 'north_road', 'gravewatch_approach', 'owl_roost', 'fortress_road'];
+const MAPS = [
+  'eldoria_market', 'north_road', 'gravewatch_approach', 'owl_roost', 'fortress_road',
+  // The new field maps (D-353).
+  'reedwater_crossing', 'mirefen_marsh', 'sealed_ruin', 'old_mine', 'hillfort_approach', 'bandit_woods', 'empty_hamlet',
+];
 
 describe('world data', () => {
   it('has the three field maps and a registry', () => {

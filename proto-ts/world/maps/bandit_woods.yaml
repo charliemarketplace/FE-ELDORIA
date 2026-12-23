@@ -1,0 +1,70 @@
+# Field map. Legend: . grass  = road  , floor  # wall  ~ water  T tree  H building  D door  B bridge  s shrub
+# Bandit Woods (D-353): thick woods south of the owl roost, cut by narrow trails. The camp in the clearing is empty
+# for now; room for a bandit band later. North: Owl Roost. West: the Empty Hamlet.
+id: bandit_woods
+title: "Bandit Woods"
+tiles:
+  - "TTTTTTTT..TTTTTTTTTTTTTTTTTTTTTT"
+  - "TTTTTTTT..TTTTTTTTTTTTTTTTTTTTTT"
+  - "TsTsTTTT..TTTTTTTTTTTTTTsTTTTTTT"
+  - "TsTTTTTT..TTTTTTTTTTTTTTTTTTT.TT"
+  - "TTTTTTTT..TTTT.TTTsTTTTT.......T"
+  - "TTTTTTTT.........TTTTTTT.......T"
+  - "TTTTTTTT.........TTTTTTT..TTTTTT"
+  - "TTTTTTTTTTTTTTT..TTTTTTT..TTsTTT"
+  - "TsTTTTTsTTTTTTT..TTTTTTT..TTTTTT"
+  - "TTTTTTTTTTTTTTT..TTTTTTT..TTTTTT"
+  - "TTTTTT....................TTTTTT"
+  - "TTTTTT....................TTsTTT"
+  - "TsTTTT..TTTTTTTT......TT..TTTTTT"
+  - "TTTTTT..TTTTTTTT.....TTT..TTTTTT"
+  - "TTTssT..TTTTsTTT.....sTT..sTTTTT"
+  - "TTTTTT..TTTTTTTTT....TTT..TTTTTT"
+  - "TTTTTTTTTsTT...................T"
+  - "TTTTTTTTTTTT...................T"
+  - "..............TTTTTTTTTTTsTTT..T"
+  - "..............TssTTTTTTTTTTTT..T"
+  - "TTTTTTTTTTTTTTTTsTTTTTTTTTTTT..T"
+  - "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT"
+spawns:
+  - { id: from_owl_roost, x: 8, y: 1, facing: down }
+  - { id: from_hamlet, x: 1, y: 18, facing: right }
+exits:
+  - { id: owl_roost, x: 8, y: 0, to: owl_roost, spawn: from_bandit_woods }
+  - { id: hamlet, x: 0, y: 18, to: empty_hamlet, spawn: from_bandit_woods }
+npcs: []
+objects:
+  - id: camp
+    kind: camp
+    name: "Old bandit fire"
+    label: true
+    x: 18
+    y: 13
+  - id: woods_sign
+    kind: sign
+    name: "Carved tree"
+    x: 14
+    y: 4
+    text: "Someone cut a warning into the bark: TURN BACK. Below it, newer: GONE SOUTH."
+  - id: woods_chest_a
+    kind: chest
+    name: "Hidden stash"
+    x: 29
+    y: 3
+    flag: bandit_woods_chest_a
+    loot: { gold: 100 }
+  - id: woods_chest_b
+    kind: chest
+    name: "Hidden stash"
+    x: 6
+    y: 15
+    flag: bandit_woods_chest_b
+    loot: { gold: 40, items: { potionCureModerate: 1 } }
+  - id: woods_chest_c
+    kind: chest
+    name: "Hidden stash"
+    x: 29
+    y: 20
+    flag: bandit_woods_chest_c
+    loot: { gold: 60, items: { potionEnlarge: 1 } }
+triggers: []

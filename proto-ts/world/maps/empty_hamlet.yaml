@@ -1,0 +1,50 @@
+# Field map. Legend: . grass  = road  , floor  # wall  ~ water  T tree  H building  D door  B bridge  s shrub
+# The Empty Hamlet (D-353): a few houses, a well and old fields. Nobody has lived here for years.
+# Room for a story later. East: Bandit Woods.
+id: empty_hamlet
+title: "The Empty Hamlet"
+tiles:
+  - "TTTTTTTTTTTTTTTTTTTTTTTTTT"
+  - "T...........T..HHHH..T...T"
+  - "T..HHHH........HHHH......T"
+  - "T..HHHH...s..s.HDHH....T.T"
+  - "Ts.HDHH..T..=============="
+  - "T...........=T...T.......T"
+  - "T.........~~=...........TT"
+  - "TT........~~=.......T....T"
+  - "T...........=.T..........T"
+  - "T..====================..T"
+  - "T..T........=..T.........T"
+  - "T..HHHHs....=..HHHHHHHH..T"
+  - "T..HHHH.....=..HHHHHHHHT.T"
+  - "T.sHDHHsss..=..HDHHHDHH..T"
+  - "T...........=.......s...sT"
+  - "T.ssssssss..=.T........T.T"
+  - "T...........s.......s...TT"
+  - "TTTTTTTTTTTTTTTTTTTTTTTTTT"
+spawns:
+  - { id: from_bandit_woods, x: 24, y: 4, facing: left }
+exits:
+  - { id: bandit_woods, x: 25, y: 4, to: bandit_woods, spawn: from_hamlet }
+npcs: []
+objects:
+  - id: hamlet_sign
+    kind: sign
+    name: "Fallen sign"
+    x: 22
+    y: 5
+    text: "The name on the sign is too worn to read. Someone has painted over it: EMPTY."
+  - id: camp
+    kind: camp
+    name: "Campfire"
+    label: true
+    x: 8
+    y: 7
+  - id: hamlet_chest
+    kind: chest
+    name: "Old trunk"
+    x: 14
+    y: 2
+    flag: empty_hamlet_chest
+    loot: { gold: 50, items: { scrollCureLight: 1 } }
+triggers: []

@@ -12,7 +12,7 @@ tiles:
   - "T..,,,,==,,,...T"
   - "T.s....==....s.T"
   - "TT.....==.....TT"
-  - "=......==......T"
+  - "=......==......="
   - "T.T....==...T..T"
   - "TT.....==.....TT"
   - "TTTTTTT==TTTTTTT"
@@ -20,11 +20,14 @@ spawns:
   - { id: from_north_road, x: 7, y: 10, facing: up }
   # Arrivals from the market stand where the guild barrier stands while the gate is shut; they can only come once it is open.
   - { id: from_market_gate, x: 1, y: 8, facing: right }
+  - { id: from_reedwater, x: 14, y: 8, facing: left }
 exits:
   - { id: north_road_w, x: 7, y: 11, to: north_road, spawn: from_approach }
   - { id: north_road_e, x: 8, y: 11, to: north_road, spawn: from_approach }
   # The guild road to the market's south gate (open once gate_open is true).
   - { id: guild_road, x: 0, y: 8, to: eldoria_market, spawn: from_south_gate }
+  # East along the river to Reedwater Crossing (D-353).
+  - { id: reedwater, x: 15, y: 8, to: reedwater_crossing, spawn: from_approach }
 npcs:
   - { id: oswin, npc: oswin, x: 12, y: 4, facing: left }
   - { id: edda, npc: edda, x: 11, y: 8, facing: left }

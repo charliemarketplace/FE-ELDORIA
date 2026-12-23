@@ -13,11 +13,14 @@ tiles:
   - "T....==....T"
   - "=======....T"
   - "T..s.....s.T"
-  - "TTTTTTTTTTTT"
+  - "TTTTTTTT=TTT"
 spawns:
   - { id: from_north_road, x: 1, y: 5, facing: right }
+  - { id: from_bandit_woods, x: 8, y: 6, facing: up }
 exits:
   - { id: north_road, x: 0, y: 5, to: north_road, spawn: from_owl_roost }
+  # South into Bandit Woods (D-353).
+  - { id: bandit_woods, x: 8, y: 7, to: bandit_woods, spawn: from_owl_roost }
 npcs:
   - { id: owl_nest, npc: owl_nest, x: 5, y: 1, facing: down }
   - { id: wren, npc: wren, x: 7, y: 6, facing: up }

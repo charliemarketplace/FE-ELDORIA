@@ -1,0 +1,46 @@
+# Field map. Legend: . grass  = road  , floor  # wall  ~ water  T tree  H building  D door  B bridge  s shrub
+# Mirefen Marsh (D-353): pools and reeds east of Reedwater Crossing, with a ruined hut at the far end.
+# Room for monsters later. West: Reedwater Crossing.
+id: mirefen_marsh
+title: "Mirefen Marsh"
+tiles:
+  - "TTTTTTTTTTTTTTTTTTTTTTTTTTTT"
+  - "TT.......ss..s...s.s.......T"
+  - "Ts.ssTs......s..sT..ss.....T"
+  - "T...ss........T............T"
+  - "T.s............Ts......####T"
+  - "T....~.....s......~~~~~#,,#T"
+  - "T...~~....~~~...~.~~~~~#,,#T"
+  - "T...~~...~~~~~..~~~~~~~#,,#T"
+  - "T...~~.sTs~~~....~~~~~~#D##T"
+  - "T........s.~~........~~~...T"
+  - "...........ss....~~~~~.....T"
+  - "T..~~......s.....~~~~~.~...T"
+  - "T...........s......~~~.~~..T"
+  - "Ts.s....s..s.s.~...~~~.~s..T"
+  - "T....ss.....~~.........~...T"
+  - "T.........TTs~~~~.T...T....T"
+  - "T...s.s......~~~s.....s..s.T"
+  - "Ts..s........s..s.....s..s.T"
+  - "Ts.............s...s..s.TssT"
+  - "TTTTTTTTTTTTTTTTTTTTTTTTTTTT"
+spawns:
+  - { id: from_reedwater, x: 1, y: 10, facing: right }
+exits:
+  - { id: reedwater, x: 0, y: 10, to: reedwater_crossing, spawn: from_mirefen }
+npcs: []
+objects:
+  - id: camp
+    kind: camp
+    name: "Campfire"
+    label: true
+    x: 5
+    y: 12
+  - id: marsh_chest
+    kind: chest
+    name: "Sunken chest"
+    x: 25
+    y: 5
+    flag: mirefen_chest
+    loot: { gold: 120, items: { potionCureModerate: 1 } }
+triggers: []
