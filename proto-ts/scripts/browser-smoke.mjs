@@ -92,7 +92,7 @@ for (const sz of sizes) {
     const m = await ev('window.__eldoria.mode'); if (m !== 'battle') throw new Error('mode ' + m);
     await shot('14-battle');
   });
-  await step('battle tap', async () => { const c = page.locator('canvas'); const bb = await c.boundingBox(); await page.mouse.click(bb.x + bb.width * 0.3, bb.y + bb.height * 0.4); await page.waitForTimeout(500); await shot('15-battle-tap'); });
+  await step('battle tap', async () => { const c = page.locator('canvas:not(.minimap-canvas)'); const bb = await c.boundingBox(); await page.mouse.click(bb.x + bb.width * 0.3, bb.y + bb.height * 0.4); await page.waitForTimeout(500); await shot('15-battle-tap'); });
   // Phone only: the fight runs from the on-screen pad (D-270, D-271, D-272). R picks a foe, A opens the square menu,
   // L and R move the pick, A takes Attack, L and R turn the weapon, B goes back, A A attacks. The cross moves the cursor.
   await step('battle pad', async () => {
