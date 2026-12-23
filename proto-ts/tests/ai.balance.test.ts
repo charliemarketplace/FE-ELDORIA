@@ -49,11 +49,14 @@ describe('enemy AI over many seeded fights', () => {
     ...Object.keys(FIELD_BATTLES).map((id): [string, (seed: number) => Battle] => [id, (seed) => startFieldBattle(id, party(), 'normal', seed)]),
   ];
   for (const [id, start] of fights) {
-    it(`${id}: ${SEEDS} seeds play to the end with legal squares and no turn over ${TURN_LIMIT_MS} ms`, () => {
+    it(`${id}: ${SEEDS} seeds play to the end with legal squares and no turn over ${TURN_LIMIT_MS} ms`, async () => {
       for (let seed = 1; seed <= SEEDS; seed++) {
         const { problems, slowest } = play(start(seed));
         expect(problems, `${id} seed ${seed}`).toEqual([]);
         expect(slowest, `${id} seed ${seed}: slowest turn`).toBeLessThan(TURN_LIMIT_MS);
+        // Let the test worker answer the runner between fights: the fortress yard's 40 fights run about 15 to 20 s,
+        // and a worker that never yields failed CI once with "Timeout calling onTaskUpdate" (2026-12-23).
+        await new Promise((r) => setTimeout(r, 0));
       }
     }, 60_000); // 40 whole fights take more than the default 5 s; the 2000 ms turn limit above is the real check.
   }
