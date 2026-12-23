@@ -1,23 +1,34 @@
 /* World map window (src/ui/mapView.ts). The drawing on top, one card per known place under it. */
 .map-win { height: min(780px, 100%); }
 .wm { display: flex; flex-direction: column; gap: 10px; }
-.wm-draw { background: radial-gradient(circle at 50% 40%, #f3ead0, #dccfa6 80%); border: 2px solid var(--edge); border-radius: 12px; padding: 8px; }
-.wm-svg { display: block; width: 100%; max-height: 46vh; height: auto; font-family: var(--font); }
-.wm-road { fill: none; stroke: #9a7040; stroke-width: 7; stroke-linecap: round; opacity: .85; }
-.wm-road.is-unknown { stroke-dasharray: 2 13; opacity: .7; }
-.wm-road-label { fill: #7a5326; font-size: 13px; font-style: italic; }
-.wm-box { fill: var(--panel2); stroke: var(--edge); stroke-width: 2.5; }
-.wm-place.is-unknown .wm-road-label { fill: #7a5326; font-size: 13px; font-style: italic; }
-.wm-box { fill: #fffdf6; stroke-dasharray: 6 5; }
-.wm-place.is-done .wm-road-label { fill: #7a5326; font-size: 13px; font-style: italic; }
-.wm-box { stroke: var(--good); }
-.wm-name { fill: var(--text); font-size: 15px; font-weight: bold; }
-.wm-place.is-unknown .wm-name { fill: var(--dim); font-size: 22px; }
+.wm-draw { border: 2px solid var(--edge); border-radius: 12px; padding: 6px; background: #d9cda4; }
+/* The region map (D-351) is a tall 360 x 640 drawing: it may take most of the window's height. */
+.wm-svg { display: block; width: 100%; max-height: 64vh; height: auto; font-family: var(--font); }
+.wm-land { fill: #eadfb8; }
+.wm-river { fill: none; stroke: #6f9fc4; stroke-width: 9; stroke-linecap: round; stroke-linejoin: round; opacity: .9; }
+.wm-stream { fill: none; stroke: #7fb0d2; stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; }
+.wm-forest circle { fill: #7f9c5a; stroke: #5d7a3d; stroke-width: 1.5; }
+.wm-hills path { fill: #c8ab7c; stroke: #8a6b44; stroke-width: 1.5; stroke-linejoin: round; }
+.wm-marsh ellipse { fill: #a9bf96; stroke: #7d946c; stroke-width: 1.5; stroke-dasharray: 4 3; }
+.wm-marsh path { stroke: #5d7a3d; stroke-width: 1.5; }
+.wm-walls { fill: none; stroke: #8f8a80; stroke-width: 3; stroke-dasharray: 7 3; }
+.wm-road { fill: none; stroke: #9a7040; stroke-width: 4.5; stroke-linecap: round; stroke-linejoin: round; opacity: .9; }
+.wm-road.is-unknown { stroke-dasharray: 2 8; opacity: .7; }
+.wm-road-label { fill: #7a5326; font-size: 10px; font-style: italic; paint-order: stroke; stroke: #eadfb8; stroke-width: 3px; }
+.wm-place { cursor: pointer; }
+.wm-icon { fill: #fffdf6; stroke: #4a3a22; stroke-width: 2.5; }
+.wm-place.is-town .wm-icon { fill: #f4e4b0; }
+.wm-place.is-done .wm-icon { stroke: var(--good); }
+.wm-place.is-unknown .wm-icon { fill: #f5efdb; stroke: #8a7a5c; stroke-dasharray: 3 3; }
+.wm-q { fill: #6b5c44; font-size: 13px; font-weight: bold; }
+.wm-name { fill: #2b2218; font-size: 11.5px; font-weight: bold; paint-order: stroke; stroke: #eadfb8; stroke-width: 3.5px; stroke-linejoin: round; }
 .wm-ring { fill: none; stroke: var(--gold); stroke-width: 3; animation: wm-pulse 1.6s ease-in-out infinite; }
 @keyframes wm-pulse { 50% { opacity: .35; } }
 @media (prefers-reduced-motion: reduce) { .wm-ring { animation: none; } }
-.wm-news { fill: #f4d35e; stroke: #1d1f2b; stroke-width: 2; }
-.wm-news-text { fill: #1d1f2b; font-size: 14px; font-weight: bold; }
+.wm-news { fill: #f4d35e; stroke: #1d1f2b; stroke-width: 1.5; }
+.wm-news-text { fill: #1d1f2b; font-size: 11px; font-weight: bold; }
+.wm-band circle { fill: #b8322b; stroke: #1d1f2b; stroke-width: 1.2; }
+.wm-band path { stroke: #fff; stroke-width: 2; stroke-linecap: round; }
 .wm-key { margin: 0; font-size: var(--fs-sm); color: var(--dim); line-height: 1.35; }
 .wm-cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr; gap: 10px; }
 @media (min-width: 760px) { .wm-cards { grid-template-columns: 1fr 1fr; } }
@@ -30,7 +41,8 @@
 .wm-site.is-done { color: var(--good); }
 .wm-mark { flex: none; width: 1em; text-align: center; }
 .wm-people { margin: 0; font-size: var(--fs-sm); color: var(--dim); }
-.wm-about { align-self: flex-start; }
+.wm-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.wm-actions:empty { display: none; }
 /* Short landscape screens (a phone on its side): drawing and place cards side by side, so the drawing gets the
    window's height and its names stay readable (at 46vh it was about 170 px high, names about 5 px). */
 @media (orientation: landscape) and (max-height: 520px) {

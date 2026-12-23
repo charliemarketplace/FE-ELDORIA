@@ -28,8 +28,9 @@ All paths below are relative to `proto-ts/` unless they start with `../`.
 | [../proto-ts/src/world/reach.ts](../proto-ts/src/world/reach.ts) | `mapsFrom`, `reachableContent`, `battlesReachable`, `questDeadEnds`: what the party can reach from the start. |
 | [../proto-ts/src/game/WorldScene.ts](../proto-ts/src/game/WorldScene.ts) | The Phaser scene: drawing, walking, input, the front info box, the `window.__world` test hook. |
 | [../proto-ts/src/main.ts](../proto-ts/src/main.ts) | The field hooks (`talk`, `use`, `battle`, `menu`, `moved`) that open dialogues, windows and battles. |
-| [../proto-ts/src/rpg/worldMap.ts](../proto-ts/src/rpg/worldMap.ts) | `MAP_LAYOUT`, `worldMapView`: the world map screen as data. |
-| [../proto-ts/src/ui/mapView.ts](../proto-ts/src/ui/mapView.ts) | `mapSvg`, `openWorldMap`: the world map window. |
+| [../proto-ts/src/rpg/worldMap.ts](../proto-ts/src/rpg/worldMap.ts) | `worldMapView`, `travelTarget`: the region map screen and fast travel as data. |
+| [../proto-ts/world/region.yaml](../proto-ts/world/region.yaml) | The region map: one point per field map, the roads, and the look of the land (D-351). |
+| [../proto-ts/src/ui/mapView.ts](../proto-ts/src/ui/mapView.ts) | `mapSvg`, `openWorldMap`: the Map window (region map, place cards, Travel here). |
 | [../proto-ts/src/rpg/codex.ts](../proto-ts/src/rpg/codex.ts) | `placeEntryId`, `npcEntryId`, `PLACE_ALIASES`, `NPC_PLACES`. |
 | [../proto-ts/src/data/codex/world.ts](../proto-ts/src/data/codex/world.ts) | `PEOPLE_ENTRIES` and `PLACE_ENTRIES` for the Encyclopedia. |
 
@@ -151,15 +152,24 @@ Object kinds and what `hooks.use` in `main.ts` opens:
   squares, tinted `0x8f8f9a`. On main only
   `eldoria_market` is painted (D-265).
 
-### The world map screen
+### The region map screen (D-351)
 
-- `worldMapView(world, story, state)` in `src/rpg/worldMap.ts` builds the data. Each field map has a cell in
-  `MAP_LAYOUT`: `gravewatch_approach` 1,0; `north_road` 1,1; `owl_roost` 2,1; `eldoria_market` 1,2.
-- A place is known when the party stands there or its place entry is open. A place one road from a known place
-  shows as "?". Places further away are not drawn (D-223).
+- `world/region.yaml` holds the region map: a 360 x 640 drawing, north up. Each field map has one point (`id` is the
+  map id) with a `kind` (`town`, `site`, `fork`, `wild`), a spot `x, y` and the `spawn` that fast travel uses. A road
+  joins two points whose maps share an exit; `via` bends it. `features` (rivers, streams, woods, hills, marsh, town
+  walls) are only the look of the land, drawn in code until there is painted art.
+- The world checker (`validateWorld`) requires a point for every field map, and a road for every pair of maps that
+  share an exit, and the other way round.
+- `worldMapView(world, story, state)` in `src/rpg/worldMap.ts` builds the data. A place is known when the party
+  stands there or its place entry is open. A place one road from a known place shows as "?". Places further away are
+  not drawn (D-223). A known place shows a red mark while a road bandit band (an NPC id ending in `_bandits`) waits
+  there.
 - `sitesAt` lists the fights and spots of each map. It is written by hand for each map id.
-- `mapSvg` draws the map and `openWorldMap` opens the window from the menu's Map tile. The south gate road leaves
-  the market from its bottom edge (D-235).
+- `mapSvg` draws the map and `openWorldMap` opens the window from the menu's Map tile. The south gate road swings
+  round the town walls to the ford (D-235). A tap on a place in the drawing brings its card into view.
+- Fast travel: each known place other than the one the party stands on has a "Travel here" button on its card
+  (`travelTarget`). It puts the party on that map's point spawn, saves and restarts the field. Not during the opening
+  (`canFastTravel`), and not from a menu opened during a cutscene.
 
 ### Test hook
 
@@ -290,8 +300,9 @@ Field flag, `world/flags.yaml` (`north_road_chest`):
 3. Add NPCs, objects and triggers. See the next two sections.
 4. Add a place entry in `PLACE_ENTRIES` in `src/data/codex/world.ts` with id `place.<id with - for _>`, or add the map
    id to `PLACE_ALIASES` in `src/rpg/codex.ts` to share an entry. `tests/polish.test.ts` fails without one.
-5. Add the map to `MAP_LAYOUT` in `src/rpg/worldMap.ts` on a free cell next to its neighbours.
-   `tests/world-map.test.ts` fails without it. Add its fights and spots to `sitesAt` in the same file.
+5. Add a point for the map to `world/region.yaml`, at least 40 units from the other points, and a road to each map it
+   shares an exit with. The world checker fails without them. Add its fights and spots to `sitesAt` in
+   `src/rpg/worldMap.ts`.
 6. Add the id to the `MAPS` list in `tests/world.test.ts`.
 7. Optional: paint it as kind `field` (see "How to repaint a map" in [art-pipeline.md](art-pipeline.md)).
 8. Run `npx vitest run tests/world.test.ts tests/world-map.test.ts tests/polish.test.ts tests/look.test.ts`.
@@ -334,7 +345,7 @@ To add a new object kind:
 | `tests/world.test.ts` | The world data passes `validateWorld`; walking, exits, NPC placement, the ford trigger, chests; the checker catches broken maps. |
 | `tests/world-camera.test.ts` | Canvas size, pad layouts, zoom and camera bounds on many screens. |
 | `tests/world-gate.test.ts` | `FieldGate`: menu during a step, arrival while paused, map change. |
-| `tests/world-map.test.ts` | Every field map has a `MAP_LAYOUT` cell; known and "?" places; sites. |
+| `tests/world-map.test.ts` | Every field map has a region point; roads match exits; known and "?" places; sites; fast travel; bandit marks. |
 | `tests/polish.test.ts` | Encyclopedia entries for every field map and every NPC. |
 | `tests/look.test.ts` | Every NPC has `look.sprite`; pixel figures; staged cutscenes. |
 | `tests/dialogue.test.ts` | Dialogue trees, memory and standing. |
