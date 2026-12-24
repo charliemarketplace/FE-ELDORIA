@@ -82,15 +82,15 @@ export function battleAftermath(state: GameState, story: Story, world: World | n
   let levelUp: string[] = [];
   if (won) {
     if (def.gold > 0) s.addGold(def.gold, `${def.title} victory`);
-    // Chests opened in the fight or the free sweep (D-348).
+    // Chests opened and loot bags taken in the fight or the free sweep (D-348, D-354).
     const taken = battle.lootTaken();
-    if (taken.gold > 0) s.addGold(taken.gold, `${def.title} chests`);
+    if (taken.gold > 0) s.addGold(taken.gold, `${def.title} loot`);
     if (Object.keys(taken.items).length) {
       s.update((st) => {
         for (const [id, n] of Object.entries(taken.items)) st.party.bag[id] = (st.party.bag[id] ?? 0) + n;
       });
     }
-    const chestLine = lootLine(taken, battle.loot.length);
+    const chestLine = lootLine(taken, battle.loot.length + battle.bodyLoot().length);
     if (chestLine) lines.push(chestLine);
     if (world) afterBattle(s, world, battleId, true);
     levelUp = s.state.party.members.filter((m) => canLevelUp(m)).map((m) => m.name);

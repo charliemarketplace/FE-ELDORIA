@@ -2,7 +2,8 @@
  * Chests on battle maps (D-348). Each field battle can list chests: a square, gold and items. The rules
  * (src/rules/battle.ts LootSpot) know only the square and what it holds; this file names the contents for the log
  * and the result window. When the last foe falls with chests still closed, the free sweep begins: the heroes take
- * their turns with no foes left, open the chests, or leave the field (Battle.sweeping, the 'leave' command).
+ * their turns with no foes left and open the chests; a hero who walks onto an EXIT square leaves the field (D-354).
+ * Loot bags on fallen foes come from src/rpg/purses.ts.
  *
  * Squares stand in rooms and corners off the straight line to the foes, so a chest rewards a look round the map.
  *
@@ -59,9 +60,12 @@ export function lootFor(battleId: string): LootSpot[] {
   }));
 }
 
-/** What the opened chests add to the party: gold and items in the bag. Returns the result window line, or null. */
-export function lootLine(taken: { gold: number; items: Record<string, number>; text: string[] }, chests: number): string | null {
-  if (!taken.text.length) return chests ? `${chests} chest${chests === 1 ? ' was' : 's were'} left closed.` : null;
-  const left = chests - taken.text.length;
-  return `From the chests: ${lootText(taken.gold, taken.items)}.${left > 0 ? ` ${left} left closed.` : ''}`;
+/**
+ * What the opened chests and taken loot bags (D-354) add to the party. `spots` counts every chest and loot bag of the
+ * fight. Returns the result window line, or null.
+ */
+export function lootLine(taken: { gold: number; items: Record<string, number>; text: string[] }, spots: number): string | null {
+  if (!taken.text.length) return spots ? `${spots} ${spots === 1 ? 'chest or loot bag was' : 'chests or loot bags were'} left behind.` : null;
+  const left = spots - taken.text.length;
+  return `From the loot: ${lootText(taken.gold, taken.items)}.${left > 0 ? ` ${left} left behind.` : ''}`;
 }

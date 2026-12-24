@@ -160,6 +160,9 @@ export class BattleScene extends Phaser.Scene {
   private fieldGfx!: Phaser.GameObjects.Graphics;
   /** Chests on the map (D-348). */
   private lootGfx!: Phaser.GameObjects.Graphics;
+  /** Loot bags on bodies and the EXIT marks of the free sweep (D-354): over fallen bodies, under standing units. */
+  private bagGfx!: Phaser.GameObjects.Graphics;
+  private exitTexts: Phaser.GameObjects.Text[] = [];
   private overlay!: Phaser.GameObjects.Graphics;
   private planGfx!: Phaser.GameObjects.Graphics;
   private queue: BattleEvent[] = [];
@@ -330,6 +333,7 @@ export class BattleScene extends Phaser.Scene {
     for (let y = 0; y <= MAP_H; y += TILE) grid.lineBetween(0, y, MAP_W, y);
     this.fieldGfx = this.add.graphics().setDepth(2);
     this.lootGfx = this.add.graphics().setDepth(2);
+    this.bagGfx = this.add.graphics().setDepth(9);
     this.overlay = this.add.graphics().setDepth(3);
     this.reachGfx = this.add.graphics().setDepth(3);
     this.planGfx = this.add.graphics().setDepth(40);
@@ -616,6 +620,19 @@ export class BattleScene extends Phaser.Scene {
       ctx.strokeStyle = '#f4d35e';
       ctx.lineWidth = Math.max(2, c / 4);
       for (const e of exits) ctx.strokeRect(e.x * c + 1, e.y * c + 1, c - 2, c - 2);
+      // The free sweep (D-354): the EXIT squares in green, and every chest and loot bag still on the field in gold.
+      if (b.sweeping()) {
+        ctx.strokeStyle = '#2fd14a';
+        for (const e of b.exitSquares) ctx.strokeRect(e.x * c + 1, e.y * c + 1, c - 2, c - 2);
+      }
+      for (const l of b.closedLoot()) {
+        ctx.fillStyle = l.id.startsWith('body-') ? '#c98a3c' : '#f4d35e';
+        ctx.strokeStyle = '#11121a';
+        ctx.lineWidth = 1;
+        const m = Math.max(1, c * 0.2);
+        ctx.fillRect(l.pos.x * c + m, l.pos.y * c + m, c - 2 * m, c - 2 * m);
+        ctx.strokeRect(l.pos.x * c + m, l.pos.y * c + m, c - 2 * m, c - 2 * m);
+      }
       const now = b.outcome() ? null : b.current();
       for (const u of b.units) {
         if (u.down || u.dormant) continue;
@@ -771,10 +788,36 @@ export class BattleScene extends Phaser.Scene {
       .setBackgroundColor(u.paralyzedRounds > 0 ? '#6a4cff' : u.burning || u.rageRounds > 0 ? '#c2410c' : u.turnedRounds > 0 ? '#b45309' : '#8a6d1f');
   }
 
-  /** Chests (D-348): a closed chest is a brown box with a gold band; an open one is dark with its lid up. */
+  /**
+   * Chests (D-348): a closed chest is a brown box with a gold band; an open one is dark with its lid up. Loot bags on
+   * bodies (D-354): a tied sack in the square's corner. During the free sweep, the heroes' start squares are marked EXIT.
+   */
   private drawLoot(): void {
     const g = this.lootGfx;
     g.clear();
+    const bags = this.bagGfx;
+    bags.clear();
+    for (const l of this.battle.closedLoot()) {
+      if (!l.id.startsWith('body-')) continue;
+      const X = l.pos.x * TILE + TILE - 20, Y = l.pos.y * TILE + TILE - 20;
+      bags.fillStyle(0x000000, 0.35).fillEllipse(X + 8, Y + 15, 18, 5);
+      bags.fillStyle(0x9a6b3a, 1).fillCircle(X + 8, Y + 9, 7);
+      bags.fillStyle(0x7a4f28, 1).fillTriangle(X + 4, Y + 3, X + 12, Y + 3, X + 8, Y + 6);
+      bags.fillStyle(0xf4d35e, 1).fillRect(X + 4, Y + 2, 8, 2);
+      bags.lineStyle(1.5, 0x3b2414, 1).strokeCircle(X + 8, Y + 9, 7);
+    }
+    for (const x of this.exitTexts) x.destroy();
+    this.exitTexts = [];
+    if (this.battle.sweeping()) {
+      for (const p of this.battle.exitSquares) {
+        const X = p.x * TILE, Y = p.y * TILE;
+        g.fillStyle(0x2fd14a, 0.18).fillRect(X + 2, Y + 2, TILE - 4, TILE - 4);
+        g.lineStyle(3, 0x2fd14a, 0.9).strokeRect(X + 3, Y + 3, TILE - 6, TILE - 6);
+        this.exitTexts.push(
+          this.add.text(X + TILE / 2, Y + 4, 'EXIT', { fontFamily: 'monospace', fontSize: '11px', color: '#eafff0', backgroundColor: '#1f7a35' }).setOrigin(0.5, 0).setDepth(9).setPadding(2, 0, 2, 0),
+        );
+      }
+    }
     for (const l of this.battle.loot) {
       const X = l.pos.x * TILE, Y = l.pos.y * TILE;
       if (this.battle.opened.has(l.id)) {
@@ -3453,11 +3496,14 @@ export class BattleScene extends Phaser.Scene {
     for (const u of b.units) {
       const t = this.tokens.get(u.id)!;
       this.tweens.killTweensOf(t.c);
-      t.c.setPosition(...this.spaceCenter(u)).setAlpha(u.down || u.dormant ? 0 : 1).setScale(spaceOf(u)).setDepth(this.tokenDepth(u));
+      t.c.setPosition(...this.spaceCenter(u)).setAlpha(u.down || u.dormant ? 0 : 1).setScale(spaceOf(u)).setDepth(this.tokenDepth(u)).setAngle(0);
       this.tweens.killTweensOf(t.body);
       t.body.y = t.by;
       for (const i of t.imgs) i.clearTint();
+      t.hp.setVisible(true);
       this.drawHp(u);
+      // A fallen foe that still carries loot lies on its square (D-354).
+      if (u.down && this.battle.carries(u)) this.layFallen(t, false);
     }
     this.drawFields();
     this.drawLoot();
@@ -3688,7 +3734,8 @@ export class BattleScene extends Phaser.Scene {
           const snap = this.snaps.get(e);
           this.drawHp(u, snap?.hp);
           await this.wait(260);
-          if (snap ? snap.down : u.down) await this.animDown(t);
+          // A spell or fire can drop a foe: the rules mark it down just after this event, so 0 hit points counts too.
+          if (snap ? snap.down || snap.hp <= 0 : u.down) await this.animFall(u, t);
           break;
         }
         case 'heal': {
@@ -3738,16 +3785,21 @@ export class BattleScene extends Phaser.Scene {
           break;
         }
         case 'loot': {
-          // A chest opens (D-348): redraw it open and show what it held over the hero.
+          // A chest opens (D-348) or a hero takes a loot bag (D-354): what it held floats up over the hero, and a looted
+          // body fades away.
           this.drawLoot();
           const t = this.tokens.get(e.unit)!;
-          const spot = this.battle.loot.find((l) => l.id === e.spot);
-          if (spot) this.floater(t.c.x, t.c.y - 24, spot.text, FL.gold, 14);
+          const spot = [...this.battle.loot, ...this.battle.bodyLoot()].find((l) => l.id === e.spot);
+          if (spot) this.floater(t.c.x, t.c.y - 24, spot.id.startsWith('body-') ? `+${spot.text}` : spot.text, FL.gold, 14);
+          const owner = this.battle.bagOwner(e.spot);
+          const body = owner && this.tokens.get(owner.id);
+          if (body) this.tweens.add({ targets: body.c, alpha: 0, duration: this.ms(400) });
           await this.wait(500);
           break;
         }
         case 'sweep':
-          this.banner('Foes routed', 'Open the chests, or Leave the field from the hero menu', 'win');
+          this.banner('Foes routed', 'Take the loot, or walk onto an EXIT square to leave', 'win');
+          this.drawLoot();
           await this.wait(300);
           break;
         case 'wake': {
@@ -3816,6 +3868,32 @@ export class BattleScene extends Phaser.Scene {
   }
 
   /** A downed unit: three white flashes, then it sinks and fades. */
+  /**
+   * A unit drops (D-354): a foe that carries loot tips over, turns gray and loses its HP bar, so it cannot pass for a
+   * hurt foe still standing; anyone else fades out.
+   */
+  private async animFall(u: Unit, t: Token): Promise<void> {
+    if (u.side !== 'haterades' && this.battle.carries(u)) {
+      this.flash(t, 2);
+      await this.wait(260);
+      this.layFallen(t, true);
+      this.drawLoot();
+      await this.wait(260);
+      return;
+    }
+    await this.animDown(t);
+  }
+
+  /** The fallen look (D-354): on its side, gray, no HP bar or tag, under the units still standing. */
+  private layFallen(t: Token, animate: boolean): void {
+    t.hp.setVisible(false);
+    t.tag.setVisible(false);
+    for (const i of t.imgs) i.setTint(0x8a8a8a);
+    t.c.setDepth(5);
+    if (animate && !this.reducedMotion()) this.tweens.add({ targets: t.c, angle: 90, alpha: 0.85, duration: this.ms(260), ease: 'Quad.easeIn' });
+    else t.c.setAngle(90).setAlpha(0.85);
+  }
+
   private async animDown(t: Token): Promise<void> {
     this.flash(t, 2);
     await this.wait(260);
@@ -3860,7 +3938,7 @@ export class BattleScene extends Phaser.Scene {
     this.refreshHud();
     await this.tween({ targets: a.c, x: ax, y: ay, duration: 130, ease: 'Quad.easeOut' });
     await this.wait(320);
-    if (r.downed) await this.animDown(t);
+    if (r.downed) await this.animFall(tu, t);
   }
 
   /** A number or word that pops over the map, bounces into place, then rises and fades (its time is not sped up: D-225). */

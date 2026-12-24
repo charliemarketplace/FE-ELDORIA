@@ -135,6 +135,11 @@ export interface Setup {
   hp?: number;
   /** A hidden group (D-347): the foe starts dormant in this pod. */
   pod?: string;
+  /**
+   * What the foe carries (D-354): once it is down, its body holds a loot bag on its square until a hero takes it. The
+   * game names the contents (`text`, for the log). A foe with no purse leaves no body.
+   */
+  purse?: { gold: number; items?: Record<string, number>; text: string };
 }
 
 export interface Forecast {
@@ -269,8 +274,12 @@ export class Battle {
   /** UI hook: called for each step, attack roll, status change and new turn. */
   onEvent: (e: BattleEvent) => void = () => {};
 
-  /** Chests opened this battle, by LootSpot id (D-348). */
+  /** Chests opened and loot bags taken this battle, by LootSpot id (D-348, D-354). */
   opened = new Set<string>();
+  /** What each foe carries, by unit id (D-354). */
+  private purses = new Map<string, NonNullable<Setup['purse']>>();
+  /** Where the heroes started: walking onto one of these squares during the free sweep leaves the field (D-354). */
+  readonly exitSquares: Pos[] = [];
   /** The party left the field during the free sweep (D-348). */
   left = false;
   private sweepSaid = false;
@@ -282,8 +291,10 @@ export class Battle {
       const u = makeUnit(s.def, s.pos);
       if (s.hp !== undefined) u.hp = Math.min(u.maxHp, s.hp);
       if (s.pod) Object.assign(u, { pod: s.pod, dormant: true });
+      if (s.purse && (s.purse.gold > 0 || Object.values(s.purse.items ?? {}).some((n) => n > 0))) this.purses.set(u.id, s.purse);
       return u;
     });
+    for (const u of this.units) if (u.side === 'haterades') this.exitSquares.push({ ...u.pos });
     this.placeBig();
     const rolls = rollInitiative(this.units, this.rng);
     this.order = rolls.map((r) => r.id);
@@ -541,8 +552,9 @@ export class Battle {
   }
 
   /**
-   * Who won, or null while the fight goes on. With chests still closed when the last foe falls, the free sweep (D-348)
-   * goes on until the party opens them all or leaves the field.
+   * Who won, or null while the fight goes on. With loot still on the field when the last foe falls (closed chests or
+   * loot bags on bodies), the free sweep (D-348, D-354) goes on until the party takes it all or a hero walks onto an
+   * exit square. With nothing left to take, the last foe's fall ends the fight at once.
    */
   outcome(): Outcome {
     if (!this.living('haterades').length) return 'monsters';
@@ -550,12 +562,39 @@ export class Battle {
     return null;
   }
 
-  /** Chests not opened yet (D-348). */
-  closedLoot(): LootSpot[] {
-    return (this.loot ?? []).filter((l) => !this.opened.has(l.id));
+  /** The loot bag a downed foe's body holds (D-354), taken or not; none while the foe stands or carries nothing. */
+  private bodyBag(u: Unit): LootSpot | null {
+    const p = this.purses.get(u.id);
+    if (!p || !u.down || u.side === 'haterades') return null;
+    return { id: `body-${u.id}`, pos: u.pos, gold: p.gold, items: { ...(p.items ?? {}) }, text: p.text };
   }
 
-  /** The free sweep (D-348): every foe is down, the party is standing, chests are still closed and nobody left. */
+  /** Loot bags on bodies, taken or not (D-354). */
+  bodyLoot(): LootSpot[] {
+    return this.units.map((u) => this.bodyBag(u)).filter((l): l is LootSpot => !!l);
+  }
+
+  /** The body behind a loot bag id ("body-<unit id>"), for the screen. */
+  bagOwner(spotId: string): Unit | undefined {
+    return spotId.startsWith('body-') ? this.units.find((u) => u.id === spotId.slice(5)) : undefined;
+  }
+
+  /** Does this foe carry loot (D-354)? A downed foe that does keeps its body on the field until it is looted. */
+  carries(u: Unit): boolean {
+    return this.purses.has(u.id) && !this.opened.has(`body-${u.id}`);
+  }
+
+  /** Chests not opened and loot bags not taken yet (D-348, D-354). */
+  closedLoot(): LootSpot[] {
+    return [...(this.loot ?? []), ...this.bodyLoot()].filter((l) => !this.opened.has(l.id));
+  }
+
+  /** Is p one of the squares where the heroes started (the way off the field in the free sweep, D-354)? */
+  isExit(p: Pos): boolean {
+    return this.exitSquares.some((e) => samePos(e, p));
+  }
+
+  /** The free sweep (D-348): every foe is down, the party is standing, loot is still on the field and nobody left. */
   sweeping(): boolean {
     return !this.left && !this.living('monsters').length && this.living('haterades').length > 0 && this.closedLoot().length > 0;
   }
@@ -573,7 +612,7 @@ export class Battle {
   /** What the opened chests held: gold and items, for the result window (D-348). */
   lootTaken(): { gold: number; items: Record<string, number>; text: string[] } {
     const out = { gold: 0, items: {} as Record<string, number>, text: [] as string[] };
-    for (const l of this.loot ?? []) {
+    for (const l of [...(this.loot ?? []), ...this.bodyLoot()]) {
       if (!this.opened.has(l.id)) continue;
       out.gold += l.gold;
       for (const [id, n] of Object.entries(l.items)) out.items[id] = (out.items[id] ?? 0) + n;
@@ -1170,14 +1209,14 @@ export class Battle {
         if (!spot || !this.canOpen(u, c.at)) throw new Error('no chest to open there');
         this.useMoveAction(u);
         this.opened.add(spot.id);
-        this.say(`${u.short} opens the chest: ${spot.text}`);
+        this.say(spot.id.startsWith('body-') ? `${u.short} takes the loot: ${spot.text}` : `${u.short} opens the chest: ${spot.text}`);
         this.emit({ kind: 'loot', unit: u.id, spot: spot.id });
         break;
       }
       case 'leave':
         if (!this.sweeping()) throw new Error('the party can leave only after the fight');
         this.left = true;
-        this.say(`The party leaves the field with ${this.closedLoot().length} chest${this.closedLoot().length === 1 ? '' : 's'} still closed`);
+        this.say(`The party leaves the field with ${this.leftText()}`);
         break;
       case 'standUp': {
         if (!u.prone) throw new Error(`${u.short} is not prone`);
@@ -1211,18 +1250,47 @@ export class Battle {
         return;
     }
     this.history.push(c);
+    if (c.t === 'move' || c.t === 'step' || c.t === 'withdraw') this.afterWalk(u);
     // Hidden groups (D-347): an action makes noise for next round's Listen checks; a move or a hurt may wake a pod.
     if (c.t !== 'move' && c.t !== 'withdraw' && c.t !== 'step') this.noise.push({ ...u.pos });
     this.wakeCheck();
     this.sweepCheck();
   }
 
-  /** Once, when the last foe falls with chests still closed: the free sweep begins (D-348). */
+  /** Once, when the last foe falls with loot still on the field: the free sweep begins (D-348, D-354). */
   private sweepCheck(): void {
     if (this.sweepSaid || !this.sweeping()) return;
     this.sweepSaid = true;
-    this.say(`The foes are down. ${this.closedLoot().length} chest${this.closedLoot().length === 1 ? '' : 's'} still closed: open them, or leave the field`);
+    this.say(`The fight is won. ${this.leftText()} on the field. Take it, or walk onto an exit square to leave`);
     this.emit({ kind: 'sweep' });
+  }
+
+  /** "2 chests and 1 loot bag" still to take. */
+  private leftText(): string {
+    const left = this.closedLoot();
+    const bags = left.filter((l) => l.id.startsWith('body-')).length;
+    const chests = left.length - bags;
+    const parts = [...(chests ? [`${chests} chest${chests === 1 ? '' : 's'}`] : []), ...(bags ? [`${bags} loot bag${bags === 1 ? '' : 's'}`] : [])];
+    return parts.join(' and ') || 'nothing';
+  }
+
+  /**
+   * After a hero's move (D-354): a hero who ends on a loot bag picks it up with no action, and during the free sweep a
+   * hero who ends a move on an exit square walks off the field, which ends the fight.
+   */
+  private afterWalk(u: Unit): void {
+    if (u.side !== 'haterades' || u.down) return;
+    for (const bag of this.closedLoot()) {
+      if (!bag.id.startsWith('body-') || !inSpace(u.pos, spaceOf(u), bag.pos)) continue;
+      this.opened.add(bag.id);
+      this.say(`${u.short} takes the loot: ${bag.text}`);
+      this.emit({ kind: 'loot', unit: u.id, spot: bag.id });
+    }
+    if (this.sweeping() && this.isExit(u.pos)) {
+      const left = this.leftText();
+      this.left = true;
+      this.say(`${u.short} walks off the field. The party leaves ${left} behind`);
+    }
   }
 
   private useMoveAction(u: Unit): void {

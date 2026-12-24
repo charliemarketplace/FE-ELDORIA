@@ -195,13 +195,34 @@ the ford, a breastplate and a heavy crossbow in the crypt, banded mail in the ya
 
 - `open` command: a hero on the chest's square or next to it opens it as a move action (`canOpen`). It works during
   the fight too. The `loot` event draws it open and shows what it held.
-- When the last foe falls with a chest still closed, the free sweep begins (`sweeping()`, the `sweep` event and
-  banner). `outcome()` stays null, so the heroes keep their turns with no foes left. Opening the last chest wins;
-  `leave` (Leave the field, in the hero's menu) wins at once with the rest closed.
-- `lootTaken()` sums the opened chests. `battleAftermath` adds the gold and items after a win and writes one result
-  line (`lootLine`).
-- The AI (`autoBattle`, the Auto turn button) walks to the nearest closed chest and opens it during the sweep.
-- Undo keeps the chests (`Battle.replay` passes them on).
+- When the last foe falls with loot still on the field (a closed chest or a loot bag), the free sweep begins
+  (`sweeping()`, the `sweep` event and banner). `outcome()` stays null, so the heroes keep their turns with no foes
+  left. Taking the last loot wins. With nothing left to take, the last foe's fall wins at once.
+- `lootTaken()` sums the opened chests and taken bags. `battleAftermath` adds the gold and items after a win and writes
+  one result line (`lootLine`).
+- The AI (`autoBattle`, the Auto turn button) walks to the nearest chest or bag and takes it during the sweep. It goes
+  round the EXIT squares.
+- Undo keeps the chests and the purses (`Battle.replay` passes the setup and the chests on).
+
+### Loot bags and EXIT squares (D-354)
+
+- A foe's `Setup.purse` (gold, items, `text`) is what it carries. `src/rpg/purses.ts` (`purseFor`) gives purses to the
+  bandits and the fortress goblins, hobgoblins, bugbears and chief; the bandit fights pay no victory gold now, because
+  the band's gold is in its purses. Ghouls, beetles, the mummy, the owl and the trial floors carry nothing.
+- A downed foe with a purse keeps its body on the field with a loot bag (`bodyLoot()`, ids `body-<unit id>`,
+  `carries(u)`). The battle screen tips the body over, turns it gray and hides its HP bar, and draws a sack in the
+  square's corner. A downed foe with nothing to take fades out.
+- A hero who ends a move, step or withdraw on a bag takes it with no action. The `open` command takes it from the next
+  square as a move action (the menu says "Take the loot"). The `loot` event floats "+40 gp" over the hero and fades the
+  body.
+- `exitSquares` are the squares where the heroes started. During the free sweep they show a green EXIT mark on the map
+  and on the overview, which also marks every chest and bag left. A hero who ends a move on one walks off the field,
+  and the fight is won with the rest left behind. A hero who already stands on one when the last foe falls does not
+  leave until a move ends there.
+- The `leave` command is no longer in the hero's menu. The rules still take it, so an older saved fight that used it
+  replays.
+- A spell or fire that drops a foe now plays its fall: the screen checked only the down mark, which the rules set just
+  after the damage event, so such a foe stayed standing at 0 hit points.
 ### Hidden groups (D-347)
 
 A foe set up with `Setup.pod` starts dormant (`Unit.dormant`, `Unit.pod`). A dormant foe:
@@ -401,6 +422,7 @@ export const GHOUL: Omit<UnitDef, 'id' | 'name' | 'short'> = {
 | `tests/class-abilities.test.ts` | Lay on hands (pool, heal, self, reach, undead hit and miss, no AoO), inspire courage (uses, range, morale stacking with Bless, damage, song on, cast stops it, 5 rounds after, down stops it, fear saves), favored enemy (kinds, levels, choosing, damage and log), the records between battles, the square menu and the AI. |
 | `tests/class-magic.test.ts` | Rage (hp, to hit, damage, AC, end, fatigue), smite evil (evil and not evil, melee only), turn undead (turn, destroy, too strong, flee, cower, approach), alignments, the AI with class magic, the square menu and bar items. |
 | `tests/third-level.test.ts` | Fireball, Lightning Bolt, evasion, Searing Light, Cure Serious Wounds, the AI's Fireball (D-338); each reserve feat (D-339). |
+| `tests/loot-bags.test.ts` | Loot bags: no purse ends the fight, a bag on the body, taking it by a step or from the next square, EXIT squares, the AI, undo, the old Leave command, who carries what. |
 | `tests/loot.test.ts` | The free sweep: when it starts, open and leave, undo, the AI opening every chest, the chests of each battle, the result line and the gold and items after a win (D-348). |
 | `tests/hidden-groups.test.ts` | Dormant foes: hidden, no turns, no threat, still counted; waking by sight, hurt and Listen; the AI opens doors to search; no extra dice without pods (D-347). |
 | `tests/golden.test.ts` | Seed 20261211 AI-vs-AI ghouls fight ends in the recorded outcome, rounds and hash. |

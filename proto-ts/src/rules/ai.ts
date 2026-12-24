@@ -16,7 +16,7 @@ export function takeAiTurn(b: Battle): void {
     return;
   }
   if (b.sweeping()) {
-    // The free sweep (D-348): no foes left, so walk to the nearest closed chest and open it.
+    // The free sweep (D-348): no foes left, so walk to the nearest chest or loot bag and take it.
     sweep(b, u);
     if (!b.outcome()) b.exec({ t: 'end' });
     return;
@@ -402,7 +402,7 @@ function approachField(b: Battle, u: Unit, throughDoors = false): Map<string, nu
   return dist;
 }
 
-/** The free sweep on the AI (D-348): up to two moves toward the nearest closed chest; open it when in reach. */
+/** The free sweep on the AI (D-348, D-354): up to two moves toward the nearest chest or loot bag; take it when in reach. */
 function sweep(b: Battle, u: Unit): void {
   for (let i = 0; i < 3 && b.sweeping() && !u.down; i++) {
     const here = b.closedLoot().find((l) => b.canOpen(u, l.pos));
@@ -432,7 +432,8 @@ function sweep(b: Battle, u: Unit): void {
     let best: Pos | null = null;
     for (const o of b.moveOptions(u, true).values()) {
       const p = o.path[o.path.length - 1];
-      if (o.cost === 0 || !(far(p) < far(u.pos))) continue;
+      // An exit square would walk the hero off the field (D-354): the AI goes round them.
+      if (o.cost === 0 || !(far(p) < far(u.pos)) || b.isExit(p)) continue;
       if (!best || far(p) < far(best) || (far(p) === far(best) && key(p) < key(best))) best = p;
     }
     if (best) b.exec({ t: 'move', to: best, avoid: true });
