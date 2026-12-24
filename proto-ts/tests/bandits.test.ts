@@ -48,7 +48,8 @@ describe('road bandits (D-345)', () => {
   it('a bandit fight is a field battle on the road ambush map, with the party on the road and the band to the east', () => {
     const members = suggestedParty();
     for (const id of BANDIT_BATTLES) {
-      expect(FIELD_BATTLES[id].gold).toBeGreaterThan(0);
+      // The band's gold is in its purses now (D-354): a loot bag on each fallen bandit, not victory gold.
+      expect(FIELD_BATTLES[id].gold).toBe(0);
       expect(mapFor(id)).toBe(ROAD_AMBUSH);
       const setup = battleSetup(id, { mode: 'custom', members, bag: startingBag(members) }, 'normal');
       const foes = setup.filter((s) => s.def.side === 'monsters');

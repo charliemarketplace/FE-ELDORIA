@@ -108,7 +108,8 @@ describe('chests on the battle maps (D-348)', () => {
         expect(out, `${id} seed ${seed}`).not.toBe('draw');
         if (out === 'haterades') {
           wins += 1;
-          expect(b.opened.size, `${id} seed ${seed}`).toBe(2);
+          // Chests only: loot bags on bodies (D-354) are counted in tests/loot-bags.test.ts.
+          expect([...b.opened].filter((o) => !o.startsWith('body-')).length, `${id} seed ${seed}`).toBe(2);
         }
       }
     }
@@ -119,8 +120,8 @@ describe('chests on the battle maps (D-348)', () => {
     expect(lootText(120, { potionCureLight: 1 })).toBe('120 gp and Potion of Cure Light Wounds');
     expect(lootText(80, { alchemistsFire: 2 })).toBe("80 gp and 2 x Alchemist's Fire");
     expect(lootFor('gravewatch_ford')[0]).toMatchObject({ id: 'gravewatch_ford-chest1', gold: 120 });
-    expect(lootLine({ gold: 0, items: {}, text: [] }, 2)).toBe('2 chests were left closed.');
-    expect(lootLine({ gold: 120, items: { potionCureLight: 1 }, text: ['x'] }, 2)).toBe('From the chests: 120 gp and Potion of Cure Light Wounds. 1 left closed.');
+    expect(lootLine({ gold: 0, items: {}, text: [] }, 2)).toBe('2 chests or loot bags were left behind.');
+    expect(lootLine({ gold: 120, items: { potionCureLight: 1 }, text: ['x'] }, 2)).toBe('From the loot: 120 gp and Potion of Cure Light Wounds. 1 left behind.');
     expect(lootFor('gravewatch_ford')[0].text).toBe('120 gp, Potion of Cure Light Wounds and Chain Shirt');
   });
 
@@ -136,7 +137,7 @@ describe('chests on the battle maps (D-348)', () => {
     expect(Number(r.state.story.flags.gold)).toBe(gold + FIELD_BATTLES.gravewatch_ford.gold + 120);
     expect(r.state.party.bag.potionCureLight).toBe(potions + 1);
     expect(r.state.party.bag.chainShirt).toBe(1);
-    expect(r.lines).toContain('From the chests: 120 gp, Potion of Cure Light Wounds and Chain Shirt. 1 left closed.');
+    expect(r.lines).toContain('From the loot: 120 gp, Potion of Cure Light Wounds and Chain Shirt. 1 left behind.');
   });
 });
 

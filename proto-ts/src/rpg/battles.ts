@@ -27,6 +27,7 @@ import { FORTRESS_YARD, FORTRESS_KEEP, YARD_MONSTER_GATE, YARD_CELLS, KEEP_CELLS
 import { lootFor } from './loot';
 import { fortressFoes, fortressHeroSquares, fortressResultLines, fortressStartLines, isFortress, wherezaDef } from './fortress';
 import { banditFoes, banditHeroSquares, isBandits } from './bandits';
+import { purseFor } from './purses';
 import { ROAD_AMBUSH } from '../data/bandits';
 
 export interface FieldBattle {
@@ -132,16 +133,16 @@ export const FIELD_BATTLES: Record<string, FieldBattle> = {
   // Road bandits (src/rpg/bandits.ts, D-345): started from each band's dialogue on the field. XP by hand, about the
   // SRD award for the band's EL at the party level it opens at (rank E, D, C); the gold is the band's purse.
   bandits_north_road: {
-    id: 'bandits_north_road', title: 'Bandits on the North Road', winHeadline: 'The road is clear.', xpEach: 400, gold: 80,
-    storyMap: 'bandits_north_road', foundWhere: "in the bandits' purses", lostLines: BANDITS_LOST,
+    id: 'bandits_north_road', title: 'Bandits on the North Road', winHeadline: 'The road is clear.', xpEach: 400, gold: 0,
+    storyMap: 'bandits_north_road', lostLines: BANDITS_LOST,
   },
   bandits_approach: {
-    id: 'bandits_approach', title: 'Bandits at Gravewatch', winHeadline: 'The road is clear.', xpEach: 600, gold: 140,
-    storyMap: 'bandits_approach', foundWhere: "in the bandits' purses", lostLines: BANDITS_LOST,
+    id: 'bandits_approach', title: 'Bandits at Gravewatch', winHeadline: 'The road is clear.', xpEach: 600, gold: 0,
+    storyMap: 'bandits_approach', lostLines: BANDITS_LOST,
   },
   bandits_fortress_road: {
-    id: 'bandits_fortress_road', title: 'Bandits by the Old Fortress', winHeadline: 'The road is clear.', xpEach: 900, gold: 220,
-    storyMap: 'bandits_fortress_road', foundWhere: "in the bandits' purses", lostLines: BANDITS_LOST,
+    id: 'bandits_fortress_road', title: 'Bandits by the Old Fortress', winHeadline: 'The road is clear.', xpEach: 900, gold: 0,
+    storyMap: 'bandits_fortress_road', lostLines: BANDITS_LOST,
   },
 };
 
@@ -351,7 +352,8 @@ export function battleSetup(battleId: string, party: Party, difficulty: Settings
   // A guest (Whereza in the fortress) takes the first square after the heroes.
   const guests = isFortress(battleId) && mapActions.includes('whereza_joins') ? [wherezaDef()] : [];
   const setup: Setup[] = [...heroes, ...guests].slice(0, squares.length).map((def, i) => ({ def, pos: squares[i] }));
-  for (const f of foesFor(battleId, party.members.length, difficulty, mapActions)) setup.push(f);
+  // Foes that carry loot leave a bag on their body when they fall (D-354).
+  for (const f of foesFor(battleId, party.members.length, difficulty, mapActions)) setup.push({ ...f, purse: purseFor(battleId, f.def) });
   return setup;
 }
 
