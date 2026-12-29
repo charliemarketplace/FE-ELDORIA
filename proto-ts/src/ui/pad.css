@@ -66,6 +66,8 @@
 /* ---------- side: the pad over the map ---------- */
 .gba-pad.side { inset: 0; }
 .gba-pad.side .pad-cross { opacity: .9; }
+/* In a fight the buttons over the map let the squares under them show through (D-356). */
+#ui[data-mode="battle"] .gba-pad.side .pad-ab, #ui[data-mode="battle"] .gba-pad.side .pad-l, #ui[data-mode="battle"] .gba-pad.side .pad-r { opacity: .72; }
 .gba-pad.side .pad-cross::before { background: rgba(255, 253, 246, .55); }
 
 /* ---------- desk: keyboard play, one Menu button ---------- */

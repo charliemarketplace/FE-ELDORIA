@@ -185,15 +185,52 @@ export function backStep(s: { preview: boolean; route: boolean; withdraw: boolea
   return s.canUndo ? 'undo' : 'none';
 }
 
+/** The order R steps through targets (D-270): nearest the hero first, ties top to bottom, then left to right. */
+export function targetOrder<P extends { x: number; y: number }>(hero: { x: number; y: number }, targets: P[]): P[] {
+  const d = (p: { x: number; y: number }): number => Math.max(Math.abs(p.x - hero.x), Math.abs(p.y - hero.y));
+  return [...targets].sort((a, b) => d(a) - d(b) || a.y - b.y || a.x - b.x);
+}
+
 /**
  * R on the pad (D-270): the square the cursor goes to next among the targets, nearest the hero first (ties top to
  * bottom, then left to right). From a square that is not a target, the nearest one. step -1 goes the other way.
  */
 export function nextTarget(hero: { x: number; y: number }, targets: { x: number; y: number }[], at: { x: number; y: number } | null, step = 1): { x: number; y: number } | null {
   if (!targets.length) return null;
-  const d = (p: { x: number; y: number }): number => Math.max(Math.abs(p.x - hero.x), Math.abs(p.y - hero.y));
-  const order = [...targets].sort((a, b) => d(a) - d(b) || a.y - b.y || a.x - b.x);
+  const order = targetOrder(hero, targets);
   const i = at ? order.findIndex((p) => p.x === at.x && p.y === at.y) : -1;
   if (i < 0) return order[step < 0 ? order.length - 1 : 0];
   return order[(i + step + order.length) % order.length];
+}
+
+/**
+ * B in a fight undoes only on a second press (D-356): the first press with nothing left to clear arms the undo, a
+ * second press within ms runs it. armedAt: when the first press came (0: not armed).
+ */
+export function undoPress(armedAt: number, now: number, ms = 3000): 'arm' | 'undo' {
+  return armedAt > 0 && now - armedAt >= 0 && now - armedAt < ms ? 'undo' : 'arm';
+}
+
+/**
+ * The action a hero's turn starts on when the hero has not acted yet this fight (D-356): an arcane caster (sorcerer or
+ * wizard) starts on its first starred damage spell with a use left, so A, A casts it. Anyone else keeps the weapon.
+ * dmg: the spells that deal damage. ready: whether a spell can be cast now.
+ */
+export function openingSpell(label: string, ring: SpellId[], dmg: (id: SpellId) => boolean, ready: (id: SpellId) => boolean): SpellId | null {
+  if (!/\b(Sorcerer|Wizard)\b/i.test(label)) return null;
+  return ring.find((id) => !isPotion(id) && dmg(id) && ready(id)) ?? null;
+}
+
+/**
+ * The pad's context line in a fight (D-356): three parts at most, so it fits a 360 px phone. With the square menu
+ * open: A, B and the cross. With B armed to undo: B first. With a preview: A, B and L. Else: A, L and R.
+ */
+export function padHintParts(s: {
+  menu: boolean; preview: boolean; armed: boolean; a: string; act: string; foes: number; place: number;
+}): Array<[string, string]> {
+  if (s.menu) return [['A', 'Choose'], ['B', 'Close'], ['✚', 'Move']];
+  const r: [string, string] = ['R', s.foes > 0 && s.place > 0 ? `Foe ${s.place}/${s.foes}` : 'Next foe'];
+  if (s.armed) return [['B', 'Undo now'], ['A', s.a], r];
+  if (s.preview) return [['A', s.a], ['B', 'Back'], ['L', s.act]];
+  return [['A', s.a], ['L', s.act], r];
 }

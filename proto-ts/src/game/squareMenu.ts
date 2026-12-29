@@ -18,7 +18,7 @@
  */
 import { SPELLS, type Battle } from '../rules/battle';
 import { samePos, type Pos } from '../rules/grid';
-import type { Unit } from '../rules/units';
+import { isPotion, type Unit } from '../rules/units';
 import { heroActs, sameAct, type Act } from './actionBar';
 import { isCure, planTap, type Plan, type TapMode, type TapOptions } from './tapPlan';
 import { knownSpells } from './spellBook';
@@ -29,7 +29,7 @@ function offRing(u: Unit, o: TapOptions): number {
   return knownSpells(u).filter((s) => s.uses > 0 && !o.ring!.includes(s.id)).length;
 }
 
-export type MenuId = 'attack' | 'move' | 'cast' | 'throw' | 'door' | 'smash' | 'rise' | 'withdraw' | 'undo' | 'end' | 'details' | 'danger' | 'hero' | 'units' | 'status' | 'options' | 'equip' | 'book' | 'rage' | 'turn' | 'sing' | 'lay' | 'open' | 'leave';
+export type MenuId = 'attack' | 'move' | 'cast' | 'throw' | 'door' | 'smash' | 'rise' | 'withdraw' | 'undo' | 'end' | 'details' | 'danger' | 'hero' | 'units' | 'status' | 'options' | 'equip' | 'book' | 'rage' | 'turn' | 'sing' | 'lay' | 'open' | 'leave' | 'full' | 'auto';
 
 export interface MenuItem {
   id: MenuId;
@@ -88,7 +88,7 @@ function squareItems(b: Battle, u: Unit, t: Pos, o: TapOptions, cur: Act): MenuI
   const walk: TapOptions = { ...o, mode: 'move' };
   if (there && !there.down && there.side !== u.side) {
     const hit = attackOn(b, u, there, o, cur);
-    if (hit) items.push({ id: 'attack', label: 'Attack', ...hit });
+    if (hit) items.push({ id: 'attack', label: hit.act.kind === 'spell' ? `Cast ${SPELLS[hit.act.id].name}` : hit.act.kind === 'flask' ? 'Throw flask' : 'Attack', ...hit });
     const lay = layItem(b, u, there);
     if (lay) items.push(lay);
     const more = offRing(u, o);
@@ -104,7 +104,7 @@ function squareItems(b: Battle, u: Unit, t: Pos, o: TapOptions, cur: Act): MenuI
     items.push(...abilityItems(b, u));
     const lay = layItem(b, u, u);
     if (lay) items.push(lay);
-    items.push(...castItems(b, u, t, o, (name) => (name === 'Bless' ? 'Cast Bless' : `Cast ${name} on yourself`)));
+    items.push(...castItems(b, u, t, o, (name) => (name === 'Bless' ? 'Cast Bless' : `Cast ${name} on yourself`), true));
     if (b.canWithdraw(u)) items.push({ id: 'withdraw', label: 'Withdraw (retreat)', sub: 'Whole turn: run up to twice your speed. Leaving this square draws no free attacks.' });
     items.push({ id: 'equip', label: 'Equip' });
     if (knownSpells(u).length) items.push({ id: 'book', label: 'Spellbook', sub: 'Star spells for L and R, sort and filter' });
@@ -179,13 +179,19 @@ function layItem(b: Battle, u: Unit, t: Unit): MenuItem | null {
   };
 }
 
-/** Each spell on the bar that can be cast on square t (a cure on an ally, after a walk when needed; Bless; Enlarge Person). */
-function castItems(b: Battle, u: Unit, t: Pos, o: TapOptions, label: (name: string) => string): MenuItem[] {
+/**
+ * Each spell on the bar that can be cast on square t (a cure on an ally, after a walk when needed; Bless; Enlarge
+ * Person). self: the hero's own square, where every potion the hero carries is drunk ("Drink ...", D-356); a potion
+ * is never offered on an ally.
+ */
+function castItems(b: Battle, u: Unit, t: Pos, o: TapOptions, label: (name: string) => string, self = false): MenuItem[] {
   const items: MenuItem[] = [];
   for (const act of heroActs(b, u, o.ring)) {
-    if (act.kind !== 'spell' || (act.id !== 'bless' && act.id !== 'enlargePerson' && !isCure(act.id))) continue;
+    if (act.kind !== 'spell') continue;
+    const potion = isPotion(act.id);
+    if (potion ? !self : act.id !== 'bless' && act.id !== 'enlargePerson' && !isCure(act.id)) continue;
     const plan = planTap(b, u, t, optionsFor(o, act));
-    if (plan?.kind === 'cast') items.push({ id: 'cast', label: label(SPELLS[plan.spell].name), act, plan });
+    if (plan?.kind === 'cast') items.push({ id: 'cast', label: potion ? `Drink ${SPELLS[plan.spell].name}` : label(SPELLS[plan.spell].name), act, plan });
   }
   return items;
 }

@@ -8,18 +8,18 @@ import { LEGEND } from '../rules/terrain';
 import { addPaintedMap, CHANGED_TILE_DEPTH, preloadPaintedMap } from './paintedMap';
 import { addFigure, figurePortrait, HATERADE_GREEN, makeHeroTexture, makeTerrainTextures, makeUnitTexture, preloadSpriteSheets, turnFigure } from './art';
 import { cursorKey, cursorStep, facingFor, outline, pointVerb, roundBanner, rushSpeed, shakeFor, type CursorKey } from './juice';
-import { pushPadField, setPadHint, setPadShortcutLabel, type PadShortcut } from '../ui/gbaPad';
+import { CONFIRM_MS, padKind, pushPadField, setPadHint, setPadShortcutLabel, type PadShortcut } from '../ui/gbaPad';
 import { unitFigure } from '../rpg/castSprites';
 import { ACTION, clampScroll as clampAxis, COMMANDS, damagePopup, deskHud, flagSquares, frameUnits, MORE, phoneHud, type PhoneHud, turnZoom } from './battleUx';
 import { MINI_COLOR, miniFrame, miniLayout, miniRoom, miniSquare } from './minimap';
 import { duel, type Side } from './forecastCard';
 import { equipRows, nextSpeed, rollLine, SPEED_NAME, SPEEDS, statusLines, unitRows } from './battleScreens';
-import { actLabel, actParts, backStep, damageText, heroActs, nextAct, nextTarget, ringPlace, sameAct, type Act } from './actionBar';
+import { actLabel, actParts, backStep, damageText, heroActs, nextAct, nextTarget, openingSpell, padHintParts, ringPlace, sameAct, targetOrder, undoPress, type Act } from './actionBar';
 import {
   bookRows, bookTabs, filterSummary, knownSpells, noteCast, ringOf, rowMeta, rowValue, SCHOOLS, schoolsOf, SORT_LABEL, SORTS, sortOf,
   SPELL_INFO, swapStar, tabLabel, tabOf, toggleStar, type BookTab,
 } from './spellBook';
-import { squareMenu, type MenuItem } from './squareMenu';
+import { attackOn, squareMenu, type MenuItem } from './squareMenu';
 import { h, openWindow } from '../ui/dom';
 import { goRoundPlan, noAttackReason, noStepReason, planAt, planCommands, plansFullAttack, planTap, skipsPreview, type Plan, type TapMode } from './tapPlan';
 import { Layout, TILE } from './layout';
@@ -49,6 +49,8 @@ interface HudGeo {
 
 const FONT = '"Trebuchet MS", "Segoe UI", sans-serif';
 // HUD colours: the light GBA look (cream panel, navy text). FL: brighter colours for numbers that float over the map.
+/** The note while B waits for its second press to undo (D-356). */
+const UNDO_NOTE = 'Press B again to undo your last action.';
 const C = { panel: 0xfffdf6, panelEdge: 0x8794c4, text: '#1c2342', dim: '#5a6182', good: '#2c8a1c', bad: '#c0362a', gold: '#a26f00', warn: '#b45f00' };
 const FL = { bad: '#ff6b5b', gold: '#f4d35e', warn: '#ffa53d' };
 
@@ -202,6 +204,8 @@ export class BattleScene extends Phaser.Scene {
   private preFit: { zoom: number; cx: number; cy: number } | null = null;
   private duelLowNow = false;
   private fullAttack = true;
+  /** B with nothing left to clear arms the undo; a second B within CONFIRM_MS runs it (D-356). */
+  private undoArmedAt = 0;
   /** Off by default: moves take the shortest route and only warn about attacks of opportunity. */
   private avoid = false;
   /** Settings > Confirm moves (D-319). */
@@ -384,7 +388,8 @@ export class BattleScene extends Phaser.Scene {
       dir: (d) => this.padDir(d),
       a: () => this.cursorCmd('act'),
       b: (down) => { if (down) this.cursorCmd('cancel'); },
-      start: () => { if (this.hero() && !this.busy) this.pressView(); },
+      // Start (D-356): Go round on a risky move, the foe's menu on an attack preview, else the hero's own menu.
+      start: () => { if (this.hero() && !this.busy) this.pressStart(); },
       // L and R (D-270): L turns the action bar (weapon, spell, flask), R moves the cursor to the next foe in reach.
       l: () => this.shoulder('l'),
       r: () => this.shoulder('r'),
@@ -396,7 +401,9 @@ export class BattleScene extends Phaser.Scene {
           // Speed works on the foes' turn too: that is when it matters.
           if (id === 'speed') return this.cycleSpeed();
           if (!this.hero() || this.busy) return;
-          if (id === 'weapon') this.cycleAct(1);
+          this.disarmUndo();
+          // The second shortcut (D-356): Spells opens a caster's book, Danger shows where every foe can strike.
+          if (id === 'aux') this.auxShortcut();
           else if (id === 'end') this.endPlayerTurn();
         },
       } : {}),
@@ -1140,6 +1147,12 @@ export class BattleScene extends Phaser.Scene {
       this.cycleAct(e.shiftKey ? -1 : 1);
       return;
     }
+    // H opens the hero's own menu, as Start does on the pad (D-356).
+    if (free && (e.key === 'h' || e.key === 'H') && !document.activeElement?.matches('input, textarea, select')) {
+      e.preventDefault();
+      this.pressStart();
+      return;
+    }
     // B opens the spellbook (D-286), as holding L or R does on the pad.
     if (free && !this.menu && (e.key === 'b' || e.key === 'B') && !document.activeElement?.matches('input, textarea, select')) {
       e.preventDefault();
@@ -1176,18 +1189,20 @@ export class BattleScene extends Phaser.Scene {
     }
     if (k === 'cancel') return this.cancel();
     if (this.busy) return;
+    this.disarmUndo();
     // The square menu is open: the cross (and L, R) moves the pick, A takes it (D-271).
     if (this.menu) {
       if (k === 'act') return this.menuPick();
       return this.menuMove(k === 'up' || k === 'left' ? -1 : 1);
     }
-    // An attack picked from the menu: left and right turn the weapon or spell, as L and R do.
-    if ((k === 'left' || k === 'right') && this.actStage()) return this.cycleAct(k === 'left' ? -1 : 1);
+    // The cross only moves the cursor (D-356): L turns the action and R picks the foe, in every state.
     const at = this.cursorAt ?? u.pos;
     if (k === 'act') {
       // A on the square of the preview confirms it; A on any other square opens the square menu (D-271).
       // Any square of a big target's space counts (D-332): all 9 squares of a Huge crocodile.
       if (this.plan && planAt(this.battle, u, this.plan, at)) return this.confirm();
+      // D-356: A on a foe an action reaches shows the attack and its forecast at once, as a tap does; A again attacks.
+      if (this.foePreview(u, at)) return;
       // D-284: A on an open square the hero can walk to shows the route at once; A again moves. No menu in between.
       if (this.walkPreview(u, at)) return;
       if (this.openMenu(at)) return;
@@ -1216,22 +1231,45 @@ export class BattleScene extends Phaser.Scene {
   }
 
   /**
-   * L and R (Q and E). With the square menu open they move the pick. On an attack picked from the menu they turn
-   * the weapon or spell (L back, R on). Else L turns the action and R goes to the next foe in reach (D-270, D-271).
+   * L and R (Q and E). With the square menu open they move the pick. Else L always turns the action and R always goes
+   * to the next foe in reach with its forecast (D-270, D-356). Shift on a keyboard goes the other way.
    */
   private shoulder(which: 'l' | 'r', step = 1): void {
     if (!this.hero() || this.busy) return;
-    const dir = which === 'l' ? -step : step;
-    if (this.menu) return this.menuMove(dir);
-    if (this.actStage()) return this.cycleAct(dir);
+    this.disarmUndo();
+    if (this.menu) return this.menuMove(which === 'l' ? -step : step);
     if (which === 'l') this.cycleAct(step);
     else this.pickTarget(step);
   }
 
-  /** An attack, spell or flask picked from the square menu is waiting for A. */
-  private actStage(): boolean {
-    const k = this.plan?.kind;
-    return !!this.menuFrom && (k === 'attack' || k === 'cast' || k === 'throw');
+  /**
+   * A or R on a live foe (D-356): preview the attack with the action on the bar when it reaches, else the first that
+   * does, with the forecast card, as a tap does. False when no action reaches the foe (A then opens its menu).
+   */
+  private foePreview(u: Unit, t: Pos): boolean {
+    const f = this.battle.seenAt(t);
+    if (!f || f.down || f.side === u.side) return false;
+    const hit = attackOn(this.battle, u, f, this.tapOptions(u), this.currentAct(u));
+    if (!hit) return false;
+    this.closeMenu();
+    this.closeDetails();
+    this.menuFrom = null;
+    this.dangerOf = null;
+    this.trail = null;
+    this.note = '';
+    this.applyAct(u, hit.act);
+    // Aim again with the action now on the bar, so the preview matches what A runs.
+    const again = this.planFor(u, t);
+    this.plan = again && again.kind === hit.plan.kind ? again : hit.plan;
+    this.setCursor(t);
+    this.hoverTile(t);
+    this.keepInView(t, undefined, u.pos);
+    this.clearFloaters();
+    this.emit('battle:previewed');
+    if ('provokers' in this.plan && this.plan.provokers.length) this.emit('battle:aoo-warned');
+    this.drawOverlay();
+    this.refreshHud();
+    return true;
   }
 
   /**
@@ -1252,6 +1290,7 @@ export class BattleScene extends Phaser.Scene {
     if (!u || this.busy) return false;
     const items = squareMenu(this.battle, u, t, this.tapOptions(u), this.currentAct(u));
     if (!items.length) return false;
+    if (samePos(t, u.pos) || this.battle.seenAt(t) === u) items.splice(this.heroTail(items), 0, ...this.padOnlyItems(u));
     this.closeMenu();
     this.closeDetails();
     this.plan = null;
@@ -1271,6 +1310,28 @@ export class BattleScene extends Phaser.Scene {
     this.drawOverlay();
     this.refreshHud();
     return true;
+  }
+
+  /** Where the hero menu's own extras go: before Undo and a last End turn. */
+  private heroTail(items: MenuItem[]): number {
+    let i = items.length;
+    while (i > 0 && (items[i - 1].id === 'undo' || items[i - 1].id === 'end')) i--;
+    return i;
+  }
+
+  /**
+   * Choices that were canvas buttons only on a phone (D-356): Full attack on or off (when it helps) and Auto, so the
+   * pad reaches them from the hero's menu.
+   */
+  private padOnlyItems(u: Unit): MenuItem[] {
+    const b = this.battle;
+    const a = this.selectedAttack(u);
+    const out: MenuItem[] = [];
+    if (this.mode === 'move' && a && b.canFullAttack(u) && b.fullAttackHelps(u, a)) {
+      out.push({ id: 'full', label: `Full attack: ${this.fullAttack ? 'on' : 'off'}`, sub: this.fullAttack ? 'Every attack you have, if you do not move first. A turns it off.' : 'One attack, then you can still move. A turns it on.' });
+    }
+    out.push({ id: 'auto', label: 'Auto (computer plays this turn)' });
+    return out;
   }
 
   private closeMenu(): void {
@@ -1355,6 +1416,12 @@ export class BattleScene extends Phaser.Scene {
         return this.undo();
       case 'end':
         return this.endPlayerTurn();
+      case 'full':
+        this.toggleFull();
+        this.openMenu(at);
+        return;
+      case 'auto':
+        return this.autoTurn();
       case 'units':
         return this.openUnits();
       case 'status':
@@ -1429,19 +1496,19 @@ export class BattleScene extends Phaser.Scene {
   }
 
   /**
-   * R (or E): put the cursor on the next foe the current action can reach, nearest first; with none in reach, the next
-   * live foe. The cursor only points: A then previews, A again confirms, B goes back (D-270).
+   * R (or E): put the cursor on the next foe the current action can reach, nearest first, and show its forecast, so
+   * A attacks (D-356); with none in reach of that action, the next foe any action reaches; with none, the next live foe,
+   * which R only points at.
    */
   private pickTarget(step: number): void {
     const u = this.hero();
     if (!u || this.busy) return;
-    const foes = this.battle.foesOf(u).filter((f) => !f.down);
-    const reach = foes.filter((f) => {
-      const k = this.planFor(u, f.pos)?.kind;
-      return k === 'attack' || k === 'cast' || k === 'throw';
-    });
-    const t = nextTarget(u.pos, (reach.length ? reach : foes).map((f) => f.pos), this.cursorAt, step);
+    const t = nextTarget(u.pos, this.targetPool(u).map((f) => f.pos), this.cursorAt, step);
     if (!t) return;
+    if (this.foePreview(u, t)) {
+      this.emit('battle:target');
+      return;
+    }
     if (this.plan) {
       this.plan = null;
       this.trail = null;
@@ -1454,6 +1521,18 @@ export class BattleScene extends Phaser.Scene {
     this.refreshHud();
   }
 
+  /** The foes R steps through (D-356): those the current action reaches, else those any action reaches, else all. */
+  private targetPool(u: Unit): Unit[] {
+    const foes = this.battle.foesOf(u).filter((f) => !f.down);
+    const reach = foes.filter((f) => {
+      const k = this.planFor(u, f.pos)?.kind;
+      return k === 'attack' || k === 'cast' || k === 'throw';
+    });
+    if (reach.length) return reach;
+    const any = foes.filter((f) => attackOn(this.battle, u, f, this.tapOptions(u), this.currentAct(u)));
+    return any.length ? any : foes;
+  }
+
   /** Where the cursor starts a hero's turn: the nearest foe the current action can reach this turn, else the hero. */
   private openingCursor(u: Unit): Pos {
     if (u.side !== 'haterades') return u.pos;
@@ -1463,6 +1542,13 @@ export class BattleScene extends Phaser.Scene {
       return k === 'attack' || k === 'cast' || k === 'throw';
     });
     return nextTarget(u.pos, reach.map((f) => f.pos), null, 1) ?? u.pos;
+  }
+
+  /** Any press but B puts an armed undo back (D-356). */
+  private disarmUndo(): void {
+    if (!this.undoArmedAt) return;
+    this.undoArmedAt = 0;
+    if (this.note === UNDO_NOTE) this.note = '';
   }
 
   /** The pad's cross is held: step once, then again while held (the field's walk pace). */
@@ -1503,7 +1589,23 @@ export class BattleScene extends Phaser.Scene {
     this.closeDetails();
     const u = this.hero();
     const step = backStep({ preview: !!this.plan, route: !!this.trail, withdraw: this.mode === 'withdraw', danger: !!this.dangerOf, canUndo: this.battle.canUndo() });
-    if (step === 'undo') return this.undo();
+    if (step === 'undo') {
+      // D-356: B undoes only on a second press, so pressing B to back out never takes a move back by accident.
+      if (undoPress(this.undoArmedAt, Date.now(), CONFIRM_MS) === 'undo') {
+        this.undoArmedAt = 0;
+        return this.undo();
+      }
+      const at = (this.undoArmedAt = Date.now());
+      this.note = UNDO_NOTE;
+      window.setTimeout(() => {
+        if (this.undoArmedAt !== at) return;
+        this.disarmUndo();
+        if (this.sys.isActive()) this.refreshHud();
+      }, CONFIRM_MS);
+      this.emit('battle:undo-armed');
+      this.refreshHud();
+      return;
+    }
     if (step === 'none') {
       this.note = 'Nothing to undo this turn.';
       this.refreshHud();
@@ -1980,7 +2082,7 @@ export class BattleScene extends Phaser.Scene {
 
   private shortcuts(): PadShortcut[] {
     this.padShortcuts = [
-      { id: 'weapon', label: 'Weapon' }, { id: 'end', label: 'End turn', confirm: 'Tap again to end turn' },
+      { id: 'aux', label: 'Danger' }, { id: 'end', label: 'End turn', confirm: 'Tap again to end turn' },
       { id: 'speed', label: this.speedLabel() },
     ];
     return this.padShortcuts;
@@ -2173,22 +2275,61 @@ export class BattleScene extends Phaser.Scene {
    * Go round; on that route it is Direct; else it switches the Simple and the Expanded fight menu (D-257).
    */
   private pressView(): void {
+    if (!this.goRound()) this.toggleView();
+  }
+
+  /** Go round on a risky move, or back to the direct route (D-264). False when the preview has no other route. */
+  private goRound(): boolean {
     const u = this.hero();
     const pl = this.plan;
-    if (u && pl) {
-      const alt = goRoundPlan(this.battle, u, pl);
-      const back = pl.kind === 'move' && pl.goRound ? this.planFor(u, pl.to) : null;
-      if (alt || back) {
-        this.plan = alt ?? back;
-        this.trail = null;
-        this.note = '';
-        this.emit(alt ? 'battle:go-round' : 'battle:direct');
-        this.drawOverlay();
-        this.refreshHud();
-        return;
-      }
+    if (!u || !pl) return false;
+    const alt = goRoundPlan(this.battle, u, pl);
+    const back = pl.kind === 'move' && pl.goRound ? this.planFor(u, pl.to) : null;
+    if (!alt && !back) return false;
+    this.plan = alt ?? back;
+    this.trail = null;
+    this.note = '';
+    this.emit(alt ? 'battle:go-round' : 'battle:direct');
+    this.drawOverlay();
+    this.refreshHud();
+    return true;
+  }
+
+  /**
+   * Start on the pad, H on a keyboard (D-356): Go round on a risky move; on an attack preview, the foe's menu (Details,
+   * Danger area, All spells); else the hero's own menu from wherever the cursor is. Start on the hero's open menu closes
+   * it. Simple and Expanded are in Options (and the View button off the deck).
+   */
+  private pressStart(): void {
+    const u = this.hero();
+    if (!u || this.busy) return;
+    this.disarmUndo();
+    if (this.goRound()) return;
+    if (this.menu) {
+      const own = samePos(this.menu.at, u.pos);
+      this.closeMenu();
+      this.refreshHud();
+      if (own) return;
     }
-    this.toggleView();
+    const pl = this.plan;
+    const at = pl?.kind === 'attack' ? this.battle.unit(pl.target).pos : pl?.kind === 'cast' || pl?.kind === 'throw' ? pl.at : null;
+    if (at && !samePos(at, u.pos) && this.openMenu(at)) return;
+    this.openMenu(u.pos);
+  }
+
+  /** The deck's second shortcut (D-356): Spells opens a caster's book; for anyone else, Danger shows every foe's reach. */
+  private auxShortcut(): void {
+    const u = this.hero();
+    if (!u) return;
+    if (knownSpells(u).length) return this.openBook();
+    this.closeMenu();
+    this.closeDetails();
+    this.menuFrom = null;
+    this.plan = null;
+    this.dangerOf = this.dangerOf === '*' ? null : '*';
+    this.note = this.dangerOf ? 'Pink squares: where any foe can strike next turn. B clears it.' : '';
+    this.drawOverlay();
+    this.refreshHud();
   }
 
   /** " (Start)" after a button name on a touch screen, where the pad's Start presses it too. */
@@ -2617,6 +2758,9 @@ export class BattleScene extends Phaser.Scene {
   private writePanel(u: Unit | null): void {
     const b = this.battle;
     const V = pointVerb(typeof matchMedia === 'function' && matchMedia('(pointer: fine)').matches);
+    // A touch screen with the on-screen pad: the panel's words name pad buttons (D-356).
+    const pk = padKind();
+    const pad = V === 'Tap' && !!pk && pk !== 'desk';
     let title = '';
     const lines: string[] = [];
     const warn: string[] = [];
@@ -2803,6 +2947,19 @@ export class BattleScene extends Phaser.Scene {
       const m = b.escapeMods(u);
       title = 'Break free of the plants';
       lines.push(`Full round. Strength d20 ${sgn(m.str)} vs DC 20, or Escape Artist d20 ${sgn(m.esc)} vs DC 20: the better one.`);
+    } else if (this.mode === 'move' && pad) {
+      // The pad leads on a touch screen (D-289, D-356): the panel speaks of its buttons, not of taps.
+      title = b.canMove(u) || b.canStep(u) ? 'R picks a foe, A on a white dot moves' : 'R picks a foe, or end the turn';
+      if (b.round <= 1) {
+        lines.push('R: the next foe in reach, with the forecast. A attacks it.');
+        lines.push('L: the next weapon or spell. Cross: move the cursor.');
+        lines.push('A on a white dot shows the route; A again moves.');
+        lines.push('B: back. B twice: undo your last action.');
+        lines.push('Start: your own menu (potions, spells, full attack, End turn).');
+        if (b.canStep(u)) lines.push('Cyan edge: a 5-foot step. It never provokes.');
+        if (this.doubles.size) lines.push('Pale ring: double move (no attack after it).');
+        lines.push('Red flag: leaving that square provokes.');
+      }
     } else if (this.mode === 'move') {
       title = b.canMove(u) || b.canStep(u) ? `${V} a white dot to move, or a red foe to attack` : `${V} a red foe to attack, or end the turn`;
       // The map key shows in round 1 only; after that the board speaks for itself and the panel stays quiet (D-256).
@@ -2816,17 +2973,19 @@ export class BattleScene extends Phaser.Scene {
         if (this.doubles.size) lines.push('Pale ring: double move (no attack after it).');
         lines.push('Red flag: leaving that square provokes.');
         lines.push(`${V} a door or palisade next to you to open or smash it.`);
-        if (V === 'Click') lines.push('Keys: arrows move the cursor, Enter picks, Esc cancels or undoes.');
+        if (V === 'Click') lines.push('Keys: arrows move the cursor, Enter picks, Esc goes back (twice: undo). E next foe, Q or Tab next weapon, H your menu, B spellbook, M map.');
       }
     } else if (this.mode === 'withdraw') {
       title = `${V} a purple square to withdraw (whole turn)`;
     } else if (this.mode === 'spell') {
       const sp = this.currentSpell(u) ?? 'grease';
-      title = sp === 'magicMissile' ? `${V} a foe to cast Magic Missile` : `${V} where to ${isReserve(sp) ? 'use' : 'cast'} ${SPELLS[sp].name}`;
+      title = pad
+        ? (sp === 'magicMissile' ? 'R picks a foe for Magic Missile' : `Move the cursor where to ${isReserve(sp) ? 'use' : 'cast'} ${SPELLS[sp].name}, then A`)
+        : sp === 'magicMissile' ? `${V} a foe to cast Magic Missile` : `${V} where to ${isReserve(sp) ? 'use' : 'cast'} ${SPELLS[sp].name}`;
       lines.push(`Yellow: in range and sight. A foe next to you counts. ${V} an open square to move first.`);
       if (sp === 'lightningBolt') lines.push('The bolt runs 120 ft. from you through the square you pick, until a wall stops it.');
     } else if (this.mode === 'throw') {
-      title = `${V} a square within 50 ft. for the flask`;
+      title = pad ? 'R picks a foe for the flask, or move the cursor, then A' : `${V} a square within 50 ft. for the flask`;
       lines.push(`${V} an open square out of range to move first.`);
     }
     this.fullLines = [...warn, ...lines];
@@ -2838,7 +2997,7 @@ export class BattleScene extends Phaser.Scene {
       warn.unshift(this.note);
     }
     if (pl) lines.splice(Math.min(1, lines.length), 0, V === 'Tap' ? 'A or tap again to confirm. B goes back.' : `${V} again or press Confirm.`);
-    if (this.actStage() && V === 'Tap') lines.splice(Math.min(1, lines.length), 1, 'A confirms. L/R or left/right turns the weapon or spell. B goes back.');
+    if ((pl?.kind === 'attack' || pl?.kind === 'cast' || pl?.kind === 'throw') && V === 'Tap') lines.splice(Math.min(1, lines.length), 1, 'A confirms. L turns the weapon or spell, R the foe. B goes back.');
     this.ui.fcTitle.setText(title);
     if (this.details) this.renderDetails(title);
     else if (this.detailEl) this.closeDetails();
@@ -3215,28 +3374,26 @@ export class BattleScene extends Phaser.Scene {
     this.infoEls.forEach((x) => x.classList.add('away'));
   }
 
-  /** The context line over the pad deck (D-275): what A, B, L and R do right now. */
+  /** The context line over the pad deck (D-275, D-356): what A, B, L and R do right now, in three parts at most. */
   private writePadHint(hero: Unit | null, cur: Act | null): void {
     if (!hero) {
       setPadHint(this.battle.outcome() ? null : [['Enemy turn', ''], ['A', 'Faster']]);
       return;
     }
-    if (cur) setPadShortcutLabel('weapon', actParts(hero, cur).name.replace(/ ×\d+$/, ''));
-    if (this.menu) {
-      setPadHint([['A', 'Choose'], ['B', 'Close'], ['✚ L R', 'Move']]);
-      return;
-    }
-    const step = backStep({ preview: !!this.plan, route: !!this.trail, withdraw: this.mode === 'withdraw', danger: !!this.dangerOf, canUndo: this.battle.canUndo() });
-    const back = step === 'undo' ? 'Undo' : step === 'none' ? '' : 'Back';
-    const parts: Array<[string, string]> = [];
-    const verb = this.plan && 'path' in this.plan ? (this.plan.kind === 'withdraw' ? 'Withdraw' : 'Move') : 'Confirm';
-    if (this.plan) parts.push(['A', this.planProvokes(hero) ? `${verb} (provokes)` : verb]);
-    else parts.push(['A', this.mode === 'withdraw' ? 'Pick a purple square' : 'Act on square']);
-    if (back) parts.push(['B', back]);
-    if (this.actStage()) parts.push(['L R', 'Weapon']);
-    else parts.push(['L', 'Weapon'], ['R', 'Next foe']);
-    if (!this.plan) parts.push(['Start', 'More']);
-    setPadHint(parts);
+    setPadShortcutLabel('aux', knownSpells(hero).length ? 'Spells' : 'Danger');
+    const pl = this.plan;
+    const verb = !pl ? (this.mode === 'withdraw' ? 'Pick purple' : 'Act')
+      : 'path' in pl ? (pl.kind === 'withdraw' ? 'Withdraw' : 'Move')
+      : pl.kind === 'attack' ? 'Attack' : pl.kind === 'cast' ? 'Cast' : pl.kind === 'throw' ? 'Throw' : 'Confirm';
+    const name = cur ? actParts(hero, cur).name.replace(/ ×\d+$| · at will$/, '') : '';
+    const act = name.length > 12 ? `${name.slice(0, 11)}…` : name || 'Weapon';
+    const pool = this.targetPool(hero);
+    const at = this.cursorAt;
+    const place = at ? targetOrder(hero.pos, pool.map((f) => f.pos)).findIndex((p) => samePos(p, at)) + 1 : 0;
+    setPadHint(padHintParts({
+      menu: !!this.menu, preview: !!pl, armed: !!this.undoArmedAt,
+      a: pl && this.planProvokes(hero) ? `${verb}!` : verb, act, foes: pool.length, place,
+    }));
   }
 
   private samePlan(a: Plan, b: Plan): boolean {
@@ -3573,7 +3730,14 @@ export class BattleScene extends Phaser.Scene {
     if (moved && !b.outcome()) this.frameTurn(u, false);
     this.refreshOptions();
     if (!b.outcome()) {
-      this.setCursor(u.pos, true);
+      // D-356: after a move with the attack still left, the cursor goes to the nearest foe in reach, as at the turn's
+      // start, so A, A attacks; else to the hero.
+      const t = moved && b.canStandard(u) ? this.openingCursor(u) : u.pos;
+      this.setCursor(t, true);
+      if (!samePos(t, u.pos)) {
+        this.hoverTile(t);
+        this.keepInView(t, undefined, u.pos);
+      }
       this.setBob(u.id);
     }
     this.drawOverlay();
@@ -3606,6 +3770,11 @@ export class BattleScene extends Phaser.Scene {
     // A hero who cast last turn starts with the spell on the action bar again, while a use is left (D-257).
     const next = this.battle.outcome() ? null : this.battle.current();
     if (next && this.lastAct.get(next.id) === 'spell' && this.currentSpell(next)) this.mode = 'spell';
+    else if (next && next.side === 'haterades' && !this.lastAct.has(next.id)) {
+      // D-356: a sorcerer or wizard who has not acted yet starts on its first starred damage spell, not its dagger.
+      const sp = openingSpell(next.label, this.ringFor(next), (id) => SPELL_INFO[id]?.role === 'dmg', (id) => !!this.battle.spell(next, id));
+      if (sp) this.applyAct(next, { kind: 'spell', id: sp });
+    }
     this.refreshOptions();
     if (!this.battle.outcome()) {
       const u = this.battle.current();

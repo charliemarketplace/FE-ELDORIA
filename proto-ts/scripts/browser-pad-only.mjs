@@ -91,7 +91,7 @@ const heroMenu = async (item) => {
   let f = await fight();
   if (!f.menu) throw new Error(`A on the hero opened no menu: ${JSON.stringify(f)}`);
   if (!f.menu.includes(item)) throw new Error(`no ${item} in the hero menu: ${f.menu.join(', ')}`);
-  for (let i = 0; i < 10 && f.sel !== item; i++) { await pad('down'); f = await fight(); }
+  for (let i = 0; i < 16 && f.sel !== item; i++) { await pad('down'); f = await fight(); }
   expectEq('menu pick', f.sel, item);
   await pad('a');
 };

@@ -93,11 +93,11 @@ What a press does. `overlay(root)` finds the top `.dlg`, `.scrim` or `.title-scr
 | Button | A window, talk or title screen is on top | No window: the field (`WorldScene`) | No window: a battle (`BattleScene`) |
 | --- | --- | --- | --- |
 | Cross | Moves the cursor to the control that lies that way (`spatialNext`, D-260). Held: repeats (340 ms, then every 150 ms). Left and right step a `<select>`. | Walks. | Moves the yellow cursor one square. In the square menu, moves the pick. |
-| A | Presses the control under the cursor. Steps a `<select>`. In a talk with no answers, sends Enter. | Talk, read, open, use. | `cursorCmd('act')`: confirm a preview, preview a walk (D-284), or open the square menu. |
-| B | Sends Escape: closes the window or talk. | Held: the party walks faster. The only hold left (D-289). | `cancel()`: close the menu, drop the preview, or undo (D-262). |
-| L | Nothing. | Not shown on the field. | Turns the action on the bar (D-270). |
-| R | Nothing. | Not shown on the field. | Puts the cursor on the next foe in reach, nearest first (D-270). |
-| Start | Closes a window (Escape). In a cutscene, skips to the next choice or the end (D-287). | Opens the game menu. | `pressView()`: offers Go round on a risky move (D-264), else switches Simple and Expanded (D-257). |
+| A | Presses the control under the cursor. Steps a `<select>`. In a talk with no answers, sends Enter. | Talk, read, open, use. | `cursorCmd('act')`: confirm a preview, preview the attack on a foe (`foePreview()`, D-356), preview a walk (D-284), or open the square menu. |
+| B | Sends Escape: closes the window or talk. | Held: the party walks faster. The only hold left (D-289). | `cancel()`: close the menu, drop the preview; with nothing to clear, the first B arms the undo and a second B within 3 s undoes (`undoPress()`, D-262, D-356). |
+| L | Nothing. | Not shown on the field. | Turns the action on the bar, in every state; the forecast follows (D-270, D-356). |
+| R | Nothing. | Not shown on the field. | Puts the cursor on the next foe in reach, nearest first, with its forecast (`pickTarget()`, `targetPool()`, D-270, D-356). |
+| Start | Closes a window (Escape). In a cutscene, skips to the next choice or the end (D-287). | Opens the game menu. | `pressStart()`: Go round on a risky move (D-264); on an attack preview, the foe's menu; else the hero's own menu (D-356). |
 
 Rules that keep the pad safe to use:
 
@@ -120,14 +120,14 @@ the same way.
 
 ### Shortcuts and the two-tap End turn (D-275, D-278, D-288)
 
-On a portrait phone in a battle (`deck`), `BattleScene.shortcuts()` gives three shortcuts: `weapon`, `end` and
+On a portrait phone in a battle (`deck`), `BattleScene.shortcuts()` gives three shortcuts: `aux`, `end` and
 `speed`. The strip is at the top of the deck, between L and R (D-280).
 
 - `end` has `confirm: 'Tap again to end turn'`. The first tap arms it: the button turns gold, pulses and shows
   that text. A second tap within `CONFIRM_MS` (3000 ms) runs `endPlayerTurn()`. A second tap sooner than
   150 ms is the same touch and does nothing. Any other press, a tap elsewhere, a key or the time running out
   disarms it (D-288). This replaced the 0.7 s hold of D-278.
-- `weapon` runs `cycleAct(1)`. `setPadShortcutLabel('weapon', name)` writes the current weapon or spell name.
+- `aux` runs `auxShortcut()` (D-356): Spells opens a caster's spellbook; for a hero with no spells it reads Danger and shows where every foe can strike. `writePadHint()` sets its label.
 - `speed` runs `cycleSpeed()`: Normal, Fast, Instant, and back (D-277). It works on the foes' turn too.
 - In the spellbook the strip holds `star`, `filter` and `sort` instead.
 
@@ -147,8 +147,8 @@ deck's height when the pad is a `deck` and `#ui` is in `battle` mode, else 0.
 | `portrait` without deck | Aspect under 0.8, pad not a deck (`over` setting). | Full phone HUD (362 to 380 game px) with canvas buttons, pad over the map corners. |
 
 The portrait info panel has five short rows: portrait, name, round and turn; class, level, HP, AC, speed; the HP
-bar; actions left and conditions; one hint or warning line (D-279). The deck's context line says what A, B, L,
-R and Start do now (`writePadHint()` calls `setPadHint()`). On a 390 x 844 phone the deck is 302 px tall and the
+bar; actions left and conditions; one hint or warning line (D-279). The deck's context line says what three of A, B, L,
+R do now (`writePadHint()`, `padHintParts()`, D-356). On a 390 x 844 phone the deck is 302 px tall and the
 map is 452 px tall (D-278, D-279, D-280).
 
 The canvas box `#game` (index.html) is `position: fixed; inset: 0`, the same box as `#ui`, where the deck sits at
@@ -212,8 +212,8 @@ A on a square calls `squareMenu(b, u, t, options, currentAct)`:
 
 | Square | Items |
 | --- | --- |
-| A live foe | Attack (`attackOn()` picks the action used last if it reaches, else the first that does), All spells (when spells are off the ring), Details, Danger area. |
-| The hero's own square | Stand up or Break free, Rage and Turn undead with the uses left (D-303), Inspire courage (bard) and Lay on hands on yourself when hurt (paladin) (D-322, D-323), Cast Bless and Cast a cure on yourself, Withdraw (retreat), Equip, Spellbook (casters), Undo, End turn. After a move, End turn comes first (D-276). |
+| A live foe (A previews the attack instead when one reaches; Start on that preview opens this menu, D-356) | Attack, or Cast X or Throw flask (`attackOn()` picks the action used last if it reaches, else the first that does), All spells (when spells are off the ring), Details, Danger area. |
+| The hero's own square | Stand up or Break free, Rage and Turn undead with the uses left (D-303), Inspire courage (bard) and Lay on hands on yourself when hurt (paladin) (D-322, D-323), Cast Bless and Cast a cure on yourself, Drink for each potion carried (D-356), Withdraw (retreat), Equip, Spellbook (casters), Full attack on or off and Auto (D-356), Undo, End turn. After a move, End turn comes first (D-276). Start opens this menu from any square (D-356). |
 | An ally | Lay on hands on that ally when it is hurt and next to the paladin (D-322). Cast a cure on that ally, after a walk next to it when it is not next to the hero (D-303). Else the map menu. |
 | An open square | Move here, Double move here or 5-foot step here, Open door, Smash, each area spell, Throw flask here. |
 | Anything else | `mapMenu()`: Back to hero, Units, Status, Danger area (all foes), Options, Undo, End turn (D-277). |
@@ -241,7 +241,7 @@ not open for a plain move. A again moves.
 | Field (WorldScene `bindKeys()`) | Arrows or WASD walk. Space, Enter or E act. Esc or M opens the menu. Hold Shift to walk faster. |
 | Windows (dom.ts) | Escape closes the top non-modal window. Tab moves focus. Enter or Space presses the focused button. |
 | Talks and cutscenes | Enter or Space goes on. Number keys 1 to 9 pick an answer. Escape closes a talk. |
-| Battle (`BattleScene.onKey()`, `cursorKey()`) | Arrows or WASD move the cursor. Enter, Space or Z is A. Esc, X or Backspace is B. Tab and Shift+Tab turn the action. Q is L and E is R (Shift goes back). B opens the spellbook. |
+| Battle (`BattleScene.onKey()`, `cursorKey()`) | Arrows or WASD move the cursor. Enter, Space or Z is A. Esc, X or Backspace is B. Tab and Shift+Tab turn the action. Q is L and E is R (Shift goes back). H is Start: the hero's own menu (D-356). B opens the spellbook. |
 | Spellbook (`bookKey()`) | Arrows or WASD move. Enter, Space or Z picks. Esc, X, Backspace or B goes back. Q, E, Tab and Shift+Tab step the level tabs. A caster with a reserve feat has a Reserve tab before the 1st-level tab (D-339). F stars. G filters by school. O sorts. |
 
 A key reaches the battle only when no `.scrim` or `.dlg` is open and focus is not in a text box.
@@ -394,6 +394,7 @@ setPadField({
 | `tests/battle-screens.test.ts` | Units, Status, Equip rows, the roll line and the speed cycle (D-277). |
 | `tests/back-step.test.ts` | What B and Esc do in a fight (D-262). |
 | `tests/next-target.test.ts` | R picks the nearest foe in reach first (D-270). |
+| `tests/fight-controls.test.ts` | The two-press undo, a caster's opening spell, the three-part pad line, potions in the hero menu (D-356). |
 | `tests/seed-confirm.test.ts` | `skipsPreview`: which taps skip the preview with Confirm moves off (D-319). |
 | `tests/settings.test.ts` | `settingsStyle()`, stored settings, battle speed (D-225), left-hand layout (D-227). |
 | `tests/world-camera.test.ts` | `fieldGameSize()`, `fieldView()`, `controlsLayout()`. |
