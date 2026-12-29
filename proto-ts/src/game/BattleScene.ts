@@ -14,7 +14,7 @@ import { ACTION, clampScroll as clampAxis, COMMANDS, damagePopup, deskHud, flagS
 import { MINI_COLOR, miniFrame, miniLayout, miniRoom, miniSquare } from './minimap';
 import { duel, type Side } from './forecastCard';
 import { equipRows, nextSpeed, rollLine, SPEED_NAME, SPEEDS, statusLines, unitRows } from './battleScreens';
-import { actLabel, actParts, backStep, damageText, heroActs, nextAct, nextTarget, openingSpell, padHintParts, ringPlace, sameAct, targetOrder, undoPress, type Act } from './actionBar';
+import { actLabel, actParts, backStep, damageText, heroActs, isCastSpell, nextAct, nextTarget, openingSpell, padHintParts, ringPlace, sameAct, targetOrder, undoPress, type Act } from './actionBar';
 import {
   bookRows, bookTabs, filterSummary, knownSpells, noteCast, ringOf, rowMeta, rowValue, SCHOOLS, schoolsOf, SORT_LABEL, SORTS, sortOf,
   SPELL_INFO, swapStar, tabLabel, tabOf, toggleStar, type BookTab,
@@ -2330,14 +2330,14 @@ export class BattleScene extends Phaser.Scene {
     this.closeDetails();
     this.menuFrom = null;
     const cur = this.currentAct(u);
-    const spells = heroActs(this.battle, u, this.ringFor(u)).some((a) => a.kind === 'spell');
+    const spells = heroActs(this.battle, u, this.ringFor(u)).some(isCastSpell);
     if (cur.kind !== 'weapon' || !spells) this.cycleAct(1, (a) => a.kind === 'weapon' && !a.power && !a.smite && (cur.kind !== 'weapon' || a.index !== cur.index));
-    else this.cycleAct(1, (a) => a.kind === 'spell');
+    else this.cycleAct(1, isCastSpell);
   }
 
   /** The label of the deck's second shortcut (D-357): the group it switches to. */
   private auxLabel(u: Unit): string {
-    const spells = heroActs(this.battle, u, this.ringFor(u)).some((a) => a.kind === 'spell');
+    const spells = heroActs(this.battle, u, this.ringFor(u)).some(isCastSpell);
     return this.currentAct(u).kind === 'weapon' && spells ? 'Spells' : 'Weapon';
   }
 
