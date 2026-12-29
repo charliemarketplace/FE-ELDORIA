@@ -120,7 +120,7 @@ describe('chests on the battle maps (D-348)', () => {
     expect(lootText(120, { potionCureLight: 1 })).toBe('120 gp and Potion of Cure Light Wounds');
     expect(lootText(80, { alchemistsFire: 2 })).toBe("80 gp and 2 x Alchemist's Fire");
     expect(lootFor('gravewatch_ford')[0]).toMatchObject({ id: 'gravewatch_ford-chest1', gold: 120 });
-    expect(lootLine({ gold: 0, items: {}, text: [] }, 2)).toBe('2 chests or loot bags were left behind.');
+    expect(lootLine({ gold: 0, items: {}, text: [] }, 2)).toBe('You left 2 chests or bags on the field.');
     expect(lootLine({ gold: 120, items: { potionCureLight: 1 }, text: ['x'] }, 2)).toBe('From the loot: 120 gp and Potion of Cure Light Wounds. 1 left behind.');
     expect(lootFor('gravewatch_ford')[0].text).toBe('120 gp, Potion of Cure Light Wounds and Chain Shirt');
   });

@@ -62,7 +62,7 @@ export interface Minimap {
 export function mountMinimap(host: Host, getSession: () => Session | null, world: World, story: Story): Minimap {
   let open = readOpen();
   const canvas = h('canvas.minimap-canvas', { 'data-testid': 'field-minimap', 'aria-label': 'Minimap' }) as HTMLCanvasElement;
-  const toggle = h('button.minimap-toggle', { 'data-testid': 'field-minimap-toggle', 'aria-pressed': String(open), title: 'Show or hide the minimap' }, open ? 'Hide map' : 'Minimap');
+  const toggle = h('button.minimap-toggle', { 'data-testid': 'field-minimap-toggle', 'aria-pressed': String(open), title: 'Show or hide the minimap' }, open ? 'Hide minimap' : 'Show minimap');
   const box = h('div.minimap', { 'data-open': String(open) }, toggle, canvas);
   let last = '';
   const draw = (): void => {
@@ -113,7 +113,7 @@ export function mountMinimap(host: Host, getSession: () => Session | null, world
     storeOpen(open);
     box.dataset.open = String(open);
     toggle.setAttribute('aria-pressed', String(open));
-    toggle.textContent = open ? 'Hide map' : 'Minimap';
+    toggle.textContent = open ? 'Hide minimap' : 'Show minimap';
     last = '';
     draw();
   });

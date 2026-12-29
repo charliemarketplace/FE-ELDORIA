@@ -1261,7 +1261,8 @@ export class Battle {
   private sweepCheck(): void {
     if (this.sweepSaid || !this.sweeping()) return;
     this.sweepSaid = true;
-    this.say(`The fight is won. ${this.leftText()} on the field. Take it, or walk onto an exit square to leave`);
+    const one = this.closedLoot().length === 1;
+    this.say(`The fight is won. ${this.leftText()} ${one ? 'is' : 'are'} still here. Take ${one ? 'it' : 'them'}, or walk onto an EXIT square to leave.`);
     this.emit({ kind: 'sweep' });
   }
 
