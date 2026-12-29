@@ -23,6 +23,8 @@ describe('B and Esc in a fight (D-262)', () => {
   it('the codex no longer says B picks the next action', () => {
     const text = JSON.stringify(ENTRIES);
     expect(text).not.toMatch(/B steps back \(or picks the next action/);
-    expect(text).toMatch(/B cancels the preview or undoes/);
+    // D-356: B goes back one step; undo takes a second B.
+    expect(text).toMatch(/B goes back one step/);
+    expect(text).toMatch(/press B again to undo your last action/);
   });
 });
