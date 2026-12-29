@@ -222,15 +222,16 @@ export function openingSpell(label: string, ring: SpellId[], dmg: (id: SpellId) 
 }
 
 /**
- * The pad's context line in a fight (D-356): three parts at most, so it fits a 360 px phone. With the square menu
- * open: A, B and the cross. With B armed to undo: B first. With a preview: A, B and L. Else: A, L and R.
+ * The pad's context line in a fight (D-356, D-357): three parts at most, so it fits a 360 px phone. It names no
+ * weapon or spell: the box over the forecast does that. With the square menu open: A, B and the cross. With B armed to
+ * undo: B first. With a preview: A, B and L. Else: A, L and R.
  */
 export function padHintParts(s: {
-  menu: boolean; preview: boolean; armed: boolean; a: string; act: string; foes: number; place: number;
+  menu: boolean; preview: boolean; armed: boolean; a: string; foes: number; place: number;
 }): Array<[string, string]> {
   if (s.menu) return [['A', 'Choose'], ['B', 'Close'], ['✚', 'Move']];
   const r: [string, string] = ['R', s.foes > 0 && s.place > 0 ? `Foe ${s.place}/${s.foes}` : 'Next foe'];
   if (s.armed) return [['B', 'Undo now'], ['A', s.a], r];
-  if (s.preview) return [['A', s.a], ['B', 'Back'], ['L', s.act]];
-  return [['A', s.a], ['L', s.act], r];
+  if (s.preview) return [['A', s.a], ['B', 'Back'], ['L', 'Switch']];
+  return [['A', s.a], ['L', 'Switch'], r];
 }

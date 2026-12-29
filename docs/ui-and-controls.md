@@ -127,7 +127,7 @@ On a portrait phone in a battle (`deck`), `BattleScene.shortcuts()` gives three 
   that text. A second tap within `CONFIRM_MS` (3000 ms) runs `endPlayerTurn()`. A second tap sooner than
   150 ms is the same touch and does nothing. Any other press, a tap elsewhere, a key or the time running out
   disarms it (D-288). This replaced the 0.7 s hold of D-278.
-- `aux` runs `auxShortcut()` (D-356): Spells opens a caster's spellbook; for a hero with no spells it reads Danger and shows where every foe can strike. `writePadHint()` sets its label.
+- `aux` runs `auxShortcut()` (D-357): it switches the group on the bar. On a spell it reads Weapon and puts a weapon on; on a weapon it reads Spells for a hero with spells and puts a starred spell on; a hero with no spells gets Weapon, which steps to the next weapon. `auxLabel()` names it. The forecast box (ring row) follows.
 - `speed` runs `cycleSpeed()`: Normal, Fast, Instant, and back (D-277). It works on the foes' turn too.
 - In the spellbook the strip holds `star`, `filter` and `sort` instead.
 
@@ -148,7 +148,7 @@ deck's height when the pad is a `deck` and `#ui` is in `battle` mode, else 0.
 
 The portrait info panel has five short rows: portrait, name, round and turn; class, level, HP, AC, speed; the HP
 bar; actions left and conditions; one hint or warning line (D-279). The deck's context line says what three of A, B, L,
-R do now (`writePadHint()`, `padHintParts()`, D-356). On a 390 x 844 phone the deck is 302 px tall and the
+R do now (`writePadHint()`, `padHintParts()`, D-356); it names no weapon or spell, the ring row over the forecast does (D-357). On a 390 x 844 phone the deck is 302 px tall and the
 map is 452 px tall (D-278, D-279, D-280).
 
 The canvas box `#game` (index.html) is `position: fixed; inset: 0`, the same box as `#ui`, where the deck sits at
@@ -169,7 +169,7 @@ HTML parts over the battle map, all added to `#ui` by `BattleScene`:
 | Unit and square info boxes | `unit-info`, `square-info` | D-275 |
 | Forecast card | `duel-card` | D-276 |
 | Roll line | `roll-line` | D-277 |
-| Spell ring row and spellbook | `ring-row`, `spellbook` | D-286 |
+| Ring row (every hero with two or more actions, D-357) and spellbook | `ring-row`, `spellbook` | D-286 |
 | Map overview `.b-mini` | `mini-panel`, `mini-map`, `mini-close` | D-331 |
 | Units, Status, Options, Equip windows | `battle-units`, `battle-status`, `battle-options`, `battle-equip` | D-277 |
 
