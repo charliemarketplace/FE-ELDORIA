@@ -253,6 +253,13 @@ for (const sz of sizes) {
       }
       // D-356: R shows the forecast at once; L turns the action and keeps it; R again keeps a forecast.
       expect(['attack', 'cast', 'throw'].includes(s.plan) && !s.menu, 'R shows the attack forecast', s);
+      // D-357: the box over the forecast names the action L steps, and matches the forecast's weapon.
+      if (await ev(() => { const sc = window.__proto.scene; return sc.ringEl !== null && sc.ringEl !== undefined; })) {
+        const ring = await page.getByTestId('ring-name').innerText();
+        const used = await ev(() => { const sc = window.__proto.scene, u = sc.hero(), pl = sc.plan; return pl && pl.kind === 'attack' ? u.attacks[pl.weapon].name : ''; });
+        if (used && !ring.includes(used)) throw new Error(`the box reads ${ring} but the forecast uses ${used}`);
+        steps.push(`     pad: the box reads ${ring.replace(/\s+/g, ' ')}`);
+      }
       const act0 = s.act;
       const turned = await press('btn-l');
       steps.push(`     pad: L turned ${act0} to ${turned.act}`);

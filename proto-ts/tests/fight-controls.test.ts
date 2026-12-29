@@ -29,13 +29,13 @@ describe('a caster opens on a damage spell (D-356)', () => {
 });
 
 describe('the pad line has three parts at most (D-356)', () => {
-  const base = { menu: false, preview: false, armed: false, a: 'Act', act: 'Longsword', foes: 2, place: 1 };
+  const base = { menu: false, preview: false, armed: false, a: 'Act', foes: 2, place: 1 };
   it('browse: A, L, R with the foe count', () => {
-    expect(padHintParts(base)).toEqual([['A', 'Act'], ['L', 'Longsword'], ['R', 'Foe 1/2']]);
+    expect(padHintParts(base)).toEqual([['A', 'Act'], ['L', 'Switch'], ['R', 'Foe 1/2']]);
     expect(padHintParts({ ...base, place: 0 })[2]).toEqual(['R', 'Next foe']);
   });
   it('a preview: A, B, L; armed undo: B first; the menu: A, B, cross', () => {
-    expect(padHintParts({ ...base, preview: true, a: 'Attack' })).toEqual([['A', 'Attack'], ['B', 'Back'], ['L', 'Longsword']]);
+    expect(padHintParts({ ...base, preview: true, a: 'Attack' })).toEqual([['A', 'Attack'], ['B', 'Back'], ['L', 'Switch']]);
     expect(padHintParts({ ...base, armed: true })[0]).toEqual(['B', 'Undo now']);
     expect(padHintParts({ ...base, menu: true })).toEqual([['A', 'Choose'], ['B', 'Close'], ['✚', 'Move']]);
     for (const s of [base, { ...base, preview: true }, { ...base, armed: true }, { ...base, menu: true }]) expect(padHintParts(s).length).toBeLessThanOrEqual(3);

@@ -1699,7 +1699,8 @@ export class BattleScene extends Phaser.Scene {
    */
   private drawRing(hero: Unit | null, acts: Act[], cur: Act | null): void {
     const ui = document.getElementById('ui');
-    const show = !!ui && !!hero && !!cur && !this.book && !this.menu && knownSpells(hero).length > 0 &&
+    // D-357: every hero with two or more actions, not only casters: L steps the box, so the box names what L gives.
+    const show = !!ui && !!hero && !!cur && !this.book && !this.menu && acts.length > 1 &&
       (this.mode === 'spell' || this.plan?.kind === 'attack' || this.plan?.kind === 'cast' || this.plan?.kind === 'throw');
     if (!show) {
       this.ringEl?.remove();
@@ -1730,7 +1731,7 @@ export class BattleScene extends Phaser.Scene {
     el.replaceChildren(
       btn('b-ring-ar', 'ring-prev', `Previous: ${name(r.prev)}`, () => this.cycleAct(-1), '‹'),
       h('span.b-ring-nb', { 'data-testid': 'ring-prev-name' }, name(r.prev)),
-      btn('b-ring-cur', 'ring-name', 'Open the spellbook', () => this.openBook(),
+      btn('b-ring-cur', 'ring-name', knownSpells(u).length ? 'Open the spellbook' : 'Next action', () => (knownSpells(u).length ? this.openBook() : this.cycleAct(1)),
         h('b', {}, `${p.icon} ${name(now)}`), h('small', {}, `${meta} · ${place}`)),
       h('span.b-ring-nb.rt', { 'data-testid': 'ring-next-name' }, name(r.next)),
       btn('b-ring-ar', 'ring-next', `Next: ${name(r.next)}`, () => this.cycleAct(1), '›'),
@@ -2082,7 +2083,7 @@ export class BattleScene extends Phaser.Scene {
 
   private shortcuts(): PadShortcut[] {
     this.padShortcuts = [
-      { id: 'aux', label: 'Danger' }, { id: 'end', label: 'End turn', confirm: 'Tap again to end turn' },
+      { id: 'aux', label: 'Weapon' }, { id: 'end', label: 'End turn', confirm: 'Tap again to end turn' },
       { id: 'speed', label: this.speedLabel() },
     ];
     return this.padShortcuts;
@@ -2317,19 +2318,27 @@ export class BattleScene extends Phaser.Scene {
     this.openMenu(u.pos);
   }
 
-  /** The deck's second shortcut (D-356): Spells opens a caster's book; for anyone else, Danger shows every foe's reach. */
+  /**
+   * The deck's second shortcut (D-357): it switches between the two groups on the bar. On a spell it reads Weapon and
+   * puts a weapon on the bar; on a weapon it reads Spells for a caster and puts a starred spell on the bar; for a hero
+   * with no spells it reads Weapon and steps to the next weapon. The forecast box follows, as with L.
+   */
   private auxShortcut(): void {
     const u = this.hero();
     if (!u) return;
-    if (knownSpells(u).length) return this.openBook();
     this.closeMenu();
     this.closeDetails();
     this.menuFrom = null;
-    this.plan = null;
-    this.dangerOf = this.dangerOf === '*' ? null : '*';
-    this.note = this.dangerOf ? 'Pink squares: where any foe can strike next turn. B clears it.' : '';
-    this.drawOverlay();
-    this.refreshHud();
+    const cur = this.currentAct(u);
+    const spells = heroActs(this.battle, u, this.ringFor(u)).some((a) => a.kind === 'spell');
+    if (cur.kind !== 'weapon' || !spells) this.cycleAct(1, (a) => a.kind === 'weapon' && !a.power && !a.smite && (cur.kind !== 'weapon' || a.index !== cur.index));
+    else this.cycleAct(1, (a) => a.kind === 'spell');
+  }
+
+  /** The label of the deck's second shortcut (D-357): the group it switches to. */
+  private auxLabel(u: Unit): string {
+    const spells = heroActs(this.battle, u, this.ringFor(u)).some((a) => a.kind === 'spell');
+    return this.currentAct(u).kind === 'weapon' && spells ? 'Spells' : 'Weapon';
   }
 
   /** " (Start)" after a button name on a touch screen, where the pad's Start presses it too. */
@@ -2358,12 +2367,20 @@ export class BattleScene extends Phaser.Scene {
   }
 
   /** The action bar: pick the next action (step -1: the one before). The planned target stays when it can. */
-  private cycleAct(step: number): void {
+  private cycleAct(step: number, only?: (a: Act) => boolean): void {
     const u = this.hero();
     if (!u) return;
-    const acts = heroActs(this.battle, u, this.ringFor(u));
-    const target = this.plan?.kind === 'attack' ? this.battle.unit(this.plan.target).pos : this.plan?.kind === 'cast' || this.plan?.kind === 'throw' ? this.plan.at : null;
-    let next = nextAct(acts, this.currentAct(u), step);
+    const all = heroActs(this.battle, u, this.ringFor(u));
+    const cur0 = this.currentAct(u);
+    // only (D-357): the Weapon or Spells shortcut steps within one group; the current action stays in the list as
+    // the place to step from.
+    const acts = only ? all.filter((a) => only(a) || sameAct(a, cur0)) : all;
+    // L on a foe with no preview up (D-357): aim at that foe, so the forecast box shows the new action.
+    const there = !this.plan && this.cursorAt ? this.battle.seenAt(this.cursorAt) : null;
+    const aimed = there && !there.down && there.side !== u.side ? there.pos : null;
+    const target = this.plan?.kind === 'attack' ? this.battle.unit(this.plan.target).pos : this.plan?.kind === 'cast' || this.plan?.kind === 'throw' ? this.plan.at : aimed;
+    let next = nextAct(acts, cur0, step);
+    if (next && only && sameAct(next, cur0) && acts.length > 1) next = nextAct(acts, next, step);
     if (!next) return;
     // D-284: with an attack preview open, skip the actions that cannot reach its target, so the forecast stays up
     // and shows the new numbers.
@@ -2376,15 +2393,22 @@ export class BattleScene extends Phaser.Scene {
         if (probe && sameAct(probe, cur)) probe = undefined;
       }
       if (!probe) {
-        this.note = 'No other action reaches this target.';
-        this.refreshHud();
-        return;
+        if (aimed && !only) {
+          // The foe under the cursor is out of reach of every other action: turn the bar without aiming.
+          probe = nextAct(acts, cur0, step);
+        } else {
+          this.note = 'No other action reaches this target.';
+          this.refreshHud();
+          return;
+        }
       }
-      next = probe;
+      next = probe!;
     }
     this.applyAct(u, next);
-    this.plan = target ? this.planFor(u, target) : this.plan && 'path' in this.plan && this.mode !== 'withdraw' ? this.planFor(u, this.plan.to) : null;
-    this.note = '';
+    const aim = target && (!aimed || this.reaches(u, next, target)) ? target : null;
+    this.plan = aim ? this.planFor(u, aim) : this.plan && 'path' in this.plan && this.mode !== 'withdraw' ? this.planFor(u, this.plan.to) : null;
+    this.syncPlanWeapon(u);
+    this.note = this.plan ? '' : `Now: ${actParts(u, this.currentAct(u)).name}`;
     this.emit('battle:act');
     this.drawOverlay();
     this.refreshHud();
@@ -2394,7 +2418,10 @@ export class BattleScene extends Phaser.Scene {
   private reaches(u: Unit, a: Act, t: Pos): boolean {
     const keep = { weapon: this.weapon.get(u.id), power: this.powerOn.has(u.id), smite: this.smiteOn.has(u.id), mode: this.mode, spell: this.spellPick.get(u.id) };
     this.applyAct(u, a);
-    const k = this.planFor(u, t)?.kind;
+    const pl = this.planFor(u, t);
+    // D-357: the planner may swap in another weapon that reaches (a crossbow for a sword out of reach); that counts as
+    // the other weapon reaching, not this one, so the bar never names a weapon the forecast does not use.
+    const k = pl && a.kind === 'weapon' && pl.kind === 'attack' && pl.weapon !== a.index ? null : pl?.kind;
     if (keep.smite) this.smiteOn.add(u.id);
     else this.smiteOn.delete(u.id);
     if (keep.weapon === undefined) this.weapon.delete(u.id);
@@ -2405,6 +2432,16 @@ export class BattleScene extends Phaser.Scene {
     if (keep.spell === undefined) this.spellPick.delete(u.id);
     else this.spellPick.set(u.id, keep.spell);
     return k === 'attack' || k === 'cast' || k === 'throw';
+  }
+
+  /**
+   * The bar names the weapon the preview uses (D-357): when the planner swapped in another weapon that reaches (a tap
+   * on a foe out of sword reach plans the crossbow), put that weapon on the bar.
+   */
+  private syncPlanWeapon(u: Unit): void {
+    const pl = this.plan;
+    if (pl?.kind !== 'attack' || this.mode !== 'move' || (this.weapon.get(u.id) ?? 0) === pl.weapon) return;
+    this.applyAct(u, { kind: 'weapon', index: pl.weapon, power: false });
   }
 
   /** Put one action on the bar: the weapon (and Power Attack), the spell or the flask. */
@@ -3380,19 +3417,17 @@ export class BattleScene extends Phaser.Scene {
       setPadHint(this.battle.outcome() ? null : [['Enemy turn', ''], ['A', 'Faster']]);
       return;
     }
-    setPadShortcutLabel('aux', knownSpells(hero).length ? 'Spells' : 'Danger');
+    setPadShortcutLabel('aux', this.auxLabel(hero));
     const pl = this.plan;
     const verb = !pl ? (this.mode === 'withdraw' ? 'Pick purple' : 'Act')
       : 'path' in pl ? (pl.kind === 'withdraw' ? 'Withdraw' : 'Move')
       : pl.kind === 'attack' ? 'Attack' : pl.kind === 'cast' ? 'Cast' : pl.kind === 'throw' ? 'Throw' : 'Confirm';
-    const name = cur ? actParts(hero, cur).name.replace(/ ×\d+$| · at will$/, '') : '';
-    const act = name.length > 12 ? `${name.slice(0, 11)}…` : name || 'Weapon';
     const pool = this.targetPool(hero);
     const at = this.cursorAt;
     const place = at ? targetOrder(hero.pos, pool.map((f) => f.pos)).findIndex((p) => samePos(p, at)) + 1 : 0;
     setPadHint(padHintParts({
       menu: !!this.menu, preview: !!pl, armed: !!this.undoArmedAt,
-      a: pl && this.planProvokes(hero) ? `${verb}!` : verb, act, foes: pool.length, place,
+      a: pl && this.planProvokes(hero) ? `${verb}!` : verb, foes: pool.length, place,
     }));
   }
 
@@ -3427,6 +3462,7 @@ export class BattleScene extends Phaser.Scene {
       return;
     }
     this.plan = next;
+    this.syncPlanWeapon(u);
     // Confirm moves off (D-319): a tap moves at once when the move provokes nothing.
     if (next && p && skipsPreview(next, this.confirmMoves)) {
       this.trail = null;
