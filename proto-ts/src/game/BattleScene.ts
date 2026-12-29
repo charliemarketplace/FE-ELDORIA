@@ -2383,8 +2383,9 @@ export class BattleScene extends Phaser.Scene {
     if (next && only && sameAct(next, cur0) && acts.length > 1) next = nextAct(acts, next, step);
     if (!next) return;
     // D-284: with an attack preview open, skip the actions that cannot reach its target, so the forecast stays up
-    // and shows the new numbers.
-    if (target) {
+    // and shows the new numbers. A foe only under the cursor (no preview yet) skips nothing: every action stays one L
+    // away, and the box shows the foe's forecast when the new action reaches it (D-357).
+    if (target && !aimed) {
       const cur = this.currentAct(u);
       let probe: Act | undefined = next;
       for (let i = 0; i < acts.length && probe; i++) {
@@ -2393,16 +2394,11 @@ export class BattleScene extends Phaser.Scene {
         if (probe && sameAct(probe, cur)) probe = undefined;
       }
       if (!probe) {
-        if (aimed && !only) {
-          // The foe under the cursor is out of reach of every other action: turn the bar without aiming.
-          probe = nextAct(acts, cur0, step);
-        } else {
-          this.note = 'No other action reaches this target.';
-          this.refreshHud();
-          return;
-        }
+        this.note = 'No other action reaches this target.';
+        this.refreshHud();
+        return;
       }
-      next = probe!;
+      next = probe;
     }
     this.applyAct(u, next);
     const aim = target && (!aimed || this.reaches(u, next, target)) ? target : null;
