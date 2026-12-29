@@ -174,9 +174,13 @@ for (const sz of [{ name: 'phone', w: 390, h: 844, mobile: true, path: 'lure' },
     if ((await flag('ford_cleared')) !== true) { steps.push('     skipped: the ford is not cleared'); return; }
     const g0 = await gold();
     await see('dialogue', 4000);
-    const text = await page.locator('[data-testid="dialogue"]').last().innerText();
-    steps.push('     ' + text.split('\n')[0]);
-    if (!/block the road/.test(text)) throw new Error('no ambush line: ' + text);
+    // The line types out letter by letter: wait for it.
+    const line = await page.waitForFunction(() => {
+      const d = [...document.querySelectorAll('[data-testid="dialogue"]')].pop();
+      return d && /block the road/.test(d.textContent || '') ? d.textContent : null;
+    }, null, { timeout: 5000 }).then((h) => h.jsonValue()).catch(async () => page.locator('[data-testid="dialogue"]').last().innerText());
+    steps.push('     ' + String(line).replace(/\s+/g, ' ').slice(0, 120));
+    if (!/block the road/.test(String(line))) throw new Error('no ambush line: ' + line);
     await shot('10b-ambush');
     await say('Pay the toll'); await closeDialogue();
     if ((await flag('bandits_north_road')) !== 'paid') throw new Error('band not paid: ' + (await flag('bandits_north_road')));
