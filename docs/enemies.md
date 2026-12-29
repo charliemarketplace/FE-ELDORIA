@@ -231,7 +231,7 @@ Woods, skeletons and a black bear in the Empty Hamlet. Sizes are for four heroes
 (Story -40 percent, Hard +1; a huge creature always comes alone). Every group fights on `ROAD_AMBUSH`. Kobolds, gnolls
 and orcs carry a few coins (`src/rpg/purses.ts`). Measured with both sides on the AI (12 seeds, suggested party at
 level 4 for the rank E maps and 5 for the rank D maps): 12 of 12 won on Normal for every group, and on Hard for all but
-the worgs (11 of 12).
+the worgs (11 of 12). `tests/wild.balance.test.ts` keeps it at 11 of 12 on Normal and 10 of 12 on Hard.
 
 ### Enemy AI
 

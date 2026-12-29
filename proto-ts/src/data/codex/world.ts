@@ -426,7 +426,7 @@ export const PEOPLE_ENTRIES: CodexEntry[] = [
     title: 'Road bandits',
     summary: 'Bands of armed men and women who stop travelers on the roads outside Eldoria and ask for a toll.',
     body: [
-      'A band waits by the road. Pay its toll and it lets you pass and moves on; fight it and win, and its purse is yours. It steps out to meet the party the first time the party comes onto its map.',
+      'A band waits by the road. Pay the toll and they move on. Beat them and you keep their gold. It steps out to meet the party the first time the party comes onto its map.',
       'The first band waits on the North Road once Gravewatch Ford is clear. A bigger band comes to Gravewatch Approach at guild rank D, and the biggest to the old fortress road at rank C.',
     ],
     keywords: ['bandits', 'toll', 'road'],
@@ -620,7 +620,7 @@ export const PLACE_ENTRIES: CodexEntry[] = [
     id: 'place.reedwater-crossing',
     title: 'Reedwater Crossing',
     summary: 'Two old bridges over the river east of Gravewatch Ford.',
-    body: ['The river path runs east from the ford to two wooden bridges. North of the river a track climbs into the hills; east of it the ground turns to marsh.'],
+    body: ['The river path runs east from the ford to two wooden bridges. North of the river a track climbs into the hills. East of it the ground turns to marsh.'],
     keywords: ['Reedwater', 'the crossing'],
     see: ['place.gravewatch-ford', 'place.sealed-ruin', 'place.mirefen-marsh'],
   }),

@@ -65,7 +65,7 @@ export function lootFor(battleId: string): LootSpot[] {
  * fight. Returns the result window line, or null.
  */
 export function lootLine(taken: { gold: number; items: Record<string, number>; text: string[] }, spots: number): string | null {
-  if (!taken.text.length) return spots ? `${spots} ${spots === 1 ? 'chest or loot bag was' : 'chests or loot bags were'} left behind.` : null;
+  if (!taken.text.length) return spots ? `You left ${spots} ${spots === 1 ? 'chest or bag' : 'chests or bags'} on the field.` : null;
   const left = spots - taken.text.length;
   return `From the loot: ${lootText(taken.gold, taken.items)}.${left > 0 ? ` ${left} left behind.` : ''}`;
 }

@@ -177,7 +177,7 @@ export const SPELL_ENTRIES: CodexEntry[] = [
     summary: 'Potion. The drinker heals 1d8+1 hit points.',
     body: [
       'A potion holds one spell at a fixed caster level. This one is Cure Light Wounds at caster level 1: it heals 1d8+1.',
-      'Any hero can drink a potion it carries. In battle that is a standard action, and it provokes attacks of opportunity. It is not casting: no Concentration check, and a rage does not stop it.',
+      'Any hero can drink a potion they carry. In battle that is a standard action, and it provokes attacks of opportunity. It is not casting: no Concentration check, and a rage does not stop it.',
       'Outside battle, drink one from the party screen. Potions in the bag are shared out round the party before each battle.',
     ],
     keywords: ['potion', 'cure light', 'heal', 'drink'],
