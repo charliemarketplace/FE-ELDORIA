@@ -105,6 +105,7 @@ for (const sz of sizes) {
         plan: pl ? pl.kind : null, side: pl && pl.approach ? `${pl.approach.to.x},${pl.approach.to.y}` : null,
         cursor: sc.cursorAt ? `${sc.cursorAt.x},${sc.cursorAt.y}` : null, foes: b.units.filter((f) => f.side !== 'haterades' && !f.down).map((f) => `${f.pos.x},${f.pos.y}`),
         act: u ? JSON.stringify(sc.currentAct(u)) : '', hist: b.history.length, over: !!b.outcome(),
+        heroAt: u ? `${u.pos.x},${u.pos.y}` : null, armed: !!sc.undoArmedAt, hint: document.querySelector('.pad-hint')?.textContent ?? '',
       };
     });
     const box = async (id) => {
@@ -132,7 +133,10 @@ for (const sz of sizes) {
     for (const id of ['btn-l', 'btn-r', 'btn-a', 'btn-b', 'pad-up', 'pad-down', 'pad-left', 'pad-right']) await box(id);
     // A portrait phone gets the pad deck (D-275): a line that says what A, B, L and R do, and the shortcut column.
     if (sz.mobile) {
-      for (const id of ['pad-sc-weapon', 'pad-sc-end', 'pad-sc-speed']) await box(id);
+      for (const id of ['pad-sc-aux', 'pad-sc-end', 'pad-sc-speed']) await box(id);
+      // D-356: the context line has three parts at most and fits the deck.
+      const hl = await ev(() => { const el = document.querySelector('.pad-hint'); return el ? { n: el.querySelectorAll('.pad-hint-part').length, sw: el.scrollWidth, cw: el.clientWidth } : null; });
+      if (!hl || hl.n > 3 || hl.sw > hl.cw + 1) throw new Error(`the pad line does not fit: ${JSON.stringify(hl)}`);
       const hint = await page.locator('[data-testid="pad-hint"]').textContent();
       if (!/A/.test(hint ?? '')) throw new Error(`the pad deck has no button line: ${hint}`);
       steps.push(`     pad deck line: ${hint}`);
@@ -168,6 +172,20 @@ for (const sz of sizes) {
       steps.push(`     pad: A on ${open} previewed a ${s.plan}, the next A moves`);
       s = await press('btn-b');
       expect(!s.plan && !s.menu, 'B drops the move preview', s);
+      // D-356: B undoes only on a second press. Move, B arms the undo, B again takes the move back.
+      const from = s.heroAt;
+      await ev(`window.__proto.scene.setCursor({ x: ${open.split(',')[0]}, y: ${open.split(',')[1]} })`);
+      await press('btn-a');
+      s = await press('btn-a');
+      await heroTurn();
+      s = await st();
+      if (s.heroAt !== from && !s.over) {
+        s = await press('btn-b');
+        expect(s.armed && s.heroAt !== from, 'the first B after a move arms the undo and moves nothing', s);
+        s = await press('btn-b');
+        expect(!s.armed && s.heroAt === from, 'the second B undoes the move', s);
+        steps.push('     pad: B, B undid the move; one B only armed it');
+      }
     }
     // D-277: the map menu's Units, Status and Options windows, the hero's Equip window, and the speed shortcut.
     if (sz.mobile) {
@@ -210,17 +228,8 @@ for (const sz of sizes) {
       if (s.over) break;
       s = await press('btn-r');
       expect(s.foes.includes(s.cursor), 'R puts the cursor on a foe', s);
-      s = await press('btn-a');
-      expect(s.menu && s.menu.length > 0, 'A on the foe opens the square menu', s);
-      if (s.menu.length > 1) {
-        const r = await press('btn-r');
-        expect(r.sel === 1, 'R moves the menu pick down', r);
-        s = await press('btn-l');
-        expect(s.sel === 0, 'L moves the menu pick back up', s);
-      }
-      if (s.menu[0] !== 'attack') {
-        s = await press('btn-b');
-        expect(!s.menu, 'B closes the square menu', s);
+      if (!s.plan) {
+        // No action reaches a foe this turn: R only points.
         steps.push(`     pad: no foe in reach on turn ${turn + 1}, ending the turn`);
         const e = await ev(() => window.__proto.buttonToClient('end'));
         if (e) await page.touchscreen.tap(e.x, e.y);
@@ -242,18 +251,29 @@ for (const sz of sizes) {
         await page.waitForTimeout(400);
         continue;
       }
-      s = await press('btn-a');
-      expect(s.plan === 'attack' && !s.menu, 'A on Attack shows the attack preview', s);
+      // D-356: R shows the forecast at once; L turns the action and keeps it; R again keeps a forecast.
+      expect(['attack', 'cast', 'throw'].includes(s.plan) && !s.menu, 'R shows the attack forecast', s);
       const act0 = s.act;
       const turned = await press('btn-l');
       steps.push(`     pad: L turned ${act0} to ${turned.act}`);
+      expect(turned.plan, 'L keeps the forecast', turned);
       s = await press('btn-r');
-      expect(s.plan, 'L and R keep a preview', s);
+      expect(s.plan && s.foes.includes(s.cursor), 'R keeps a forecast on a foe', s);
       if (s.side) steps.push(`     pad: Attack walks to ${s.side} first`);
+      // Start on a forecast opens the foe's menu with Details; B closes it.
+      { const r = await page.locator('.gba-pad [data-testid="btn-menu"]').first().boundingBox(); await page.touchscreen.tap(r.x + r.width / 2, r.y + r.height / 2); await page.waitForTimeout(180); s = await st(); }
+      expect(s.menu && s.menu.includes('details'), "Start on a forecast opens the foe's menu", s);
       s = await press('btn-b');
-      expect(!!s.menu, 'B goes back to the square menu', s);
+      expect(!s.menu && !s.armed, 'B closes the menu', s);
+      // A on the foe previews the attack straight away (no menu), as a tap does.
       s = await press('btn-a');
-      expect(s.plan && !s.menu, 'A takes the pick again', s);
+      expect(s.plan && !s.menu, 'A on the foe shows the forecast with no menu', s);
+      // One B clears the forecast and undoes nothing.
+      const before = s.heroAt;
+      s = await press('btn-b');
+      expect(!s.plan && !s.menu && s.heroAt === before, 'one B clears the forecast', s);
+      s = await press('btn-r');
+      expect(s.plan, 'R brings the forecast back', s);
       const h0 = s.hist;
       s = await press('btn-a');
       await page.waitForFunction((h) => window.__proto.battle.history.length > h, h0, { timeout: 5000 });
