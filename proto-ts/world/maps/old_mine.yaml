@@ -61,4 +61,8 @@ objects:
     y: 2
     flag: old_mine_chest_b
     loot: { gold: 90 }
-triggers: []
+# Roaming foe groups (D-355, src/rpg/wild.ts): the fight starts when the party steps to within 3 squares.
+# They come at guild rank D.
+triggers:
+  - { id: kobolds, x: 10, y: 5, battle: wild_mine_kobolds, once: true, near: 3, foe: kobold, name: "Kobolds", when: { flag: guild_rank, in: [D, C, B, A, S] } }
+  - { id: beetles, x: 20, y: 15, battle: wild_mine_beetles, once: true, near: 3, foe: fire-beetle, name: "Fire beetles", when: { flag: guild_rank, in: [D, C, B, A, S] } }

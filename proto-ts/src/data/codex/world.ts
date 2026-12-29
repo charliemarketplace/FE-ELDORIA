@@ -426,7 +426,7 @@ export const PEOPLE_ENTRIES: CodexEntry[] = [
     title: 'Road bandits',
     summary: 'Bands of armed men and women who stop travelers on the roads outside Eldoria and ask for a toll.',
     body: [
-      'A band waits by the road. Pay its toll and it lets you pass and moves on; fight it and win, and its purse is yours. You can also walk away and come back later.',
+      'A band waits by the road. Pay its toll and it lets you pass and moves on; fight it and win, and its purse is yours. It steps out to meet the party the first time the party comes onto its map.',
       'The first band waits on the North Road once Gravewatch Ford is clear. A bigger band comes to Gravewatch Approach at guild rank D, and the biggest to the old fortress road at rank C.',
     ],
     keywords: ['bandits', 'toll', 'road'],

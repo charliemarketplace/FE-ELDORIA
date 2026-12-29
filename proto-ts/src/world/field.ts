@@ -206,14 +206,33 @@ export function exitTarget(world: World, exit: Exit): WorldPos {
 }
 
 /** The battle trigger on this square, if it fires now. */
-export function triggerAt(map: WorldMap, state: GameState, x: number, y: number): BattleTrigger | null {
+export function triggerAt(map: WorldMap, state: GameState, x: number, y: number, from?: Pos): BattleTrigger | null {
   for (const t of map.triggers) {
+    if (!triggerLive(t, state)) continue;
+    if (t.near !== undefined) {
+      // A roaming foe group (D-355) attacks when the party steps into its range from outside it. After a lost fight
+      // the party stands inside the range: it can walk away, and the group attacks again when it comes back in.
+      if (!from || squaresApart(t, { x, y }) > t.near || squaresApart(t, from) <= t.near) continue;
+      return t;
+    }
     if (t.x !== x || t.y !== y) continue;
-    if (t.once && (state.victories[t.battle] ?? 0) > 0) continue;
-    if (!test(t.when, state.story)) continue;
     return t;
   }
   return null;
+}
+
+/** A trigger that can still fire: not won yet when it fires once, and its condition holds. */
+export function triggerLive(t: BattleTrigger, state: GameState): boolean {
+  if (t.once && (state.victories[t.battle] ?? 0) > 0) return false;
+  return test(t.when, state.story);
+}
+
+/** Squares between two squares, a diagonal step counting as one. */
+export const squaresApart = (a: Pos, b: Pos): number => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
+
+/** The roaming foe groups still on the map (D-355): triggers with a figure, not beaten yet. */
+export function foeGroups(map: WorldMap, state: GameState): BattleTrigger[] {
+  return map.triggers.filter((t) => t.foe !== undefined && triggerLive(t, state));
 }
 
 /** The default arrival square of a map. */

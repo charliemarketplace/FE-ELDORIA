@@ -54,4 +54,8 @@ objects:
     y: 6
     flag: sealed_ruin_chest
     loot: { gold: 80, items: { scrollCureLight: 1 } }
-triggers: []
+# Roaming foe groups (D-355, src/rpg/wild.ts): the fight starts when the party steps to within 3 squares.
+# They come at guild rank D.
+triggers:
+  - { id: skeletons, x: 14, y: 8, battle: wild_ruin_skeletons, once: true, near: 3, foe: skeleton, name: "Skeletons", when: { flag: guild_rank, in: [D, C, B, A, S] } }
+  - { id: ghouls, x: 4, y: 8, battle: wild_ruin_ghouls, once: true, near: 3, foe: ghoul, name: "Ghouls", when: { flag: guild_rank, in: [D, C, B, A, S] } }

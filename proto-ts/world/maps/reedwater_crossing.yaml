@@ -53,4 +53,8 @@ objects:
     y: 2
     flag: reedwater_chest
     loot: { gold: 60, items: { potionCureLight: 1 } }
-triggers: []
+# Roaming foe groups (D-355, src/rpg/wild.ts): the fight starts when the party steps to within 3 squares.
+# They come at guild rank E (after Gravewatch Ford).
+triggers:
+  - { id: gnolls, x: 16, y: 7, battle: wild_reedwater_gnolls, once: true, near: 3, foe: gnoll, name: "Gnolls", when: { flag: guild_rank, in: [E, D, C, B, A, S] } }
+  - { id: kobolds, x: 18, y: 17, battle: wild_reedwater_kobolds, once: true, near: 3, foe: kobold, name: "Kobolds", when: { flag: guild_rank, in: [E, D, C, B, A, S] } }

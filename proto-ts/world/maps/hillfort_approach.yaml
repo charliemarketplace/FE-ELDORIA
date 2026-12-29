@@ -55,4 +55,8 @@ objects:
     y: 5
     flag: hillfort_chest
     loot: { gold: 70, items: { scrollBless: 1 } }
-triggers: []
+# Roaming foe groups (D-355, src/rpg/wild.ts): the fight starts when the party steps to within 3 squares.
+# They come at guild rank D.
+triggers:
+  - { id: hobgoblins, x: 10, y: 7, battle: wild_hillfort_hobgoblins, once: true, near: 3, foe: hobgoblin, name: "Hobgoblins", when: { flag: guild_rank, in: [D, C, B, A, S] } }
+  - { id: orcs, x: 18, y: 10, battle: wild_hillfort_orcs, once: true, near: 3, foe: orc, name: "Orcs", when: { flag: guild_rank, in: [D, C, B, A, S] } }

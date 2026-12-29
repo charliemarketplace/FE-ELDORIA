@@ -28,6 +28,7 @@ import { lootFor } from './loot';
 import { fortressFoes, fortressHeroSquares, fortressResultLines, fortressStartLines, isFortress, wherezaDef } from './fortress';
 import { banditFoes, banditHeroSquares, isBandits } from './bandits';
 import { purseFor } from './purses';
+import { isWild, WILD, WILD_BATTLE_IDS, wildFoes, wildHeroSquares } from './wild';
 import { ROAD_AMBUSH } from '../data/bandits';
 
 export interface FieldBattle {
@@ -145,6 +146,12 @@ export const FIELD_BATTLES: Record<string, FieldBattle> = {
     storyMap: 'bandits_fortress_road', lostLines: BANDITS_LOST,
   },
 };
+
+// Roaming foe groups on the field (src/rpg/wild.ts, D-355): one fight per group, on the road ambush map.
+const WILD_LOST = ['The party falls back and wakes at a safe distance, hurt but alive.', 'Rest at a camp before you try again.'];
+for (const id of WILD_BATTLE_IDS) {
+  FIELD_BATTLES[id] = { id, title: WILD[id].title, winHeadline: 'The way is clear.', xpEach: WILD[id].xpEach, gold: 0, lostLines: WILD_LOST };
+}
 
 /** Result window lines after the training fight. */
 const TRAINING_DONE = ['Your heroes watched every move from the bank.', 'Next, each of your heroes picks a class.'];
@@ -294,6 +301,7 @@ export function foesFor(battleId: string, partySize: number, difficulty: Setting
   if (isTrial(battleId)) return trialFoes(battleId, partySize, difficulty, mapActions);
   if (isFortress(battleId)) return fortressFoes(battleId, partySize, difficulty, mapActions);
   if (isBandits(battleId)) return banditFoes(battleId, partySize, difficulty);
+  if (isWild(battleId)) return wildFoes(battleId, partySize, difficulty);
   if (battleId === 'gravewatch_crypt') return [{ def: cryptMummy(partySize, difficulty), pos: CRYPT_MUMMY_SQUARE }];
   // Training: the three beetles on the far side of the shallows.
   if (battleId === 'training') return FORD_FOES.filter((f) => f.def.race === FIRE_BEETLE.race).map((f, i) => ({ ...f, pos: SHALLOWS_FOE_SQUARES[i] }));
@@ -320,7 +328,7 @@ export function mapFor(battleId: string): GridMap {
   if (battleId === 'gravewatch_crypt') return GRAVEWATCH_CRYPT;
   if (battleId === 'fortress_yard') return FORTRESS_YARD;
   if (battleId === 'fortress_keep') return FORTRESS_KEEP;
-  if (isBandits(battleId)) return ROAD_AMBUSH;
+  if (isBandits(battleId) || isWild(battleId)) return ROAD_AMBUSH;
   const floor = TRIAL_MAPS[battleId];
   if (floor) return floor;
   if (battleId === 'training') return FORD_SHALLOWS;
@@ -331,6 +339,7 @@ export function mapFor(battleId: string): GridMap {
 function heroSquaresFor(battleId: string, mapActions: readonly string[] = []): Pos[] {
   if (isFortress(battleId)) return fortressHeroSquares(battleId, mapActions);
   if (isBandits(battleId)) return banditHeroSquares();
+  if (isWild(battleId)) return wildHeroSquares();
   if (battleId === 'gravewatch_crypt') return CRYPT_HERO_SQUARES;
   if (battleId === 'storm_cavern') return STORM_HERO_SQUARES;
   if (battleId === 'fungal_mire') return MIRE_HERO_SQUARES;

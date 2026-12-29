@@ -148,10 +148,19 @@ Object kinds and what `hooks.use` in `main.ts` opens:
 - Three NPCs are places that you talk to: `crypt_door`, `forge_cellar` and `owl_nest`. `NPC_PLACES` in
   `src/rpg/codex.ts` maps them to place entries.
 - Road bandits (D-345): `road_bandits` (North Road, once `ford_cleared`), `approach_bandits` (Gravewatch Approach, rank
-  D) and `fortress_bandits` (the Old Fortress road, rank C) stand beside the road, so the party can walk past. Each
-  dialogue offers the toll (50, 100 or 150 gp, only with that much gold), a fight (`bandits_north_road`,
-  `bandits_approach`, `bandits_fortress_road`) or a way out. A paid or beaten band leaves for good (field flags of the
-  same names). The three share one person entry (`NPC_ALIASES` in `src/rpg/codex.ts`).
+  D) and `fortress_bandits` (the Old Fortress road, rank C) are ambushes (`ambush: true` on the placement, D-355): when
+  the party comes onto the map by an exit or by fast travel while the band is there, its talk starts by itself. The
+  dialogue offers the toll (50, 100 or 150 gp, only with that much gold) or a fight (`bandits_north_road`,
+  `bandits_approach`, `bandits_fortress_road`); there is no way out. A paid or beaten band leaves for good (field flags
+  of the same names). After a lost fight the party is back on the map, not arriving, so the band does not ask again
+  until the next arrival. The three share one person entry (`NPC_ALIASES` in `src/rpg/codex.ts`).
+- Roaming foe groups (D-355, `src/rpg/wild.ts`): a battle trigger with `near: 3`, `foe` (a figure from
+  `src/rpg/castSprites.ts`), `name` and `once: true`. The field draws the figure and a red name on the trigger square,
+  and the minimap marks it red (`foeGroups`). The fight starts when the leader steps from more than 3 squares away to
+  within 3 (a diagonal counts as one, `squaresApart`); a step inside the range does not start it, so after a lost fight
+  the party can walk away. Each of the seven new maps holds two groups; they come at guild rank E (Reedwater Crossing,
+  Bandit Woods, the Empty Hamlet) or D (the others). The world checker requires the figure, `once`, and that no group
+  stands within its range of a spawn or an exit.
 
 ### Exits and gates
 

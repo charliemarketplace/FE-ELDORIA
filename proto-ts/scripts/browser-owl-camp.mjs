@@ -170,8 +170,26 @@ for (const sz of [{ name: 'phone', w: 390, h: 844, mobile: true, path: 'lure' },
     if (await page.locator('[data-testid="map"]').count()) throw new Error('the Map is still open after travel');
     if ((await ev('window.__eldoria.mode')) !== 'field') throw new Error('not on the field after travel');
   });
+  await step('the North Road bandits step out as the party arrives, and the party pays the toll (D-355)', async () => {
+    if ((await flag('ford_cleared')) !== true) { steps.push('     skipped: the ford is not cleared'); return; }
+    const g0 = await gold();
+    await see('dialogue', 4000);
+    // The line types out letter by letter: wait for it.
+    const line = await page.waitForFunction(() => {
+      const d = [...document.querySelectorAll('[data-testid="dialogue"]')].pop();
+      return d && /block the road/.test(d.textContent || '') ? d.textContent : null;
+    }, null, { timeout: 5000 }).then((h) => h.jsonValue()).catch(async () => page.locator('[data-testid="dialogue"]').last().innerText());
+    steps.push('     ' + String(line).replace(/\s+/g, ' ').slice(0, 120));
+    if (!/block the road/.test(String(line))) throw new Error('no ambush line: ' + line);
+    await shot('10b-ambush');
+    await say('Pay the toll'); await closeDialogue();
+    if ((await flag('bandits_north_road')) !== 'paid') throw new Error('band not paid: ' + (await flag('bandits_north_road')));
+    if (g0 - (await gold()) !== 50) throw new Error('toll ' + (g0 - (await gold())));
+  });
   await step('fast travel to Bandit Woods, one of the new field maps (D-353)', async () => {
     await ev(`window.__eldoria.session.unlock('place.bandit-woods')`);
+    // Rank E brings the roaming foe groups (D-355); the screenshot shows the wolves and worgs on the map.
+    await ev(`window.__eldoria.session.state.story.flags.guild_rank = 'E'`);
     await ev('window.__eldoria.menu()'); await tap('menu-map'); await see('map-drawing'); await shot('11-region-map');
     await tap('map-travel-bandit_woods'); await page.waitForTimeout(1200); await shot('12-bandit-woods');
     const at = await ev('window.__eldoria.session.state.world.map');

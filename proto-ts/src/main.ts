@@ -490,14 +490,15 @@ function boot(): void {
     },
   });
 
-  const startField = (): void => {
+  /** `arrived`: the party just came onto this map (fast travel), so an ambush there can start (D-355). */
+  const startField = (arrived = false): void => {
     if (!session) return;
     setMode('field');
     lastMap = session.state.world.map;
     minimap?.destroy();
     minimap = mountMinimap(host, () => session, world, story);
     if (game.scene.getScene('world')) game.scene.remove('world');
-    game.scene.add('world', WorldScene, true, { session, hooks: fieldHooks(), world });
+    game.scene.add('world', WorldScene, true, { session, hooks: fieldHooks(), world, arrived });
     worldScene = game.scene.getScene('world') as WorldScene;
   };
 
@@ -599,7 +600,7 @@ function boot(): void {
       st.world = to;
     });
     autosave();
-    startField();
+    startField(true);
     const point = world.region.points.find((p) => p.id === to.map);
     toast(host, `The party travels to ${point?.name ?? world.maps[to.map]?.title ?? to.map}.`);
   };
