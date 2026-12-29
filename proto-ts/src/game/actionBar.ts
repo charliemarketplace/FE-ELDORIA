@@ -8,6 +8,7 @@
  * - Alchemist's fire, while the hero carries a flask.
  */
 import { closeRange, mediumRange, SPELLS, type Battle } from '../rules/battle';
+import { classOfLabel, FIGHT_ROLE } from '../rpg/srd';
 import { casterLevelOf, isPotion, isReserve, missileCount, reservePower, type Attack, type SpellId, type Unit } from '../rules/units';
 
 export type Act =
@@ -212,12 +213,13 @@ export function undoPress(armedAt: number, now: number, ms = 3000): 'arm' | 'und
 }
 
 /**
- * The action a hero's turn starts on when the hero has not acted yet this fight (D-356): an arcane caster (sorcerer or
- * wizard) starts on its first starred damage spell with a use left, so A, A casts it. Anyone else keeps the weapon.
- * dmg: the spells that deal damage. ready: whether a spell can be cast now.
+ * The action a hero's turn starts on when the hero has not acted yet this fight (D-356, D-358): a class in the arcane
+ * group (FIGHT_ROLE: wizard, sorcerer) starts on its first starred damage spell with a use left, so A, A casts it.
+ * Every other group keeps the weapon. dmg: the spells that deal damage. ready: whether a spell can be cast now.
  */
 export function openingSpell(label: string, ring: SpellId[], dmg: (id: SpellId) => boolean, ready: (id: SpellId) => boolean): SpellId | null {
-  if (!/\b(Sorcerer|Wizard)\b/i.test(label)) return null;
+  const cls = classOfLabel(label);
+  if (!cls || FIGHT_ROLE[cls] !== 'arcane') return null;
   return ring.find((id) => !isPotion(id) && dmg(id) && ready(id)) ?? null;
 }
 
@@ -235,3 +237,9 @@ export function padHintParts(s: {
   if (s.preview) return [['A', s.a], ['B', 'Back'], ['L', 'Switch']];
   return [['A', s.a], ['L', 'Switch'], r];
 }
+
+/**
+ * The deck's group button (D-357, D-358): a spell the hero casts counts as the spell group; a potion does not, since it
+ * is an item that anyone drinks. A fighter carrying a potion still gets Weapon, not Spells.
+ */
+export const isCastSpell = (a: Act): boolean => a.kind === 'spell' && !isPotion(a.id);

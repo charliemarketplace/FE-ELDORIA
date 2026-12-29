@@ -77,3 +77,28 @@ describe('square menu changes (D-356)', () => {
     expect(items[0]).toMatchObject({ id: 'attack', label: 'Cast Magic Missile' });
   });
 });
+
+describe('class groups for the fight controls (D-358)', () => {
+  it('every class has a group, by the SRD: martial, arcane, divine, bard, half caster', async () => {
+    const { FIGHT_ROLE, CLASSES } = await import('../src/rpg/srd');
+    expect(Object.keys(FIGHT_ROLE).sort()).toEqual(Object.keys(CLASSES).sort());
+    expect(FIGHT_ROLE).toMatchObject({ fighter: 'martial', barbarian: 'martial', rogue: 'martial', wizard: 'arcane', sorcerer: 'arcane', cleric: 'divine', bard: 'bard', paladin: 'half', ranger: 'half' });
+  });
+  it('reads the class from a label; a monster has none', async () => {
+    const { classOfLabel } = await import('../src/rpg/srd');
+    expect(classOfLabel('Human Sorcerer 6')).toBe('sorcerer');
+    expect(classOfLabel('Half-orc Barbarian 2')).toBe('barbarian');
+    expect(classOfLabel('Giant Fire Beetle, CR 1/3')).toBeNull();
+  });
+  it('only the arcane group opens on a damage spell', () => {
+    const dmg = (): boolean => true;
+    const ready = (): boolean => true;
+    for (const l of ['Gnome Bard 5', 'Human Paladin 6', 'Elf Ranger 6', 'Dwarf Cleric 5', 'Human Fighter 3']) expect(openingSpell(l, ['magicMissile'], dmg, ready), l).toBeNull();
+  });
+  it('a potion is not a spell for the Weapon and Spells button', async () => {
+    const { isCastSpell } = await import('../src/game/actionBar');
+    expect(isCastSpell({ kind: 'spell', id: 'potionCureLight' })).toBe(false);
+    expect(isCastSpell({ kind: 'spell', id: 'bless' })).toBe(true);
+    expect(isCastSpell({ kind: 'weapon', index: 0, power: false })).toBe(false);
+  });
+});

@@ -79,6 +79,17 @@ text) and `keyAbilities` (used for suggested scores).
 | Sorcerer | d4 | poor | Will | 2 | Magic Missile and Grease, Melf's Acid Arrow from 4, Fireball and Lightning Bolt from 6 (Cha, D-338). |
 | Wizard | d4 | poor | Will | 2 | Magic Missile and Grease, Melf's Acid Arrow from 3, Fireball and Lightning Bolt from 5 (Int, D-338). Scribe Scroll at 1 (writes Grease and Melf's Acid Arrow scrolls at a rest point). Bonus feats at 5 and 10. |
 
+Fight groups (`FIGHT_ROLE` in `srd.ts`, D-358) set how the fight controls treat a class. Every group keeps weapons
+and spells in one L cycle; potions are items, not spells, for the deck's Weapon and Spells button (`isCastSpell`).
+
+| Group | Classes | Turn starts on | Deck group button |
+| --- | --- | --- | --- |
+| Martial | fighter, barbarian, rogue | The weapon | Weapon (next weapon) |
+| Arcane full caster | wizard, sorcerer | The first starred damage spell with a use left (`openingSpell`) | Weapon on a spell, Spells on a weapon |
+| Divine full caster | cleric | The weapon (heals and Bless from the hero and ally menus) | Weapon on a spell, Spells on a weapon |
+| Bard (two-thirds arcane) | bard | The weapon | Spells once it has a spell, else Weapon |
+| Half caster | paladin, ranger | The weapon | Spells once it has a spell (4th level), else Weapon |
+
 Bardic music runs only inspire courage in battle; the bard's other songs are text. A paladin or
 ranger below 4th level, or with Wis below 12, gets a note that says when its first spell comes (`Sheet.notes`). Spells
 are in [spells.md](spells.md); rage, smite evil, turn undead, lay on hands, inspire courage and favored enemy in

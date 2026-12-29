@@ -232,6 +232,25 @@ export const CLASSES: Record<ClassId, ClassDef> = {
   },
 };
 
+/**
+ * How each class fights, for the fight controls (D-358). SRD 3.5 groups: martial classes cast nothing; wizards and
+ * sorcerers are arcane full casters whose spells are their main attack; the cleric is a divine full caster who also
+ * fights in melee and casts mostly to heal and bless; the bard is a two-thirds arcane caster who fights and supports;
+ * paladins and rangers are half casters (spells from 4th level, caster level half the class level) who fight first.
+ * Only the arcane group starts its turn on a damage spell. Every group keeps weapons and spells in one L cycle.
+ */
+export type FightRole = 'martial' | 'arcane' | 'divine' | 'bard' | 'half';
+export const FIGHT_ROLE: Record<ClassId, FightRole> = {
+  fighter: 'martial', barbarian: 'martial', rogue: 'martial',
+  wizard: 'arcane', sorcerer: 'arcane',
+  cleric: 'divine', bard: 'bard',
+  paladin: 'half', ranger: 'half',
+};
+
+/** The class a unit's label names ("Human Sorcerer 6"), or null for a monster. */
+export const classOfLabel = (label: string): ClassId | null =>
+  (Object.keys(CLASSES) as ClassId[]).find((id) => new RegExp(`\\b${CLASSES[id].name}\\b`, 'i').test(label)) ?? null;
+
 /** Wizards only know these simple weapons (SRD). */
 export const WIZARD_WEAPONS = ['dagger', 'quarterstaff', 'lightCrossbow', 'club', 'heavyCrossbow'];
 
