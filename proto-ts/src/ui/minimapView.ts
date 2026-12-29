@@ -33,6 +33,7 @@ const MARK_COLOR: Record<MinimapMarkKind, string> = {
   shop: '#7ad1ff',
   rest: '#c9a0ff',
   shrine: '#ffffff',
+  foe: '#e5533d',
   party: '#ffffff',
 };
 

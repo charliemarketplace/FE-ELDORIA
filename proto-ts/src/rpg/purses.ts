@@ -12,6 +12,7 @@
 import type { Setup } from '../rules/battle';
 import type { UnitDef } from '../rules/units';
 import { lootText } from './loot';
+import { WILD_BATTLE_IDS } from './wildIds';
 
 interface Purse {
   gold: number;
@@ -34,10 +35,14 @@ const PURSES: Record<string, Purse> = {
   alarm: { gold: 6 },
   sergeant: { gold: 10 },
   bugbear: { gold: 10 },
+  // Roaming groups (D-355): the humanoids carry a little; beasts and the undead carry nothing.
+  kobold: { gold: 2 },
+  gnoll: { gold: 5 },
+  orc: { gold: 6 },
 };
 
 /** Battles whose foes carry purses. Other fights (the ford, the crypt, the arenas, the trial floors) leave no bags. */
-const WITH_PURSES = ['bandits_north_road', 'bandits_approach', 'bandits_fortress_road', 'fortress_yard', 'fortress_keep'];
+const WITH_PURSES: readonly string[] = ['bandits_north_road', 'bandits_approach', 'bandits_fortress_road', 'fortress_yard', 'fortress_keep', ...WILD_BATTLE_IDS];
 
 /** The purse a foe carries in this battle, or undefined. */
 export function purseFor(battleId: string, def: UnitDef): Setup['purse'] {

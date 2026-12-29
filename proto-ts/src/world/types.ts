@@ -4,6 +4,7 @@
  */
 import type { Facing, Look } from '../rpg/types';
 import type { Condition, Effect, FlagDef, Value } from '../story/types';
+import { WILD_BATTLE_IDS } from '../rpg/wildIds';
 
 export type Terrain = 'grass' | 'road' | 'floor' | 'wall' | 'water' | 'tree' | 'building' | 'door' | 'bridge' | 'shrub';
 export const TERRAINS: Terrain[] = ['grass', 'road', 'floor', 'wall', 'water', 'tree', 'building', 'door', 'bridge', 'shrub'];
@@ -53,6 +54,11 @@ export interface NpcPlacement extends Pos {
   wander?: number;
   /** Dialogue tree id; the NPC id when left out. */
   dialogue?: string;
+  /**
+   * An ambush (D-355): the NPC's talk starts by itself when the party comes onto the map while the NPC is there, so a
+   * bandit band steps out and demands its toll the first time the party enters its area.
+   */
+  ambush?: boolean;
 }
 
 /** arena: the Tutorial Arena's gate (src/rpg/tutorialArena.ts); using it opens the arena, as the menu's Arena tile does. */
@@ -91,6 +97,15 @@ export interface BattleTrigger extends Pos {
   once?: boolean;
   /** Story effects after a win (afterBattle). */
   on_win?: Effect[];
+  /**
+   * A roaming foe group (D-355): the fight starts when the leader steps from farther away to within this many squares
+   * (counting diagonals as one) of the trigger square, not only onto it. Use with `foe` and `once`.
+   */
+  near?: number;
+  /** A roaming foe group: the pixel figure (src/rpg/castSprites.ts) drawn on the trigger square while it is there. */
+  foe?: string;
+  /** A roaming foe group: its name over the figure ("Wolves"). */
+  name?: string;
 }
 
 export interface WorldMap {
@@ -246,6 +261,6 @@ export interface World {
 export const KNOWN = {
   shops: ['veras_wares'],
   respec: ['shrine'],
-  /** Field battles. Story maps (story/maps) are known too. */
-  battles: ['gravewatch_ford', 'owl_roost'],
+  /** Field battles. Story maps (story/maps) are known too. Roaming foe groups have their own fights (D-355). */
+  battles: ['gravewatch_ford', 'owl_roost', ...WILD_BATTLE_IDS] as string[],
 };

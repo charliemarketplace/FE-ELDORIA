@@ -67,4 +67,8 @@ objects:
     y: 20
     flag: bandit_woods_chest_c
     loot: { gold: 60, items: { potionEnlarge: 1 } }
-triggers: []
+# Roaming foe groups (D-355, src/rpg/wild.ts): the fight starts when the party steps to within 3 squares.
+# They come at guild rank E (after Gravewatch Ford).
+triggers:
+  - { id: wolves, x: 15, y: 8, battle: wild_woods_wolves, once: true, near: 3, foe: wolf, name: "Wolves", when: { flag: guild_rank, in: [E, D, C, B, A, S] } }
+  - { id: worgs, x: 20, y: 16, battle: wild_woods_worgs, once: true, near: 3, foe: worg, name: "Worgs", when: { flag: guild_rank, in: [E, D, C, B, A, S] } }

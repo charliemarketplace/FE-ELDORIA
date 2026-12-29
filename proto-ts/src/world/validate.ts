@@ -3,7 +3,7 @@
  * sits on a square the party can reach, and every talk can end. Returns one line per problem.
  */
 import { MAP_ACTIONS, QUEST_STATUSES, type Condition, type Effect, type FlagDef, type Story, type Value } from '../story/types';
-import { key, legendOf, parseField, reachable, walkable } from './field';
+import { key, legendOf, parseField, reachable, squaresApart, walkable } from './field';
 import { KNOWN, OBJECT_KINDS, REGION_KINDS, TERRAINS, type DialogueCondition, type DialogueTree, type Pos, type World } from './types';
 import { TEXT_VARS } from './dialogue';
 import { SKILLS } from '../rpg/srd';
@@ -208,6 +208,15 @@ export function validateWorld(world: World, story: Story, known: typeof KNOWN = 
       if (!battleIds.has(t.battle)) err(w, `unknown battle "${t.battle}"`);
       checkCond(w, t.when);
       checkEffects(`${w} on_win`, t.on_win);
+      if (t.near !== undefined) {
+        // A roaming foe group (D-355): a figure, fought once, and out of range of every way onto the map.
+        const sheets = typeof __SPRITE_FILES__ === 'undefined' ? [] : __SPRITE_FILES__;
+        if (!t.foe) err(w, 'a roaming group needs a foe figure');
+        else if (!spritePixels(t.foe).length && !sheets.includes(`${t.foe}.json`)) err(w, `unknown foe figure "${t.foe}"`);
+        if (!t.once) err(w, 'a roaming group needs once: true');
+        if (!Number.isInteger(t.near) || t.near < 1) err(w, 'near needs a whole number of squares, 1 or more');
+        for (const p of [...map.spawns, ...map.exits]) if (squaresApart(t, p) <= t.near) err(w, `is within ${t.near} squares of ${p.id}, so the party would arrive in its range`);
+      }
     }
   }
 

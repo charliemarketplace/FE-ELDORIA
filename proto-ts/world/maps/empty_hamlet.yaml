@@ -47,4 +47,8 @@ objects:
     y: 2
     flag: empty_hamlet_chest
     loot: { gold: 50, items: { scrollCureLight: 1 } }
-triggers: []
+# Roaming foe groups (D-355, src/rpg/wild.ts): the fight starts when the party steps to within 3 squares.
+# They come at guild rank E (after Gravewatch Ford).
+triggers:
+  - { id: skeletons, x: 5, y: 8, battle: wild_hamlet_skeletons, once: true, near: 3, foe: skeleton, name: "Skeletons", when: { flag: guild_rank, in: [E, D, C, B, A, S] } }
+  - { id: bear, x: 14, y: 14, battle: wild_hamlet_bear, once: true, near: 3, foe: black-bear, name: "Black bear", when: { flag: guild_rank, in: [E, D, C, B, A, S] } }

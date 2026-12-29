@@ -43,4 +43,8 @@ objects:
     y: 5
     flag: mirefen_chest
     loot: { gold: 120, items: { potionCureModerate: 1 } }
-triggers: []
+# Roaming foe groups (D-355, src/rpg/wild.ts): the fight starts when the party steps to within 3 squares.
+# They come at guild rank D.
+triggers:
+  - { id: rats, x: 12, y: 5, battle: wild_mirefen_rats, once: true, near: 3, foe: dire-rat, name: "Dire rats", when: { flag: guild_rank, in: [D, C, B, A, S] } }
+  - { id: crocodile, x: 22, y: 12, battle: wild_mirefen_crocodile, once: true, near: 3, foe: giant-crocodile, name: "Giant crocodile", when: { flag: guild_rank, in: [D, C, B, A, S] } }

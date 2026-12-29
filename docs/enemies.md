@@ -222,6 +222,17 @@ shoots. `BANDS` lists each band most important first with its size for four hero
 the band spread over the east half (`AMBUSH_SQUARES`). Measured with both sides on the AI (40 seeds, suggested party at
 levels 4, 5 and 6): 40 of 40 won on Story, Normal and Hard, 3 to 6 rounds on Normal.
 
+#### Roaming foe groups (D-355)
+
+Fourteen groups stand on the seven new field maps, two on each (`WILD` in `src/rpg/wild.ts`): gnolls and kobolds at
+Reedwater Crossing, dire rats and a giant crocodile in Mirefen Marsh, skeletons and ghouls in the Sealed Ruin, kobolds
+and fire beetles in the Old Copper Mine, hobgoblins and orcs at the Hill-Fort Approach, wolves and worgs in Bandit
+Woods, skeletons and a black bear in the Empty Hamlet. Sizes are for four heroes (EL 2 to 4) and scale like the bandits
+(Story -40 percent, Hard +1; a huge creature always comes alone). Every group fights on `ROAD_AMBUSH`. Kobolds, gnolls
+and orcs carry a few coins (`src/rpg/purses.ts`). Measured with both sides on the AI (12 seeds, suggested party at
+level 4 for the rank E maps and 5 for the rank D maps): 12 of 12 won on Normal for every group, and on Hard for all but
+the worgs (11 of 12).
+
 ### Enemy AI
 
 Every unit on side `monsters` is played by `takeAiTurn` in `ai.ts`. In order:

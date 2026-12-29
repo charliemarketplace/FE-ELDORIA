@@ -1,16 +1,16 @@
 /**
  * The minimap on the field (D-352): a small plan of the map the party is on, in a corner of the screen. Pure: it turns
  * the field map and the save into squares and marks; src/ui/minimapView.ts draws them on a canvas.
- * Marks: the exits, the party, people with something new to say (the "!" on the field), chests (open or not), and the
- * campfire, shop, inn and shrine. Hidden things stay hidden: an object or NPC shows only while its `when` holds.
+ * Marks: the exits, the party, people with something new to say (the "!" on the field), chests (open or not), the
+ * campfire, shop, inn and shrine, and roaming foe groups (D-355). Hidden things stay hidden: an object or NPC shows only while its `when` holds.
  */
 import type { GameState } from '../rpg/types';
 import type { Story } from '../story/types';
 import { hasNews } from './dialogue';
-import { activeNpcs, activeObjects, parseField } from './field';
+import { activeNpcs, activeObjects, foeGroups, parseField } from './field';
 import type { Terrain, World } from './types';
 
-export type MinimapMarkKind = 'exit' | 'news' | 'chest' | 'chestOpen' | 'camp' | 'shop' | 'rest' | 'shrine' | 'party';
+export type MinimapMarkKind = 'exit' | 'news' | 'chest' | 'chestOpen' | 'camp' | 'shop' | 'rest' | 'shrine' | 'foe' | 'party';
 
 export interface MinimapMark {
   kind: MinimapMarkKind;
@@ -42,6 +42,8 @@ export function minimapModel(world: World, story: Story, state: GameState): Mini
     else if (o.kind === 'shrine') marks.push({ kind: 'shrine', x: o.x, y: o.y });
   }
   for (const n of activeNpcs(map, state.story)) if (hasNews(world, story, state, n.npc, map.id)) marks.push({ kind: 'news', x: n.x, y: n.y });
+  // Roaming foe groups still on the map (D-355).
+  for (const t of foeGroups(map, state)) marks.push({ kind: 'foe', x: t.x, y: t.y });
   marks.push({ kind: 'party', x: state.world.x, y: state.world.y });
   return { map: map.id, w: f.w, h: f.h, cells: f.cells, marks };
 }

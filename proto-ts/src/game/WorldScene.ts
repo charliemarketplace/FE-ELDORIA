@@ -14,6 +14,7 @@ import {
   DIRS,
   exitAt,
   exitTarget,
+  foeGroups,
   facingToward,
   interactTarget,
   key,
@@ -148,6 +149,10 @@ export class WorldScene extends Phaser.Scene {
   /** performance.now() of the last pause or resume: key presses from before it belong to the view that closed. */
   private inputFrom = 0;
   private arrivedByExit = false;
+  /** Roaming foe groups drawn on the map (D-355), by trigger id. */
+  private foes = new Map<string, { tok: Token; label: Label; at: Pos }>();
+  /** The leader's square before the last step: a roaming group attacks on a step into its range (D-355). */
+  private prevPos: Pos | null = null;
   private restarting = false;
   private controls!: ControlsLayout;
   private view!: FieldView;
@@ -193,6 +198,8 @@ export class WorldScene extends Phaser.Scene {
     this.inputFrom = performance.now();
     this.ui = [];
     this.arrivedByExit = !!data.arrived;
+    this.foes = new Map();
+    this.prevPos = null;
     this.restarting = false;
   }
 
@@ -284,6 +291,7 @@ export class WorldScene extends Phaser.Scene {
 
     this.drawObjects();
     this.syncNpcs();
+    this.syncFoes();
     const members = s.party.members.slice(0, 4);
     const lead = members[0];
     this.leader = this.makeToken(lead?.look ?? { color: '#2b2d42', shape: 'circle' }, initials(lead?.name ?? 'You'), true);
@@ -362,6 +370,17 @@ export class WorldScene extends Phaser.Scene {
       this.arrivedByExit = false;
       // The new map is drawn and session.state.world holds it: now the lead may save and count the step.
       this.hooks.moved();
+      // An ambush (D-355): a bandit band on this map steps out and demands its toll as the party comes in. Only on
+      // arrival, so a band that won a fight does not ask again the moment the party is back on its feet.
+      const ambush = activeNpcs(this.map, this.session.state.story).find((n) => n.ambush);
+      if (ambush) {
+        this.time.delayedCall(450, () => {
+          if (!this.gate.live || this.staging || this.restarting) return;
+          const tok = this.npcs.get(ambush.id);
+          if (tok) this.setFacing(tok, facingToward(tok.at, this.pos));
+          this.hooks.talk(ambush.npc);
+        });
+      }
     }
   }
 
@@ -496,6 +515,7 @@ export class WorldScene extends Phaser.Scene {
     }
     this.trail.unshift({ x: this.pos.x, y: this.pos.y });
     this.trail.length = Math.min(this.trail.length, this.followers.length);
+    this.prevPos = { x: this.pos.x, y: this.pos.y };
     this.pos = next;
     this.save();
     this.gate.startStep();
@@ -536,7 +556,7 @@ export class WorldScene extends Phaser.Scene {
     const exit = exitAt(this.map, this.pos.x, this.pos.y);
     if (exit) return this.changeMap(exitTarget(this.world, exit));
     this.hooks.moved();
-    const trig = triggerAt(this.map, this.session.state, this.pos.x, this.pos.y);
+    const trig = triggerAt(this.map, this.session.state, this.pos.x, this.pos.y, this.prevPos ?? undefined);
     if (trig) {
       this.pause();
       this.hooks.battle(trig.battle);
@@ -688,9 +708,31 @@ export class WorldScene extends Phaser.Scene {
   refresh(): void {
     if (!this.map || !this.ring) return;
     this.syncNpcs();
+    this.syncFoes();
     for (const o of this.map.objects) this.redrawObject(o);
     this.layoutLabels();
     this.drawRing();
+  }
+
+  /** Roaming foe groups (D-355): a figure and a red name for each group still on the map; a beaten one goes. */
+  private syncFoes(): void {
+    const live = foeGroups(this.map, this.session.state);
+    const ids = new Set(live.map((t) => t.id));
+    for (const [id, f] of this.foes) {
+      if (ids.has(id)) continue;
+      f.tok.c.destroy();
+      f.label.c.destroy();
+      this.foes.delete(id);
+    }
+    for (const t of live) {
+      if (this.foes.has(t.id)) continue;
+      const tok = this.makeToken({ color: '#b8322b', shape: 'diamond', sprite: t.foe }, '', false);
+      const at = { x: t.x, y: t.y };
+      this.place(tok, at, 'left');
+      const label = this.makeLabel(t.name ?? 'Foes');
+      label.text.setColor('#8a1c1c');
+      this.foes.set(t.id, { tok, label, at });
+    }
   }
 
   private syncNpcs(): void {
@@ -784,6 +826,11 @@ export class WorldScene extends Phaser.Scene {
       items.push({ id: `npc:${id}`, ax: a.x, ay: a.y, w: this.labelWidth(tok.label), h: tok.label.text.height });
       anchor.set(`npc:${id}`, { ...a, l: tok.label });
     }
+    for (const [id, f] of this.foes) {
+      const a = at(f.at);
+      items.push({ id: `foe:${id}`, ax: a.x, ay: a.y, w: this.labelWidth(f.label), h: f.label.text.height });
+      anchor.set(`foe:${id}`, { ...a, l: f.label });
+    }
     const objs = activeObjects(this.map, this.session.state.story);
     for (const [id, l] of this.objectLabels) {
       const o = objs.find((x) => x.id === id);
@@ -792,7 +839,7 @@ export class WorldScene extends Phaser.Scene {
       items.push({ id: `obj:${id}`, ax: a.x, ay: a.y, w: this.labelWidth(l), h: l.text.height });
       anchor.set(`obj:${id}`, { ...a, l });
     }
-    const tokens: Box[] = [...[...this.npcs.values()].map((t) => t.at), ...objs].map((p) => ({ x: p.x * TILE + 6, y: p.y * TILE + 6, w: TILE - 12, h: TILE - 12 }));
+    const tokens: Box[] = [...[...this.npcs.values()].map((t) => t.at), ...[...this.foes.values()].map((f) => f.at), ...objs].map((p) => ({ x: p.x * TILE + 6, y: p.y * TILE + 6, w: TILE - 12, h: TILE - 12 }));
     for (const p of placeLabels(items, { w: this.field.w * TILE, h: this.field.h * TILE }, tokens)) {
       const a = anchor.get(p.id)!;
       a.l.dx = p.x - a.x;
@@ -813,6 +860,7 @@ export class WorldScene extends Phaser.Scene {
       l.c.setPosition(x, ay + l.dy);
     };
     for (const tok of this.npcs.values()) fit(tok.label, tok.c.x, tok.c.y);
+    for (const f of this.foes.values()) fit(f.label, f.tok.c.x, f.tok.c.y);
     for (const [id, l] of this.objectLabels) {
       const o = this.map.objects.find((x) => x.id === id);
       if (o) fit(l, o.x * TILE + TILE / 2, o.y * TILE + TILE / 2);
