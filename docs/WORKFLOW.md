@@ -78,6 +78,7 @@ works. Never ask for a key in chat. Never write a key in a file, a commit, a doc
 | CI artifact zip download | Blocked | The download redirects to a blob host that the proxy refuses (HTTP 403). |
 | CI job log download | Works (2026-12-16) | `gh api repos/.../actions/jobs/<id>/logs`. A browser script can print screenshots into the log as base64 lines and a thread decodes them (`PRINT_SHOTS`, D-321). |
 | Live site | Not reachable from a thread | Confirm a deploy by the `Workers Builds: eldoria` check on the merge commit. |
+| `Workers Builds` red on a merge commit | Push again to `main` | 2026-12-29: PR 132's merge commit failed `Workers Builds` while the PR head with the same tree passed and the GitHub unit job on the merge commit passed. The build log is on Cloudflare, which a thread cannot open. The site keeps the last good deploy until the next push to `main` builds. A re-run from a thread is refused (403), so the next merged PR redeploys. |
 | Muse from a project thread | Not possible | No key and no route. Hand art to the owner's Eldoria session. |
 | Kenney and other art downloads | Blocked in some threads | Code-drawn figures were used instead (PR 42). |
 | Python behaviour tests | Flaky | `tools/test_playthrough.py` fails now and then with a TypeError. It is the classic game and not related to `proto-ts`. A rerun from a thread was refused (403); the next push passes. |
