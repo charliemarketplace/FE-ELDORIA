@@ -145,10 +145,12 @@ export const CONTROL_ENTRIES: CodexEntry[] = [
   control({
     id: 'control.pad',
     title: 'Game pad and keys',
-    summary: 'D-pad walks, A talks and goes on, B goes back, Start opens the menu. In a fight, R picks a foe with its forecast, L turns the action, Start opens your hero\'s menu.',
+    summary: 'D-pad walks, A talks and goes on, B goes back, Start opens the menu. In a fight, R picks a foe with its forecast, L steps your starred actions, Start opens your hero\'s menu and its Action book.',
     body: [
       'D-pad (or the arrow keys and WASD): walk. In a talk or a menu it moves the cursor between answers and buttons; the button under the cursor has a gold ring.',
-      'In battle the pad leads, and each button keeps one job. The cross moves the yellow cursor. R jumps to the next foe in reach, nearest first, and shows the forecast. L turns the weapon or spell; the box over the forecast shows the one before, the one in hand and the one after. Weapons and spells are in the same turn of L for every hero. On a phone held upright, the button beside L switches groups: Spells puts a spell in hand, Weapon puts a weapon back. A confirms. L steps only what is starred: open the action book (Start, then Action book, or tap the box), move to a row and press Start, then Star. Any weapon, Power Attack, ability, spell or item can be starred, up to 8. So most attacks are R, A, or A, A when your turn starts on the foe.',
+      'In battle the pad leads, and each button keeps one job. The cross moves the yellow cursor. R jumps to the next foe in reach, nearest first, and shows the forecast. A confirms. So most attacks are R, A, or A, A when your turn starts on the foe.',
+      'L steps through your starred actions: weapons, Power Attack, abilities, spells and items, in one list for every hero. The box over the forecast shows the one before, the one in hand and the one after. On a phone held upright, the button beside L picks from every weapon (Weapon) or every spell (Spells), starred or not.',
+      'Action book and stars: press Start, then Action book (or tap the box over the forecast, or press B on a keyboard). Move to a row, press Start, then Star or Unstar. On a touch screen, tap the star on the row; on a keyboard, press F. Up to 8 actions can be starred. Until you change one, each hero starts with stars that fit the class: weapons and Power Attack for a fighter, spells and one weapon for a wizard.',
       'A on a foe shows the forecast with the weapon or spell you used last, or the first that reaches. A on an open square shows the route; A again moves. A on a square with nothing to do opens the map menu. After a move, the cursor goes to the nearest foe in reach. Start on a forecast opens the foe\'s menu: Details (every number: your bonus, the damage, the foe\'s AC and hit points) and Danger area.',
       'When the foe is out of reach, Attack walks you first to the nearest square where your weapon or spell reaches it: next to it for a sword, in range and sight for a bow, a sling or a spell. Red squares on the route mark where the walk provokes. To stand somewhere else, move there first.',
       'B goes back one step: it closes a menu or clears a forecast. With nothing to clear, B asks first: press B again to undo your last action this turn. Start opens your own menu from anywhere: potions, spells, Rage and other powers, Full attack on or off, Auto, Equip, Undo and End turn. On a risky move, Start offers Go round instead. Simple and Expanded are in Options. Taps on the map and the buttons work as before. On a keyboard, Enter is A, Esc is B, Q is L, E is R and H is Start.',
@@ -157,7 +159,7 @@ export const CONTROL_ENTRIES: CodexEntry[] = [
       'Start (or Escape, M): open the menu.',
       'Settings, Screen layout: Auto puts the pad under the map on a phone held upright, over the map on a phone on its side, and shows only a Menu button on a computer. Split (DS) keeps the map and the pad apart: the pad below the map, or beside it on a phone on its side. Over map lets the map fill the screen with the pad over it.',
     ],
-    keywords: ['game pad', 'd-pad', 'A button', 'B button', 'L button', 'R button', 'square menu', 'walk to attack', 'Start', 'keys', 'keyboard', 'run', 'screen layout', 'split', 'DS'],
+    keywords: ['game pad', 'd-pad', 'A button', 'B button', 'L button', 'R button', 'action book', 'star', 'starred actions', 'square menu', 'walk to attack', 'Start', 'keys', 'keyboard', 'run', 'screen layout', 'split', 'DS'],
     see: ['control.menu'],
   }),
   control({

@@ -3090,7 +3090,7 @@ export class BattleScene extends Phaser.Scene {
         if (this.doubles.size) lines.push('Pale ring: double move (no attack after it).');
         lines.push('Red flag: leaving that square provokes.');
         lines.push(`${V} a door or palisade next to you to open or smash it.`);
-        if (V === 'Click') lines.push('Keys: arrows move the cursor, Enter picks, Esc goes back (twice: undo). E next foe, Q or Tab next weapon, H your menu, B spellbook, M map.');
+        if (V === 'Click') lines.push('Keys: arrows move the cursor, Enter picks, Esc goes back (twice: undo). E next foe, Q or Tab next action, H your menu, B Action book, M map.');
       }
     } else if (this.mode === 'withdraw') {
       title = `${V} a purple square to withdraw (whole turn)`;

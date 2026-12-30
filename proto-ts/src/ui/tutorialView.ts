@@ -6,6 +6,7 @@ import { entry, isOpen } from '../rpg/codex';
 import type { Session } from '../rpg/session';
 import { declineTutorial, Hint, hintFor, hintGoneIn, hintText, onEvent, ScreenMode, skipTutorial, startTutorial, tipFor, TUTORIAL_DONE, TutorialEvent } from '../rpg/tutorial';
 import { h, Host, openWindow } from './dom';
+import { padKind } from './gbaPad';
 import { openCodex } from './codexView';
 
 const HINT_ID = 'tut-hint';
@@ -157,8 +158,14 @@ function learnMore(host: Host, id: string, opts: { session?: Session; onLearnMor
 /** True on a desktop with a mouse: hints then say "click", not "tap". */
 const finePointer = (): boolean => typeof matchMedia === 'function' && matchMedia('(pointer: fine)').matches;
 
+/** True while the game pad is on screen (D-360): hints then name the buttons. The desk layout has no pad. */
+const padOn = (): boolean => {
+  const k = padKind();
+  return !!k && k !== 'desk';
+};
+
 function showHintFor(host: Host, session: Session, hint: Hint): void {
-  showHint(host, hintText(hint, finePointer()), {
+  showHint(host, hintText(hint, finePointer(), padOn()), {
     codexId: hint.codex,
     session,
     final: hint.id === TUTORIAL_DONE.id,
@@ -189,7 +196,7 @@ export function tutorialEvent(host: Host, session: Session, event: TutorialEvent
   if (hint) showHintFor(host, session, hint);
   // A hint that fades by itself ("defeat every foe") also goes when the next turn ends.
   else if (event === 'battle:turn-ended') host.root.querySelector(`[data-testid="${HINT_ID}"][data-fade]`)?.remove();
-  if (tip) showTip(host, hintText(tip, finePointer()), { codexId: tip.codex, session, where: tip.where });
+  if (tip) showTip(host, hintText(tip, finePointer(), padOn()), { codexId: tip.codex, session, where: tip.where });
 }
 
 /** After loading a save: show the hint the tutorial is waiting on in this mode, if it is running. */
