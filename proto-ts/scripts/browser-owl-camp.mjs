@@ -260,6 +260,10 @@ for (const sz of [{ name: 'phone', w: 390, h: 844, mobile: true, path: 'lure' },
         const back = await ev("(() => { const b = window.__proto.scene.buttons; return ['zoomFit'].filter((n) => b[n]).map((n) => b[n].bg.alpha); })()");
         steps.push(`     after B: zoom alpha ${back.join(',')}`);
       }
+      // End the fight, so the next step starts on the field as before.
+      await ev('window.__eldoria.finishBattle()');
+      await see('result-ok', 8000); await tap('result-ok'); await page.waitForTimeout(800); await closeWindows();
+      if ((await ev('window.__eldoria.mode')) === 'battle') throw new Error('still in the fight after the result');
     });
     await step('Left-hand layout: battle buttons and zoom swap sides', async () => {
       await ev('window.__eldoria.menu()'); await tap('menu-settings'); await see('set-leftHand');
