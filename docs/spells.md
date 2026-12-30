@@ -169,6 +169,29 @@ In the spellbook the reserve feats are level 0 and have their own tab, "Reserve"
 
 ### The spell picker and spellbook (D-286, D-289)
 
+**Since D-359 the book is the action book.** Stars cover every action, not only spells, and the starred list is what
+L steps through for every hero. `src/game/actionBook.ts` holds it:
+
+- Keys (`actKey`): a spell or potion keeps its id, a weapon is `w-<name>` with `-power` or `-smite`, an ability
+  `a-rage`, `a-turn`, `a-sing`, `a-lay`, the fire flask `flask`. `allActs` lists every action the hero can use now:
+  weapons and their settings, abilities with uses (`abilityActs`), spells, potions, the flask.
+- Starter stars by class group (`autoActionKeys`, `FIGHT_ROLE`, D-358), at most 8: martial: the weapons, Power
+  Attack on the first melee weapon, Rage, the flask; arcane: the spells (the D-286 starter set), then the first weapon
+  and the flask; cleric and half casters: two weapons, Smite evil, Power Attack, the abilities, the spells, the flask;
+  bard: two weapons (and Power Attack), Inspire courage, the spells, the flask. A weapon's Power Attack and Smite
+  settings follow that weapon, so L reaches them before the next weapon. Potions stay off L (Start, the hero's menu).
+- `starKeys` gives the starred keys in L order. Stars saved before D-359 hold only spells and have no `v`: they keep
+  the hero's weapons in front, as L had them. The first star changed in the book writes `v: 2` and the whole list.
+- `ringActs` gives the actions L steps through (every action when nothing starred can be used). `toggleActStar` and
+  `swapActStar` replace `toggleStar` and `swapStar` in the book; `starredSpells` gives the starred spells for the
+  menus that offer spells by square.
+- The book (`actRows`, `actTabs`, `tabRows`, `actValue`): tabs ★, All, Weapons, Abilities, Spells by level (Reserve
+  first), Items. Weapons show their damage, so Max dmg sorts them with the spells. The school filter shows only spells.
+- An ability in hand (`BattleScene.abilityOn`) previews at once on the hero, or for Lay on hands on the ally or
+  undead under the cursor (`previewAbility`); A uses it and the weapon under it is back on the bar.
+
+The rest of this section describes the D-286 spell ring, which still sets the spells' starter order and data.
+
 **Ring.** Each caster has starred spells, at most `RING_CAP` (8). L and R step through them, after the weapons.
 
 - `ringOf(u, prefs)`: the player's own stars that the unit still knows, in their order. With no stars of the player's own (`autoRing`), the starter set from `autoStars`: every spell when the caster has 8 or fewer, else the last 3 cast, the best damage spell, one control spell, one heal or buff spell, then the rest by level.

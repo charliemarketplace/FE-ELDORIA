@@ -107,7 +107,8 @@ function squareItems(b: Battle, u: Unit, t: Pos, o: TapOptions, cur: Act): MenuI
     items.push(...castItems(b, u, t, o, (name) => (name === 'Bless' ? 'Cast Bless' : `Cast ${name} on yourself`), true));
     if (b.canWithdraw(u)) items.push({ id: 'withdraw', label: 'Withdraw (retreat)', sub: 'Whole turn: run up to twice your speed. Leaving this square draws no free attacks.' });
     items.push({ id: 'equip', label: 'Equip' });
-    if (knownSpells(u).length) items.push({ id: 'book', label: 'Spellbook', sub: 'Star spells for L and R, sort and filter' });
+    // D-359: every hero has the action book: star weapons, Power Attack, abilities, spells and items for L.
+    items.push({ id: 'book', label: 'Action book', sub: 'Star what L steps through: weapons, abilities, spells, items' });
     if (b.canUndo()) items.push({ id: 'undo', label: 'Undo' });
     // After a move, End turn comes first, as Wait does in Fire Emblem (D-276): A A ends the turn.
     if (b.budget.moved) items.unshift({ id: 'end', label: 'End turn' });

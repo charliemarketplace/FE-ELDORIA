@@ -11,9 +11,13 @@ import { closeRange, mediumRange, SPELLS, type Battle } from '../rules/battle';
 import { classOfLabel, FIGHT_ROLE } from '../rpg/srd';
 import { casterLevelOf, isPotion, isReserve, missileCount, reservePower, type Attack, type SpellId, type Unit } from '../rules/units';
 
+/** A class ability that L can put in hand (D-359): it previews at once on the hero (or the lay on hands target). */
+export type AbilityId = 'rage' | 'turn' | 'sing' | 'lay';
+
 export type Act =
   | { kind: 'weapon'; index: number; power: boolean; smite?: boolean }
   | { kind: 'spell'; id: SpellId }
+  | { kind: 'ability'; id: AbilityId }
   | { kind: 'flask' };
 
 /**
@@ -40,7 +44,8 @@ export function heroActs(b: Battle, u: Unit, ring?: SpellId[]): Act[] {
 export const sameAct = (a: Act, b: Act): boolean =>
   a.kind === b.kind &&
   (a.kind !== 'weapon' || (b.kind === 'weapon' && a.index === b.index && a.power === b.power && !!a.smite === !!b.smite)) &&
-  (a.kind !== 'spell' || (b.kind === 'spell' && a.id === b.id));
+  (a.kind !== 'spell' || (b.kind === 'spell' && a.id === b.id)) &&
+  (a.kind !== 'ability' || (b.kind === 'ability' && a.id === b.id));
 
 /** The action after `cur` in the list (the first one when `cur` is not in it). `step` -1 goes back. */
 export function nextAct(acts: Act[], cur: Act, step = 1): Act | undefined {
@@ -117,7 +122,22 @@ export function actParts(u: Unit, act: Act): { icon: string; name: string; reach
     if (isPotion(act.id)) return { icon: '⚗', name: `${s.name} ×${uses}`, reach: 'you', effect: spellEffect(act.id, cl) };
     return { icon: '✦', name: `${s.name} ×${uses}`, reach, effect: spellEffect(act.id, cl) };
   }
+  if (act.kind === 'ability') return abilityParts(u, act.id);
   return { icon: '♨', name: `Fire flask ×${u.alchemistsFire ?? 0}`, reach: '50 ft.', effect: '1d6 fire, splash 1' };
+}
+
+/** What the bar and the book show for a class ability (D-359). */
+export function abilityParts(u: Unit, id: AbilityId): { icon: string; name: string; reach: string; effect: string } {
+  switch (id) {
+    case 'rage':
+      return { icon: '✊', name: `Rage ×${u.rage?.uses ?? 0}`, reach: 'you', effect: `free action, +4 Str and Con, -2 AC, ${5 + (u.rage?.conMod ?? 0)} rounds` };
+    case 'turn':
+      return { icon: '☀', name: `Turn undead ×${u.turnUndead?.uses ?? 0}`, reach: '60 ft.', effect: 'undead may flee or be destroyed' };
+    case 'sing':
+      return { icon: '♪', name: `Inspire courage ×${u.music?.uses ?? 0}`, reach: '60 ft.', effect: `+${u.music?.bonus ?? 1} attack and damage for allies` };
+    case 'lay':
+      return { icon: '✋', name: `Lay on hands ${u.layOnHands?.uses ?? 0} hp`, reach: 'touch', effect: 'heal you or an ally next to you' };
+  }
 }
 
 /**

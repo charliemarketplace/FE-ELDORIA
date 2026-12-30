@@ -282,12 +282,16 @@ export function cleanPrefs(raw: unknown): SpellPrefs | undefined {
   const r = raw as Record<string, unknown>;
   const ids = (v: unknown, ok: (x: string) => boolean): string[] | undefined => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && ok(x)) : undefined);
   const out: SpellPrefs = {};
-  const stars = ids(r.stars, isSpell);
+  // D-359: a star can be any action key (game/actionBook.ts isActionKey): a spell or potion id, a weapon, an ability or
+  // the flask. Stars saved before then hold only spells.
+  const actionKey = (k: string): boolean => isSpell(k) || /^w-[a-z0-9-]+$/.test(k) || /^a-(rage|turn|sing|lay)$/.test(k) || k === 'flask';
+  const stars = ids(r.stars, actionKey);
   if (stars) out.stars = [...new Set(stars)].slice(0, RING_CAP);
+  if (r.v === 2) out.v = 2;
   const schools = ids(r.schools, (x) => SCHOOLS.some((s) => s.id === x));
   if (schools?.length) out.schools = [...new Set(schools)];
   if (typeof r.sort === 'string' && SORTS.includes(r.sort as SpellSort)) out.sort = r.sort as SpellSort;
-  if (typeof r.tab === 'string' && /^(star|all|\d)$/.test(r.tab)) out.tab = r.tab;
+  if (typeof r.tab === 'string' && /^(star|all|weapons|abilities|items|\d)$/.test(r.tab)) out.tab = r.tab;
   const recent = ids(r.recent, isSpell);
   if (recent?.length) out.recent = recent.slice(0, 5);
   return Object.keys(out).length ? out : undefined;
