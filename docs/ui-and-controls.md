@@ -148,7 +148,7 @@ deck's height when the pad is a `deck` and `#ui` is in `battle` mode, else 0.
 
 The portrait info panel has five short rows: portrait, name, round and turn; class, level, HP, AC, speed; the HP
 bar; actions left and conditions; one hint or warning line (D-279). The deck's context line says what three of A, B, L,
-R do now (`writePadHint()`, `padHintParts()`, D-356); it names no weapon or spell, the ring row over the forecast does (D-357). On a 390 x 844 phone the deck is 302 px tall and the
+R do now (`writePadHint()`, `padHintParts()`, D-356); it names no weapon or spell, the ring row does (D-357). The ring row sits under the forecast card (D-361): `placeRing()` puts it right under a card at the top of the map, and at the foot of the map under a low card, in the place of the Map, -, + and Fit buttons, which fade out (`fadeZoom()`) while the card is up. Its side slots use `ringNeighbour()`: a Power Attack or Smite entry reads "PA · Longsword" or "Smite · Longsword", so a cut never hides which entry is which. On a 390 x 844 phone the deck is 302 px tall and the
 map is 452 px tall (D-278, D-279, D-280).
 
 The canvas box `#game` (index.html) is `position: fixed; inset: 0`, the same box as `#ui`, where the deck sits at

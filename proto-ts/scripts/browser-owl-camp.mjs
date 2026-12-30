@@ -222,6 +222,49 @@ for (const sz of [{ name: 'phone', w: 390, h: 844, mobile: true, path: 'lure' },
     });
   }
   if (sz.path === 'lure') {
+    await step('Phone: the ring box sits under the forecast card and the zoom row fades (D-361)', async () => {
+      await ev('window.__eldoria.battle("gravewatch_ford")'); await page.waitForTimeout(1500);
+      const idle = () => page.waitForFunction(() => window.__proto && window.__proto.isIdle(), null, { timeout: 15000 });
+      await idle(); await closeWindows();
+      const padTap = async (id) => { const b = await page.locator(`.gba-pad [data-testid="${id}"]`).first().boundingBox(); if (!b) throw new Error(`no ${id}`); await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2); await page.waitForTimeout(250); };
+      const card = () => ev(`(() => { const c = document.querySelector('[data-testid="duel-card"]'); return c ? c.getBoundingClientRect().toJSON() : null; })()`);
+      let c = null;
+      for (let i = 0; i < 12 && !c; i++) {
+        const hero = await ev("(() => { const b = window.__proto.battle; const u = b.current(); return u.side === 'haterades' && u.attacks.some((a) => b.powerAttackMax(u, a) > 0); })()");
+        if (hero) { await padTap('btn-r'); c = await card(); if (c) break; }
+        if (await ev('!!window.__proto.battle.outcome()')) break;
+        await ev("window.__proto.command('auto')"); await page.waitForTimeout(400); await idle();
+      }
+      if (!c) throw new Error('no forecast card came up for a hero with Power Attack');
+      // L to the Power Attack entry when it reaches this foe; the box is checked either way.
+      for (let i = 0; i < 4 && !/Power/.test(await ev("window.__proto.label('act')")); i++) await padTap('btn-l');
+      await page.waitForTimeout(300);
+      c = await card();
+      const ring = await ev(`(() => { const r = document.querySelector('[data-testid="ring-row"]'); return r ? r.getBoundingClientRect().toJSON() : null; })()`);
+      if (!ring || !c) throw new Error(`ring ${JSON.stringify(ring)} card ${JSON.stringify(c)}`);
+      if (ring.top < c.bottom - 1) throw new Error(`the ring box (top ${ring.top}) is not under the card (bottom ${c.bottom})`);
+      if (ring.top - c.bottom > 80) throw new Error(`the ring box is far from the card: ${ring.top - c.bottom}px`);
+      const zoom = await ev("(() => { const b = window.__proto.scene.buttons; return ['mapView', 'zoomOut', 'zoomIn', 'zoomFit'].filter((n) => b[n]).map((n) => b[n].bg.alpha); })()");
+      if (zoom.some((a) => a > 0.05)) throw new Error(`the zoom row still shows: ${zoom.join(',')}`);
+      const names = await ev(`[...document.querySelectorAll('[data-testid="ring-prev-name"], [data-testid="ring-name"] b, [data-testid="ring-next-name"]')].map((e) => e.textContent).join(' | ')`);
+      steps.push(`     ring: ${names}; card bottom ${Math.round(c.bottom)}, ring top ${Math.round(ring.top)}; zoom alpha ${zoom.join(',')}`);
+      await shot('12-ring-under-card');
+      await page.screenshot({ path: `${out}/owl-phone-12-ring-under-card.jpg`, type: 'jpeg', quality: 70 });
+      if (process.env.PRINT_SHOTS) {
+        const b64 = (await page.screenshot({ type: 'jpeg', quality: 70 })).toString('base64');
+        for (let i = 0, n = Math.ceil(b64.length / 60000); i < n; i++) console.log(`SHOT ring-under-card ${i + 1}/${n} ${b64.slice(i * 60000, (i + 1) * 60000)}`);
+      }
+      // B clears the forecast: the zoom row comes back.
+      await padTap('btn-b'); await page.waitForTimeout(400);
+      if (!(await card())) {
+        const back = await ev("(() => { const b = window.__proto.scene.buttons; return ['zoomFit'].filter((n) => b[n]).map((n) => b[n].bg.alpha); })()");
+        steps.push(`     after B: zoom alpha ${back.join(',')}`);
+      }
+      // End the fight, so the next step starts on the field as before.
+      await ev('window.__eldoria.finishBattle()');
+      await see('result-ok', 8000); await tap('result-ok'); await page.waitForTimeout(800); await closeWindows();
+      if ((await ev('window.__eldoria.mode')) === 'battle') throw new Error('still in the fight after the result');
+    });
     await step('Left-hand layout: battle buttons and zoom swap sides', async () => {
       await ev('window.__eldoria.menu()'); await tap('menu-settings'); await see('set-leftHand');
       await tap('set-leftHand-switch'); await page.waitForTimeout(200);
