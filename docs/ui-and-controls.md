@@ -370,6 +370,8 @@ setPadField({
 5. Update the context line in `writePadHint()` so the deck says what the button does now.
 6. Give the same action a key in `BattleScene.onKey()` or `WorldScene.bindKeys()`.
 7. Update the `control.pad` entry in [../proto-ts/src/data/codex/controls.ts](../proto-ts/src/data/codex/controls.ts).
+   If the tutorial or a tip names the control, give that step or tip a `padText` in `src/rpg/tutorial.ts` (D-360):
+   `hintText()` shows it while the pad is on screen (`padKind()` is not `desk`), and the tap or click text otherwise.
 8. Add a row to [decisions.md](decisions.md).
 9. Run `npm test`, then the browser scripts that press the pad: browser-pad-only.mjs and browser-smoke.mjs.
 
