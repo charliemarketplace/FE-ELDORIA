@@ -23,7 +23,7 @@ describe('action keys and lists (D-359)', () => {
 
   it('starter stars by class group: a fighter gets weapons, Power Attack and Rage; a sorcerer spells first', () => {
     const f = battle(fighter);
-    expect(autoActionKeys(f.b, f.u)).toEqual(['w-longsword', 'w-javelin', 'w-longsword-power', 'a-rage']);
+    expect(autoActionKeys(f.b, f.u)).toEqual(['w-longsword', 'w-longsword-power', 'w-javelin', 'a-rage']);
     const s = battle(ilsabet);
     const keys = autoActionKeys(s.b, s.u);
     expect(keys[0]).toMatch(/magicMissile|acidArrow/);

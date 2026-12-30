@@ -178,7 +178,8 @@ L steps through for every hero. `src/game/actionBook.ts` holds it:
 - Starter stars by class group (`autoActionKeys`, `FIGHT_ROLE`, D-358), at most 8: martial: the weapons, Power
   Attack on the first melee weapon, Rage, the flask; arcane: the spells (the D-286 starter set), then the first weapon
   and the flask; cleric and half casters: two weapons, Smite evil, Power Attack, the abilities, the spells, the flask;
-  bard: two weapons, Inspire courage, the spells, the flask. Potions stay off L (Start, the hero's menu).
+  bard: two weapons (and Power Attack), Inspire courage, the spells, the flask. A weapon's Power Attack and Smite
+  settings follow that weapon, so L reaches them before the next weapon. Potions stay off L (Start, the hero's menu).
 - `starKeys` gives the starred keys in L order. Stars saved before D-359 hold only spells and have no `v`: they keep
   the hero's weapons in front, as L had them. The first star changed in the book writes `v: 2` and the whole list.
 - `ringActs` gives the actions L steps through (every action when nothing starred can be used). `toggleActStar` and

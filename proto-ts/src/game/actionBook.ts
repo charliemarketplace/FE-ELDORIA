@@ -64,10 +64,11 @@ const groupOf = (u: Pick<Unit, 'label'>): FightRole => {
 
 /**
  * The starter stars by class group (D-359), at most RING_CAP, in L order:
- * - martial: the weapons, Power Attack on the first melee weapon, Rage, the flask;
+ * - martial: the weapons, with Power Attack on the first melee weapon, then Rage, the flask;
  * - arcane: the spells (damage first, as the D-286 starter set), then the first weapon and the flask;
- * - divine and half casters: the weapons, Smite evil, Power Attack, the abilities, then the spells, the flask;
- * - bard: the weapons, Inspire courage, the spells, the flask.
+ * - divine and half casters: the weapons with Smite evil and Power Attack, the abilities, the spells, the flask;
+ * - bard: the weapons (and Power Attack), Inspire courage, the spells, the flask.
+ * Power Attack and Smite follow their own weapon, so L reaches them before the next weapon.
  * Potions stay off: they are drunk from the hero's menu (Start).
  */
 export function autoActionKeys(b: Battle, u: Unit, recent: string[] = []): ActionKey[] {
@@ -82,11 +83,14 @@ export function autoActionKeys(b: Battle, u: Unit, recent: string[] = []): Actio
   const spells = autoStars(known, recent);
   const flask = acts.filter((a) => a.kind === 'flask');
   const group = groupOf(u);
+  // A weapon's Power Attack and Smite settings sit right after the weapon, as heroActs lists them, so L reaches them
+  // before the next weapon (an attack preview on a far foe then skips them all at once).
+  const inOrder = (picked: Act[]): ActionKey[] => acts.filter((a) => picked.some((p) => sameAct(p, a))).map(key);
   let order: ActionKey[];
   if (group === 'arcane') order = [...spells.slice(0, RING_CAP - 1 - flask.length), ...plain.slice(0, 1).map(key), ...flask.map(key)];
-  else if (group === 'martial') order = [...plain.map(key), ...power.map(key), ...abilities.map(key), ...flask.map(key)];
-  else if (group === 'bard') order = [...plain.slice(0, 2).map(key), ...abilities.map(key), ...spells, ...flask.map(key)];
-  else order = [...plain.slice(0, 2).map(key), ...smite.map(key), ...power.map(key), ...abilities.map(key), ...spells, ...flask.map(key)];
+  else if (group === 'martial') order = [...inOrder([...plain, ...power]), ...abilities.map(key), ...flask.map(key)];
+  else if (group === 'bard') order = [...inOrder([...plain.slice(0, 2), ...power]), ...abilities.map(key), ...spells, ...flask.map(key)];
+  else order = [...inOrder([...plain.slice(0, 2), ...smite, ...power]), ...abilities.map(key), ...spells, ...flask.map(key)];
   return [...new Set(order)].slice(0, RING_CAP);
 }
 
