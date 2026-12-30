@@ -14,12 +14,10 @@ import { ACTION, clampScroll as clampAxis, COMMANDS, damagePopup, deskHud, flagS
 import { MINI_COLOR, miniFrame, miniLayout, miniRoom, miniSquare } from './minimap';
 import { duel, type Side } from './forecastCard';
 import { equipRows, nextSpeed, rollLine, SPEED_NAME, SPEEDS, statusLines, unitRows } from './battleScreens';
-import { actLabel, actParts, backStep, damageText, heroActs, isCastSpell, nextAct, nextTarget, openingSpell, padHintParts, ringPlace, sameAct, targetOrder, undoPress, type Act } from './actionBar';
-import {
-  bookRows, bookTabs, filterSummary, knownSpells, noteCast, ringOf, rowMeta, rowValue, SCHOOLS, schoolsOf, SORT_LABEL, SORTS, sortOf,
-  SPELL_INFO, swapStar, tabLabel, tabOf, toggleStar, type BookTab,
-} from './spellBook';
+import { actLabel, actParts, backStep, damageText, isCastSpell, type AbilityId, nextAct, nextTarget, openingSpell, padHintParts, ringPlace, sameAct, targetOrder, undoPress, type Act } from './actionBar';
+import { knownSpells, noteCast, SCHOOLS, schoolsOf, SORT_LABEL, SORTS, sortOf, SPELL_INFO } from './spellBook';
 import { attackOn, squareMenu, type MenuItem } from './squareMenu';
+import { actKey, actRows, actTabLabel, actTabOf, actTabs, actValue, allActs, autoStarred, ringActs, starKeys, starredSpells, swapActStar, tabRows, toggleActStar, type ActionKey, type ActRow, type ActTab } from './actionBook';
 import { h, openWindow } from '../ui/dom';
 import { goRoundPlan, noAttackReason, noStepReason, planAt, planCommands, plansFullAttack, planTap, skipsPreview, type Plan, type TapMode } from './tapPlan';
 import { Layout, TILE } from './layout';
@@ -133,12 +131,12 @@ interface BookState {
   target: Unit | null;
   /** The plan that was up when the book opened: a pick aims at the same square. */
   at: Pos | null;
-  tab: BookTab;
+  tab: ActTab;
   sel: number;
   /** The school grid is open, with the cursor on this school. */
   grid: number | null;
-  /** The ring is full: which star to drop for this spell. */
-  swap: { add: SpellId; sel: number } | null;
+  /** The starred list is full: which star to drop for this action (D-359). */
+  swap: { add: ActionKey; name: string; sel: number } | null;
   note: string;
   el: HTMLElement;
   give: () => void;
@@ -206,6 +204,8 @@ export class BattleScene extends Phaser.Scene {
   private fullAttack = true;
   /** B with nothing left to clear arms the undo; a second B within CONFIRM_MS runs it (D-356). */
   private undoArmedAt = 0;
+  /** A class ability put in hand by L or the book (D-359), per hero. It overrides the weapon or spell until used. */
+  private abilityOn = new Map<string, AbilityId>();
   /** Off by default: moves take the shortest route and only warn about attacks of opportunity. */
   private avoid = false;
   /** Settings > Confirm moves (D-319). */
@@ -1688,9 +1688,19 @@ export class BattleScene extends Phaser.Scene {
     this.hooks.spellPrefs?.set(u.id, p);
   }
 
-  /** The hero's starred spells, the ones L and R step through. */
+  /** The hero's starred spells (D-286), for the menus that offer spells by square. */
   private ringFor(u: Unit): SpellId[] {
-    return ringOf(u, this.prefsOf(u));
+    return starredSpells(this.battle, u, this.prefsOf(u));
+  }
+
+  /** The actions L steps through (D-359): the hero's starred actions, any kind. */
+  private ringActsFor(u: Unit): Act[] {
+    return ringActs(this.battle, u, this.prefsOf(u));
+  }
+
+  /** The starred action keys, in L order (D-359). */
+  private starsFor(u: Unit): ActionKey[] {
+    return starKeys(this.battle, u, this.prefsOf(u));
   }
 
   /**
@@ -1701,7 +1711,7 @@ export class BattleScene extends Phaser.Scene {
     const ui = document.getElementById('ui');
     // D-357: every hero with two or more actions, not only casters: L steps the box, so the box names what L gives.
     const show = !!ui && !!hero && !!cur && !this.book && !this.menu && acts.length > 1 &&
-      (this.mode === 'spell' || this.plan?.kind === 'attack' || this.plan?.kind === 'cast' || this.plan?.kind === 'throw');
+      (this.mode === 'spell' || cur?.kind === 'ability' || this.plan?.kind === 'attack' || this.plan?.kind === 'cast' || this.plan?.kind === 'throw');
     if (!show) {
       this.ringEl?.remove();
       this.ringEl = null;
@@ -1731,7 +1741,7 @@ export class BattleScene extends Phaser.Scene {
     el.replaceChildren(
       btn('b-ring-ar', 'ring-prev', `Previous: ${name(r.prev)}`, () => this.cycleAct(-1), '‹'),
       h('span.b-ring-nb', { 'data-testid': 'ring-prev-name' }, name(r.prev)),
-      btn('b-ring-cur', 'ring-name', knownSpells(u).length ? 'Open the spellbook' : 'Next action', () => (knownSpells(u).length ? this.openBook() : this.cycleAct(1)),
+      btn('b-ring-cur', 'ring-name', 'Open the action book', () => this.openBook(),
         h('b', {}, `${p.icon} ${name(now)}`), h('small', {}, `${meta} · ${place}`)),
       h('span.b-ring-nb.rt', { 'data-testid': 'ring-next-name' }, name(r.next)),
       btn('b-ring-ar', 'ring-next', `Next: ${name(r.next)}`, () => this.cycleAct(1), '›'),
@@ -1746,14 +1756,15 @@ export class BattleScene extends Phaser.Scene {
   /** Open the spellbook for the hero (D-286). plan: the preview to aim a pick at (else the current one). */
   private openBook(plan: Plan | null = this.plan): void {
     const u = this.hero();
-    if (!u || this.busy || this.book || !knownSpells(u).length) return;
+    // D-359: every hero has the book: weapons, settings, abilities, spells and items, with stars for L.
+    if (!u || this.busy || this.book) return;
     this.closeMenu();
     this.closeDetails();
     const b = this.battle;
     const at = plan?.kind === 'attack' ? b.unit(plan.target).pos : plan?.kind === 'cast' || plan?.kind === 'throw' ? plan.at : null;
     const there = at ? b.seenAt(at) : this.cursorAt ? b.seenAt(this.cursorAt) : null;
     const target = there && there.side !== u.side && !there.down ? there : null;
-    const el = h('div.b-book', { 'data-testid': 'spellbook', role: 'dialog', 'aria-label': `Spells of ${u.short}` });
+    const el = h('div.b-book', { 'data-testid': 'spellbook', role: 'dialog', 'aria-label': `Actions of ${u.short}` });
     (document.getElementById('ui') ?? document.body).append(el);
     const deck = !!this.L.deck;
     const give = pushPadField({
@@ -1774,12 +1785,12 @@ export class BattleScene extends Phaser.Scene {
       } : {}),
     });
     const p = this.prefsOf(u);
-    const tab = tabOf(knownSpells(u), p);
+    const tab = actTabOf(actRows(b, u, p, target), p);
     this.book = { u, target, at, tab, sel: 0, grid: null, swap: null, note: '', el, give };
-    // The cursor starts on the spell in hand.
-    const cur = this.currentAct(u);
+    // The cursor starts on the action in hand.
+    const key = actKey(u, this.currentAct(u));
     const rows = this.bookList();
-    const i = cur.kind === 'spell' ? rows.findIndex((r) => r.id === cur.id) : -1;
+    const i = rows.findIndex((r) => r.key === key);
     this.book.sel = Math.max(0, i);
     this.ringEl?.remove();
     this.ringEl = null;
@@ -1797,16 +1808,16 @@ export class BattleScene extends Phaser.Scene {
     const p = this.prefsOf(bk.u);
     const r = this.bookList()[bk.sel];
     const sorts = SORTS[(SORTS.indexOf(sortOf(p)) + 1) % SORTS.length];
-    const sum = filterSummary(bk.u, p, bk.tab, sortOf(p), schoolsOf(p), this.bookList().length);
-    const { body, close } = openWindow(this.host(), { title: 'Spellbook', id: 'book-menu' });
+    const sum = this.bookSummary();
+    const { body, close } = openWindow(this.host(), { title: 'Action book', id: 'book-menu' });
     const item = (id: string, label: string, fn: () => void): HTMLElement =>
       h('button.win-opt', { type: 'button', 'data-testid': `book-menu-${id}`, onclick: () => { close(); if (this.book === bk) fn(); } }, label);
     body.append(h('div.win-list', {},
-      r ? item('star', `${this.ringFor(bk.u).includes(r.id) ? 'Unstar' : 'Star'} ${r.name}`, () => this.bookStar()) : null,
+      r ? item('star', `${this.starsFor(bk.u).includes(r.key) ? 'Unstar' : 'Star'} ${r.name}`, () => this.bookStar()) : null,
       item('sort', `Sort by ${SORT_LABEL[sorts]}`, () => this.bookSort()),
       item('school', 'Filter by school', () => this.bookFilter()),
       sum ? item('clear', 'Clear the filters', () => this.bookClear()) : null,
-      item('close', 'Close the spellbook', () => this.closeBook()),
+      item('close', 'Close the book', () => this.closeBook()),
     ));
     (body.querySelector('button') as HTMLElement | null)?.focus();
   }
@@ -1824,10 +1835,30 @@ export class BattleScene extends Phaser.Scene {
     }
   }
 
-  private bookList() {
+  /** Every row of the book, any tab (D-359). */
+  private bookAllRows(): ActRow[] {
+    const bk = this.book!;
+    return actRows(this.battle, bk.u, this.prefsOf(bk.u), bk.target);
+  }
+
+  /** The rows of the open tab, with the school filter and the sort. */
+  private bookList(): ActRow[] {
     const bk = this.book!;
     const p = this.prefsOf(bk.u);
-    return bookRows(bk.u, p, bk.target, bk.tab, sortOf(p), schoolsOf(p));
+    return tabRows(this.bookAllRows(), this.starsFor(bk.u), bk.tab, sortOf(p), schoolsOf(p), p?.recent);
+  }
+
+  /** The summary chip: "Spells 1 · Evo · Max dmg · 2/9". Empty with no filter on. */
+  private bookSummary(): string {
+    const bk = this.book!;
+    const p = this.prefsOf(bk.u);
+    const schools = schoolsOf(p);
+    const parts: string[] = [];
+    if (typeof bk.tab === 'number') parts.push(actTabLabel(bk.tab));
+    if (schools.length) parts.push(schools.map((x) => SCHOOLS.find((y) => y.id === x)!.short).join('+'));
+    if (!parts.length) return '';
+    parts.push(SORT_LABEL[sortOf(p)], `${this.bookList().length}/${this.bookAllRows().length}`);
+    return parts.join(' · ');
   }
 
   private renderBook(): void {
@@ -1835,7 +1866,7 @@ export class BattleScene extends Phaser.Scene {
     if (!bk) return;
     const u = bk.u;
     const p = this.prefsOf(u);
-    const known = knownSpells(u);
+    const all = this.bookAllRows();
     const rows = this.bookList();
     bk.sel = Math.max(0, Math.min(bk.sel, rows.length - 1));
     const sort = sortOf(p);
@@ -1848,39 +1879,39 @@ export class BattleScene extends Phaser.Scene {
     const chip = (id: string, text: string, on: boolean, fn: () => void): HTMLElement =>
       tap(h(`button.b-book-chip${on ? '.on' : ''}`, { type: 'button', tabindex: '-1', 'data-testid': id }, text), fn);
     const head = h('div.b-book-hd', {},
-      h('b', {}, `Spells · ${u.short}`),
-      h('small', { 'data-testid': 'book-count' }, bk.tab === 'star' ? `${rows.length} starred` : `${rows.length} of ${known.length}`),
+      h('b', {}, `Actions · ${u.short}`),
+      h('small', { 'data-testid': 'book-count' }, bk.tab === 'star' ? `${rows.length} starred` : `${rows.length} of ${all.length}`),
       tap(h('button.b-book-x', { type: 'button', tabindex: '-1', 'data-testid': 'book-close', 'aria-label': 'Close' }, '✕'), () => this.closeBook()));
-    const tabs = h('div.b-book-chips', { 'data-testid': 'book-tabs' }, ...bookTabs(known).map((t) =>
-      chip(`book-tab-${t}`, tabLabel(t), t === bk.tab, () => { bk.tab = t; this.saveTab(); this.renderBook(); })));
-    const sum = filterSummary(u, p, bk.tab, sort, schools, rows.length);
+    const tabs = h('div.b-book-chips', { 'data-testid': 'book-tabs' }, ...actTabs(all).map((t) =>
+      chip(`book-tab-${t}`, actTabLabel(t), t === bk.tab, () => { bk.tab = t; this.saveTab(); this.renderBook(); })));
+    const sum = this.bookSummary();
     const filters = h('div.b-book-chips', {},
       sum ? chip('book-summary', `${sum} ✕`, false, () => this.bookClear()) : '',
       chip('book-sort', `Sort: ${SORT_LABEL[sort]} ▾`, false, () => this.bookSort()),
       chip('book-school', `School${schools.length ? ` (${schools.length})` : ''} ▾`, schools.length > 0, () => this.bookFilter()),
     );
-    if (bk.tab === 'star') filters.append(h('span.b-book-note', {}, 'L and R step these, in this order'));
+    if (bk.tab === 'star') filters.append(h('span.b-book-note', {}, autoStarred(p) ? 'L steps these. Star your own to change them' : 'L steps these, in this order'));
     const list = h('div.b-book-list', { 'data-testid': 'book-list', role: 'listbox' }, ...rows.map((r, i) => {
-      const v = rowValue(r);
+      const v = actValue(r);
       const star = r.star === 'mine' ? '★' : r.star === 'auto' ? '☆' : '';
-      const row = h(`div.b-book-row${i === bk.sel ? '.sel' : ''}${r.uses <= 0 ? '.dim' : ''}`, { 'data-testid': `book-row-${r.id}`, role: 'option', 'aria-selected': String(i === bk.sel) },
-        tap(h('button.b-book-star', { type: 'button', tabindex: '-1', 'data-testid': `book-star-${r.id}`, 'aria-label': star ? 'Unstar' : 'Star' }, star || '·'), () => { bk.sel = i; this.bookStar(); }),
-        tap(h('button.b-book-pick', { type: 'button', tabindex: '-1', 'data-testid': `book-pick-${r.id}` },
-          h('span.b-book-nm', {}, h('b', {}, r.name), h('small', {}, rowMeta(r))),
+      const row = h(`div.b-book-row${i === bk.sel ? '.sel' : ''}${r.uses <= 0 ? '.dim' : ''}`, { 'data-testid': `book-row-${r.key}`, role: 'option', 'aria-selected': String(i === bk.sel) },
+        tap(h('button.b-book-star', { type: 'button', tabindex: '-1', 'data-testid': `book-star-${r.key}`, 'aria-label': star ? 'Unstar' : 'Star' }, star || '·'), () => { bk.sel = i; this.bookStar(); }),
+        tap(h('button.b-book-pick', { type: 'button', tabindex: '-1', 'data-testid': `book-pick-${r.key}` },
+          h('span.b-book-nm', {}, h('b', {}, r.name), h('small', {}, r.meta)),
           h('span.b-book-mx', {}, h('b', {}, v.big), h('small', {}, v.small))), () => { bk.sel = i; this.bookA(); }));
       return row;
     }));
-    if (!rows.length) list.append(h('div.b-book-empty', {}, bk.tab === 'star' ? 'No starred spells. Pick All and star some.' : 'No spells match. Clear the filters.'));
+    if (!rows.length) list.append(h('div.b-book-empty', {}, bk.tab === 'star' ? 'Nothing starred. Pick All and star some.' : 'Nothing matches. Clear the filters.'));
     const kids: Array<HTMLElement | string> = [head, tabs, filters, list];
     if (bk.note) kids.push(h('div.b-book-msg', { 'data-testid': 'book-note', role: 'status' }, bk.note));
-    kids.push(h('div.b-book-hint', {}, this.padText('A pick · B close · L/R level · Start: star, sort, school', 'Enter pick · Esc close · Q/E level · F star · G school · O sort')));
+    kids.push(h('div.b-book-hint', {}, this.padText('A pick · B close · L/R tab · Start: star, sort, school', 'Enter pick · Esc close · Q/E tab · F star · G school · O sort')));
     if (bk.grid !== null) kids.push(this.schoolGrid());
     if (bk.swap) kids.push(this.swapSheet());
     bk.el.replaceChildren(...kids);
     bk.el.querySelector('.b-book-row.sel')?.scrollIntoView?.({ block: 'nearest' });
     const hint: Array<[string, string]> = bk.swap ? [['A', 'Swap'], ['B', 'Cancel'], ['▲▼', 'Pick']]
       : bk.grid !== null ? [['A', 'Toggle'], ['B', 'Apply'], ['✚', 'Move']]
-      : [['A', 'Pick'], ['B', 'Close'], ['L R', 'Level'], ['Start', 'Star, sort']];
+      : [['A', 'Pick'], ['B', 'Close'], ['L R', 'Tab']];
     if (this.L.deck) setPadHint(hint);
   }
 
@@ -1911,12 +1942,16 @@ export class BattleScene extends Phaser.Scene {
   private swapSheet(): HTMLElement {
     const bk = this.book!;
     const sw = bk.swap!;
-    const ring = this.ringFor(bk.u);
+    const ring = this.starsFor(bk.u);
+    const all = this.bookAllRows();
+    const label = (k: ActionKey): ActRow | undefined => all.find((r) => r.key === k);
+    const kindName: Record<string, string> = { weapon: 'Weapon', ability: 'Ability', spell: 'Spell', item: 'Item' };
     return h('div.b-book-sub.b-book-swap', { 'data-testid': 'book-swap' },
-      h('b', {}, `The ring is full (${ring.length} of ${ring.length}). Drop one for ${SPELLS[sw.add].name}?`),
+      h('b', {}, `The stars are full (${ring.length} of ${ring.length}). Drop one for ${sw.name}?`),
       ...ring.map((id, i) => {
+        const r = label(id);
         const b = h(`button.b-book-opt${i === sw.sel ? '.sel' : ''}`, { type: 'button', tabindex: '-1', 'data-testid': `book-drop-${id}` },
-          h('span', {}, SPELLS[id].name), h('span', {}, `L${SPELL_INFO[id].level}`));
+          h('span', {}, r?.name ?? id), h('span', {}, r ? (r.kind === 'spell' ? `L${r.level}` : kindName[r.kind]) : ''));
         b.addEventListener('click', (e) => { e.stopPropagation(); sw.sel = i; this.bookA(); });
         return b;
       }),
@@ -1934,7 +1969,7 @@ export class BattleScene extends Phaser.Scene {
     const dy = d === 'up' ? -1 : d === 'down' ? 1 : 0;
     const dx = d === 'left' ? -1 : d === 'right' ? 1 : 0;
     if (bk.swap) {
-      const n = this.ringFor(bk.u).length;
+      const n = this.starsFor(bk.u).length;
       bk.swap.sel = (bk.swap.sel + dy + dx + n) % n;
     } else if (bk.grid !== null) {
       const col = bk.grid % 3, row = Math.floor(bk.grid / 3);
@@ -1952,7 +1987,7 @@ export class BattleScene extends Phaser.Scene {
   private bookTab(step: number): void {
     const bk = this.book;
     if (!bk || bk.swap || bk.grid !== null) return;
-    const tabs = bookTabs(knownSpells(bk.u));
+    const tabs = actTabs(this.bookAllRows());
     const i = tabs.indexOf(bk.tab);
     bk.tab = tabs[(i + step + tabs.length) % tabs.length];
     bk.sel = 0;
@@ -1966,9 +2001,10 @@ export class BattleScene extends Phaser.Scene {
     const bk = this.book;
     if (!bk) return;
     if (bk.swap) {
-      const drop = this.ringFor(bk.u)[bk.swap.sel];
-      if (drop) this.setPrefs(bk.u, swapStar(bk.u, this.prefsOf(bk.u), drop, bk.swap.add));
-      bk.note = drop ? `${SPELLS[bk.swap.add].name} takes ${SPELLS[drop].name}'s place on L and R.` : '';
+      const drop = this.starsFor(bk.u)[bk.swap.sel];
+      const dropName = this.bookAllRows().find((r) => r.key === drop)?.name ?? drop;
+      if (drop) this.setPrefs(bk.u, swapActStar(this.battle, bk.u, this.prefsOf(bk.u), drop, bk.swap.add));
+      bk.note = drop ? `${bk.swap.name} takes ${dropName}'s place on L.` : '';
       bk.swap = null;
       return this.renderBook();
     }
@@ -1976,15 +2012,17 @@ export class BattleScene extends Phaser.Scene {
     const r = this.bookList()[bk.sel];
     if (!r) return;
     if (r.uses <= 0) {
-      bk.note = `No uses of ${r.name} left. A rest prepares it again.`;
+      bk.note = `No uses of ${r.name} left. A rest ${r.kind === 'item' ? 'or a shop' : 'gives it back'}.`;
       return this.renderBook();
     }
     const u = bk.u;
     const at = bk.at;
     this.closeBook(false);
-    this.applyAct(u, { kind: 'spell', id: r.id });
+    this.applyAct(u, r.act);
+    if (r.act.kind === 'ability') return this.previewAbility(u, r.act.id, at);
     const next = at ? this.planFor(u, at) : null;
-    this.plan = next && (next.kind === 'cast' || next.kind === 'attack') ? next : null;
+    this.plan = next && (next.kind === 'cast' || next.kind === 'attack' || next.kind === 'throw') ? next : null;
+    this.syncPlanWeapon(u);
     this.menuFrom = this.plan ? (this.menuFrom ?? at) : null;
     this.note = at && !this.plan ? `${r.name} cannot reach that square from here.` : '';
     this.emit('battle:book-pick');
@@ -2012,14 +2050,14 @@ export class BattleScene extends Phaser.Scene {
     if (!bk || bk.grid !== null || bk.swap) return;
     const r = this.bookList()[bk.sel];
     if (!r) return;
-    const res = toggleStar(bk.u, this.prefsOf(bk.u), r.id);
+    const res = toggleActStar(this.battle, bk.u, this.prefsOf(bk.u), r.key);
     if (res.full) {
-      bk.swap = { add: r.id, sel: 0 };
+      bk.swap = { add: r.key, name: r.name, sel: 0 };
       return this.renderBook();
     }
     this.setPrefs(bk.u, res.prefs);
-    const on = this.ringFor(bk.u).includes(r.id);
-    bk.note = on ? `${r.name} is on L and R.` : `${r.name} is off L and R.`;
+    const on = this.starsFor(bk.u).includes(r.key);
+    bk.note = on ? `${r.name} is on L.` : `${r.name} is off L.`;
     this.emit('battle:book-star');
     this.renderBook();
   }
@@ -2330,14 +2368,14 @@ export class BattleScene extends Phaser.Scene {
     this.closeDetails();
     this.menuFrom = null;
     const cur = this.currentAct(u);
-    const spells = heroActs(this.battle, u, this.ringFor(u)).some(isCastSpell);
+    const spells = allActs(this.battle, u).some(isCastSpell);
     if (cur.kind !== 'weapon' || !spells) this.cycleAct(1, (a) => a.kind === 'weapon' && !a.power && !a.smite && (cur.kind !== 'weapon' || a.index !== cur.index));
     else this.cycleAct(1, isCastSpell);
   }
 
   /** The label of the deck's second shortcut (D-357): the group it switches to. */
   private auxLabel(u: Unit): string {
-    const spells = heroActs(this.battle, u, this.ringFor(u)).some(isCastSpell);
+    const spells = allActs(this.battle, u).some(isCastSpell);
     return this.currentAct(u).kind === 'weapon' && spells ? 'Spells' : 'Weapon';
   }
 
@@ -2357,6 +2395,8 @@ export class BattleScene extends Phaser.Scene {
 
   /** The action the next tap on a foe or a square uses: the weapon, the spell or the flask on the action bar. */
   private currentAct(u: Unit): Act {
+    const ab = this.abilityOn.get(u.id);
+    if (ab) return { kind: 'ability', id: ab };
     if (this.mode === 'spell') {
       const id = this.currentSpell(u);
       if (id) return { kind: 'spell', id };
@@ -2370,7 +2410,8 @@ export class BattleScene extends Phaser.Scene {
   private cycleAct(step: number, only?: (a: Act) => boolean): void {
     const u = this.hero();
     if (!u) return;
-    const all = heroActs(this.battle, u, this.ringFor(u));
+    // L steps the starred actions (D-359); the Weapon and Spells button reaches every action of its group.
+    const all = only ? allActs(this.battle, u) : this.ringActsFor(u);
     const cur0 = this.currentAct(u);
     // only (D-357): the Weapon or Spells shortcut steps within one group; the current action stays in the list as
     // the place to step from.
@@ -2401,6 +2442,7 @@ export class BattleScene extends Phaser.Scene {
       next = probe;
     }
     this.applyAct(u, next);
+    if (next.kind === 'ability') return this.previewAbility(u, next.id, target ?? this.cursorAt);
     const aim = target && (!aimed || this.reaches(u, next, target)) ? target : null;
     this.plan = aim ? this.planFor(u, aim) : this.plan && 'path' in this.plan && this.mode !== 'withdraw' ? this.planFor(u, this.plan.to) : null;
     this.syncPlanWeapon(u);
@@ -2410,8 +2452,41 @@ export class BattleScene extends Phaser.Scene {
     this.refreshHud();
   }
 
+  /**
+   * A class ability in hand (D-359): preview it at once, as its item in the hero's menu does, so A uses it. Lay on
+   * hands aims at the square at when it can (an ally or an undead next to the paladin), else at the paladin.
+   */
+  private previewAbility(u: Unit, id: AbilityId, at: Pos | null): void {
+    const b = this.battle;
+    let pl: Plan | null = null;
+    if (id === 'rage' && b.canRage(u)) pl = { kind: 'rage' };
+    else if (id === 'turn' && b.canTurn(u)) pl = { kind: 'turn', targets: b.turnTargets(u).map((x) => x.id) };
+    else if (id === 'sing' && b.canSing(u)) pl = { kind: 'sing' };
+    else if (id === 'lay') {
+      const t = at && b.canLayOnHands(u, at) ? at : b.canLayOnHands(u, u.pos) ? u.pos : null;
+      if (t) pl = { kind: 'layOnHands', at: { ...t } };
+    }
+    this.closeMenu();
+    this.closeDetails();
+    this.menuFrom = null;
+    this.trail = null;
+    this.plan = pl;
+    const where = pl?.kind === 'layOnHands' ? pl.at : u.pos;
+    this.setCursor(where);
+    this.hoverTile(where);
+    this.keepInView(where, undefined, u.pos);
+    this.note = pl ? '' : `${actParts(u, { kind: 'ability', id }).name.replace(/ ×\d+$| \d+ hp$/, '')} cannot be used now.`;
+    if (pl) this.emit('battle:previewed');
+    this.emit('battle:act');
+    this.drawOverlay();
+    this.refreshHud();
+  }
+
   /** True when action a, put on the bar, gives an attack, cast or throw on square t. The bar is put back after. */
   private reaches(u: Unit, a: Act, t: Pos): boolean {
+    // A class ability (D-359) reaches a foe only as lay on hands on an undead next to the paladin.
+    if (a.kind === 'ability') return a.id === 'lay' && this.battle.canLayOnHands(u, t) && this.battle.seenAt(t)?.side !== u.side;
+    const ab = this.abilityOn.get(u.id);
     const keep = { weapon: this.weapon.get(u.id), power: this.powerOn.has(u.id), smite: this.smiteOn.has(u.id), mode: this.mode, spell: this.spellPick.get(u.id) };
     this.applyAct(u, a);
     const pl = this.planFor(u, t);
@@ -2427,6 +2502,7 @@ export class BattleScene extends Phaser.Scene {
     this.mode = keep.mode;
     if (keep.spell === undefined) this.spellPick.delete(u.id);
     else this.spellPick.set(u.id, keep.spell);
+    if (ab) this.abilityOn.set(u.id, ab);
     return k === 'attack' || k === 'cast' || k === 'throw';
   }
 
@@ -2436,12 +2512,20 @@ export class BattleScene extends Phaser.Scene {
    */
   private syncPlanWeapon(u: Unit): void {
     const pl = this.plan;
+    // A tap or A that plans a move, an attack or a cast takes the ability back out of hand (D-359).
+    if (pl && pl.kind !== 'rage' && pl.kind !== 'turn' && pl.kind !== 'sing' && pl.kind !== 'layOnHands') this.abilityOn.delete(u.id);
     if (pl?.kind !== 'attack' || this.mode !== 'move' || (this.weapon.get(u.id) ?? 0) === pl.weapon) return;
     this.applyAct(u, { kind: 'weapon', index: pl.weapon, power: false });
   }
 
   /** Put one action on the bar: the weapon (and Power Attack), the spell or the flask. */
   private applyAct(u: Unit, next: Act): void {
+    // A class ability (D-359) sits over the bar: the weapon or spell under it stays for after.
+    if (next.kind === 'ability') {
+      this.abilityOn.set(u.id, next.id);
+      return;
+    }
+    this.abilityOn.delete(u.id);
     if (next.kind === 'weapon') {
       this.weapon.set(u.id, next.index);
       if (next.power) this.powerOn.add(u.id);
@@ -2624,7 +2708,7 @@ export class BattleScene extends Phaser.Scene {
     const onRound = pv?.kind === 'move' && !!pv.goRound;
     this.setButton('view', !!hero, goRound ? 'Go round' : onRound ? 'Direct' : this.expanded ? 'Simple' : 'Expanded', this.expanded || !!goRound);
     // The action bar: what the next tap uses, with its reach and damage. A tap picks the next one (D-257).
-    const acts = hero ? heroActs(b, hero, this.ringFor(hero)) : [];
+    const acts = hero ? this.ringActsFor(hero) : [];
     const cur = hero ? this.currentAct(hero) : null;
     const compact = !this.G || this.L.hud.w < 360;
     this.setButton('act', !!hero && acts.length > 1, hero && cur ? actLabel(hero, cur, compact) : 'Enemy turn', !!hero && cur?.kind !== 'weapon');
@@ -3587,6 +3671,8 @@ export class BattleScene extends Phaser.Scene {
       this.lastAct.set(u.id, 'spell');
       this.setPrefs(u, noteCast(this.prefsOf(u), pl.spell));
     } else if (pl.kind === 'attack') this.lastAct.set(u.id, 'weapon');
+    // A used ability leaves the hand (D-359): the weapon or spell under it is back on the bar.
+    this.abilityOn.delete(u.id);
     this.plan = null;
     this.note = '';
     const power = pl.kind === 'attack' ? this.attackPower(u, pl) : 0;
@@ -3801,6 +3887,7 @@ export class BattleScene extends Phaser.Scene {
     this.fullAttack = true;
     // A hero who cast last turn starts with the spell on the action bar again, while a use is left (D-257).
     const next = this.battle.outcome() ? null : this.battle.current();
+    if (next) this.abilityOn.delete(next.id);
     if (next && this.lastAct.get(next.id) === 'spell' && this.currentSpell(next)) this.mode = 'spell';
     else if (next && next.side === 'haterades' && !this.lastAct.has(next.id)) {
       // D-356: a sorcerer or wizard who has not acted yet starts on its first starred damage spell, not its dagger.

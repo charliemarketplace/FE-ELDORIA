@@ -133,11 +133,11 @@ describe('the square menu reaches the book', () => {
     expect(items.find((i) => i.id === 'book')).toMatchObject({ label: 'All spells (2)', sub: '1 not on L and R' });
   });
 
-  it("the caster's own square: Spellbook; a fighter's: none", () => {
+  it("every hero's own square: the action book (D-359), a fighter's too", () => {
     const b = rigged(Array(9).fill('.........'), [{ def: ilsabet, pos: at(1, 4) }, { def: beetle, pos: at(8, 8) }]);
     expect(squareMenu(b, b.current(), b.current().pos, opts, sword).map((i) => i.id)).toContain('book');
     const f = rigged(Array(9).fill('.........'), [{ def: brannoc, pos: at(1, 4) }, { def: beetle, pos: at(8, 8) }]);
-    expect(squareMenu(f, f.current(), f.current().pos, opts, sword).map((i) => i.id)).not.toContain('book');
+    expect(squareMenu(f, f.current(), f.current().pos, opts, sword).find((i) => i.id === 'book')).toMatchObject({ label: 'Action book' });
   });
 });
 

@@ -102,7 +102,10 @@ export type SpellSort = 'damage' | 'level' | 'recent' | 'name';
  * ring in their order, at most 8. tab: 'star', 'all' or a spell level. schools: the book's school filter.
  */
 export interface SpellPrefs {
+  /** Starred action keys (D-286 spells; D-359 every action: game/actionBook.ts). */
   stars?: string[];
+  /** 2: the stars cover every kind of action (D-359). Unset: stars saved before, spells only. */
+  v?: number;
   tab?: string;
   schools?: string[];
   sort?: SpellSort;

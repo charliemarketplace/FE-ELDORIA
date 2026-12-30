@@ -213,7 +213,7 @@ A on a square calls `squareMenu(b, u, t, options, currentAct)`:
 | Square | Items |
 | --- | --- |
 | A live foe (A previews the attack instead when one reaches; Start on that preview opens this menu, D-356) | Attack, or Cast X or Throw flask (`attackOn()` picks the action used last if it reaches, else the first that does), All spells (when spells are off the ring), Details, Danger area. |
-| The hero's own square | Stand up or Break free, Rage and Turn undead with the uses left (D-303), Inspire courage (bard) and Lay on hands on yourself when hurt (paladin) (D-322, D-323), Cast Bless and Cast a cure on yourself, Drink for each potion carried (D-356), Withdraw (retreat), Equip, Spellbook (casters), Full attack on or off and Auto (D-356), Undo, End turn. After a move, End turn comes first (D-276). Start opens this menu from any square (D-356). |
+| The hero's own square | Stand up or Break free, Rage and Turn undead with the uses left (D-303), Inspire courage (bard) and Lay on hands on yourself when hurt (paladin) (D-322, D-323), Cast Bless and Cast a cure on yourself, Drink for each potion carried (D-356), Withdraw (retreat), Equip, Action book (every hero, D-359), Full attack on or off and Auto (D-356), Undo, End turn. After a move, End turn comes first (D-276). Start opens this menu from any square (D-356). |
 | An ally | Lay on hands on that ally when it is hurt and next to the paladin (D-322). Cast a cure on that ally, after a walk next to it when it is not next to the hero (D-303). Else the map menu. |
 | An open square | Move here, Double move here or 5-foot step here, Open door, Smash, each area spell, Throw flask here. |
 | Anything else | `mapMenu()`: Back to hero, Units, Status, Danger area (all foes), Options, Undo, End turn (D-277). |
@@ -241,8 +241,8 @@ not open for a plain move. A again moves.
 | Field (WorldScene `bindKeys()`) | Arrows or WASD walk. Space, Enter or E act. Esc or M opens the menu. Hold Shift to walk faster. |
 | Windows (dom.ts) | Escape closes the top non-modal window. Tab moves focus. Enter or Space presses the focused button. |
 | Talks and cutscenes | Enter or Space goes on. Number keys 1 to 9 pick an answer. Escape closes a talk. |
-| Battle (`BattleScene.onKey()`, `cursorKey()`) | Arrows or WASD move the cursor. Enter, Space or Z is A. Esc, X or Backspace is B. Tab and Shift+Tab turn the action. Q is L and E is R (Shift goes back). H is Start: the hero's own menu (D-356). B opens the spellbook. |
-| Spellbook (`bookKey()`) | Arrows or WASD move. Enter, Space or Z picks. Esc, X, Backspace or B goes back. Q, E, Tab and Shift+Tab step the level tabs. A caster with a reserve feat has a Reserve tab before the 1st-level tab (D-339). F stars. G filters by school. O sorts. |
+| Battle (`BattleScene.onKey()`, `cursorKey()`) | Arrows or WASD move the cursor. Enter, Space or Z is A. Esc, X or Backspace is B. Tab and Shift+Tab turn the action. Q is L and E is R (Shift goes back). H is Start: the hero's own menu (D-356). B opens the action book (D-359). |
+| Action book (`bookKey()`, D-359) | Arrows or WASD move. Enter, Space or Z picks. Esc, X, Backspace or B goes back. Q, E, Tab and Shift+Tab step the tabs: ★, All, Weapons, Abilities, Spells by level, Items. A caster with a reserve feat has a Reserve tab before the 1st-level tab (D-339). F stars. G filters by school. O sorts. |
 
 A key reaches the battle only when no `.scrim` or `.dlg` is open and focus is not in a text box.
 
