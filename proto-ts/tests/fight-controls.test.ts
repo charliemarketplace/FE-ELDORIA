@@ -102,3 +102,14 @@ describe('class groups for the fight controls (D-358)', () => {
     expect(isCastSpell({ kind: 'weapon', index: 0, power: false })).toBe(false);
   });
 });
+
+describe('the ring box neighbours name Power Attack and Smite first (D-361)', () => {
+  it('a setting reads "PA · weapon", the plain weapon its own name, a spell without its uses', async () => {
+    const { ringNeighbour } = await import('../src/game/actionBar');
+    const u = { attacks: [{ name: 'Longsword', mode: 'melee', bonus: 4, dice: '1d8', dmgMod: 3, crit: { range: 19, mult: 2 } }], bab: 3, spells: [{ id: 'bless', uses: 2 }] } as never;
+    expect(ringNeighbour(u, { kind: 'weapon', index: 0, power: true })).toBe('PA · Longsword');
+    expect(ringNeighbour(u, { kind: 'weapon', index: 0, power: false, smite: true })).toBe('Smite · Longsword');
+    expect(ringNeighbour(u, { kind: 'weapon', index: 0, power: false })).toBe('Longsword');
+    expect(ringNeighbour(u, { kind: 'spell', id: 'bless' })).toBe('Bless');
+  });
+});

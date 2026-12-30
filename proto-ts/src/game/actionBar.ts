@@ -126,6 +126,16 @@ export function actParts(u: Unit, act: Act): { icon: string; name: string; reach
   return { icon: '♨', name: `Fire flask ×${u.alchemistsFire ?? 0}`, reach: '50 ft.', effect: '1d6 fire, splash 1' };
 }
 
+/**
+ * The short name in a neighbour slot of the ring box (D-361). The slot is narrow and cuts long text, so a weapon's
+ * Power Attack or Smite setting puts the setting first ("PA · Longsword"): a cut never hides which entry is which.
+ * Other actions show their name without the uses left.
+ */
+export function ringNeighbour(u: Unit, act: Act): string {
+  if (act.kind === 'weapon' && (act.power || act.smite)) return `${act.power ? 'PA' : 'Smite'} · ${u.attacks[act.index].name}`;
+  return actParts(u, act).name.replace(/ ×\d+$| · at will$/, '');
+}
+
 /** What the bar and the book show for a class ability (D-359). */
 export function abilityParts(u: Unit, id: AbilityId): { icon: string; name: string; reach: string; effect: string } {
   switch (id) {

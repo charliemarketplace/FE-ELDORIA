@@ -14,7 +14,7 @@ import { ACTION, clampScroll as clampAxis, COMMANDS, damagePopup, deskHud, flagS
 import { MINI_COLOR, miniFrame, miniLayout, miniRoom, miniSquare } from './minimap';
 import { duel, type Side } from './forecastCard';
 import { equipRows, nextSpeed, rollLine, SPEED_NAME, SPEEDS, statusLines, unitRows } from './battleScreens';
-import { actLabel, actParts, backStep, damageText, isCastSpell, type AbilityId, nextAct, nextTarget, openingSpell, padHintParts, ringPlace, sameAct, targetOrder, undoPress, type Act } from './actionBar';
+import { actLabel, actParts, backStep, damageText, isCastSpell, type AbilityId, nextAct, nextTarget, openingSpell, padHintParts, ringNeighbour, ringPlace, sameAct, targetOrder, undoPress, type Act } from './actionBar';
 import { knownSpells, noteCast, SCHOOLS, schoolsOf, SORT_LABEL, SORTS, sortOf, SPELL_INFO } from './spellBook';
 import { attackOn, squareMenu, type MenuItem } from './squareMenu';
 import { actKey, actRows, actTabLabel, actTabOf, actTabs, actValue, allActs, autoStarred, ringActs, starKeys, starredSpells, swapActStar, tabRows, toggleActStar, type ActionKey, type ActRow, type ActTab } from './actionBook';
@@ -67,6 +67,9 @@ interface Token {
   /** The body's resting y inside the container. */
   by: number;
 }
+
+/** The map's zoom row: faded out under the forecast card and the ring box (D-361). */
+const ZOOM_BUTTONS = ['mapView', 'zoomOut', 'zoomIn', 'zoomFit'] as const;
 
 interface Button {
   bg: Phaser.GameObjects.Rectangle;
@@ -200,7 +203,8 @@ export class BattleScene extends Phaser.Scene {
   private userZoomed = false;
   /** Zoom and view center before Fit, so a second tap on Fit goes back (D-331). */
   private preFit: { zoom: number; cx: number; cy: number } | null = null;
-  private duelLowNow = false;
+  /** Map, -, + and Fit are faded out under the forecast card and the ring box (D-361). */
+  private zoomHidden = false;
   private fullAttack = true;
   /** B with nothing left to clear arms the undo; a second B within CONFIRM_MS runs it (D-356). */
   private undoArmedAt = 0;
@@ -284,6 +288,7 @@ export class BattleScene extends Phaser.Scene {
     this.tiles = new Map();
     this.ui = {};
     this.buttons = {};
+    this.zoomHidden = false;
     this.queue = [];
     this.busy = false;
     this.rush = false;
@@ -1715,12 +1720,14 @@ export class BattleScene extends Phaser.Scene {
     if (!show) {
       this.ringEl?.remove();
       this.ringEl = null;
+      this.placeRing();
       return;
     }
     const u = hero!;
     const now = cur!;
     const r = ringPlace(acts, now);
     const name = (a: Act | null): string => (a ? actParts(u, a).name.replace(/ ×\d+$| · at will$/, '') : '');
+    const nb = (a: Act | null): string => (a ? ringNeighbour(u, a) : '');
     const p = actParts(u, now);
     let meta = '';
     if (now.kind === 'spell') {
@@ -1740,16 +1747,54 @@ export class BattleScene extends Phaser.Scene {
     };
     el.replaceChildren(
       btn('b-ring-ar', 'ring-prev', `Previous: ${name(r.prev)}`, () => this.cycleAct(-1), '‹'),
-      h('span.b-ring-nb', { 'data-testid': 'ring-prev-name' }, name(r.prev)),
+      h('span.b-ring-nb', { 'data-testid': 'ring-prev-name' }, nb(r.prev)),
       btn('b-ring-cur', 'ring-name', 'Open the action book', () => this.openBook(),
         h('b', {}, `${p.icon} ${name(now)}`), h('small', {}, `${meta} · ${place}`)),
-      h('span.b-ring-nb.rt', { 'data-testid': 'ring-next-name' }, name(r.next)),
+      h('span.b-ring-nb.rt', { 'data-testid': 'ring-next-name' }, nb(r.next)),
       btn('b-ring-ar', 'ring-next', `Next: ${name(r.next)}`, () => this.cycleAct(1), '›'),
     );
-    el.classList.toggle('top', this.duelLowNow);
     if (!this.ringEl) {
       this.ringEl = el;
       ui!.append(el);
+    }
+    this.placeRing();
+  }
+
+  /**
+   * The ring box sits under the forecast card, so the two read together (D-361): right under a card at the top of
+   * the map, and at the foot of the map under a low card, where the Map, -, + and Fit buttons are. Those buttons
+   * fade out while the card or the box is up, and come back when both close.
+   */
+  private placeRing(): void {
+    const el = this.ringEl;
+    const card = this.duelEl;
+    if (el) {
+      el.classList.remove('top');
+      if (card && !card.classList.contains('low')) {
+        const ui = document.getElementById('ui');
+        const top = card.getBoundingClientRect().bottom - (ui?.getBoundingClientRect().top ?? 0) + 6;
+        el.style.top = `${Math.round(top)}px`;
+        el.style.bottom = 'auto';
+      } else {
+        el.style.top = '';
+        el.style.bottom = '';
+      }
+    }
+    this.fadeZoom(!!el || !!card);
+  }
+
+  /** Map, -, + and Fit: hidden while the forecast card or the ring box is up (D-361). */
+  private fadeZoom(hide: boolean): void {
+    if (this.zoomHidden === hide) return;
+    this.zoomHidden = hide;
+    for (const n of ZOOM_BUTTONS) {
+      const bt = this.buttons[n];
+      if (!bt) continue;
+      this.tweens.killTweensOf([bt.bg, bt.label]);
+      if (hide) bt.bg.disableInteractive();
+      else bt.bg.setInteractive({ useHandCursor: true });
+      if (this.reducedMotion()) bt.bg.setAlpha(hide ? 0 : 1), bt.label.setAlpha(hide ? 0 : 1);
+      else this.tweens.add({ targets: [bt.bg, bt.label], alpha: hide ? 0 : 1, duration: 140, ease: 'Quad.easeOut' });
     }
   }
 
@@ -3107,7 +3152,6 @@ export class BattleScene extends Phaser.Scene {
     }
     this.fullLines = [...warn, ...lines];
     this.showDuel(duelCard, duelLow);
-    this.duelLowNow = !!duelCard && duelLow;
     // Simple view: the plan's headline numbers only; Expanded shows every modifier (D-257).
     if (pl && !this.expanded) lines.splice(1);
     if (this.note) {
@@ -3460,6 +3504,7 @@ export class BattleScene extends Phaser.Scene {
       this.duelEl?.remove();
       this.duelEl = null;
       this.infoEls.forEach((el) => el.classList.remove('away'));
+      this.placeRing();
       return;
     }
     const col = (s: Side | null, cls: string, label: string) => {
@@ -3489,6 +3534,7 @@ export class BattleScene extends Phaser.Scene {
       ui.append(el);
     }
     this.infoEls.forEach((x) => x.classList.add('away'));
+    this.placeRing();
   }
 
   /** The context line over the pad deck (D-275, D-356): what A, B, L and R do right now, in three parts at most. */

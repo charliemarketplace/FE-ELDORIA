@@ -162,7 +162,7 @@ jobs:
           - name: owl egg quest
             slug: owl-camp
             desktop: false
-            run: node scripts/browser-owl-camp.mjs http://localhost:4173/ shots/owl
+            run: PRINT_SHOTS=1 node scripts/browser-owl-camp.mjs http://localhost:4173/ shots/owl
           - name: tutorial arena (phone)
             slug: arena
             desktop: false

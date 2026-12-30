@@ -175,9 +175,10 @@ body.reduced-motion .b-menu { animation: none; }
 .b-equip-now { padding: 0 6px; border-radius: 5px; background: #f4d35e; font-size: 12px; font-weight: 800; }
 .b-equip-ac { margin: 0 0 10px; font-size: 13px; }
 
-/* The spell picker (D-286). The ring row: over the bottom of the map while a caster has a preview up (at the top when
-   the forecast card sits low). The action before and after the current one, its place on the bar and uses left.
-   The arrows step the ring as L and R do; the name opens the spellbook. */
+/* The ring row (D-286, D-359): what L steps. At the foot of the map, in the place of the Map, -, + and Fit buttons,
+   which fade out while it or the forecast card is up (D-361); under a forecast card at the top of the map,
+   BattleScene.placeRing() sets its top to just below the card. The action before and after the current one, its
+   place on the bar and uses left. The arrows step the ring as L does; the name opens the action book. */
 #ui > .b-ring {
   position: absolute; z-index: 13; pointer-events: auto; box-sizing: border-box;
   left: calc(var(--bmap-x, 0px) + 8px); width: min(calc(var(--bmap-w, 100vw) - 16px), 420px);
@@ -186,7 +187,6 @@ body.reduced-motion .b-menu { animation: none; }
   height: 44px; border-radius: 10px; overflow: hidden; border: 2px solid #f4d35e; background: rgba(28, 35, 66, .96);
   color: #fffdf6; font: 12px/1.15 var(--font, system-ui, sans-serif); box-shadow: 0 4px 12px rgba(0, 0, 0, .45);
 }
-#ui > .b-ring.top { bottom: auto; top: calc(var(--bmap-y, 0px) + 8px); }
 #ui:has(> .dlg, > .scrim) > .b-ring { display: none; }
 .b-ring-ar { height: 100%; border: 0; background: #2d3566; color: #fffdf6; font: 800 20px/1 var(--font, system-ui, sans-serif); cursor: pointer; }
 .b-ring-nb { padding: 0 4px; opacity: .65; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 11px; }
