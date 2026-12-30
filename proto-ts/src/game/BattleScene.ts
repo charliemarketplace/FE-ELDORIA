@@ -68,7 +68,7 @@ interface Token {
   by: number;
 }
 
-/** The map's zoom row: faded out under the forecast card and the ring box (D-361). */
+/** The map's zoom row: faded out while the forecast card is up (D-361). */
 const ZOOM_BUTTONS = ['mapView', 'zoomOut', 'zoomIn', 'zoomFit'] as const;
 
 interface Button {
@@ -203,7 +203,7 @@ export class BattleScene extends Phaser.Scene {
   private userZoomed = false;
   /** Zoom and view center before Fit, so a second tap on Fit goes back (D-331). */
   private preFit: { zoom: number; cx: number; cy: number } | null = null;
-  /** Map, -, + and Fit are faded out under the forecast card and the ring box (D-361). */
+  /** Map, -, + and Fit are faded out while the forecast card is up (D-361). */
   private zoomHidden = false;
   private fullAttack = true;
   /** B with nothing left to clear arms the undo; a second B within CONFIRM_MS runs it (D-356). */
@@ -1763,7 +1763,8 @@ export class BattleScene extends Phaser.Scene {
   /**
    * The ring box sits under the forecast card, so the two read together (D-361): right under a card at the top of
    * the map, and at the foot of the map under a low card, where the Map, -, + and Fit buttons are. Those buttons
-   * fade out while the card or the box is up, and come back when both close.
+   * fade out while the forecast card is up, and come back when it closes. Without a card (a spell in hand, no target
+   * yet) they stay: the Map button above the row must still take a tap.
    */
   private placeRing(): void {
     const el = this.ringEl;
@@ -1780,10 +1781,10 @@ export class BattleScene extends Phaser.Scene {
         el.style.bottom = '';
       }
     }
-    this.fadeZoom(!!el || !!card);
+    this.fadeZoom(!!card);
   }
 
-  /** Map, -, + and Fit: hidden while the forecast card or the ring box is up (D-361). */
+  /** Map, -, + and Fit: hidden while the forecast card is up (D-361). */
   private fadeZoom(hide: boolean): void {
     if (this.zoomHidden === hide) return;
     this.zoomHidden = hide;

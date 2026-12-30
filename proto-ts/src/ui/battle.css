@@ -176,7 +176,7 @@ body.reduced-motion .b-menu { animation: none; }
 .b-equip-ac { margin: 0 0 10px; font-size: 13px; }
 
 /* The ring row (D-286, D-359): what L steps. At the foot of the map, in the place of the Map, -, + and Fit buttons,
-   which fade out while it or the forecast card is up (D-361); under a forecast card at the top of the map,
+   which fade out while the forecast card is up (D-361); under a forecast card at the top of the map,
    BattleScene.placeRing() sets its top to just below the card. The action before and after the current one, its
    place on the bar and uses left. The arrows step the ring as L does; the name opens the action book. */
 #ui > .b-ring {
